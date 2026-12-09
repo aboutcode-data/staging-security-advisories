@@ -149,7 +149,17 @@ summary: |
   Defense-in-depth gap: the holder of a compromised EdDSA signing key gains a primitive (arbitrary file write at the privilege of the AppInstaller process) that exceeds what an "install a malicious bundle" path provides. For system-domain installs this is arbitrary file write as root, including locations outside the target app bundle (`/Library/LaunchDaemons`, `/etc/...` subpaths that exist as directories, `/usr/local/`, etc.).
 
   Recommended fix: in `SUBinaryDeltaApply.m`, walk every component of `relativePath` and reject if any intermediate component is a symlink (or refuse to allow the archive to create symlinks during apply at all, given the limited number of legitimate use cases for symlinks inside an `.app` bundle and the existing `lchmod` already in place). Cleanup on failure should also `removeTree` along the symlink target, not just `finalDestination`.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:github/sparkle-project/sparkle
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sparkle-project/sparkle
+        commit: fe7b718d0736f3e139e374e26fbca96f29e13bf0
+        patch_text:
+    introduced_in_commits: []
 severities:
   - score: '6.1'
     scoring_system: cvssv3.1
@@ -165,9 +175,21 @@ weaknesses:
   - CWE-22
   - CWE-59
 references:
-  - url: https://github.com/sparkle-project/Sparkle
+  - url: https://github.com/sparkle-project/Sparkle/commit/fe7b718d0736f3e139e374e26fbca96f29e13bf0
     reference_type:
     reference_id:
   - url: https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-hg88-v3cw-3qrh
     reference_type:
     reference_id:
+  - url: https://github.com/sparkle-project/Sparkle
+    reference_type: other
+    reference_id: Sparkle
+exploits: []
+status: Published
+date_published: '2026-05-29 19:45:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'
