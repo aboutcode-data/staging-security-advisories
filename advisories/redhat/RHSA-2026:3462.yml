@@ -51,7 +51,7 @@ severities:
   - score: Critical
     scoring_system: rhas
     scoring_elements:
-    published_at: None
+    published_at:
     url: https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_3462.json
 weaknesses: []
 references:
@@ -92,7 +92,7 @@ references:
     reference_type:
     reference_id: CVE-2025-52565
   - url: https://access.redhat.com/security/cve/CVE-2025-5318
-    reference_type: advisory
+    reference_type:
     reference_id: CVE-2025-5318
   - url: https://access.redhat.com/security/cve/CVE-2025-53905
     reference_type:
@@ -155,7 +155,7 @@ references:
     reference_type:
     reference_id: CVE-2025-9714
   - url: https://access.redhat.com/security/cve/CVE-2025-9900
-    reference_type: advisory
+    reference_type:
     reference_id: CVE-2025-9900
   - url: https://access.redhat.com/security/cve/CVE-2026-0994
     reference_type:
@@ -185,5 +185,152 @@ references:
     reference_type:
     reference_id: CVE-2026-25990
   - url: https://access.redhat.com/errata/RHSA-2026:3462
-    reference_type: advisory
+    reference_type:
     reference_id: RHSA-2026:3462
+exploits:
+  - description: SQLite 3.50.1 - Heap Overflow
+    required_action:
+    due_date:
+    notes:
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-04-08'
+    exploit_type: local
+    platform: windows
+    source_date_updated: '2026-04-08'
+    data_source: Exploit-DB
+    source_url:
+    record_id: CVE-2025-6965
+  - description: Python-Multipart 0.0.22 - Path Traversal
+    required_action:
+    due_date:
+    notes:
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-04-30'
+    exploit_type: webapps
+    platform: python
+    source_date_updated: '2026-04-30'
+    data_source: Exploit-DB
+    source_url:
+    record_id: CVE-2026-24486
+  - description: |
+      RCE in Ray via the agent job submission endpoint.
+                This is intended functionality as Ray's main purpose is executing arbitrary workloads.
+                By default Ray has no authentication.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      SideEffects:
+        - artifacts-on-disk
+        - ioc-in-logs
+      Reliability:
+        - repeatable-session
+    known_ransomware_campaign_use: no
+    source_date_published: '2023-11-15'
+    exploit_type:
+    platform: Linux,Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/linux/http/ray_agent_job_rce.rb
+    record_id: /modules/exploits/linux/http/ray_agent_job_rce.rb
+  - description: |
+      This module detects vLLM servers affected by CVE-2026-54236, an
+                incomplete fix for CVE-2026-22778. The original fix added
+                sanitize_message to the OpenAI router's exception handlers so a
+                malformed image no longer leaks the Pillow BytesIO object repr
+                ("<_io.BytesIO object at 0x...>", a live heap address). However the
+                Anthropic-compatible router (/v1/messages, added in early 2026) and the
+                speech-to-text endpoints echo str(exc) directly, so the same malformed
+                image still leaks the heap address verbatim through those paths. The
+                leak weakens ASLR and is the entry primitive of the CVE-2026-22778 RCE
+                chain. All versions up to and including 0.23.0 are affected; no fixed
+                release was available at disclosure.
+
+                The module auto-detects the served model via /v1/models and sends a
+                single benign request to /v1/messages containing a deliberately
+                malformed base64 image. A leaked "0x" heap address is reported
+                vulnerable; a sanitized message or an absent endpoint is reported safe.
+                The probe never reaches the downstream heap-overflow code path.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability: []
+      SideEffects:
+        - ioc-in-logs
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-06-11'
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/auxiliary/scanner/http/vllm_anthropic_info_leak.rb
+    record_id: /modules/auxiliary/scanner/http/vllm_anthropic_info_leak.rb
+  - description: |
+      This module detects vLLM OpenAI-compatible servers affected by
+                CVE-2026-22778. When an invalid image is sent to a multimodal endpoint,
+                Pillow (PIL) raises UnidentifiedImageError whose message includes the
+                Python repr of the underlying BytesIO buffer
+                ("<_io.BytesIO object at 0x...>"), exposing a live heap address.
+                Vulnerable versions return that error message directly to the client,
+                which weakens ASLR and forms the first stage of a chain that ends in a
+                JPEG2000 heap overflow in the bundled FFmpeg/OpenCV video decoder.
+                Affected versions are 0.8.3 through 0.14.0 (fixed in 0.14.1, which
+                sanitizes the address out of the message).
+
+                The module first reads the unauthenticated /version banner and compares
+                it against the affected range. It then issues a single benign request to
+                the chat completions endpoint containing a deliberately malformed
+                base64 image. If the response leaks a "0x" heap address the target is
+                reported vulnerable with high confidence; if the address is stripped the
+                fix is present; if the server reports that the model has no image support
+                the leak path is not reachable as deployed. The probe never sends a
+                video URL and never reaches the heap-overflow code path.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability: []
+      SideEffects:
+        - ioc-in-logs
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-02-02'
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/auxiliary/scanner/http/vllm_multimodal_info_leak.rb
+    record_id: /modules/auxiliary/scanner/http/vllm_multimodal_info_leak.rb
+  - description: Ray-Project Ray contains a code injection vulnerability that could allow remote
+      code execution. Developers using Ray as a development tool may be exposed to this vulnerability
+      exploitable through Firefox and Safari.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-08-20'
+    notes: 'https://github.com/ray-project/ray/security/advisories/GHSA-q279-jhrf-cc6v ; https://github.com/ray-project/ray/commit/70e7c72780bdec075dba6cad1afe0832772bfe09
+      ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2025-62593'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2025-62593
+status: Published
+date_published: '2026-02-27 14:55:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.0'
+  risk_score: '2.5'
