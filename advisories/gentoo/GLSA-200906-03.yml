@@ -11,11 +11,16 @@ impacted_packages:
   - purl: pkg:ebuild/dev-db/phpmyadmin
     affected_versions: vers:ebuild/<2.11.9.5
     fixed_versions:
+    affected_packages: []
+    fixed_packages: []
     fixed_in_commits: []
     introduced_in_commits: []
   - purl: pkg:ebuild/dev-db/phpmyadmin
     affected_versions:
     fixed_versions: vers:ebuild/>=2.11.9.5
+    affected_packages: []
+    fixed_packages:
+      - pkg:ebuild/dev-db/phpmyadmin@2.11.9.5
     fixed_in_commits: []
     introduced_in_commits: []
 severities:
@@ -26,15 +31,72 @@ severities:
     url:
 weaknesses: []
 references:
-  - url: https://gitlab.com/exploit-database/exploitdb/-/blob/main/exploits/php/webapps/16913.rb
-    reference_type: exploit
-    reference_id: CVE-2009-1151;OSVDB-53076
-  - url: https://gitlab.com/exploit-database/exploitdb/-/blob/main/exploits/php/webapps/8992.php
-    reference_type: exploit
-    reference_id: CVE-2009-1151;OSVDB-53076
   - url: https://security.gentoo.org/glsa/200906-03
     reference_type:
     reference_id: GLSA-200906-03
-  - url: https://gitlab.com/exploit-database/exploitdb/-/blob/main/exploits/php/webapps/8921.sh
-    reference_type: exploit
-    reference_id: OSVDB-53076;CVE-2009-1151
+exploits:
+  - description: phpMyAdmin - '/scripts/setup.php' PHP Code Injection
+    required_action:
+    due_date:
+    notes:
+    known_ransomware_campaign_use: yes
+    source_date_published: '2009-06-09'
+    exploit_type: webapps
+    platform: php
+    source_date_updated:
+    data_source: Exploit-DB
+    source_url:
+    record_id: CVE-2009-1151
+  - description: |
+      This module exploits a vulnerability in phpMyAdmin's setup
+                feature which allows an attacker to inject arbitrary PHP
+                code into a configuration file. The original advisory says
+                the vulnerability is present in phpMyAdmin versions
+                2.11.x <= 2.11.9.4 and 3.x <= 3.1.3.
+
+                There was a follow up vulnerability as the patch was
+                incomplete, affecting versions 3.x <= 3.1.3.1.
+
+                The file where our payload is written
+                (phpMyAdmin/config/config.inc.php) is not directly used by
+                the system, so it may be a good idea to either delete it or
+                copy the running config (phpMyAdmin/config.inc.php) over it
+                after successful exploitation.
+    required_action:
+    due_date:
+    notes: |
+      Reliability:
+        - repeatable-session
+      Stability:
+        - crash-safe
+      SideEffects:
+        - config-changes
+    known_ransomware_campaign_use: no
+    source_date_published: '2009-03-24'
+    exploit_type:
+    platform: PHP
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/unix/webapp/phpmyadmin_config.rb
+    record_id: /modules/exploits/unix/webapp/phpmyadmin_config.rb
+  - description: Setup script used to generate configuration can be fooled using a crafted POST
+      request to include arbitrary PHP code in generated configuration file.
+    required_action: Apply updates per vendor instructions.
+    due_date: !!timestamp '2022-04-15'
+    notes: https://nvd.nist.gov/vuln/detail/CVE-2009-1151
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2009-1151
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
