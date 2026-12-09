@@ -13,6 +13,22 @@ impacted_packages:
   - purl: pkg:pypi/pycti
     affected_versions: vers:pypi/6.9.0|6.9.1|6.9.2|6.9.3|6.9.4|6.9.5|6.9.6|6.9.7|6.9.8|6.9.9|6.9.10|6.9.11|6.9.12
     fixed_versions: vers:pypi/6.9.13
+    affected_packages:
+      - pkg:pypi/pycti@6.9.0
+      - pkg:pypi/pycti@6.9.1
+      - pkg:pypi/pycti@6.9.2
+      - pkg:pypi/pycti@6.9.3
+      - pkg:pypi/pycti@6.9.4
+      - pkg:pypi/pycti@6.9.5
+      - pkg:pypi/pycti@6.9.6
+      - pkg:pypi/pycti@6.9.7
+      - pkg:pypi/pycti@6.9.8
+      - pkg:pypi/pycti@6.9.9
+      - pkg:pypi/pycti@6.9.10
+      - pkg:pypi/pycti@6.9.11
+      - pkg:pypi/pycti@6.9.12
+    fixed_packages:
+      - pkg:pypi/pycti@6.9.13
     fixed_in_commits: []
     introduced_in_commits: []
 severities:
@@ -24,5 +40,48 @@ severities:
 weaknesses: []
 references:
   - url: https://github.com/OpenCTI-Platform/opencti/security/advisories/GHSA-6vvv-vmfr-xhrx
-    reference_type:
-    reference_id:
+    reference_type: other
+    reference_id: GHSA-6vvv-vmfr-xhrx
+exploits:
+  - description: |
+      This module chains CVE-2026-27960 and CVE-2026-39980 to achieve
+                unauthenticated remote command execution against vulnerable OpenCTI
+                instances.
+
+                CVE-2026-27960 allows an unauthenticated attacker to authenticate to
+                the GraphQL API using the UUID of an existing user as a bearer token.
+                By default, this module uses OpenCTI's deterministic default
+                administrator UUID. A different user UUID can be supplied with USER_ID.
+
+                After confirming the authentication bypass, the module locates the
+                Platform mailer notification connector and exploits CVE-2026-39980,
+                an EJS notifier template sanitizer bypass, to execute a Unix command in
+                the OpenCTI Node.js process context.
+
+                The full unauthenticated chain applies where the affected version
+                ranges overlap: OpenCTI 6.6.0 through 6.9.4.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability:
+        - repeatable-session
+      SideEffects:
+        - ioc-in-logs
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-05-04'
+    exploit_type:
+    platform: Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/linux/http/opencti_notifier_rce.rb
+    record_id: /modules/exploits/linux/http/opencti_notifier_rce.rb
+status: Published
+date_published: '2026-05-05 19:16:21.380000+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '2.0'
+  weighted_severity: '4.9'
+  risk_score: '9.8'
