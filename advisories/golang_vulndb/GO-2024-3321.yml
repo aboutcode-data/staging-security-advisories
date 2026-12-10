@@ -1,0 +1,123 @@
+advisory_id: GO-2024-3321
+datasource_id: golang_vulndb/GO-2024-3321
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2024-3321.yaml
+aliases:
+  - CVE-2024-45337
+  - GHSA-v778-237x-gjrc
+summary: |
+  Misuse of connection.serverAuthenticate may cause authorization bypass in golang.org/x/crypto
+  Applications and libraries which misuse connection.serverAuthenticate (via
+  callback field ServerConfig.PublicKeyCallback) may be susceptible to an
+  authorization bypass.
+
+  The documentation for ServerConfig.PublicKeyCallback says that "A call to this
+  function does not guarantee that the key offered is in fact used to
+  authenticate." Specifically, the SSH protocol allows clients to inquire about
+  whether a public key is acceptable before proving control of the corresponding
+  private key. PublicKeyCallback may be called with multiple keys, and the order
+  in which the keys were provided cannot be used to infer which key the client
+  successfully authenticated with, if any. Some applications, which store the
+  key(s) passed to PublicKeyCallback (or derived information) and make security
+  relevant determinations based on it once the connection is established, may make
+  incorrect assumptions.
+
+  For example, an attacker may send public keys A and B, and then authenticate
+  with A. PublicKeyCallback would be called only twice, first with A and then with
+  B. A vulnerable application may then make authorization decisions based on key B
+  for which the attacker does not actually control the private key.
+
+  Since this API is widely misused, as a partial mitigation
+  golang.org/x/cry...@v0.31.0 enforces the property that, when successfully
+  authenticating via public key, the last key passed to
+  ServerConfig.PublicKeyCallback will be the key used to authenticate the
+  connection. PublicKeyCallback will now be called multiple times with the same
+  key, if necessary. Note that the client may still not control the last key
+  passed to PublicKeyCallback if the connection is then authenticated with a
+  different method, such as PasswordCallback, KeyboardInteractiveCallback, or
+  NoClientAuth.
+
+  Users should be using the Extensions field of the Permissions return value from
+  the various authentication callbacks to record data associated with the
+  authentication attempt instead of referencing external state. Once the
+  connection is established the state corresponding to the successful
+  authentication attempt can be retrieved via the ServerConn.Permissions field.
+  Note that some third-party libraries misuse the Permissions type by sharing it
+  across authentication attempts; users of third-party libraries should refer to
+  the relevant projects for guidance.
+impacted_packages:
+  - purl: pkg:github/golang/crypto
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/golang/crypto
+        commit: b4f1988a35dee11ec3e05d6bf3e90b695fbd8909
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:golang/golang.org/x/crypto
+    affected_versions: vers:golang/<0.31.0
+    fixed_versions: vers:golang/0.31.0
+    affected_packages:
+      - pkg:golang/golang.org/x/crypto@0.1.0
+      - pkg:golang/golang.org/x/crypto@0.2.0
+      - pkg:golang/golang.org/x/crypto@0.3.0
+      - pkg:golang/golang.org/x/crypto@0.4.0
+      - pkg:golang/golang.org/x/crypto@0.5.0
+      - pkg:golang/golang.org/x/crypto@0.6.0
+      - pkg:golang/golang.org/x/crypto@0.7.0
+      - pkg:golang/golang.org/x/crypto@0.8.0
+      - pkg:golang/golang.org/x/crypto@0.9.0
+      - pkg:golang/golang.org/x/crypto@0.10.0
+      - pkg:golang/golang.org/x/crypto@0.11.0
+      - pkg:golang/golang.org/x/crypto@0.12.0
+      - pkg:golang/golang.org/x/crypto@0.13.0
+      - pkg:golang/golang.org/x/crypto@0.14.0
+      - pkg:golang/golang.org/x/crypto@0.15.0
+      - pkg:golang/golang.org/x/crypto@0.16.0
+      - pkg:golang/golang.org/x/crypto@0.17.0
+      - pkg:golang/golang.org/x/crypto@0.18.0
+      - pkg:golang/golang.org/x/crypto@0.19.0
+      - pkg:golang/golang.org/x/crypto@0.20.0
+      - pkg:golang/golang.org/x/crypto@0.21.0
+      - pkg:golang/golang.org/x/crypto@0.22.0
+      - pkg:golang/golang.org/x/crypto@0.23.0
+      - pkg:golang/golang.org/x/crypto@0.24.0
+      - pkg:golang/golang.org/x/crypto@0.25.0
+      - pkg:golang/golang.org/x/crypto@0.26.0
+      - pkg:golang/golang.org/x/crypto@0.27.0
+      - pkg:golang/golang.org/x/crypto@0.28.0
+      - pkg:golang/golang.org/x/crypto@0.29.0
+      - pkg:golang/golang.org/x/crypto@0.30.0
+    fixed_packages:
+      - pkg:golang/golang.org/x/crypto@0.31.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses:
+  - CWE-1108
+references:
+  - url: https://go.dev/cl/635315
+    reference_type: other
+    reference_id: 635315
+  - url: https://go.dev/issue/70779
+    reference_type: other
+    reference_id: 70779
+  - url: https://github.com/golang/crypto/commit/b4f1988a35dee11ec3e05d6bf3e90b695fbd8909
+    reference_type: other
+    reference_id: b4f1988a35dee11ec3e05d6bf3e90b695fbd8909
+  - url: https://groups.google.com/g/golang-announce/c/-nPEi39gI4Q/m/cGVPJCqdAQAJ
+    reference_type: other
+    reference_id: cGVPJCqdAQAJ
+  - url: https://pkg.go.dev/vuln/GO-2024-3321
+    reference_type: other
+    reference_id: GO-2024-3321
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
