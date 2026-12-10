@@ -1,0 +1,113 @@
+advisory_id: GHSA-ccg5-9c8w-xh6v
+datasource_id: github_osv/GHSA-ccg5-9c8w-xh6v
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ccg5-9c8w-xh6v/GHSA-ccg5-9c8w-xh6v.json
+aliases:
+  - CVE-2026-54529
+summary: |
+  SQLAdmin: Unvalidated sortBy parameter in `ModelView` bypasses `column_sortable_list`
+  ## Summary
+
+  `ModelView.sort_query()` uses the attacker-controlled `sortBy` list-view query parameter without checking it against the configured `column_sortable_list` allow-list. The value is resolved with `getattr(model, ...)` and fed into relationship joins and `order_by()`, so a request can sort by **any** column of the model — including ones hidden from `column_list` — and, via a dotted path, by columns of related models. Because row order then reflects the value of an unexposed column, this is an information-exposure **ordering oracle**.
+
+  ## Root cause
+
+  `column_sortable_list` is consulted only in the list template to decide which header links to render; the server never enforces it, so removing a column from the UI does not prevent sorting by it.
+
+  ## Exploitation
+
+  A single request leaks the relative ordering of an unexposed column; the `asc`↔`desc` reversal confirms rows are ordered by the secret's actual value. Pairing `sortBy` with searchable/filterable columns and pagination can narrow the oracle toward specific values, though value recovery is conditional on having a filterable target column.
+impacted_packages:
+  - purl: pkg:pypi/sqladmin
+    affected_versions: vers:pypi/<0.27.1
+    fixed_versions: vers:pypi/0.27.1
+    affected_packages:
+      - pkg:pypi/sqladmin@0.0.0
+      - pkg:pypi/sqladmin@0.1.0
+      - pkg:pypi/sqladmin@0.1.1
+      - pkg:pypi/sqladmin@0.1.2
+      - pkg:pypi/sqladmin@0.1.3
+      - pkg:pypi/sqladmin@0.1.4
+      - pkg:pypi/sqladmin@0.1.5
+      - pkg:pypi/sqladmin@0.1.6
+      - pkg:pypi/sqladmin@0.1.7
+      - pkg:pypi/sqladmin@0.1.8
+      - pkg:pypi/sqladmin@0.1.9
+      - pkg:pypi/sqladmin@0.1.10
+      - pkg:pypi/sqladmin@0.1.11
+      - pkg:pypi/sqladmin@0.1.12
+      - pkg:pypi/sqladmin@0.2.0
+      - pkg:pypi/sqladmin@0.2.1
+      - pkg:pypi/sqladmin@0.3.0
+      - pkg:pypi/sqladmin@0.4.0
+      - pkg:pypi/sqladmin@0.5.0
+      - pkg:pypi/sqladmin@0.6.0
+      - pkg:pypi/sqladmin@0.6.1
+      - pkg:pypi/sqladmin@0.7.0
+      - pkg:pypi/sqladmin@0.8.0
+      - pkg:pypi/sqladmin@0.9.0
+      - pkg:pypi/sqladmin@0.10.0
+      - pkg:pypi/sqladmin@0.10.1
+      - pkg:pypi/sqladmin@0.10.2
+      - pkg:pypi/sqladmin@0.10.3
+      - pkg:pypi/sqladmin@0.11.0
+      - pkg:pypi/sqladmin@0.12.0
+      - pkg:pypi/sqladmin@0.13.0
+      - pkg:pypi/sqladmin@0.14.0
+      - pkg:pypi/sqladmin@0.14.1
+      - pkg:pypi/sqladmin@0.15.0
+      - pkg:pypi/sqladmin@0.15.1
+      - pkg:pypi/sqladmin@0.15.2
+      - pkg:pypi/sqladmin@0.16.0
+      - pkg:pypi/sqladmin@0.16.1
+      - pkg:pypi/sqladmin@0.17.0
+      - pkg:pypi/sqladmin@0.18.0
+      - pkg:pypi/sqladmin@0.19.0
+      - pkg:pypi/sqladmin@0.20.0
+      - pkg:pypi/sqladmin@0.20.1
+      - pkg:pypi/sqladmin@0.21.0
+      - pkg:pypi/sqladmin@0.22.0
+      - pkg:pypi/sqladmin@0.23.0
+      - pkg:pypi/sqladmin@0.24.0
+      - pkg:pypi/sqladmin@0.25.0
+      - pkg:pypi/sqladmin@0.25.1
+      - pkg:pypi/sqladmin@0.26.0
+      - pkg:pypi/sqladmin@0.27.0
+    fixed_packages:
+      - pkg:pypi/sqladmin@0.27.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ccg5-9c8w-xh6v/GHSA-ccg5-9c8w-xh6v.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+  - CWE-200
+  - CWE-639
+  - CWE-20
+references:
+  - url: https://github.com/smithyhq/sqladmin
+    reference_type:
+    reference_id:
+  - url: https://github.com/smithyhq/sqladmin/releases/tag/0.27.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/smithyhq/sqladmin/security/advisories/GHSA-ccg5-9c8w-xh6v
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-09 18:01:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

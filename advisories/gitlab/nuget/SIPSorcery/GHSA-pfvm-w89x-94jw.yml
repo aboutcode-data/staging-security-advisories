@@ -1,0 +1,66 @@
+advisory_id: nuget/SIPSorcery/GHSA-pfvm-w89x-94jw
+datasource_id: gitlab/nuget/SIPSorcery/GHSA-pfvm-w89x-94jw
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/nuget/SIPSorcery/GHSA-pfvm-w89x-94jw.yml
+aliases:
+  - GHSA-pfvm-w89x-94jw
+summary: |
+  SIPSorcery: Malformed UDP datagram crashes TurnServer receive loop with no restart, disabling TURN UDP relay for all clients (DoS)
+  `TurnServer.ReceiveUdpAsync` places its generic `catch (Exception)` OUTSIDE the `while` receive loop, and `Start()` launches the loop fire-and-forget with no supervision or restart. A single pre-authentication UDP datagram whose STUN header first byte is in `0x80–0xFF` causes `STUNHeader.ParseSTUNHeader` to throw `ApplicationException`, which unwinds past the loop and terminates it. The TURN UDP relay is then dead for ALL clients until the process is restarted.
+impacted_packages:
+  - purl: pkg:nuget/SIPSorcery
+    affected_versions: vers:nuget/>=10.0.5|<10.0.14
+    fixed_versions: vers:nuget/10.0.14
+    affected_packages:
+      - pkg:nuget/SIPSorcery@10.0.5
+      - pkg:nuget/SIPSorcery@10.0.6
+      - pkg:nuget/SIPSorcery@10.0.7
+      - pkg:nuget/SIPSorcery@10.0.8
+      - pkg:nuget/SIPSorcery@10.0.9
+      - pkg:nuget/SIPSorcery@10.0.10
+      - pkg:nuget/SIPSorcery@10.0.11
+      - pkg:nuget/SIPSorcery@10.0.12
+      - pkg:nuget/SIPSorcery@10.0.13
+    fixed_packages:
+      - pkg:nuget/SIPSorcery@10.0.14
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sipsorcery-org/sipsorcery
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sipsorcery-org/sipsorcery
+        commit: ccb0b5a845efa2fb131fd00de4f5321bae627f29
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/nuget/SIPSorcery/GHSA-pfvm-w89x-94jw.yml
+weaknesses:
+  - CWE-755
+  - CWE-937
+  - CWE-1035
+  - CWE-248
+references:
+  - url: https://github.com/sipsorcery-org/sipsorcery/commit/ccb0b5a845efa2fb131fd00de4f5321bae627f29
+    reference_type:
+    reference_id:
+  - url: https://github.com/sipsorcery-org/sipsorcery/security/advisories/GHSA-pfvm-w89x-94jw
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-pfvm-w89x-94jw
+    reference_type:
+    reference_id: GHSA-pfvm-w89x-94jw
+exploits: []
+status: Published
+date_published: '2026-08-12 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

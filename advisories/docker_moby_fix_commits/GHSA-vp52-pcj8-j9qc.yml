@@ -1,0 +1,70 @@
+advisory_id: GHSA-vp52-pcj8-j9qc
+datasource_id: docker_moby_fix_commits/GHSA-vp52-pcj8-j9qc
+datasource_url: https://github.com/moby/moby
+aliases: []
+summary: |
+  ff80d2a05667d5e6a6cf323485c7167479864163:vendor: google.golang.org/grpc v1.83.1
+
+  full diff: https://github.com/grpc/grpc-go/compare/v1.80.0...v1.83.1
+
+  Fixes CVE-2026-84304 / GHSA-vp52-pcj8-j9qc, a heap-exhaustion denial of
+  service. internal/transport/transport.go stored each fragmented HTTP/2 DATA
+  frame as its own recvMsg in recvBuffer, so a peer sending millions of
+  one-byte frames could exhaust process memory while staying inside the
+  connection and stream flow-control windows. An unauthenticated remote peer
+  could use concurrent multiplexed streams to force a panic or OOM.
+
+  The fix is in v1.83.1 (grpc/grpc-go#9331); v1.83.0 and earlier are affected.
+
+  grpc v1.83.1 raises the minimum version of several of its own dependencies,
+  and hack/vendor.sh bumps those along with it. No module is added to or removed
+  from the vendor tree; these are the only version changes:
+
+  | module | from | to |
+  | --- | --- | --- |
+  | `cloud.google.com/go` | v0.120.0 | v0.123.0 |
+  | `cloud.google.com/go/auth` | v0.15.0 | v0.18.2 |
+  | `cloud.google.com/go/logging` | v1.13.0 | v1.13.1 |
+  | `cloud.google.com/go/longrunning` | v0.6.6 | v0.8.0 |
+  | `github.com/googleapis/enterprise-certificate-proxy` | v0.3.6 | v0.3.11 |
+  | `github.com/googleapis/gax-go/v2` | v2.14.1 | v2.17.0 |
+  | `go.opentelemetry.io/contrib/.../otelgrpc` | v0.60.0 | v0.61.0 |
+  | `go.opentelemetry.io/contrib/.../otelhttp` | v0.60.0 | v0.61.0 |
+  | `go.opentelemetry.io/otel` (+metric, sdk, trace) | v1.43.0 | v1.44.0 |
+  | `golang.org/x/time` | v0.12.0 | v0.14.0 |
+  | `google.golang.org/api` | v0.228.0 | v0.264.0 |
+  | `google.golang.org/genproto` | 20250324211829 | 20260128011058 |
+  | `google.golang.org/genproto/googleapis/{api,rpc}` | 20260401024825 | 20260526163538 |
+
+  otelgrpc v0.61.0 removes the deprecated UnaryClientInterceptor and
+  UnaryServerInterceptor constructors, which is why the preceding commit
+  backports the migration to stats handlers.
+
+  Signed-off-by: Drew Erny <derny@mirantis.com>
+  Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+impacted_packages:
+  - purl: pkg:github/moby/moby
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/moby/moby
+        commit: ff80d2a05667d5e6a6cf323485c7167479864163
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/moby/moby/tree/ff80d2a05667d5e6a6cf323485c7167479864163
+    reference_type: commit
+    reference_id: ff80d2a05667d5e6a6cf323485c7167479864163
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

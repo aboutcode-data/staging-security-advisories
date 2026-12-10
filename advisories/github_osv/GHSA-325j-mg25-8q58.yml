@@ -1,0 +1,102 @@
+advisory_id: GHSA-325j-mg25-8q58
+datasource_id: github_osv/GHSA-325j-mg25-8q58
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-325j-mg25-8q58/GHSA-325j-mg25-8q58.json
+aliases:
+  - CVE-2026-61534
+summary: |
+  yayson: Prototype pollution in Store/LegacyStore deserialization
+  # Summary
+  `Store`/`LegacyStore` key internal lookup tables by the `type`, `id`, and relationship names from a JSON:API document. Because these were plain objects, a document with `type: "__proto__"` writes onto `Object.prototype`, polluting every object in the process.
+
+  # Severity
+  Suggested CVSS v3.1 `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H` (8.1). The guaranteed impact is process-wide DoS / logic corruption; escalation to authorization bypass or RCE is dependent on gadgets in the consuming application.
+
+  # Affected / Patched
+  - Affected: `<= 4.2.0` (verified in `3.0.0` and `4.2.0`; all 3.x and 4.x).
+  - Patched: `4.3.0`.
+
+  # Details
+  `type` is a string *value*, untouched by `JSON.parse`, and is used directly as an object key:
+  ```js
+  if (!models[type]) models[type] = {}          // models["__proto__"] is Object.prototype → skipped
+  if (!models[type][id]) models[type][id] = model // → Object.prototype[id] = model
+  ```
+  The attacker controls the polluted key (`id`) and value (the model, populated from `attributes`). Pollution persists for the process lifetime. The malicious type can also arrive via an `included` resource referenced by a relationship, bypassing any `data.type` allow-list. `LegacyStore` is additionally reachable when a configured `types` mapping resolves to `"__proto__"`.
+
+  # Proof of concept
+  ```js
+  const { Store } = require('yayson')()
+  new Store().sync({ data: { type: '__proto__', id: 'polluted', attributes: { x: 1 } } })
+  console.log(({}).polluted) // { x: 1, id: 'polluted' }  ← Object.prototype polluted
+  ```
+
+  # Workarounds
+  Reject documents whose `type` or relationship names are `__proto__`, `constructor`, or `prototype`, or run Node with `--disable-proto=throw`.
+
+  # Fix
+  Null-prototype lookup tables, rejection of `__proto__`/`constructor`/`prototype` as document-derived member names, `Object.keys()` iteration, and null-prototype normalization of caller-supplied caches.
+impacted_packages:
+  - purl: pkg:npm/yayson
+    affected_versions: vers:npm/<=4.2.0
+    fixed_versions: vers:npm/4.3.0
+    affected_packages:
+      - pkg:npm/yayson@1.0.0
+      - pkg:npm/yayson@1.0.1
+      - pkg:npm/yayson@1.0.2
+      - pkg:npm/yayson@1.0.3
+      - pkg:npm/yayson@1.0.4
+      - pkg:npm/yayson@1.0.5
+      - pkg:npm/yayson@2.0.0-beta.1
+      - pkg:npm/yayson@2.0.0-beta.2
+      - pkg:npm/yayson@2.0.0-beta.3
+      - pkg:npm/yayson@2.0.0-beta.4
+      - pkg:npm/yayson@2.0.0-beta.5
+      - pkg:npm/yayson@2.0.0
+      - pkg:npm/yayson@2.0.1
+      - pkg:npm/yayson@2.0.2
+      - pkg:npm/yayson@2.0.3
+      - pkg:npm/yayson@2.0.4
+      - pkg:npm/yayson@2.0.5
+      - pkg:npm/yayson@2.0.6
+      - pkg:npm/yayson@2.0.7
+      - pkg:npm/yayson@2.0.8
+      - pkg:npm/yayson@2.0.9
+      - pkg:npm/yayson@2.0.10-quickfix
+      - pkg:npm/yayson@2.1.0
+      - pkg:npm/yayson@3.0.0
+      - pkg:npm/yayson@4.0.0
+      - pkg:npm/yayson@4.1.0
+      - pkg:npm/yayson@4.2.0
+    fixed_packages:
+      - pkg:npm/yayson@4.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-325j-mg25-8q58/GHSA-325j-mg25-8q58.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+references:
+  - url: https://github.com/confetti/yayson
+    reference_type:
+    reference_id:
+  - url: https://github.com/confetti/yayson/security/advisories/GHSA-325j-mg25-8q58
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-11 22:11:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

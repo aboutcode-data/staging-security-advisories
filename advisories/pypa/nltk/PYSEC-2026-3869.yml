@@ -1,0 +1,162 @@
+advisory_id: nltk/PYSEC-2026-3869
+datasource_id: pypa/nltk/PYSEC-2026-3869
+datasource_url: https://github.com/pypa/advisory-database/blob/main/vulns/nltk/PYSEC-2026-3869.yaml
+aliases:
+  - CVE-2026-12876
+  - GHSA-ff5c-cp5c-9wjf
+  - PYSEC-2026-3869
+summary: |
+  NLTK: Uncontrolled resource consumption in RecursiveDescentParser via ambiguous or left-recursive grammars
+  `nltk.parse.RecursiveDescentParser` (and `SteppingRecursiveDescentParser`) enumerate parses top-down with no bound on the number of recursive steps. A small, crafted context-free grammar makes a short input consume unbounded CPU (and/or exhaust the Python recursion stack), pinning a process indefinitely — a denial of service.
+
+  ## Proof of concept
+
+  Both of the following hang on a 24-token input (killed after 8s; growth is super-linear in input length), on NLTK develop:
+
+  ```python
+  from nltk import CFG
+  from nltk.parse import RecursiveDescentParser
+
+  # (a) left recursion -> unbounded recursion
+  g = CFG.fromstring("S -> S S | 'a'")
+  list(RecursiveDescentParser(g).parse(["a"] * 24))   # hangs
+
+  # (b) ambiguous grammar -> exponential number of parses
+  g = CFG.fromstring("S -> 'a' S | 'a' S S | 'a'")
+  list(RecursiveDescentParser(g).parse(["a"] * 24))   # hangs
+  ```
+
+  ## Impact
+
+  An application that runs `RecursiveDescentParser` on a grammar (or an input) drawn from an untrusted source can be driven into an unbounded CPU / stack-exhaustion loop by a tiny payload. No confidentiality or integrity impact; single-process availability only.
+
+  ## Sibling
+
+  The RegexpTokenizer ReDoS reported alongside this (CVE-2026-12875) is a different class (caller-supplied regex) and is addressed under GHSA-w3v8-gmh9-3wv7.
+impacted_packages:
+  - purl: pkg:pypi/nltk
+    affected_versions: vers:pypi/0.8|0.9|0.9.3|0.9.4|0.9.5|0.9.6|0.9.7|0.9.8|0.9.9|2.0b4|2.0b5|2.0b6|2.0b7|2.0b8|2.0b9|2.0.1rc1|2.0.1rc3|2.0.1rc4|2.0.1|2.0.2|2.0.3|2.0.4|2.0.5|3.0.0b1|3.0.0b2|3.0.0|3.0.1|3.0.2|3.0.3|3.0.4|3.0.5|3.1|3.2|3.2.1|3.2.2|3.2.3|3.2.4|3.2.5|3.3|3.4|3.4.1|3.4.2|3.4.3|3.4.4|3.4.5|3.5b1|3.5|3.6|3.6.1|3.6.2|3.6.3|3.6.4|3.6.5|3.6.6|3.6.7|3.7|3.8|3.8.1|3.9b1|3.9|3.9.1|3.9.2|3.9.3|3.9.4|3.10.0|3.10.1|3.10.2
+    fixed_versions: vers:pypi/3.10.3
+    affected_packages:
+      - pkg:pypi/nltk@0.8
+      - pkg:pypi/nltk@0.9
+      - pkg:pypi/nltk@0.9.3
+      - pkg:pypi/nltk@0.9.4
+      - pkg:pypi/nltk@0.9.5
+      - pkg:pypi/nltk@0.9.6
+      - pkg:pypi/nltk@0.9.7
+      - pkg:pypi/nltk@0.9.8
+      - pkg:pypi/nltk@0.9.9
+      - pkg:pypi/nltk@2.0b4
+      - pkg:pypi/nltk@2.0b5
+      - pkg:pypi/nltk@2.0b6
+      - pkg:pypi/nltk@2.0b7
+      - pkg:pypi/nltk@2.0b8
+      - pkg:pypi/nltk@2.0b9
+      - pkg:pypi/nltk@2.0.1rc1
+      - pkg:pypi/nltk@2.0.1rc3
+      - pkg:pypi/nltk@2.0.1rc4
+      - pkg:pypi/nltk@2.0.1
+      - pkg:pypi/nltk@2.0.2
+      - pkg:pypi/nltk@2.0.3
+      - pkg:pypi/nltk@2.0.4
+      - pkg:pypi/nltk@2.0.5
+      - pkg:pypi/nltk@3.0.0b1
+      - pkg:pypi/nltk@3.0.0b2
+      - pkg:pypi/nltk@3.0.0
+      - pkg:pypi/nltk@3.0.1
+      - pkg:pypi/nltk@3.0.2
+      - pkg:pypi/nltk@3.0.3
+      - pkg:pypi/nltk@3.0.4
+      - pkg:pypi/nltk@3.0.5
+      - pkg:pypi/nltk@3.1
+      - pkg:pypi/nltk@3.2
+      - pkg:pypi/nltk@3.2.1
+      - pkg:pypi/nltk@3.2.2
+      - pkg:pypi/nltk@3.2.3
+      - pkg:pypi/nltk@3.2.4
+      - pkg:pypi/nltk@3.2.5
+      - pkg:pypi/nltk@3.3
+      - pkg:pypi/nltk@3.4
+      - pkg:pypi/nltk@3.4.1
+      - pkg:pypi/nltk@3.4.2
+      - pkg:pypi/nltk@3.4.3
+      - pkg:pypi/nltk@3.4.4
+      - pkg:pypi/nltk@3.4.5
+      - pkg:pypi/nltk@3.5b1
+      - pkg:pypi/nltk@3.5
+      - pkg:pypi/nltk@3.6
+      - pkg:pypi/nltk@3.6.1
+      - pkg:pypi/nltk@3.6.2
+      - pkg:pypi/nltk@3.6.3
+      - pkg:pypi/nltk@3.6.4
+      - pkg:pypi/nltk@3.6.5
+      - pkg:pypi/nltk@3.6.6
+      - pkg:pypi/nltk@3.6.7
+      - pkg:pypi/nltk@3.7
+      - pkg:pypi/nltk@3.8
+      - pkg:pypi/nltk@3.8.1
+      - pkg:pypi/nltk@3.9b1
+      - pkg:pypi/nltk@3.9
+      - pkg:pypi/nltk@3.9.1
+      - pkg:pypi/nltk@3.9.2
+      - pkg:pypi/nltk@3.9.3
+      - pkg:pypi/nltk@3.9.4
+      - pkg:pypi/nltk@3.10.0
+      - pkg:pypi/nltk@3.10.1
+      - pkg:pypi/nltk@3.10.2
+    fixed_packages:
+      - pkg:pypi/nltk@3.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nltk/nltk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nltk/nltk
+        commit: 43aaca1b9024138421c97f970bf13ee19ac8129d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/pypa/advisory-database/blob/main/vulns/nltk/PYSEC-2026-3869.yaml
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-ff5c-cp5c-9wjf
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/commit/43aaca1b9024138421c97f970bf13ee19ac8129d
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/pull/3649
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/releases/tag/v3.10.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/security/advisories/GHSA-ff5c-cp5c-9wjf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-12876
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/nltk
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-10 09:44:59.291918+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

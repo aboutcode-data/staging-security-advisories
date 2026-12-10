@@ -1,0 +1,96 @@
+advisory_id: PYSEC-2026-3847
+datasource_id: pysec/PYSEC-2026-3847
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+aliases:
+  - CVE-2026-84378
+  - GHSA-f2fp-rgf2-35cp
+summary: |
+  HTTPX2: Quadratic SSE line buffering can cause CPU denial of service
+  ### Summary
+
+  HTTPX2's Server-Sent Events (SSE) parser repeatedly copied and rescanned buffered text when a server split one unterminated line across many response chunks. The total work grows quadratically with the length of the line. An attacker-controlled or compromised SSE endpoint can exploit this behavior to consume excessive client CPU.
+
+  ### Details
+
+  Before version 2.10.0, HTTPX2 combined the complete pending SSE line with each newly received chunk and then scanned the combined text for line separators. If an SSE server sends a long line as many small chunks without a line separator, every chunk causes all previously received text to be copied and scanned again. For `n` fixed-size chunks, this results in O(n²) processing.
+
+  The behavior affects both `httpx2.Client.sse()` and `httpx2.AsyncClient.sse()`. Other response APIs do not use the SSE parsing path.
+
+  ### Impact
+
+  Applications that consume SSE from an attacker-controlled or compromised endpoint can experience excessive CPU usage. A crafted stream can block a synchronous worker or the asynchronous event loop that is consuming it, degrading availability for other work in that process. Confidentiality and integrity are not affected.
+
+  ### Mitigation
+
+  Upgrade to HTTPX2 2.10.0 or later. SSE parsing now accumulates incomplete line fragments and combines them only when necessary, making processing linear in the amount of received data. HTTPX2 2.10.0 also limits buffered SSE events to 1 MiB by default through `max_event_size`.
+
+  If upgrading is not immediately possible, only consume SSE from trusted endpoints and enforce an external size or time budget on the stream.
+impacted_packages:
+  - purl: pkg:pypi/httpx2
+    affected_versions: vers:pypi/2.5.0|2.6.0|2.7.0|2.8.0|2.9.0|2.9.1
+    fixed_versions: vers:pypi/2.10.0
+    affected_packages:
+      - pkg:pypi/httpx2@2.5.0
+      - pkg:pypi/httpx2@2.6.0
+      - pkg:pypi/httpx2@2.7.0
+      - pkg:pypi/httpx2@2.8.0
+      - pkg:pypi/httpx2@2.9.0
+      - pkg:pypi/httpx2@2.9.1
+    fixed_packages:
+      - pkg:pypi/httpx2@2.10.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/pydantic/httpx2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/pydantic/httpx2
+        commit: cbfc0e04ef6507da29ccbb3b9c2e5b23dd693414
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-f2fp-rgf2-35cp
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2/commit/cbfc0e04ef6507da29ccbb3b9c2e5b23dd693414
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2/pull/1071
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2/pull/1117
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2/releases/tag/v2.10.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/pydantic/httpx2/security/advisories/GHSA-f2fp-rgf2-35cp
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/httpx2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-84378
+    reference_type:
+    reference_id: CVE-2026-84378
+exploits: []
+status: Published
+date_published: '2026-09-10 09:45:00.972470+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.0'
+  risk_score: '1.5'

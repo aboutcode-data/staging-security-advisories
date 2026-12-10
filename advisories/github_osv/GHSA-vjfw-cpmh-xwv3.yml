@@ -1,0 +1,137 @@
+advisory_id: GHSA-vjfw-cpmh-xwv3
+datasource_id: github_osv/GHSA-vjfw-cpmh-xwv3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-vjfw-cpmh-xwv3/GHSA-vjfw-cpmh-xwv3.json
+aliases:
+  - CVE-2026-11745
+summary: |
+  Central Dogma: SSH host-key verification permanently disabled in Git mirror (SshGitMirror)
+  # Vulnerability
+
+  Central Dogma's Git mirror SSH client installs an Apache MINA SSHD `ServerKeyVerifier` lambda that returns `true` unconditionally for every outbound SSH connection used by `git+ssh://` mirrors. The accompanying lines disable the `known_hosts` and `~/.ssh/config` fallbacks, and a repo-wide search confirms that no host-key pinning mechanism (no `acceptedHostKeys`, `knownHosts`, `KnownHostsServerKeyVerifier`, `StaticServerKeyVerifier`, or `RequiredServerKeyVerifier`) exists anywhere in `server-mirror-git/`. Operators have no opt-in way to enable verification. Every outbound mirror connection blindly trusts whatever host key the remote presents.
+
+  ## Evidence
+
+  File: `server-mirror-git/src/main/java/com/linecorp/centraldogma/server/internal/mirror/SshGitMirror.java`
+  Lines 143-160 (especially 149) on branch `main` @ commit `d64a5151`:
+
+  ```java
+  private SshClient createSshClient() {
+      final ClientBuilder builder = ClientBuilder.builder();
+      // Do not use local file system.
+      builder.hostConfigEntryResolver(HostConfigEntryResolver.EMPTY);   // line 146
+      builder.fileSystemFactory(NoneFileSystemFactory.INSTANCE);        // line 147
+      // Do not verify the server key.
+      builder.serverKeyVerifier((clientSession, remoteAddress, serverKey) -> true);  // line 149
+      ...
+  }
+  ```
+
+  Verification:
+
+  - Read confirmed on 2026-05-21 against `main` @ `d64a5151`.
+  - A multi-agent code audit verified that no operator-facing pinning field exists on `SshKeyCredential`, `PasswordCredential`, or `MirrorContext`.
+  - Exploit PoC reproduced locally with a `paramiko`-based fake SSH server bound to 127.0.0.1. The fake server presents an ephemeral RSA host key never seen before; the Central Dogma mirror client accepts the connection and proceeds to authentication, logging the offered username and public-key fingerprint. A correctly hardened SSH client would refuse the connection before reaching the authentication phase.
+  - Full PoC artifacts (read-only, loopback-only) at `~/centraldogma-poc/C1_ssh_hostkey_bypass/` on the reporter's workstation.
+
+  ## Impact
+
+  Threat model: An on-path attacker on the corporate network — ARP spoofing on the LAN, internal DNS poisoning, malicious internal DNS overriding `github.com` or the configured internal git hostname, BGP hijack, sidecar/CNI compromise in Kubernetes, or any process able to answer TCP on the resolved IP. No Central Dogma account required; only network position.
+
+  1. **Direction `LOCAL_TO_REMOTE`**: the attacker impersonating the remote git server receives the entire mirrored repository contents over the SSH session. Central Dogma is a configuration store, so this typically exfiltrates DB credentials, third-party API keys, certificates, feature flags, and any other secret configuration committed to mirrored repositories.
+  2. **Direction `REMOTE_TO_LOCAL`**: the attacker can serve arbitrary commits which Central Dogma materializes into the local repo and then broadcasts to every subscribing microservice via the watch API. This is a supply-chain root-of-trust compromise across all downstream services consuming Central Dogma configuration.
+  3. **Credential theft chain with finding H2** (mirror credentials are not bound to a hostname): an SSH key or access token configured for `github.com` can be captured by the attacker's fake server and replayed against the real upstream, extending impact beyond Central Dogma itself.
+
+  Scope is `Changed` (CVSS) because exploitation alters trust assumptions of every downstream client of Central Dogma, not just Central Dogma itself.
+
+  ## How to fix
+
+  1. Add an `acceptedHostKeys: List<String>` field to `SshKeyCredential` and `PasswordCredential` (or to `MirrorContext`). Values are SHA-256 fingerprints of trusted remote SSH server host keys, e.g. `SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8`.
+  2. Replace the accept-all lambda at `SshGitMirror.java:149` with a verifier that computes the SHA-256 fingerprint of the presented host key and compares it against the credential's allowlist using a constant-time comparison.
+  3. Refuse to connect when `acceptedHostKeys` is empty — fail-closed. Do not implement implicit TOFU.
+  4. Optionally provide an admin-only `dogma mirror probe-host-key <remote>` tool that performs a single audited connection, prints the server's fingerprint, and prompts the operator to add it to the credential. This makes TOFU an explicit, audited operation.
+  5. Update `SshGitMirrorTest.java` and `it/mirror/*` tests to pin a test fingerprint or use the explicit trust-once tool, so the regression cannot silently return.
+impacted_packages:
+  - purl: pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git
+    affected_versions: vers:maven/<0.84.0
+    fixed_versions: vers:maven/0.84.0
+    affected_packages:
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.62.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.62.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.63.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.63.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.63.2
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.63.3
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.64.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.64.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.64.2
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.64.3
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.65.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.65.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.66.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.66.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.67.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.67.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.67.2
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.67.3
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.68.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.69.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.69.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.70.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.71.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.72.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.73.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.73.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.74.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.75.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.75.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.76.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.77.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.77.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.77.2
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.77.3
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.77.4
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.78.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.78.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.79.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.79.1
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.79.2
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.80.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.81.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.82.0
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.83.0
+    fixed_packages:
+      - pkg:maven/com.linecorp.centraldogma/centraldogma-server-mirror-git@0.84.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:A/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:N/SC:H/SI:H/SA:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-vjfw-cpmh-xwv3/GHSA-vjfw-cpmh-xwv3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-322
+references:
+  - url: https://github.com/line/centraldogma
+    reference_type:
+    reference_id:
+  - url: https://github.com/line/centraldogma/security/advisories/GHSA-vjfw-cpmh-xwv3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-11745
+    reference_type:
+    reference_id: CVE-2026-11745
+exploits: []
+status: Published
+date_published: '2026-09-11 20:45:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'
