@@ -1,0 +1,55 @@
+advisory_id: gems/addressable/GHSA-qq38-m9mg-xjj5
+datasource_id: ruby_advisory_db/gems/addressable/GHSA-qq38-m9mg-xjj5
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/addressable/GHSA-qq38-m9mg-xjj5.yml
+aliases:
+  - CVE-2026-126351
+  - GHSA-qq38-m9mg-xjj5
+summary: |
+  Denial of service in Addressable URI path normalization
+  Addressable::URI.normalize_path takes time quadratic in the number
+  of nested dot segments in a path (e.g., "/" + "a/" * n + "../" * n,
+  which for n = 3 is /a/a/a/../../../), because it removes one dot
+  segment per pass over the whole path. URI#normalize, URI#normalized_path,
+  URI#==, URI#=== and URI#join all call it. Normalizing, comparing or
+  joining a URI taken from user input can result in uncontrolled
+  resource consumption, leading to denial of service. On 2.9.0,
+  normalizing a 34 KB path takes about 3.5 seconds on MRI Ruby 4.0,
+  and the cost grows with the square of the path length.
+
+  This affects every Ruby implementation, including MRI Ruby 3.2 and
+  later. URI.parse by itself is unaffected, as is code that never
+  normalizes, compares, or joins URIs from untrusted sources.
+
+  ## Credits
+
+  Reported by Matthew Mongeau (@halogenandtoast), Ruby Central Gem
+  Security, who also suggested the single-pass approach used in the fix.
+impacted_packages:
+  - purl: pkg:gem/addressable
+    affected_versions:
+    fixed_versions: vers:gem/>=2.9.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/addressable@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sporkmonger/addressable/security/advisories/GHSA-qq38-m9mg-xjj5
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

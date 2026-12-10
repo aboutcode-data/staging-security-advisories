@@ -1,0 +1,191 @@
+advisory_id: gems/puma/GHSA-xw3h-pgr9-3vg7
+datasource_id: ruby_advisory_db/gems/puma/GHSA-xw3h-pgr9-3vg7
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/puma/GHSA-xw3h-pgr9-3vg7.yml
+aliases:
+  - GHSA-xw3h-pgr9-3vg7
+summary: |
+  Reactor blocks on `100 Continue` writes to clients that stop reading, stalling other connections
+  ## Impact
+
+  An unauthenticated client with one connection per worker process can
+  stop Puma from serving every connection that waits in the reactor,
+  for as long as it holds that connection open.
+
+  Each Puma worker has one reactor thread, which holds connections
+  waiting for more data: keep-alive connections between requests,
+  requests that arrive in more than one read, and TLS connections
+  still in the handshake. When a request with Expect: 100-continue
+  completes its headers on the reactor thread, Puma writes the
+  HTTP/1.1 100 Continue interim response with a blocking write and
+  no timeout. An attacker pipelines a request for a large response
+  before the Expect: 100-continue request and does not read that
+  response. The server's send buffer for the connection fills, and
+  the reactor thread blocks on the 25-byte interim write until the
+  attacker reads or closes. The 408 Request Timeout response and
+  error responses for requests that fail to parse in the reactor
+  were written from the reactor thread in the same way.
+
+  While the reactor thread is blocked, Puma does not read from or
+  time out any connection in the reactor on that worker. Requests
+  that arrive complete in a single read are still served, so the
+  server appears to hang only for some clients.
+
+  The default configuration is affected (queue_requests is on by
+  default) when Puma is directly reachable by clients and the
+  application has a route whose response size the client can
+  influence. A reverse proxy in front of Puma that buffers
+  responses prevents the attack.
+
+  ## Acknowledgements
+
+  Thanks to @wtn for the report, the TCP and Unix socket proofs
+  of concept, the note about the 408 path, and the original fix.
+impacted_packages:
+  - purl: pkg:gem/puma
+    affected_versions: vers:gem/>=3.8.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/puma@3.8.0
+      - pkg:gem/puma@3.8.1
+      - pkg:gem/puma@3.8.2
+      - pkg:gem/puma@3.9.0
+      - pkg:gem/puma@3.9.1
+      - pkg:gem/puma@3.10.0
+      - pkg:gem/puma@3.11.0
+      - pkg:gem/puma@3.11.1
+      - pkg:gem/puma@3.11.2
+      - pkg:gem/puma@3.11.3
+      - pkg:gem/puma@3.11.4
+      - pkg:gem/puma@3.12.0
+      - pkg:gem/puma@3.12.1
+      - pkg:gem/puma@3.12.2
+      - pkg:gem/puma@3.12.4
+      - pkg:gem/puma@3.12.5
+      - pkg:gem/puma@3.12.6
+      - pkg:gem/puma@4.0.0
+      - pkg:gem/puma@4.0.1
+      - pkg:gem/puma@4.1.0
+      - pkg:gem/puma@4.1.1
+      - pkg:gem/puma@4.2.0
+      - pkg:gem/puma@4.2.1
+      - pkg:gem/puma@4.3.0
+      - pkg:gem/puma@4.3.1
+      - pkg:gem/puma@4.3.3
+      - pkg:gem/puma@4.3.4
+      - pkg:gem/puma@4.3.5
+      - pkg:gem/puma@4.3.6
+      - pkg:gem/puma@4.3.7
+      - pkg:gem/puma@4.3.8
+      - pkg:gem/puma@4.3.9
+      - pkg:gem/puma@4.3.10
+      - pkg:gem/puma@4.3.11
+      - pkg:gem/puma@4.3.12
+      - pkg:gem/puma@5.0.0.beta1
+      - pkg:gem/puma@5.0.0.beta2
+      - pkg:gem/puma@5.0.0
+      - pkg:gem/puma@5.0.1
+      - pkg:gem/puma@5.0.2
+      - pkg:gem/puma@5.0.3
+      - pkg:gem/puma@5.0.4
+      - pkg:gem/puma@5.1.0
+      - pkg:gem/puma@5.1.1
+      - pkg:gem/puma@5.2.0
+      - pkg:gem/puma@5.2.1
+      - pkg:gem/puma@5.2.2
+      - pkg:gem/puma@5.3.0
+      - pkg:gem/puma@5.3.1
+      - pkg:gem/puma@5.3.2
+      - pkg:gem/puma@5.4.0
+      - pkg:gem/puma@5.5.0
+      - pkg:gem/puma@5.5.1
+      - pkg:gem/puma@5.5.2
+      - pkg:gem/puma@5.6.0
+      - pkg:gem/puma@5.6.1
+      - pkg:gem/puma@5.6.2
+      - pkg:gem/puma@5.6.4
+      - pkg:gem/puma@5.6.5
+      - pkg:gem/puma@5.6.6
+      - pkg:gem/puma@5.6.7
+      - pkg:gem/puma@5.6.8
+      - pkg:gem/puma@5.6.9
+      - pkg:gem/puma@6.0.0
+      - pkg:gem/puma@6.0.1
+      - pkg:gem/puma@6.0.2
+      - pkg:gem/puma@6.1.0
+      - pkg:gem/puma@6.1.1
+      - pkg:gem/puma@6.2.0
+      - pkg:gem/puma@6.2.1
+      - pkg:gem/puma@6.2.2
+      - pkg:gem/puma@6.3.0
+      - pkg:gem/puma@6.3.1
+      - pkg:gem/puma@6.4.0
+      - pkg:gem/puma@6.4.1
+      - pkg:gem/puma@6.4.2
+      - pkg:gem/puma@6.4.3
+      - pkg:gem/puma@6.5.0
+      - pkg:gem/puma@6.6.0
+      - pkg:gem/puma@6.6.1
+      - pkg:gem/puma@7.0.0.pre1
+      - pkg:gem/puma@7.0.0
+      - pkg:gem/puma@7.0.1
+      - pkg:gem/puma@7.0.2
+      - pkg:gem/puma@7.0.3
+      - pkg:gem/puma@7.0.4
+      - pkg:gem/puma@7.1.0
+      - pkg:gem/puma@7.2.0
+      - pkg:gem/puma@7.2.1
+      - pkg:gem/puma@7.2.2
+      - pkg:gem/puma@7.2.3
+      - pkg:gem/puma@7.2.4
+      - pkg:gem/puma@8.0.0
+      - pkg:gem/puma@8.0.1
+      - pkg:gem/puma@8.0.2
+      - pkg:gem/puma@8.0.3
+      - pkg:gem/puma@8.0.4
+      - pkg:gem/puma@8.0.5
+      - pkg:gem/puma@8.1.0
+      - pkg:gem/puma@8.1.1
+      - pkg:gem/puma@8.1.2
+      - pkg:gem/puma@8.1.3
+      - pkg:gem/puma@8.1.4
+      - pkg:gem/puma@8.2.0.pre1
+      - pkg:gem/puma@8.2.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/puma
+    affected_versions:
+    fixed_versions: vers:gem/>=8.0.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/puma@8.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/puma
+    affected_versions:
+    fixed_versions: vers:gem/>=7.2.2|<7.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/puma@7.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/puma/puma/security/advisories/GHSA-xw3h-pgr9-3vg7
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-13 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,98 @@
+advisory_id: gems/dalli/GHSA-5wpc-45jc-6ccc
+datasource_id: ruby_advisory_db/gems/dalli/GHSA-5wpc-45jc-6ccc
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/dalli/GHSA-5wpc-45jc-6ccc.yml
+aliases:
+  - GHSA-5wpc-45jc-6ccc
+summary: |
+  Unbounded or stalled memcached replies can exhaust Dalli client resources
+  A malicious or compromised memcached server or intermediary can exhaust
+  Dalli client resources or keep a TLS operation blocked beyond the
+  configured `socket_timeout`.
+
+  Pipelined `get_multi` can accumulate a header with no terminating CRLF
+  without the 8 KiB limit used for ordinary reply lines. A declared value
+  length can cause an excessive read, up to memcached's 1 GiB item maximum,
+  even when the default 1 MiB `value_max_bytes` limits writes. Stats and
+  quiet or bulk operations accept an unbounded number of complete replies
+  while waiting for their terminator. On Ruby 3.3 with its default OpenSSL
+  gem, blocking TLS handshake and reply reads can exceed `socket_timeout`.
+
+  The attacker must control the memcached endpoint or an intermediary able
+  to alter its replies. Both meta and binary protocols are covered where
+  supported; the unterminated text header applies to the meta protocol.
+  These issues can cause denial of service through memory use, CPU use, or
+  a stalled caller.
+
+  Upgrade to the patch release for your supported line. Incoming values
+  now default to the configured `value_max_bytes` limit (1 MiB by default).
+  If your deployment stores larger values, set `max_response_bytes` to the
+  required positive byte count.
+
+  ### Workaround
+
+  Restrict memcached connections and intermediaries to trusted
+  infrastructure until you can upgrade.
+impacted_packages:
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=4.3.11|<4.4
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@4.3.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=5.1.9|<5.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@5.1.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=3.2.16|<3.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@3.2.16
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=5.0.15|<5.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@5.0.15
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=5.2.9|<5.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@5.2.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/dalli
+    affected_versions:
+    fixed_versions: vers:gem/>=5.3.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/dalli@5.3.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/petergoldstein/dalli/security/advisories/GHSA-5wpc-45jc-6ccc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-14 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

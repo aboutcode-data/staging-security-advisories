@@ -1,0 +1,224 @@
+advisory_id: GHSA-hf59-9xwc-2g4p
+datasource_id: github_osv/GHSA-hf59-9xwc-2g4p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-hf59-9xwc-2g4p/GHSA-hf59-9xwc-2g4p.json
+aliases:
+  - CVE-2026-128076
+summary: |
+  Nuxt: Colliding island props can share one `/__nuxt_island` path (incomplete fix for CVE-2026-46342)
+  ### Summary
+
+  The fix for CVE-2026-46342 (GHSA-g8wj-3cr3-6w7v) binds each `/__nuxt_island/<Name>_<hash>.json` path to its props by hashing the `(name, props, context, source)` tuple. That hash was computed over `ohash`'s serialization, which does not escape quotes inside strings or delimiters inside keys, so two different prop objects can produce the same hash. A request with crafted props can therefore pass validation for another island's path and render different content at that path.
+
+  ### Impact
+
+  For example, these two prop objects serialize identically and share one island path:
+
+  ```js
+  { html: '', note: '<img src=x onerror="alert(1)">' }
+  { html: '\',note:\'<img src=x onerror="alert(1)">' }
+  ```
+
+  This reopens the scenarios described in GHSA-g8wj-3cr3-6w7v:
+
+  - **`nuxt generate` / prerendering.** Nuxt caches prerendered island responses by path. If the crawler reaches a link to the colliding URL (for example in user-submitted content included in the build) before it renders the page that uses the legitimate props, the colliding response is written into the generated page.
+  - **Path-keyed shared caches.** A CDN or reverse proxy that caches `/__nuxt_island/*` by path only, ignoring the query, can be primed with the colliding response.
+
+  An attacker has to construct props that collide with a specific legitimate tuple, which in practice means at least part of that tuple is a string they control (for example a stored comment or profile field passed as a prop). Where a prop reaches an unsafe HTML sink in the island (`v-html`, `innerHTML`, a renderer treating a prop as HTML), the substituted response can execute script in the site's origin. Without such a sink, the impact is content substitution.
+
+  Applications are not affected if they do not use server components or `<NuxtIsland>`, or if no island receives attacker-influenced string props. Server-rendered responses that are not cached by path alone are also unaffected.
+
+  ### Patches
+
+  Fixed in `nuxt@4.6.4` and `@nuxt/nitro-server@4.6.4`. The island hash is now computed over a canonical JSON encoding of the tuple, in which strings and keys are escaped, so different props can no longer produce the same hash.
+
+  Island hashes change as a result. Clients that build island URLs themselves should use the exported `getIslandHash` rather than hashing with `ohash` directly.
+
+  Nuxt 3 has reached end of life and will not receive a fix. Upgrade to Nuxt 4.
+
+  ### Workarounds
+
+  - Ensure any intermediary cache keys `/__nuxt_island/*` on the full query string, not on the path alone.
+  - Treat island props as untrusted input and do not pass them to `v-html` or other HTML sinks without sanitisation.
+  - When prerendering, avoid including user-submitted links to `/__nuxt_island/` in crawled pages, for example by excluding that prefix with `nitro.prerender.ignore`:
+
+  ```ts
+  export default defineNuxtConfig({
+    nitro: {
+      prerender: {
+        ignore: [route => route.startsWith('/__nuxt_island/') && route.includes('?')],
+      },
+    },
+  })
+  ```
+
+  ### Credits
+
+  Thanks to rat5ak for reporting this issue.
+impacted_packages:
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=4.4.6|<4.6.4
+    fixed_versions: vers:npm/4.6.4
+    affected_packages:
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+    fixed_packages:
+      - pkg:npm/nuxt@4.6.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nuxt/nitro-server
+    affected_versions: vers:npm/>=4.4.6|<4.6.4
+    fixed_versions: vers:npm/4.6.4
+    affected_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.4.6
+      - pkg:npm/%40nuxt/nitro-server@4.4.7
+      - pkg:npm/%40nuxt/nitro-server@4.4.8
+      - pkg:npm/%40nuxt/nitro-server@4.5.0
+      - pkg:npm/%40nuxt/nitro-server@4.5.1
+      - pkg:npm/%40nuxt/nitro-server@4.5.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.0
+      - pkg:npm/%40nuxt/nitro-server@4.6.1
+      - pkg:npm/%40nuxt/nitro-server@4.6.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.3
+    fixed_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.6.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nuxt/nitro-server
+    affected_versions: vers:npm/>=3.21.6
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/%40nuxt/nitro-server@3.21.6
+      - pkg:npm/%40nuxt/nitro-server@3.21.7
+      - pkg:npm/%40nuxt/nitro-server@3.21.8
+      - pkg:npm/%40nuxt/nitro-server@3.21.9
+      - pkg:npm/%40nuxt/nitro-server@3.21.10
+      - pkg:npm/%40nuxt/nitro-server@3.21.11
+      - pkg:npm/%40nuxt/nitro-server@4.2.0
+      - pkg:npm/%40nuxt/nitro-server@4.2.1
+      - pkg:npm/%40nuxt/nitro-server@4.2.2
+      - pkg:npm/%40nuxt/nitro-server@4.3.0
+      - pkg:npm/%40nuxt/nitro-server@4.3.1
+      - pkg:npm/%40nuxt/nitro-server@4.4.2
+      - pkg:npm/%40nuxt/nitro-server@4.4.4
+      - pkg:npm/%40nuxt/nitro-server@4.4.5
+      - pkg:npm/%40nuxt/nitro-server@4.4.6
+      - pkg:npm/%40nuxt/nitro-server@4.4.7
+      - pkg:npm/%40nuxt/nitro-server@4.4.8
+      - pkg:npm/%40nuxt/nitro-server@4.5.0
+      - pkg:npm/%40nuxt/nitro-server@4.5.1
+      - pkg:npm/%40nuxt/nitro-server@4.5.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.0
+      - pkg:npm/%40nuxt/nitro-server@4.6.1
+      - pkg:npm/%40nuxt/nitro-server@4.6.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.3
+      - pkg:npm/%40nuxt/nitro-server@4.6.4
+      - pkg:npm/%40nuxt/nitro-server@4.7.0
+      - pkg:npm/%40nuxt/nitro-server@4.7.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=3.21.6
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/nuxt@3.21.6
+      - pkg:npm/nuxt@3.21.7
+      - pkg:npm/nuxt@3.21.8
+      - pkg:npm/nuxt@3.21.9
+      - pkg:npm/nuxt@3.21.10
+      - pkg:npm/nuxt@3.21.11
+      - pkg:npm/nuxt@4.0.0-0
+      - pkg:npm/nuxt@4.0.0-alpha.1
+      - pkg:npm/nuxt@4.0.0-alpha.2
+      - pkg:npm/nuxt@4.0.0-alpha.3
+      - pkg:npm/nuxt@4.0.0-alpha.4
+      - pkg:npm/nuxt@4.0.0-rc.0
+      - pkg:npm/nuxt@4.0.0
+      - pkg:npm/nuxt@4.0.1
+      - pkg:npm/nuxt@4.0.2
+      - pkg:npm/nuxt@4.0.3
+      - pkg:npm/nuxt@4.1.0
+      - pkg:npm/nuxt@4.1.1
+      - pkg:npm/nuxt@4.1.2
+      - pkg:npm/nuxt@4.1.3
+      - pkg:npm/nuxt@4.2.0
+      - pkg:npm/nuxt@4.2.1
+      - pkg:npm/nuxt@4.2.2
+      - pkg:npm/nuxt@4.3.0
+      - pkg:npm/nuxt@4.3.1
+      - pkg:npm/nuxt@4.4.2
+      - pkg:npm/nuxt@4.4.4
+      - pkg:npm/nuxt@4.4.5
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+      - pkg:npm/nuxt@4.6.4
+      - pkg:npm/nuxt@4.7.0
+      - pkg:npm/nuxt@4.7.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 6f1b93c643355688bc9e2d7434723f7fd3f25092
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-hf59-9xwc-2g4p/GHSA-hf59-9xwc-2g4p.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-349
+  - CWE-116
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/6f1b93c643355688bc9e2d7434723f7fd3f25092
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-hf59-9xwc-2g4p
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-128076
+    reference_type:
+    reference_id: CVE-2026-128076
+exploits: []
+status: Published
+date_published: '2026-11-16 15:02:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.8'
+  risk_score: '1.4'

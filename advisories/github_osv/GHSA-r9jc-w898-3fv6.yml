@@ -1,0 +1,112 @@
+advisory_id: GHSA-r9jc-w898-3fv6
+datasource_id: github_osv/GHSA-r9jc-w898-3fv6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r9jc-w898-3fv6/GHSA-r9jc-w898-3fv6.json
+aliases:
+  - CVE-2026-128074
+summary: |
+  Nuxt payload URL generation has quadratic cost for repeated slashes in the request path
+  ### Summary
+
+  Nuxt strips trailing slashes from the request path with a regular expression whose cost grows quadratically with the length of a run of consecutive slashes. A single unauthenticated request with a long run of slashes can occupy the server's event loop for a noticeable time, delaying every other request handled by the same process.
+
+  ### Impact
+
+  When a page is rendered with payload extraction (any route covered by an `isr`, `swr` or `cache` route rule), Nuxt builds the `_payload.json` URL from the raw request path. A path such as `/blog/a` followed by 16,000 slashes and `x`, which fits within Node's default header size limit, takes roughly 0.1 to 0.4 seconds of synchronous CPU time per request, depending on hardware. Concurrent requests to the same process wait for it to finish, so a modest request rate can keep a process saturated.
+
+  An app is affected if it uses Nuxt 4.6.0 or later with server-side rendering and has a route rule like:
+
+  ```ts
+  export default defineNuxtConfig({
+    routeRules: {
+      '/blog/**': { swr: true },
+    },
+  })
+  ```
+
+  The same pattern is also reachable through the opt-in `experimental.early404` option, for any request path.
+
+  Apps without `isr`, `swr` or `cache` route rules and without `experimental.early404` are not affected, nor are fully prerendered or client-only apps. The cost is bounded by the maximum request path length, so a reverse proxy with a smaller header limit reduces it further. There is no confidentiality or integrity impact.
+
+  ### Patches
+
+  Fixed in `nuxt` 4.6.4. Trailing slashes are now removed with a linear scan instead of a regular expression.
+
+  ### Workarounds
+
+  Reject request paths containing repeated slashes before they reach the renderer, for example at the reverse proxy or with a server middleware:
+
+  ```ts
+  // server/middleware/reject-repeated-slashes.ts
+  export default defineEventHandler((event) => {
+    if (event.path.split('?')[0]!.includes('//')) {
+      throw createError({ statusCode: 404 })
+    }
+  })
+  ```
+
+  If you use `experimental.early404`, you can also disable it until you upgrade.
+
+  ### Credits
+
+  Thanks to cryptofox9 for reporting this issue.
+impacted_packages:
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 97424dd21c59b60cc7ece28576e15069ca0fdbc4
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=4.6.0|<4.6.4
+    fixed_versions: vers:npm/4.6.4
+    affected_packages:
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+    fixed_packages:
+      - pkg:npm/nuxt@4.6.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r9jc-w898-3fv6/GHSA-r9jc-w898-3fv6.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/97424dd21c59b60cc7ece28576e15069ca0fdbc4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-r9jc-w898-3fv6
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-128074
+    reference_type:
+    reference_id: CVE-2026-128074
+exploits: []
+status: Published
+date_published: '2026-11-16 15:00:41+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

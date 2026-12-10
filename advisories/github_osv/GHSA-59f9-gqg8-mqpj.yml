@@ -1,0 +1,173 @@
+advisory_id: GHSA-59f9-gqg8-mqpj
+datasource_id: github_osv/GHSA-59f9-gqg8-mqpj
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-59f9-gqg8-mqpj/GHSA-59f9-gqg8-mqpj.json
+aliases:
+  - CVE-2026-126296
+summary: |
+  NLTK: Path Traversal in save_maxent_params / load_maxent_params Allow Arbitrary File READ/WRITE
+  ### Summary
+  Path traversal in NLTK's save_maxent_params() and load_maxent_params() allows arbitrary file write and arbitrary file read outside the directories permitted by NLTK's pathsec security mechanism.
+
+  This vulnerability was previously reported through Huntr, accepted by the NLTK project, and assigned CVE-2026-15367. A $750 bounty was paid through Huntr (i didnt get the fix bounty). Huntr subsequently shut down its OSS vulnerability program, so I am submitting this report through GitHub to continue the existing disclosure process and preserve the original CVE assignment and researcher credit.
+
+  ### Details
+  The affected functions are:
+
+  - nltk.classify.maxent.load_maxent_params()
+  - nltk.classify.maxent.save_maxent_params()
+
+  Both functions construct filesystem paths from the caller-controlled tab_dir argument and access them using Python's built-in open() without passing the paths through NLTK's pathsec validation.
+
+  For example, load_maxent_params() constructs and opens:
+
+  - <tab_dir>/weights.txt
+  - <tab_dir>/mapping.tab
+  - <tab_dir>/labels.txt
+  - <tab_dir>/alwayson.tab
+
+  Similarly, save_maxent_params() creates/writes files under the supplied tab_dir.
+
+  This bypasses the security boundary provided by nltk.pathsec. NLTK documents pathsec as the mechanism for restricting filesystem access to permitted roots, with strict enforcement intended to prevent unauthorized filesystem access.
+
+  The relevant implementation is in:
+
+  nltk/classify/maxent.py
+
+  The affected functions can be found in the model parameter loading/saving section of that file.
+
+  This issue was previously disclosed through Huntr and accepted before the Huntr OSS program was shut down. The original Huntr report was assigned CVE-2026-15367 and received a $750 bounty.
+
+  I am therefore submitting this GitHub Security Advisory primarily as a continuation/transfer of the existing disclosure rather than as a new vulnerability report.
+
+
+  ### PoC
+  The issue can be reproduced by enabling NLTK's path security enforcement and supplying a tab_dir outside the permitted root.
+
+  For example, with a controlled test environment:
+
+  ```py
+  import os
+  import tempfile
+  import nltk.pathsec as pathsec
+  from nltk.classify.maxent import load_maxent_params, save_maxent_params
+
+  pathsec.ENFORCE = True
+
+  allowed_dir = tempfile.mkdtemp()
+  outside_dir = tempfile.mkdtemp()
+
+  # The same outside-root path is rejected when accessed through pathsec.
+  try:
+      with pathsec.open(os.path.join(outside_dir, "test.txt"), "w") as f:
+          f.write("test")
+  except Exception as e:
+      print("pathsec.open rejected outside-root access:", type(e).__name__)
+
+  # The vulnerable model-parameter APIs directly use open()
+  # on paths derived from tab_dir.
+  #
+  # Supplying outside_dir as tab_dir causes the functions to access
+  # files under outside_dir rather than enforcing the pathsec boundary.
+  ```
+
+  For save_maxent_params(), the attacker-controlled tab_dir determines where the model parameter files are written.
+
+  For load_maxent_params(), the attacker-controlled tab_dir determines which files are read.
+
+  The important security property being bypassed is that pathsec.ENFORCE = True does not protect these file operations because the affected functions call the built-in open() directly rather than the pathsec-aware file-opening mechanism.
+
+  ### Impact
+  This is a path traversal / filesystem sandbox bypass resulting in arbitrary local file read and arbitrary local file write.
+
+  Applications that use NLTK's pathsec mechanism as a filesystem security boundary may incorrectly assume that model parameter loading and saving are restricted to approved directories.
+
+  An attacker who can influence the tab_dir argument may therefore:
+
+  - read files outside the permitted NLTK data directories through load_maxent_params();
+  - create or overwrite files outside the permitted directories through save_maxent_params();
+  - bypass the filesystem containment provided by nltk.pathsec.
+
+  The practical impact depends on how an application exposes these APIs and what filesystem permissions the NLTK process has.
+
+  ### Existing CVE / Disclosure History
+
+  CVE: CVE-2026-15367
+
+  This vulnerability was previously reported and accepted through Huntr before the Huntr OSS vulnerability program was shut down. The report received a $750 bounty and a CVE was reserved.
+
+  I am submitting this report because the original Huntr disclosure workflow is no longer available and the CVE has not yet been published.
+
+  Please associate this report with CVE-2026-15367 rather than assigning a new CVE, unless the NLTK maintainers determine that the existing CVE does not correspond to this issue.
+
+
+  ## Fix status (2026-09-28)
+
+  Status: MERGED on develop. The load side is in every release since 3.9.4 (including v3.10.3); the save side is on develop and unreleased.
+
+  Fix commits: f2556f9e1 (load_maxent_params reads through open_datafile on a PathPointer whose open is pathsec.open; contained in tag 3.9.4 and every later tag) and 2a92b7182 (save_maxent_params validates tab_dir and writes every parameter file through pathsec.open), PR #3759 "Harden maxent / named-entity model-artifact saves against shared-tmp planting", merged 2026-08-18, merge commit a167e94bc on develop.
+
+  Probe: nltk/test/unit/security_probes/ghsa_59f9_gqg8_mqpj.py, added on the open PR #3753 (head da55cab0e at the time of this note; measured on its earlier head 238f81500) together with commit 15f84f036 (load_maxent_params accepts a plain str or Path through FileSystemPathPointer). Verdict on 238f81500: FIXED (save and load outside every data root refused by pathsec). The same probe run against develop 2fa3f48fe reports the save refused and a PathPointer load refused, while a str or Path tab_dir raises AttributeError before any file is opened (the probe counts that crash as not fixed; no file is read or written).
+impacted_packages:
+  - purl: pkg:pypi/nltk
+    affected_versions: vers:pypi/<=3.10.3
+    fixed_versions: vers:pypi/3.10.4
+    affected_packages:
+      - pkg:pypi/nltk@3.10.3
+    fixed_packages:
+      - pkg:pypi/nltk@3.10.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nltk/nltk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nltk/nltk
+        commit: 2a92b71827d754ae8920261e7ed0c4bb283ab2d7
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-59f9-gqg8-mqpj/GHSA-59f9-gqg8-mqpj.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/nltk/nltk
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/commit/2a92b71827d754ae8920261e7ed0c4bb283ab2d7
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/pull/3759
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/releases/tag/v3.10.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/security/advisories/GHSA-59f9-gqg8-mqpj
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-126296
+    reference_type:
+    reference_id:
+  - url: https://www.vulncheck.com/advisories/nltk-before-3.10.4-path-traversal-via-save-maxent-params-and-load-maxent-params
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 14:46:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

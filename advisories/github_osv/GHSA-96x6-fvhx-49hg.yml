@@ -1,0 +1,283 @@
+advisory_id: GHSA-96x6-fvhx-49hg
+datasource_id: github_osv/GHSA-96x6-fvhx-49hg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-96x6-fvhx-49hg/GHSA-96x6-fvhx-49hg.json
+aliases:
+  - CVE-2026-128075
+summary: |
+  Nuxt exposes the message and data of unhandled errors thrown during server rendering
+  ### Summary
+
+  When a page, plugin or route middleware throws an error that is not an HTTP error, Nuxt wraps it with `createError` before rendering the error page. The wrapped error was treated as one the app raised deliberately, so in production its `message` and `data` were sent to the client in the error page payload (`__NUXT_DATA__`) and in JSON error responses. For a failed `$fetch`, that is the URL that was requested (including its query string) and the body of the upstream error response.
+
+  ### Impact
+
+  An application is affected if server-rendered code lets an error with sensitive details reach the error page, for example:
+
+  ```vue
+  <script setup lang="ts">
+  const route = useRoute()
+  // the upstream error body, and the token in the URL, reach the client if this request fails
+  await $fetch(`http://users.internal/users/${route.params.id}?token=${useRuntimeConfig().usersToken}`)
+  </script>
+  ```
+
+  Anyone who can make the request fail (for example by requesting an id the upstream service rejects) receives `[GET] "http://users.internal/users/1?token=...": 502` and the upstream response body. This happens regardless of what a custom `error.vue` renders, because the details are part of the payload. With the default configuration, the HTTP status line is not affected.
+
+  The same applies to any other error thrown during server rendering, such as a database driver error whose message names an internal host.
+
+  Errors created deliberately with `createError` (or `showError`) are not affected: their `message` and `data` are meant for the client. Errors returned by `useFetch` and `useAsyncData` are also unchanged, as they are part of the payload by design. Server routes (`server/api`) are not affected.
+
+  ### Patches
+
+  Fixed in `nuxt@4.6.4`. Nuxt now marks any thrown value that is not already an HTTP error as `unhandled`, so the error page and JSON responses receive its status and a generic message. As a result, the error page no longer shows the message of an error thrown with `throw new Error(...)` in production; throw a `createError` with what the client may see instead.
+
+  Nuxt 3 has reached end of life and will not receive a fix. Upgrade to Nuxt 4, or apply the workaround below.
+
+  ### Workarounds
+
+  Catch errors from server-side requests and rethrow them with only the details the client may see:
+
+  ```ts
+  try {
+    await $fetch(url)
+  } catch (error) {
+    throw createError({ statusCode: 502, statusMessage: 'Upstream request failed' })
+  }
+  ```
+
+  Alternatively, add a Nitro plugin that hides the details of errors Nuxt wrapped. This also hides the details of a `createError` called with an `Error` (or with a `cause`):
+
+  ```ts
+  // server/plugins/hide-error-details.ts
+  export default defineNitroPlugin((nitroApp) => {
+    nitroApp.hooks.hook('error', (error) => {
+      const cause = (error as { cause?: unknown }).cause
+      if (cause instanceof Error && !(cause.constructor as { __h3_error__?: boolean }).__h3_error__) {
+        Object.assign(error, { unhandled: true, data: undefined })
+      }
+    })
+  })
+  ```
+
+  If secrets such as tokens in upstream URLs may have been exposed this way, rotate them.
+
+  ### Credits
+
+  Thanks to abhijit_dave for reporting this through the Vercel HackerOne program.
+impacted_packages:
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=4.0.0|<4.6.4
+    fixed_versions: vers:npm/4.6.4
+    affected_packages:
+      - pkg:npm/nuxt@4.0.0
+      - pkg:npm/nuxt@4.0.1
+      - pkg:npm/nuxt@4.0.2
+      - pkg:npm/nuxt@4.0.3
+      - pkg:npm/nuxt@4.1.0
+      - pkg:npm/nuxt@4.1.1
+      - pkg:npm/nuxt@4.1.2
+      - pkg:npm/nuxt@4.1.3
+      - pkg:npm/nuxt@4.2.0
+      - pkg:npm/nuxt@4.2.1
+      - pkg:npm/nuxt@4.2.2
+      - pkg:npm/nuxt@4.3.0
+      - pkg:npm/nuxt@4.3.1
+      - pkg:npm/nuxt@4.4.2
+      - pkg:npm/nuxt@4.4.4
+      - pkg:npm/nuxt@4.4.5
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+    fixed_packages:
+      - pkg:npm/nuxt@4.6.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=3.0.0
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/nuxt@3.0.0
+      - pkg:npm/nuxt@3.1.0
+      - pkg:npm/nuxt@3.1.1
+      - pkg:npm/nuxt@3.1.2
+      - pkg:npm/nuxt@3.2.0
+      - pkg:npm/nuxt@3.2.1
+      - pkg:npm/nuxt@3.2.2
+      - pkg:npm/nuxt@3.2.3
+      - pkg:npm/nuxt@3.3.0
+      - pkg:npm/nuxt@3.3.1
+      - pkg:npm/nuxt@3.3.2
+      - pkg:npm/nuxt@3.3.3
+      - pkg:npm/nuxt@3.4.0
+      - pkg:npm/nuxt@3.4.1
+      - pkg:npm/nuxt@3.4.2
+      - pkg:npm/nuxt@3.4.3
+      - pkg:npm/nuxt@3.5.0
+      - pkg:npm/nuxt@3.5.1
+      - pkg:npm/nuxt@3.5.2
+      - pkg:npm/nuxt@3.5.3
+      - pkg:npm/nuxt@3.6.0
+      - pkg:npm/nuxt@3.6.1
+      - pkg:npm/nuxt@3.6.2
+      - pkg:npm/nuxt@3.6.3
+      - pkg:npm/nuxt@3.6.4
+      - pkg:npm/nuxt@3.6.5
+      - pkg:npm/nuxt@3.7.0
+      - pkg:npm/nuxt@3.7.1
+      - pkg:npm/nuxt@3.7.2
+      - pkg:npm/nuxt@3.7.3
+      - pkg:npm/nuxt@3.7.4
+      - pkg:npm/nuxt@3.8.0
+      - pkg:npm/nuxt@3.8.1
+      - pkg:npm/nuxt@3.8.2
+      - pkg:npm/nuxt@3.9.0
+      - pkg:npm/nuxt@3.9.1
+      - pkg:npm/nuxt@3.9.2
+      - pkg:npm/nuxt@3.9.3
+      - pkg:npm/nuxt@3.10.0
+      - pkg:npm/nuxt@3.10.1
+      - pkg:npm/nuxt@3.10.2
+      - pkg:npm/nuxt@3.10.3
+      - pkg:npm/nuxt@3.11.0
+      - pkg:npm/nuxt@3.11.1
+      - pkg:npm/nuxt@3.11.2
+      - pkg:npm/nuxt@3.12.0
+      - pkg:npm/nuxt@3.12.1
+      - pkg:npm/nuxt@3.12.2
+      - pkg:npm/nuxt@3.12.3
+      - pkg:npm/nuxt@3.12.4
+      - pkg:npm/nuxt@3.13.0
+      - pkg:npm/nuxt@3.13.1
+      - pkg:npm/nuxt@3.13.2
+      - pkg:npm/nuxt@3.14.0
+      - pkg:npm/nuxt@3.14.159
+      - pkg:npm/nuxt@3.14.1592
+      - pkg:npm/nuxt@3.15.0
+      - pkg:npm/nuxt@3.15.1
+      - pkg:npm/nuxt@3.15.2
+      - pkg:npm/nuxt@3.15.3
+      - pkg:npm/nuxt@3.15.4
+      - pkg:npm/nuxt@3.16.0
+      - pkg:npm/nuxt@3.16.1
+      - pkg:npm/nuxt@3.16.2
+      - pkg:npm/nuxt@3.17.0
+      - pkg:npm/nuxt@3.17.1
+      - pkg:npm/nuxt@3.17.2
+      - pkg:npm/nuxt@3.17.3
+      - pkg:npm/nuxt@3.17.4
+      - pkg:npm/nuxt@3.17.5
+      - pkg:npm/nuxt@3.17.6
+      - pkg:npm/nuxt@3.17.7
+      - pkg:npm/nuxt@3.18.0
+      - pkg:npm/nuxt@3.18.1
+      - pkg:npm/nuxt@3.19.0
+      - pkg:npm/nuxt@3.19.1
+      - pkg:npm/nuxt@3.19.2
+      - pkg:npm/nuxt@3.19.3
+      - pkg:npm/nuxt@3.20.0
+      - pkg:npm/nuxt@3.20.1
+      - pkg:npm/nuxt@3.20.2
+      - pkg:npm/nuxt@3.21.0
+      - pkg:npm/nuxt@3.21.1
+      - pkg:npm/nuxt@3.21.2
+      - pkg:npm/nuxt@3.21.4
+      - pkg:npm/nuxt@3.21.5
+      - pkg:npm/nuxt@3.21.6
+      - pkg:npm/nuxt@3.21.7
+      - pkg:npm/nuxt@3.21.8
+      - pkg:npm/nuxt@3.21.9
+      - pkg:npm/nuxt@3.21.10
+      - pkg:npm/nuxt@3.21.11
+      - pkg:npm/nuxt@4.0.0-0
+      - pkg:npm/nuxt@4.0.0-alpha.1
+      - pkg:npm/nuxt@4.0.0-alpha.2
+      - pkg:npm/nuxt@4.0.0-alpha.3
+      - pkg:npm/nuxt@4.0.0-alpha.4
+      - pkg:npm/nuxt@4.0.0-rc.0
+      - pkg:npm/nuxt@4.0.0
+      - pkg:npm/nuxt@4.0.1
+      - pkg:npm/nuxt@4.0.2
+      - pkg:npm/nuxt@4.0.3
+      - pkg:npm/nuxt@4.1.0
+      - pkg:npm/nuxt@4.1.1
+      - pkg:npm/nuxt@4.1.2
+      - pkg:npm/nuxt@4.1.3
+      - pkg:npm/nuxt@4.2.0
+      - pkg:npm/nuxt@4.2.1
+      - pkg:npm/nuxt@4.2.2
+      - pkg:npm/nuxt@4.3.0
+      - pkg:npm/nuxt@4.3.1
+      - pkg:npm/nuxt@4.4.2
+      - pkg:npm/nuxt@4.4.4
+      - pkg:npm/nuxt@4.4.5
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+      - pkg:npm/nuxt@4.6.4
+      - pkg:npm/nuxt@4.7.0
+      - pkg:npm/nuxt@4.7.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 8c56b71e4d0377c5c047799078db09c6b3d4fde5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-96x6-fvhx-49hg/GHSA-96x6-fvhx-49hg.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/8c56b71e4d0377c5c047799078db09c6b3d4fde5
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-96x6-fvhx-49hg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-128075
+    reference_type:
+    reference_id: CVE-2026-128075
+exploits: []
+status: Published
+date_published: '2026-11-16 15:01:26+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

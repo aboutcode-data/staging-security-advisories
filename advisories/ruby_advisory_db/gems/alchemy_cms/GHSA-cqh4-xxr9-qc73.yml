@@ -1,0 +1,69 @@
+advisory_id: gems/alchemy_cms/GHSA-cqh4-xxr9-qc73
+datasource_id: ruby_advisory_db/gems/alchemy_cms/GHSA-cqh4-xxr9-qc73
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/alchemy_cms/GHSA-cqh4-xxr9-qc73.yml
+aliases:
+  - GHSA-cqh4-xxr9-qc73
+summary: |
+  CSRF protection bypassed in admin controllers when current_user_method memoizes the user
+  Since 8.4.0, Alchemy::BaseController loads the current user in a
+  before_action that runs before the CSRF check. With the default
+  null_session forgery strategy, a forged cross-site request still
+  runs as the signed-in user in apps whose current_user_method memoizes
+  the user (for example the Rails 8 authentication generator or
+  @current_user ||= ...). An attacker can make a signed-in editor or
+  admin change content in the Alchemy admin by getting them to
+  visit a malicious page.
+
+  ## Impact
+
+  Cross-site request forgery against the Alchemy admin. An attacker who
+  gets a signed-in Alchemy user to visit a malicious page can perform
+  any state-changing admin action that user is allowed to do: edit,
+  publish or delete pages and elements, manage attachments and pictures,
+  and, for admins, manage sites, languages and users where the host
+  app exposes that. Only apps whose current_user_method memoizes the
+  user are affected. Devise-based apps appear to be safe.
+impacted_packages:
+  - purl: pkg:gem/alchemy_cms
+    affected_versions:
+    fixed_versions: vers:gem/>=8.4.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/alchemy_cms@8.4.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/alchemy_cms
+    affected_versions: vers:gem/>=8.4.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/alchemy_cms@8.4.0
+      - pkg:gem/alchemy_cms@8.4.1
+      - pkg:gem/alchemy_cms@8.4.2
+      - pkg:gem/alchemy_cms@8.4.3
+      - pkg:gem/alchemy_cms@8.4.4
+      - pkg:gem/alchemy_cms@8.4.5
+      - pkg:gem/alchemy_cms@8.4.6
+      - pkg:gem/alchemy_cms@8.4.7
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/AlchemyCMS/alchemy_cms/security/advisories/GHSA-cqh4-xxr9-qc73
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
