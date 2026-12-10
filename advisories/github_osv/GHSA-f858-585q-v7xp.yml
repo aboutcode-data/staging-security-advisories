@@ -1,0 +1,93 @@
+advisory_id: GHSA-f858-585q-v7xp
+datasource_id: github_osv/GHSA-f858-585q-v7xp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f858-585q-v7xp/GHSA-f858-585q-v7xp.json
+aliases: []
+summary: |
+  FlexViz: Cross-site scripting through a map style in a shared or imported dashboard spec
+  ### Impact
+
+  FlexViz 0.1.0b1 to 0.1.0b4 load plotly.js 3.0.0, which bundles maplibre-gl 4.7.1. This maplibre-gl version has CVE-2026-85061: its attribution sanitizer can let an HTML event handler through.
+
+  FlexViz passes the layout of each figure in a spec to Plotly unchanged. A crafted spec with a map figure can set an inline map style whose source attribution holds HTML. When a person opens such a spec, for example through a `/view` share URL or the Import button, script runs in their browser on the origin of the FlexViz server. No click is necessary.
+
+  The FlexViz server has no authentication. So the script can query the data sources registered on that server and send the results elsewhere. The attacker only needs the victim to open a link to a FlexViz server that the victim can reach, also on localhost or a trusted network.
+
+  ### Patches
+
+  FlexViz 0.1.0b5 loads plotly.js 4.1.1, which bundles maplibre-gl 6.9.0 with the fix. Upgrade to 0.1.0b5 or later.
+
+  ### Workarounds
+
+  ```py
+  pip install flexviz==0.1.0b5
+  ```
+
+  A more recent version can be used as well.
+impacted_packages:
+  - purl: pkg:pypi/flexviz
+    affected_versions: vers:pypi/>=0.1.0b1|<=0.1.0b4
+    fixed_versions: vers:pypi/0.1.0b5
+    affected_packages:
+      - pkg:pypi/flexviz@0.1.0b1
+      - pkg:pypi/flexviz@0.1.0b2
+      - pkg:pypi/flexviz@0.1.0b3
+      - pkg:pypi/flexviz@0.1.0b4
+    fixed_packages:
+      - pkg:pypi/flexviz@0.1.0b5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/flex-analytics/flexviz
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/flex-analytics/flexviz
+        commit: 7476be755794e30ab0b40bebf3c84d8c37ab835d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f858-585q-v7xp/GHSA-f858-585q-v7xp.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1395
+  - CWE-79
+references:
+  - url: https://github.com/flex-analytics/flexviz
+    reference_type:
+    reference_id:
+  - url: https://github.com/flex-analytics/flexviz/commit/7476be755794e30ab0b40bebf3c84d8c37ab835d
+    reference_type:
+    reference_id:
+  - url: https://github.com/flex-analytics/flexviz/pull/105
+    reference_type:
+    reference_id:
+  - url: https://github.com/flex-analytics/flexviz/releases/tag/v0.1.0b5
+    reference_type:
+    reference_id:
+  - url: https://github.com/flex-analytics/flexviz/security/advisories/GHSA-f858-585q-v7xp
+    reference_type:
+    reference_id:
+  - url: https://github.com/maplibre/maplibre-gl-js/security/advisories/GHSA-jrc7-96c5-q579
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85061
+    reference_type:
+    reference_id: CVE-2026-85061
+exploits: []
+status: Published
+date_published: '2026-12-01 17:41:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

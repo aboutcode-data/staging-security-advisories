@@ -1,0 +1,302 @@
+advisory_id: GHSA-9wmg-23wv-h297
+datasource_id: github_osv/GHSA-9wmg-23wv-h297
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9wmg-23wv-h297/GHSA-9wmg-23wv-h297.json
+aliases:
+  - CVE-2026-140010
+summary: |
+  HTML Minifier Next: Regular expressions in `minify()` cause O(n²) backtracking on ignored and custom-fragment content
+  ## Summary
+
+  html-minifier-next finds the last HTML tag inside htmlmin:ignore blocks with the expression /[\s\S]*<(\/?[a-zA-Z][\w:-]*)/. A large ignore block without a matching tag makes the greedy prefix rescan the content, so the public minify() API takes about 89 seconds for 256 KB.
+
+  A second expression with the same flaw, `/^(\s*)[\s\S]?(\s)$/`, splits whitespace off matches of `ignoreCustomFragments`. A long whitespace run inside such a fragment triggers it with default options, since the default fragments cover `<? … ?>` and `<% … %>` (64 KB: about 3.3 s).
+
+  ## Affected component and version
+
+  - Repository: `j9t/html-minifier-next`
+  - Affected version(s): Affected version(s): all releases up to and including 9.1.1
+  - Component: src/htmlminifier.js:691 (`RE_LAST_HTML_TAG`), :1795 (exec on `htmlmin:ignore` content, requires `collapseWhitespace`); src/htmlminifier.js:1279 (whitespace split of `ignoreCustomFragments` matches, default options)
+  - Status: the vulnerable expression is present at the referenced revision; no fix was identified at the time of reporting.
+
+  html-minifier is affected as well: The custom-fragment issue dates back to html-minifier 3.1.1, and 5.0.0, rebuilt on HTML Minifier Next 9.1.1, carries both.
+
+  ## Reproduction input
+
+  minify() on a document containing a large htmlmin:ignore block whose content is plain text with no '<tag' terminator (N=256000 characters).
+
+  ## Measured timings
+
+  The following values were measured against the real code path described above. Times are wall-clock milliseconds.
+
+  ```
+  node e2e_htmlmin2.mjs → "n=4000 len=4021 ms=5.8 / n=8000 len=8021 ms=20.8 / n=16000 len=16021 ms=92.7 / n=32000 len=32021 ms=333.0"；node -e（64000/128000/256000）→ 1461 / 16511 / 89226 ms。源码 src/htmlminifier.js:691 `const RE_LAST_HTML_TAG = /[\s\S]*<(\/?[a-zA-Z][\w:-]*)/;`，使用点 :1795 `RE_LAST_HTML_TAG.exec(content)`；公开入口 :2997 `export const minify = async function (value, options)`。control（短 ignore 块）ms<1。
+  ```
+
+  Additional finding (maintainer)
+
+  Input: `<p><?php a' + ' '.repeat(n) + 'a ?></p>`, minify() with default options.
+
+  n=8000: 67 ms · n=16000: 206 ms · n=32000: 840 ms · n=64000: 3332 ms
+
+  The lazy `[\s\S]?` retries `(\s)$` across the whole whitespace run at each step.
+
+  ## Impact
+
+  A modest attacker-controlled input drives superlinear or unbounded regular-expression backtracking (or recursive stack exhaustion), occupying a CPU core for seconds to minutes and enabling denial of service against the affected service or library consumer.
+
+  ## Suggested fix
+
+  Replace the ambiguous expression with an unambiguous, linear-time equivalent (bounded character classes, possessive or atomic groups, or an index-based scanner), enforce a length limit at the entry point, and add a regression test using the adversarial input above.
+impacted_packages:
+  - purl: pkg:npm/html-minifier-next
+    affected_versions: vers:npm/<=9.1.1
+    fixed_versions: vers:npm/9.1.2
+    affected_packages:
+      - pkg:npm/html-minifier-next@1.0.0
+      - pkg:npm/html-minifier-next@1.0.1
+      - pkg:npm/html-minifier-next@1.1.0
+      - pkg:npm/html-minifier-next@1.1.2
+      - pkg:npm/html-minifier-next@1.1.4
+      - pkg:npm/html-minifier-next@1.1.5
+      - pkg:npm/html-minifier-next@1.2.0
+      - pkg:npm/html-minifier-next@1.2.1
+      - pkg:npm/html-minifier-next@1.3.2
+      - pkg:npm/html-minifier-next@1.3.3
+      - pkg:npm/html-minifier-next@1.4.0
+      - pkg:npm/html-minifier-next@1.4.1
+      - pkg:npm/html-minifier-next@1.4.2
+      - pkg:npm/html-minifier-next@1.4.3
+      - pkg:npm/html-minifier-next@2.0.0
+      - pkg:npm/html-minifier-next@2.1.0
+      - pkg:npm/html-minifier-next@2.1.2
+      - pkg:npm/html-minifier-next@2.1.3
+      - pkg:npm/html-minifier-next@2.1.4
+      - pkg:npm/html-minifier-next@2.1.5
+      - pkg:npm/html-minifier-next@2.1.6
+      - pkg:npm/html-minifier-next@2.1.7
+      - pkg:npm/html-minifier-next@2.1.8
+      - pkg:npm/html-minifier-next@3.0.0
+      - pkg:npm/html-minifier-next@3.1.0
+      - pkg:npm/html-minifier-next@3.2.0
+      - pkg:npm/html-minifier-next@3.2.1
+      - pkg:npm/html-minifier-next@3.2.2
+      - pkg:npm/html-minifier-next@4.0.2
+      - pkg:npm/html-minifier-next@4.1.0
+      - pkg:npm/html-minifier-next@4.1.1
+      - pkg:npm/html-minifier-next@4.2.0
+      - pkg:npm/html-minifier-next@4.2.2
+      - pkg:npm/html-minifier-next@4.3.0
+      - pkg:npm/html-minifier-next@4.3.1
+      - pkg:npm/html-minifier-next@4.4.0
+      - pkg:npm/html-minifier-next@4.5.0
+      - pkg:npm/html-minifier-next@4.5.1
+      - pkg:npm/html-minifier-next@4.6.0
+      - pkg:npm/html-minifier-next@4.6.1
+      - pkg:npm/html-minifier-next@4.7.0
+      - pkg:npm/html-minifier-next@4.7.1
+      - pkg:npm/html-minifier-next@4.8.0
+      - pkg:npm/html-minifier-next@4.8.2
+      - pkg:npm/html-minifier-next@4.8.3
+      - pkg:npm/html-minifier-next@4.9.0
+      - pkg:npm/html-minifier-next@4.9.1
+      - pkg:npm/html-minifier-next@4.9.2
+      - pkg:npm/html-minifier-next@4.10.0
+      - pkg:npm/html-minifier-next@4.11.0
+      - pkg:npm/html-minifier-next@4.11.1
+      - pkg:npm/html-minifier-next@4.12.0
+      - pkg:npm/html-minifier-next@4.12.1
+      - pkg:npm/html-minifier-next@4.12.2
+      - pkg:npm/html-minifier-next@4.13.0
+      - pkg:npm/html-minifier-next@4.14.0
+      - pkg:npm/html-minifier-next@4.14.1
+      - pkg:npm/html-minifier-next@4.14.3
+      - pkg:npm/html-minifier-next@4.15.0
+      - pkg:npm/html-minifier-next@4.15.1
+      - pkg:npm/html-minifier-next@4.15.2
+      - pkg:npm/html-minifier-next@4.16.0
+      - pkg:npm/html-minifier-next@4.16.1
+      - pkg:npm/html-minifier-next@4.16.2
+      - pkg:npm/html-minifier-next@4.16.3
+      - pkg:npm/html-minifier-next@4.16.4
+      - pkg:npm/html-minifier-next@4.17.0
+      - pkg:npm/html-minifier-next@4.17.1
+      - pkg:npm/html-minifier-next@4.17.2
+      - pkg:npm/html-minifier-next@4.18.0
+      - pkg:npm/html-minifier-next@4.19.0
+      - pkg:npm/html-minifier-next@4.19.1
+      - pkg:npm/html-minifier-next@5.0.0
+      - pkg:npm/html-minifier-next@5.0.1
+      - pkg:npm/html-minifier-next@5.0.2
+      - pkg:npm/html-minifier-next@5.0.3
+      - pkg:npm/html-minifier-next@5.0.5
+      - pkg:npm/html-minifier-next@5.0.6
+      - pkg:npm/html-minifier-next@5.1.0
+      - pkg:npm/html-minifier-next@5.1.1
+      - pkg:npm/html-minifier-next@5.1.2
+      - pkg:npm/html-minifier-next@5.1.3
+      - pkg:npm/html-minifier-next@5.1.4
+      - pkg:npm/html-minifier-next@5.1.5
+      - pkg:npm/html-minifier-next@5.1.6
+      - pkg:npm/html-minifier-next@5.1.7
+      - pkg:npm/html-minifier-next@5.2.0
+      - pkg:npm/html-minifier-next@5.2.1
+      - pkg:npm/html-minifier-next@5.2.2
+      - pkg:npm/html-minifier-next@6.0.0
+      - pkg:npm/html-minifier-next@6.1.1
+      - pkg:npm/html-minifier-next@6.1.2
+      - pkg:npm/html-minifier-next@6.1.3
+      - pkg:npm/html-minifier-next@6.1.4
+      - pkg:npm/html-minifier-next@6.1.5
+      - pkg:npm/html-minifier-next@6.2.0
+      - pkg:npm/html-minifier-next@6.2.1
+      - pkg:npm/html-minifier-next@6.2.2
+      - pkg:npm/html-minifier-next@6.2.3
+      - pkg:npm/html-minifier-next@6.2.4
+      - pkg:npm/html-minifier-next@6.2.5
+      - pkg:npm/html-minifier-next@6.2.6
+      - pkg:npm/html-minifier-next@6.2.7
+      - pkg:npm/html-minifier-next@6.2.8
+      - pkg:npm/html-minifier-next@6.2.9
+      - pkg:npm/html-minifier-next@6.2.10
+      - pkg:npm/html-minifier-next@6.2.11
+      - pkg:npm/html-minifier-next@7.0.0
+      - pkg:npm/html-minifier-next@7.1.0
+      - pkg:npm/html-minifier-next@7.2.0
+      - pkg:npm/html-minifier-next@7.3.0
+      - pkg:npm/html-minifier-next@7.4.0
+      - pkg:npm/html-minifier-next@7.5.0
+      - pkg:npm/html-minifier-next@7.5.1
+      - pkg:npm/html-minifier-next@7.5.2
+      - pkg:npm/html-minifier-next@7.5.3
+      - pkg:npm/html-minifier-next@7.6.0
+      - pkg:npm/html-minifier-next@8.0.0
+      - pkg:npm/html-minifier-next@8.1.0
+      - pkg:npm/html-minifier-next@8.1.1
+      - pkg:npm/html-minifier-next@8.1.2
+      - pkg:npm/html-minifier-next@8.2.0
+      - pkg:npm/html-minifier-next@8.2.1
+      - pkg:npm/html-minifier-next@8.2.2
+      - pkg:npm/html-minifier-next@8.3.0
+      - pkg:npm/html-minifier-next@8.3.1
+      - pkg:npm/html-minifier-next@8.4.0
+      - pkg:npm/html-minifier-next@8.4.1
+      - pkg:npm/html-minifier-next@8.4.2
+      - pkg:npm/html-minifier-next@8.4.3
+      - pkg:npm/html-minifier-next@8.4.4
+      - pkg:npm/html-minifier-next@8.4.5
+      - pkg:npm/html-minifier-next@8.5.0
+      - pkg:npm/html-minifier-next@8.5.1
+      - pkg:npm/html-minifier-next@8.5.2
+      - pkg:npm/html-minifier-next@8.5.3
+      - pkg:npm/html-minifier-next@8.6.0
+      - pkg:npm/html-minifier-next@8.7.0
+      - pkg:npm/html-minifier-next@8.8.0
+      - pkg:npm/html-minifier-next@8.8.1
+      - pkg:npm/html-minifier-next@8.9.0
+      - pkg:npm/html-minifier-next@8.10.0
+      - pkg:npm/html-minifier-next@8.10.1
+      - pkg:npm/html-minifier-next@8.10.2
+      - pkg:npm/html-minifier-next@8.10.3
+      - pkg:npm/html-minifier-next@8.10.4
+      - pkg:npm/html-minifier-next@8.10.5
+      - pkg:npm/html-minifier-next@8.10.6
+      - pkg:npm/html-minifier-next@8.10.7
+      - pkg:npm/html-minifier-next@8.10.8
+      - pkg:npm/html-minifier-next@8.11.0
+      - pkg:npm/html-minifier-next@9.0.0
+      - pkg:npm/html-minifier-next@9.0.1
+      - pkg:npm/html-minifier-next@9.1.0
+      - pkg:npm/html-minifier-next@9.1.1
+    fixed_packages:
+      - pkg:npm/html-minifier-next@9.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/html-minifier
+    affected_versions: vers:npm/>=3.1.1|<5.0.1
+    fixed_versions: vers:npm/5.0.1
+    affected_packages:
+      - pkg:npm/html-minifier@3.1.1
+      - pkg:npm/html-minifier@3.2.2
+      - pkg:npm/html-minifier@3.2.3
+      - pkg:npm/html-minifier@3.3.0
+      - pkg:npm/html-minifier@3.3.1
+      - pkg:npm/html-minifier@3.3.2
+      - pkg:npm/html-minifier@3.3.3
+      - pkg:npm/html-minifier@3.4.0
+      - pkg:npm/html-minifier@3.4.1
+      - pkg:npm/html-minifier@3.4.2
+      - pkg:npm/html-minifier@3.4.3
+      - pkg:npm/html-minifier@3.4.4
+      - pkg:npm/html-minifier@3.5.0
+      - pkg:npm/html-minifier@3.5.1
+      - pkg:npm/html-minifier@3.5.2
+      - pkg:npm/html-minifier@3.5.3
+      - pkg:npm/html-minifier@3.5.4
+      - pkg:npm/html-minifier@3.5.5
+      - pkg:npm/html-minifier@3.5.6
+      - pkg:npm/html-minifier@3.5.7
+      - pkg:npm/html-minifier@3.5.8
+      - pkg:npm/html-minifier@3.5.9
+      - pkg:npm/html-minifier@3.5.10
+      - pkg:npm/html-minifier@3.5.11
+      - pkg:npm/html-minifier@3.5.12
+      - pkg:npm/html-minifier@3.5.13
+      - pkg:npm/html-minifier@3.5.14
+      - pkg:npm/html-minifier@3.5.15
+      - pkg:npm/html-minifier@3.5.16
+      - pkg:npm/html-minifier@3.5.17
+      - pkg:npm/html-minifier@3.5.18
+      - pkg:npm/html-minifier@3.5.19
+      - pkg:npm/html-minifier@3.5.20
+      - pkg:npm/html-minifier@3.5.21
+      - pkg:npm/html-minifier@4.0.0
+      - pkg:npm/html-minifier@5.0.0
+    fixed_packages:
+      - pkg:npm/html-minifier@5.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/j9t/html-minifier-next
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/j9t/html-minifier-next
+        commit: 28417322a9b0291de8b0d1c0694e09855d925545
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9wmg-23wv-h297/GHSA-9wmg-23wv-h297.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/j9t/html-minifier-next
+    reference_type:
+    reference_id:
+  - url: https://github.com/j9t/html-minifier-next/commit/28417322a9b0291de8b0d1c0694e09855d925545
+    reference_type:
+    reference_id:
+  - url: https://github.com/j9t/html-minifier-next/security/advisories/GHSA-9wmg-23wv-h297
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-140010
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-01 17:56:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

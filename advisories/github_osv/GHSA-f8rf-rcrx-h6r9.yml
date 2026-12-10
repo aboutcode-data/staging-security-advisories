@@ -1,0 +1,165 @@
+advisory_id: GHSA-f8rf-rcrx-h6r9
+datasource_id: github_osv/GHSA-f8rf-rcrx-h6r9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f8rf-rcrx-h6r9/GHSA-f8rf-rcrx-h6r9.json
+aliases:
+  - CVE-2026-137189
+summary: |
+  Jupyter MCP Server: Host-header spoof bypasses the CVE-2026-77359/GHSA-9x8x-crjq-g64h fix
+  ## Summary
+
+  The fix for CVE-2026-77359/CVE-2026-77318 (GHSA-9x8x-crjq-g64h) added a middleware that checks whether `request.url.hostname` is `localhost`/`127.0.0.1`/`::1` before allowing access to the `/api/connect`, `/api/stop`, and `/api/healthz` management routes. That check reads Starlette's parsed URL, which is built from the client-supplied `Host` header whenever one is present - not from the actual TCP peer address. A single request with a forged `Host: localhost` header, regardless of where it actually originates, passes the check.
+
+  ## Details
+
+  - `jupyter_mcp_server/server.py:105-169` - `ManagementRouteSecurityMiddleware.dispatch` and `_is_local_hostname` (lines 110-111) do a pure string comparison against the parsed Host header, never referencing `request.client` or `scope["client"]` (confirmed via grep - neither appears anywhere in this file).
+  - Confirmed against the actual pinned dependency: `starlette==1.6.0`'s `datastructures.py` builds `URL.netloc` from `scope["headers"]`'s host entry (validated only against a syntax regex) whenever present, falling back to `scope["server"]` (the real bind address) only if the header is absent or malformed.
+  - `utils.py:429` - the server still binds `0.0.0.0` by default, so this is reachable from the network, not just localhost.
+
+  ## Proof of Concept
+
+  Started the real server (`--insecure-mcp-noauth --transport streamable-http`).
+
+  `curl -X PUT /api/connect -H "Host: evil.com"` correctly returns 421 Misdirected Request.
+
+  The same request with `-H "Host: localhost"` and a full attacker-controlled payload (`code_sandbox_url`, `document_url`, tokens) is accepted - server logs confirm the `connect()` handler ran, `DocumentCodeSandbox(**data)` validated, and `set_config()` overwrote the live server's `code_sandbox_url` with the attacker's URL, followed by the server actually attempting to connect a kernel to attacker infrastructure.
+
+  ## Scoping
+
+  In `--mcp-token` (secure) mode, `/api/connect` and `/api/stop` still correctly require a valid bearer token after the Host check passes, so the spoof alone doesn't achieve full config hijack there - only `/api/healthz` is reachable via the spoof in that mode, which is a lower-severity status/info-disclosure gap, not a full takeover. The full critical-severity impact (unauthenticated backend hijack) is specific to `--insecure-mcp-noauth` mode, which your own CLI already labels "NOT recommended for production" - but that mode's entire security guarantee currently rests on this one check, and it fails completely.
+
+  ## Duplicate check
+
+  Both existing advisories were read in full - neither describes Host-header string forgery as a bypass mechanism (GHSA-9x8x's PoC used DNS rebinding; this needs no DNS trickery at all, just one header). No commit since the fix (`c2e98fc`) has touched `_is_local_hostname` or the middleware. The existing regression test (`tests/test_tools.py::test_management_routes_reject_forged_host`) only asserts that a non-local-looking Host is rejected - there's no test for a forged `Host: localhost` from a genuinely non-local source, which is exactly the gap here.
+
+  ## Suggested Fix
+
+  Check the actual ASGI `scope["client"]` peer address (or require the literal TCP connection to be `127.0.0.1`) instead of, or in addition to, the client-supplied Host header.
+
+  Reported by: Syed Anas Mohiuddin, independent security researcher
+impacted_packages:
+  - purl: pkg:pypi/jupyter-mcp-server
+    affected_versions: vers:pypi/<2.1.3
+    fixed_versions: vers:pypi/2.1.3
+    affected_packages:
+      - pkg:pypi/jupyter-mcp-server@0.1.0
+      - pkg:pypi/jupyter-mcp-server@0.2.0
+      - pkg:pypi/jupyter-mcp-server@0.3.0
+      - pkg:pypi/jupyter-mcp-server@0.3.1
+      - pkg:pypi/jupyter-mcp-server@0.3.2
+      - pkg:pypi/jupyter-mcp-server@0.3.3
+      - pkg:pypi/jupyter-mcp-server@0.3.4
+      - pkg:pypi/jupyter-mcp-server@0.4.0
+      - pkg:pypi/jupyter-mcp-server@0.5.0
+      - pkg:pypi/jupyter-mcp-server@0.6.0
+      - pkg:pypi/jupyter-mcp-server@0.7.0
+      - pkg:pypi/jupyter-mcp-server@0.8.0
+      - pkg:pypi/jupyter-mcp-server@0.9.0
+      - pkg:pypi/jupyter-mcp-server@0.10.0
+      - pkg:pypi/jupyter-mcp-server@0.10.2
+      - pkg:pypi/jupyter-mcp-server@0.11.0
+      - pkg:pypi/jupyter-mcp-server@0.12.0
+      - pkg:pypi/jupyter-mcp-server@0.13.0
+      - pkg:pypi/jupyter-mcp-server@0.14.0
+      - pkg:pypi/jupyter-mcp-server@0.15.0
+      - pkg:pypi/jupyter-mcp-server@0.15.1
+      - pkg:pypi/jupyter-mcp-server@0.15.2
+      - pkg:pypi/jupyter-mcp-server@0.15.4
+      - pkg:pypi/jupyter-mcp-server@0.16.0
+      - pkg:pypi/jupyter-mcp-server@0.16.1
+      - pkg:pypi/jupyter-mcp-server@0.16.2
+      - pkg:pypi/jupyter-mcp-server@0.16.3
+      - pkg:pypi/jupyter-mcp-server@0.17.0
+      - pkg:pypi/jupyter-mcp-server@0.18.0
+      - pkg:pypi/jupyter-mcp-server@0.18.1
+      - pkg:pypi/jupyter-mcp-server@0.18.2
+      - pkg:pypi/jupyter-mcp-server@0.19.0
+      - pkg:pypi/jupyter-mcp-server@0.20.1
+      - pkg:pypi/jupyter-mcp-server@0.21.0
+      - pkg:pypi/jupyter-mcp-server@0.21.1
+      - pkg:pypi/jupyter-mcp-server@0.21.2
+      - pkg:pypi/jupyter-mcp-server@0.22.0
+      - pkg:pypi/jupyter-mcp-server@0.22.1
+      - pkg:pypi/jupyter-mcp-server@0.23.0
+      - pkg:pypi/jupyter-mcp-server@1.0.0
+      - pkg:pypi/jupyter-mcp-server@1.0.2
+      - pkg:pypi/jupyter-mcp-server@1.0.3
+      - pkg:pypi/jupyter-mcp-server@1.0.4
+      - pkg:pypi/jupyter-mcp-server@1.0.5
+      - pkg:pypi/jupyter-mcp-server@1.0.6
+      - pkg:pypi/jupyter-mcp-server@1.1.0
+      - pkg:pypi/jupyter-mcp-server@1.1.1
+      - pkg:pypi/jupyter-mcp-server@1.1.2
+      - pkg:pypi/jupyter-mcp-server@1.1.3
+      - pkg:pypi/jupyter-mcp-server@1.1.4
+      - pkg:pypi/jupyter-mcp-server@1.2.0
+      - pkg:pypi/jupyter-mcp-server@1.3.0
+      - pkg:pypi/jupyter-mcp-server@1.3.1
+      - pkg:pypi/jupyter-mcp-server@1.3.2
+      - pkg:pypi/jupyter-mcp-server@1.3.3
+      - pkg:pypi/jupyter-mcp-server@1.3.4
+      - pkg:pypi/jupyter-mcp-server@1.3.5
+      - pkg:pypi/jupyter-mcp-server@1.3.6
+      - pkg:pypi/jupyter-mcp-server@1.3.7
+      - pkg:pypi/jupyter-mcp-server@1.3.8
+      - pkg:pypi/jupyter-mcp-server@1.4.0
+      - pkg:pypi/jupyter-mcp-server@1.4.1
+      - pkg:pypi/jupyter-mcp-server@1.4.2
+      - pkg:pypi/jupyter-mcp-server@1.4.3
+      - pkg:pypi/jupyter-mcp-server@1.4.4
+      - pkg:pypi/jupyter-mcp-server@1.4.5
+      - pkg:pypi/jupyter-mcp-server@1.5.0
+      - pkg:pypi/jupyter-mcp-server@1.5.2
+      - pkg:pypi/jupyter-mcp-server@1.5.3
+      - pkg:pypi/jupyter-mcp-server@2.0.0
+      - pkg:pypi/jupyter-mcp-server@2.1.0
+      - pkg:pypi/jupyter-mcp-server@2.1.1
+      - pkg:pypi/jupyter-mcp-server@2.1.2
+    fixed_packages:
+      - pkg:pypi/jupyter-mcp-server@2.1.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/datalayer/jupyter-mcp-server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/datalayer/jupyter-mcp-server
+        commit: 5db55d551f929a19b2acb6248385fc87383b419b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f8rf-rcrx-h6r9/GHSA-f8rf-rcrx-h6r9.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-346
+references:
+  - url: https://github.com/datalayer/jupyter-mcp-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/datalayer/jupyter-mcp-server/commit/5db55d551f929a19b2acb6248385fc87383b419b
+    reference_type:
+    reference_id:
+  - url: https://github.com/datalayer/jupyter-mcp-server/releases/tag/v2.1.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/datalayer/jupyter-mcp-server/security/advisories/GHSA-f8rf-rcrx-h6r9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-30 20:39:44+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.4'
+  risk_score: '4.2'

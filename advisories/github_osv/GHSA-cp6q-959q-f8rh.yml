@@ -1,0 +1,618 @@
+advisory_id: GHSA-cp6q-959q-f8rh
+datasource_id: github_osv/GHSA-cp6q-959q-f8rh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cp6q-959q-f8rh/GHSA-cp6q-959q-f8rh.json
+aliases: []
+summary: |
+  Tiptap: mergeAttributes() turns an own __proto__ key into inherited executable DOM attributes
+  ## Summary
+
+  `@tiptap/core`'s public `mergeAttributes()` helper uses ordinary bracket assignment on keys returned by `Object.entries()`. An own `__proto__` key from JSON therefore invokes the legacy prototype setter on the fresh merged object. The function returns an object whose prototype is attacker-controlled, while `Object.keys()` and ordinary own-property checks show no attacker attributes.
+
+  When that result is used as a ProseMirror DOMOutputSpec attribute object, `prosemirror-model`'s `DOMSerializer.renderSpec()` enumerates it with `for...in` and applies inherited values with `setAttribute()`. In a browser proof, inherited `src` and `onerror` values were copied to an `<img>` and the error handler executed once. This is per-object prototype manipulation; the proof does not modify global `Object.prototype`.
+
+  ## Root cause
+
+  The affected loop is conceptually:
+
+  ```ts
+  const mergedAttributes = { ...items }
+  for (const [key, value] of Object.entries(item)) {
+    const exists = mergedAttributes[key]
+    // ...
+    mergedAttributes[key] = value
+  }
+  ```
+
+  `Object.entries(JSON.parse('{"__proto__": {...}}'))` includes `__proto__`. Reading `mergedAttributes['__proto__']` resolves the inherited `Object.prototype`; assigning to the same key invokes `Object.prototype.__proto__`'s setter and replaces `mergedAttributes`' prototype.
+
+  ## Browser reproduction
+
+  The following shape was tested with exact `@tiptap/core` 3.29.2 and `prosemirror-model` 1.25.11:
+
+  ```js
+  const input = JSON.parse(`{
+    "__proto__": {
+      "data-inherited-canary": "present",
+      "src": "x-invalid://canary",
+      "onerror": "globalThis.__tiptapXss += 1"
+    }
+  }`)
+
+  const attrs = mergeAttributes(input)
+  // Object.keys(attrs) === []
+  // Object.getPrototypeOf(attrs) === input.__proto__
+
+  const schema = new Schema({
+    nodes: {
+      doc: { content: 'image' },
+      image: { toDOM: () => ['img', attrs] },
+      text: {},
+    },
+  })
+  const doc = schema.node('doc', null, [schema.node('image')])
+  const fragment = DOMSerializer.fromSchema(schema).serializeFragment(doc.content)
+  document.body.append(fragment)
+  ```
+
+  Chromium produced an image with `data-inherited-canary`, `src`, and `onerror`; the handler executed exactly once. `Object.prototype` remained clean.
+
+  ## Impact and preconditions
+
+  Applications that merge untrusted imported document, plugin, CMS, API, tenant, or AI-derived attribute objects can receive a prototype-manipulated result. Consumers that enumerate inherited keys, including ProseMirror's DOM serializer, can turn the hidden properties into DOM attributes and execute JavaScript in the application's origin. Own-key validation, object spread, JSON serialization, and logging can miss the inherited values. Other component consumers can read inherited authorization or configuration fields.
+
+  Tiptap's standard fixed ProseMirror schemas discard unknown document attributes, so arbitrary Tiptap JSON is not automatically exploitable in every application. A vulnerable application needs an untrusted object boundary into `mergeAttributes()` or a dynamic/custom extension or schema that preserves the relevant attribute object.
+
+  ## Affected versions
+
+  The unsafe assignment was introduced in commit `ecadf7ea0a7f8f39a8496a60edf0ac8f379e6eb3` and is present in the first package tag `@tiptap/core@2.0.0-alpha.0`, v2.0.0, v2.27.1, v3.0.0, and current v3.29.2 source. No fixed release was found.
+
+  ## Recommended remediation
+
+  Reject `__proto__` before reading or assigning the key, or define copied keys as own data properties without invoking legacy setters. A minimal hardening is to skip `key === '__proto__'`. Add regression tests using an own JSON-origin `__proto__` key and assert that the result keeps `Object.prototype` as its prototype, exposes no inherited attacker keys, and cannot create an event-handler attribute through `DOMSerializer`.
+
+  This was found during authorized dependency review and is being reported privately. No public zero-day issue has been opened.
+impacted_packages:
+  - purl: pkg:npm/%40tiptap/core
+    affected_versions: vers:npm/>=3.0.0-next.0|<3.30.4
+    fixed_versions: vers:npm/3.30.4
+    affected_packages:
+      - pkg:npm/%40tiptap/core@3.0.0-next.0
+      - pkg:npm/%40tiptap/core@3.0.0-next.1
+      - pkg:npm/%40tiptap/core@3.0.0-next.2
+      - pkg:npm/%40tiptap/core@3.0.0-next.3
+      - pkg:npm/%40tiptap/core@3.0.0-next.4
+      - pkg:npm/%40tiptap/core@3.0.0-next.5
+      - pkg:npm/%40tiptap/core@3.0.0-next.6
+      - pkg:npm/%40tiptap/core@3.0.0-next.7
+      - pkg:npm/%40tiptap/core@3.0.0-next.8
+      - pkg:npm/%40tiptap/core@3.0.0
+      - pkg:npm/%40tiptap/core@3.0.1
+      - pkg:npm/%40tiptap/core@3.0.2-beta.0
+      - pkg:npm/%40tiptap/core@3.0.2
+      - pkg:npm/%40tiptap/core@3.0.3
+      - pkg:npm/%40tiptap/core@3.0.4
+      - pkg:npm/%40tiptap/core@3.0.5
+      - pkg:npm/%40tiptap/core@3.0.6
+      - pkg:npm/%40tiptap/core@3.0.7
+      - pkg:npm/%40tiptap/core@3.0.8
+      - pkg:npm/%40tiptap/core@3.0.9
+      - pkg:npm/%40tiptap/core@3.1.0
+      - pkg:npm/%40tiptap/core@3.2.0
+      - pkg:npm/%40tiptap/core@3.2.1
+      - pkg:npm/%40tiptap/core@3.2.2
+      - pkg:npm/%40tiptap/core@3.3.0
+      - pkg:npm/%40tiptap/core@3.3.1
+      - pkg:npm/%40tiptap/core@3.4.0
+      - pkg:npm/%40tiptap/core@3.4.1
+      - pkg:npm/%40tiptap/core@3.4.2
+      - pkg:npm/%40tiptap/core@3.4.3
+      - pkg:npm/%40tiptap/core@3.4.4
+      - pkg:npm/%40tiptap/core@3.4.5
+      - pkg:npm/%40tiptap/core@3.4.6
+      - pkg:npm/%40tiptap/core@3.5.0
+      - pkg:npm/%40tiptap/core@3.5.1
+      - pkg:npm/%40tiptap/core@3.5.2
+      - pkg:npm/%40tiptap/core@3.5.3
+      - pkg:npm/%40tiptap/core@3.6.0
+      - pkg:npm/%40tiptap/core@3.6.1
+      - pkg:npm/%40tiptap/core@3.6.2
+      - pkg:npm/%40tiptap/core@3.6.3
+      - pkg:npm/%40tiptap/core@3.6.4
+      - pkg:npm/%40tiptap/core@3.6.5
+      - pkg:npm/%40tiptap/core@3.6.6
+      - pkg:npm/%40tiptap/core@3.6.7
+      - pkg:npm/%40tiptap/core@3.7.0
+      - pkg:npm/%40tiptap/core@3.7.1
+      - pkg:npm/%40tiptap/core@3.7.2
+      - pkg:npm/%40tiptap/core@3.8.0
+      - pkg:npm/%40tiptap/core@3.9.0
+      - pkg:npm/%40tiptap/core@3.9.1
+      - pkg:npm/%40tiptap/core@3.10.0
+      - pkg:npm/%40tiptap/core@3.10.1
+      - pkg:npm/%40tiptap/core@3.10.2
+      - pkg:npm/%40tiptap/core@3.10.3
+      - pkg:npm/%40tiptap/core@3.10.4
+      - pkg:npm/%40tiptap/core@3.10.5
+      - pkg:npm/%40tiptap/core@3.10.6
+      - pkg:npm/%40tiptap/core@3.10.7
+      - pkg:npm/%40tiptap/core@3.10.8
+      - pkg:npm/%40tiptap/core@3.11.0
+      - pkg:npm/%40tiptap/core@3.11.1
+      - pkg:npm/%40tiptap/core@3.12.0
+      - pkg:npm/%40tiptap/core@3.12.1
+      - pkg:npm/%40tiptap/core@3.13.0
+      - pkg:npm/%40tiptap/core@3.14.0
+      - pkg:npm/%40tiptap/core@3.15.0
+      - pkg:npm/%40tiptap/core@3.15.1
+      - pkg:npm/%40tiptap/core@3.15.2
+      - pkg:npm/%40tiptap/core@3.15.3
+      - pkg:npm/%40tiptap/core@3.16.0
+      - pkg:npm/%40tiptap/core@3.17.0
+      - pkg:npm/%40tiptap/core@3.17.1
+      - pkg:npm/%40tiptap/core@3.18.0
+      - pkg:npm/%40tiptap/core@3.19.0
+      - pkg:npm/%40tiptap/core@3.20.0
+      - pkg:npm/%40tiptap/core@3.20.1
+      - pkg:npm/%40tiptap/core@3.20.2
+      - pkg:npm/%40tiptap/core@3.20.3
+      - pkg:npm/%40tiptap/core@3.20.4
+      - pkg:npm/%40tiptap/core@3.20.5
+      - pkg:npm/%40tiptap/core@3.20.6
+      - pkg:npm/%40tiptap/core@3.21.0
+      - pkg:npm/%40tiptap/core@3.22.0
+      - pkg:npm/%40tiptap/core@3.22.1
+      - pkg:npm/%40tiptap/core@3.22.2
+      - pkg:npm/%40tiptap/core@3.22.3
+      - pkg:npm/%40tiptap/core@3.22.4
+      - pkg:npm/%40tiptap/core@3.22.5
+      - pkg:npm/%40tiptap/core@3.23.1
+      - pkg:npm/%40tiptap/core@3.23.2
+      - pkg:npm/%40tiptap/core@3.23.4
+      - pkg:npm/%40tiptap/core@3.23.5
+      - pkg:npm/%40tiptap/core@3.23.6
+      - pkg:npm/%40tiptap/core@3.24.0
+      - pkg:npm/%40tiptap/core@3.25.0
+      - pkg:npm/%40tiptap/core@3.26.0
+      - pkg:npm/%40tiptap/core@3.26.1
+      - pkg:npm/%40tiptap/core@3.27.0
+      - pkg:npm/%40tiptap/core@3.27.1
+      - pkg:npm/%40tiptap/core@3.27.2
+      - pkg:npm/%40tiptap/core@3.27.3
+      - pkg:npm/%40tiptap/core@3.27.4
+      - pkg:npm/%40tiptap/core@3.28.0
+      - pkg:npm/%40tiptap/core@3.29.0
+      - pkg:npm/%40tiptap/core@3.29.1
+      - pkg:npm/%40tiptap/core@3.29.2
+      - pkg:npm/%40tiptap/core@3.30.0
+      - pkg:npm/%40tiptap/core@3.30.1
+      - pkg:npm/%40tiptap/core@3.30.2
+      - pkg:npm/%40tiptap/core@3.30.3
+    fixed_packages:
+      - pkg:npm/%40tiptap/core@3.30.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40tiptap/core
+    affected_versions: vers:npm/>=2.0.0-alpha.0|<2.27.3
+    fixed_versions: vers:npm/2.27.3
+    affected_packages:
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.0
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.1
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.2
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.3
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.4
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.5
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.6
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.7
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.8
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.9
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.10
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.11
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.12
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.13
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.14
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.15
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.16
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.17
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.18
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.19
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.20
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.21
+      - pkg:npm/%40tiptap/core@2.0.0-alpha.22
+      - pkg:npm/%40tiptap/core@2.0.0-beta.1
+      - pkg:npm/%40tiptap/core@2.0.0-beta.2
+      - pkg:npm/%40tiptap/core@2.0.0-beta.3
+      - pkg:npm/%40tiptap/core@2.0.0-beta.4
+      - pkg:npm/%40tiptap/core@2.0.0-beta.5
+      - pkg:npm/%40tiptap/core@2.0.0-beta.6
+      - pkg:npm/%40tiptap/core@2.0.0-beta.7
+      - pkg:npm/%40tiptap/core@2.0.0-beta.8
+      - pkg:npm/%40tiptap/core@2.0.0-beta.9
+      - pkg:npm/%40tiptap/core@2.0.0-beta.10
+      - pkg:npm/%40tiptap/core@2.0.0-beta.11
+      - pkg:npm/%40tiptap/core@2.0.0-beta.12
+      - pkg:npm/%40tiptap/core@2.0.0-beta.13
+      - pkg:npm/%40tiptap/core@2.0.0-beta.14
+      - pkg:npm/%40tiptap/core@2.0.0-beta.15
+      - pkg:npm/%40tiptap/core@2.0.0-beta.16
+      - pkg:npm/%40tiptap/core@2.0.0-beta.17
+      - pkg:npm/%40tiptap/core@2.0.0-beta.18
+      - pkg:npm/%40tiptap/core@2.0.0-beta.19
+      - pkg:npm/%40tiptap/core@2.0.0-beta.20
+      - pkg:npm/%40tiptap/core@2.0.0-beta.21
+      - pkg:npm/%40tiptap/core@2.0.0-beta.22
+      - pkg:npm/%40tiptap/core@2.0.0-beta.23
+      - pkg:npm/%40tiptap/core@2.0.0-beta.24
+      - pkg:npm/%40tiptap/core@2.0.0-beta.25
+      - pkg:npm/%40tiptap/core@2.0.0-beta.26
+      - pkg:npm/%40tiptap/core@2.0.0-beta.27
+      - pkg:npm/%40tiptap/core@2.0.0-beta.28
+      - pkg:npm/%40tiptap/core@2.0.0-beta.29
+      - pkg:npm/%40tiptap/core@2.0.0-beta.30
+      - pkg:npm/%40tiptap/core@2.0.0-beta.31
+      - pkg:npm/%40tiptap/core@2.0.0-beta.32
+      - pkg:npm/%40tiptap/core@2.0.0-beta.33
+      - pkg:npm/%40tiptap/core@2.0.0-beta.34
+      - pkg:npm/%40tiptap/core@2.0.0-beta.35
+      - pkg:npm/%40tiptap/core@2.0.0-beta.36
+      - pkg:npm/%40tiptap/core@2.0.0-beta.37
+      - pkg:npm/%40tiptap/core@2.0.0-beta.38
+      - pkg:npm/%40tiptap/core@2.0.0-beta.39
+      - pkg:npm/%40tiptap/core@2.0.0-beta.40
+      - pkg:npm/%40tiptap/core@2.0.0-beta.41
+      - pkg:npm/%40tiptap/core@2.0.0-beta.42
+      - pkg:npm/%40tiptap/core@2.0.0-beta.43
+      - pkg:npm/%40tiptap/core@2.0.0-beta.44
+      - pkg:npm/%40tiptap/core@2.0.0-beta.45
+      - pkg:npm/%40tiptap/core@2.0.0-beta.46
+      - pkg:npm/%40tiptap/core@2.0.0-beta.47
+      - pkg:npm/%40tiptap/core@2.0.0-beta.48
+      - pkg:npm/%40tiptap/core@2.0.0-beta.49
+      - pkg:npm/%40tiptap/core@2.0.0-beta.50
+      - pkg:npm/%40tiptap/core@2.0.0-beta.51
+      - pkg:npm/%40tiptap/core@2.0.0-beta.52
+      - pkg:npm/%40tiptap/core@2.0.0-beta.53
+      - pkg:npm/%40tiptap/core@2.0.0-beta.54
+      - pkg:npm/%40tiptap/core@2.0.0-beta.55
+      - pkg:npm/%40tiptap/core@2.0.0-beta.56
+      - pkg:npm/%40tiptap/core@2.0.0-beta.57
+      - pkg:npm/%40tiptap/core@2.0.0-beta.59
+      - pkg:npm/%40tiptap/core@2.0.0-beta.60
+      - pkg:npm/%40tiptap/core@2.0.0-beta.61
+      - pkg:npm/%40tiptap/core@2.0.0-beta.62
+      - pkg:npm/%40tiptap/core@2.0.0-beta.63
+      - pkg:npm/%40tiptap/core@2.0.0-beta.64
+      - pkg:npm/%40tiptap/core@2.0.0-beta.65
+      - pkg:npm/%40tiptap/core@2.0.0-beta.66
+      - pkg:npm/%40tiptap/core@2.0.0-beta.67
+      - pkg:npm/%40tiptap/core@2.0.0-beta.68
+      - pkg:npm/%40tiptap/core@2.0.0-beta.69
+      - pkg:npm/%40tiptap/core@2.0.0-beta.70
+      - pkg:npm/%40tiptap/core@2.0.0-beta.71
+      - pkg:npm/%40tiptap/core@2.0.0-beta.72
+      - pkg:npm/%40tiptap/core@2.0.0-beta.73
+      - pkg:npm/%40tiptap/core@2.0.0-beta.74
+      - pkg:npm/%40tiptap/core@2.0.0-beta.75
+      - pkg:npm/%40tiptap/core@2.0.0-beta.76
+      - pkg:npm/%40tiptap/core@2.0.0-beta.79
+      - pkg:npm/%40tiptap/core@2.0.0-beta.80
+      - pkg:npm/%40tiptap/core@2.0.0-beta.81
+      - pkg:npm/%40tiptap/core@2.0.0-beta.82
+      - pkg:npm/%40tiptap/core@2.0.0-beta.83
+      - pkg:npm/%40tiptap/core@2.0.0-beta.84
+      - pkg:npm/%40tiptap/core@2.0.0-beta.85
+      - pkg:npm/%40tiptap/core@2.0.0-beta.86
+      - pkg:npm/%40tiptap/core@2.0.0-beta.87
+      - pkg:npm/%40tiptap/core@2.0.0-beta.88
+      - pkg:npm/%40tiptap/core@2.0.0-beta.89
+      - pkg:npm/%40tiptap/core@2.0.0-beta.90
+      - pkg:npm/%40tiptap/core@2.0.0-beta.91
+      - pkg:npm/%40tiptap/core@2.0.0-beta.92
+      - pkg:npm/%40tiptap/core@2.0.0-beta.93
+      - pkg:npm/%40tiptap/core@2.0.0-beta.94
+      - pkg:npm/%40tiptap/core@2.0.0-beta.95
+      - pkg:npm/%40tiptap/core@2.0.0-beta.96
+      - pkg:npm/%40tiptap/core@2.0.0-beta.97
+      - pkg:npm/%40tiptap/core@2.0.0-beta.98
+      - pkg:npm/%40tiptap/core@2.0.0-beta.99
+      - pkg:npm/%40tiptap/core@2.0.0-beta.100
+      - pkg:npm/%40tiptap/core@2.0.0-beta.101
+      - pkg:npm/%40tiptap/core@2.0.0-beta.102
+      - pkg:npm/%40tiptap/core@2.0.0-beta.103
+      - pkg:npm/%40tiptap/core@2.0.0-beta.104
+      - pkg:npm/%40tiptap/core@2.0.0-beta.105
+      - pkg:npm/%40tiptap/core@2.0.0-beta.106
+      - pkg:npm/%40tiptap/core@2.0.0-beta.107
+      - pkg:npm/%40tiptap/core@2.0.0-beta.108
+      - pkg:npm/%40tiptap/core@2.0.0-beta.109
+      - pkg:npm/%40tiptap/core@2.0.0-beta.110
+      - pkg:npm/%40tiptap/core@2.0.0-beta.111
+      - pkg:npm/%40tiptap/core@2.0.0-beta.112
+      - pkg:npm/%40tiptap/core@2.0.0-beta.113
+      - pkg:npm/%40tiptap/core@2.0.0-beta.114
+      - pkg:npm/%40tiptap/core@2.0.0-beta.115
+      - pkg:npm/%40tiptap/core@2.0.0-beta.116
+      - pkg:npm/%40tiptap/core@2.0.0-beta.117
+      - pkg:npm/%40tiptap/core@2.0.0-beta.118
+      - pkg:npm/%40tiptap/core@2.0.0-beta.119
+      - pkg:npm/%40tiptap/core@2.0.0-beta.120
+      - pkg:npm/%40tiptap/core@2.0.0-beta.121
+      - pkg:npm/%40tiptap/core@2.0.0-beta.122
+      - pkg:npm/%40tiptap/core@2.0.0-beta.123
+      - pkg:npm/%40tiptap/core@2.0.0-beta.124
+      - pkg:npm/%40tiptap/core@2.0.0-beta.125
+      - pkg:npm/%40tiptap/core@2.0.0-beta.126
+      - pkg:npm/%40tiptap/core@2.0.0-beta.127
+      - pkg:npm/%40tiptap/core@2.0.0-beta.128
+      - pkg:npm/%40tiptap/core@2.0.0-beta.129
+      - pkg:npm/%40tiptap/core@2.0.0-beta.130
+      - pkg:npm/%40tiptap/core@2.0.0-beta.131
+      - pkg:npm/%40tiptap/core@2.0.0-beta.132
+      - pkg:npm/%40tiptap/core@2.0.0-beta.133
+      - pkg:npm/%40tiptap/core@2.0.0-beta.134
+      - pkg:npm/%40tiptap/core@2.0.0-beta.135
+      - pkg:npm/%40tiptap/core@2.0.0-beta.136
+      - pkg:npm/%40tiptap/core@2.0.0-beta.137
+      - pkg:npm/%40tiptap/core@2.0.0-beta.138
+      - pkg:npm/%40tiptap/core@2.0.0-beta.139
+      - pkg:npm/%40tiptap/core@2.0.0-beta.140
+      - pkg:npm/%40tiptap/core@2.0.0-beta.141
+      - pkg:npm/%40tiptap/core@2.0.0-beta.142
+      - pkg:npm/%40tiptap/core@2.0.0-beta.143
+      - pkg:npm/%40tiptap/core@2.0.0-beta.144
+      - pkg:npm/%40tiptap/core@2.0.0-beta.145
+      - pkg:npm/%40tiptap/core@2.0.0-beta.146
+      - pkg:npm/%40tiptap/core@2.0.0-beta.147
+      - pkg:npm/%40tiptap/core@2.0.0-beta.148
+      - pkg:npm/%40tiptap/core@2.0.0-beta.149
+      - pkg:npm/%40tiptap/core@2.0.0-beta.150
+      - pkg:npm/%40tiptap/core@2.0.0-beta.151
+      - pkg:npm/%40tiptap/core@2.0.0-beta.152
+      - pkg:npm/%40tiptap/core@2.0.0-beta.153
+      - pkg:npm/%40tiptap/core@2.0.0-beta.154
+      - pkg:npm/%40tiptap/core@2.0.0-beta.155
+      - pkg:npm/%40tiptap/core@2.0.0-beta.156
+      - pkg:npm/%40tiptap/core@2.0.0-beta.157
+      - pkg:npm/%40tiptap/core@2.0.0-beta.158
+      - pkg:npm/%40tiptap/core@2.0.0-beta.159
+      - pkg:npm/%40tiptap/core@2.0.0-beta.160
+      - pkg:npm/%40tiptap/core@2.0.0-beta.161
+      - pkg:npm/%40tiptap/core@2.0.0-beta.162
+      - pkg:npm/%40tiptap/core@2.0.0-beta.163
+      - pkg:npm/%40tiptap/core@2.0.0-beta.164
+      - pkg:npm/%40tiptap/core@2.0.0-beta.165
+      - pkg:npm/%40tiptap/core@2.0.0-beta.166
+      - pkg:npm/%40tiptap/core@2.0.0-beta.167
+      - pkg:npm/%40tiptap/core@2.0.0-beta.168
+      - pkg:npm/%40tiptap/core@2.0.0-beta.169
+      - pkg:npm/%40tiptap/core@2.0.0-beta.170
+      - pkg:npm/%40tiptap/core@2.0.0-beta.171
+      - pkg:npm/%40tiptap/core@2.0.0-beta.172
+      - pkg:npm/%40tiptap/core@2.0.0-beta.173
+      - pkg:npm/%40tiptap/core@2.0.0-beta.174
+      - pkg:npm/%40tiptap/core@2.0.0-beta.175
+      - pkg:npm/%40tiptap/core@2.0.0-beta.176
+      - pkg:npm/%40tiptap/core@2.0.0-beta.179
+      - pkg:npm/%40tiptap/core@2.0.0-beta.180
+      - pkg:npm/%40tiptap/core@2.0.0-beta.181
+      - pkg:npm/%40tiptap/core@2.0.0-beta.182
+      - pkg:npm/%40tiptap/core@2.0.0-beta.183
+      - pkg:npm/%40tiptap/core@2.0.0-beta.193
+      - pkg:npm/%40tiptap/core@2.0.0-beta.194
+      - pkg:npm/%40tiptap/core@2.0.0-beta.195
+      - pkg:npm/%40tiptap/core@2.0.0-beta.196
+      - pkg:npm/%40tiptap/core@2.0.0-beta.197
+      - pkg:npm/%40tiptap/core@2.0.0-beta.198
+      - pkg:npm/%40tiptap/core@2.0.0-beta.199
+      - pkg:npm/%40tiptap/core@2.0.0-beta.200
+      - pkg:npm/%40tiptap/core@2.0.0-beta.201
+      - pkg:npm/%40tiptap/core@2.0.0-beta.202
+      - pkg:npm/%40tiptap/core@2.0.0-beta.203
+      - pkg:npm/%40tiptap/core@2.0.0-beta.204
+      - pkg:npm/%40tiptap/core@2.0.0-beta.205
+      - pkg:npm/%40tiptap/core@2.0.0-beta.206
+      - pkg:npm/%40tiptap/core@2.0.0-beta.207
+      - pkg:npm/%40tiptap/core@2.0.0-beta.208
+      - pkg:npm/%40tiptap/core@2.0.0-beta.209
+      - pkg:npm/%40tiptap/core@2.0.0-beta.210
+      - pkg:npm/%40tiptap/core@2.0.0-beta.211
+      - pkg:npm/%40tiptap/core@2.0.0-beta.212
+      - pkg:npm/%40tiptap/core@2.0.0-beta.213
+      - pkg:npm/%40tiptap/core@2.0.0-beta.214
+      - pkg:npm/%40tiptap/core@2.0.0-beta.215
+      - pkg:npm/%40tiptap/core@2.0.0-beta.216
+      - pkg:npm/%40tiptap/core@2.0.0-beta.217
+      - pkg:npm/%40tiptap/core@2.0.0-beta.218
+      - pkg:npm/%40tiptap/core@2.0.0-beta.219
+      - pkg:npm/%40tiptap/core@2.0.0-beta.220
+      - pkg:npm/%40tiptap/core@2.0.0-rc.1
+      - pkg:npm/%40tiptap/core@2.0.0-rc.2
+      - pkg:npm/%40tiptap/core@2.0.0-rc.3
+      - pkg:npm/%40tiptap/core@2.0.0
+      - pkg:npm/%40tiptap/core@2.0.1
+      - pkg:npm/%40tiptap/core@2.0.2
+      - pkg:npm/%40tiptap/core@2.0.3
+      - pkg:npm/%40tiptap/core@2.0.4
+      - pkg:npm/%40tiptap/core@2.1.0-rc.0
+      - pkg:npm/%40tiptap/core@2.1.0-rc.1
+      - pkg:npm/%40tiptap/core@2.1.0-rc.2
+      - pkg:npm/%40tiptap/core@2.1.0-rc.3
+      - pkg:npm/%40tiptap/core@2.1.0-rc.4
+      - pkg:npm/%40tiptap/core@2.1.0-rc.5
+      - pkg:npm/%40tiptap/core@2.1.0-rc.8
+      - pkg:npm/%40tiptap/core@2.1.0-rc.9
+      - pkg:npm/%40tiptap/core@2.1.0-rc.10
+      - pkg:npm/%40tiptap/core@2.1.0-rc.11
+      - pkg:npm/%40tiptap/core@2.1.0-rc.12
+      - pkg:npm/%40tiptap/core@2.1.0-rc.13
+      - pkg:npm/%40tiptap/core@2.1.0-rc.14
+      - pkg:npm/%40tiptap/core@2.1.0
+      - pkg:npm/%40tiptap/core@2.1.1
+      - pkg:npm/%40tiptap/core@2.1.2
+      - pkg:npm/%40tiptap/core@2.1.3
+      - pkg:npm/%40tiptap/core@2.1.4
+      - pkg:npm/%40tiptap/core@2.1.6
+      - pkg:npm/%40tiptap/core@2.1.7
+      - pkg:npm/%40tiptap/core@2.1.8
+      - pkg:npm/%40tiptap/core@2.1.9
+      - pkg:npm/%40tiptap/core@2.1.10
+      - pkg:npm/%40tiptap/core@2.1.11
+      - pkg:npm/%40tiptap/core@2.1.12
+      - pkg:npm/%40tiptap/core@2.1.13
+      - pkg:npm/%40tiptap/core@2.1.14
+      - pkg:npm/%40tiptap/core@2.1.15
+      - pkg:npm/%40tiptap/core@2.1.16
+      - pkg:npm/%40tiptap/core@2.2.0-rc.3
+      - pkg:npm/%40tiptap/core@2.2.0-rc.4
+      - pkg:npm/%40tiptap/core@2.2.0-rc.5
+      - pkg:npm/%40tiptap/core@2.2.0-rc.6
+      - pkg:npm/%40tiptap/core@2.2.0-rc.7
+      - pkg:npm/%40tiptap/core@2.2.0-rc.8
+      - pkg:npm/%40tiptap/core@2.2.0
+      - pkg:npm/%40tiptap/core@2.2.1
+      - pkg:npm/%40tiptap/core@2.2.2
+      - pkg:npm/%40tiptap/core@2.2.3
+      - pkg:npm/%40tiptap/core@2.2.4
+      - pkg:npm/%40tiptap/core@2.2.5
+      - pkg:npm/%40tiptap/core@2.2.6
+      - pkg:npm/%40tiptap/core@2.3.0
+      - pkg:npm/%40tiptap/core@2.3.1
+      - pkg:npm/%40tiptap/core@2.3.2
+      - pkg:npm/%40tiptap/core@2.4.0
+      - pkg:npm/%40tiptap/core@2.5.0-beta.0
+      - pkg:npm/%40tiptap/core@2.5.0-beta.1
+      - pkg:npm/%40tiptap/core@2.5.0-beta.2
+      - pkg:npm/%40tiptap/core@2.5.0-beta.3
+      - pkg:npm/%40tiptap/core@2.5.0-beta.4
+      - pkg:npm/%40tiptap/core@2.5.0-beta.5
+      - pkg:npm/%40tiptap/core@2.5.0-beta.6
+      - pkg:npm/%40tiptap/core@2.5.0-pre.8
+      - pkg:npm/%40tiptap/core@2.5.0-pre.9
+      - pkg:npm/%40tiptap/core@2.5.0-pre.10
+      - pkg:npm/%40tiptap/core@2.5.0-pre.11
+      - pkg:npm/%40tiptap/core@2.5.0-pre.13
+      - pkg:npm/%40tiptap/core@2.5.0-pre.14
+      - pkg:npm/%40tiptap/core@2.5.0-pre.15
+      - pkg:npm/%40tiptap/core@2.5.0-pre.16
+      - pkg:npm/%40tiptap/core@2.5.0
+      - pkg:npm/%40tiptap/core@2.5.1
+      - pkg:npm/%40tiptap/core@2.5.2
+      - pkg:npm/%40tiptap/core@2.5.3
+      - pkg:npm/%40tiptap/core@2.5.4
+      - pkg:npm/%40tiptap/core@2.5.5
+      - pkg:npm/%40tiptap/core@2.5.6
+      - pkg:npm/%40tiptap/core@2.5.7
+      - pkg:npm/%40tiptap/core@2.5.8
+      - pkg:npm/%40tiptap/core@2.5.9
+      - pkg:npm/%40tiptap/core@2.6.0
+      - pkg:npm/%40tiptap/core@2.6.1
+      - pkg:npm/%40tiptap/core@2.6.2
+      - pkg:npm/%40tiptap/core@2.6.3
+      - pkg:npm/%40tiptap/core@2.6.4
+      - pkg:npm/%40tiptap/core@2.6.5
+      - pkg:npm/%40tiptap/core@2.6.6
+      - pkg:npm/%40tiptap/core@2.7.0-pre.0
+      - pkg:npm/%40tiptap/core@2.7.0
+      - pkg:npm/%40tiptap/core@2.7.1
+      - pkg:npm/%40tiptap/core@2.7.2
+      - pkg:npm/%40tiptap/core@2.7.3
+      - pkg:npm/%40tiptap/core@2.7.4
+      - pkg:npm/%40tiptap/core@2.8.0
+      - pkg:npm/%40tiptap/core@2.9.0
+      - pkg:npm/%40tiptap/core@2.9.1
+      - pkg:npm/%40tiptap/core@2.10.0
+      - pkg:npm/%40tiptap/core@2.10.1
+      - pkg:npm/%40tiptap/core@2.10.2
+      - pkg:npm/%40tiptap/core@2.10.3
+      - pkg:npm/%40tiptap/core@2.10.4
+      - pkg:npm/%40tiptap/core@2.11.0
+      - pkg:npm/%40tiptap/core@2.11.1
+      - pkg:npm/%40tiptap/core@2.11.2
+      - pkg:npm/%40tiptap/core@2.11.3
+      - pkg:npm/%40tiptap/core@2.11.4
+      - pkg:npm/%40tiptap/core@2.11.5
+      - pkg:npm/%40tiptap/core@2.11.6
+      - pkg:npm/%40tiptap/core@2.11.7
+      - pkg:npm/%40tiptap/core@2.11.8
+      - pkg:npm/%40tiptap/core@2.11.9
+      - pkg:npm/%40tiptap/core@2.12.0
+      - pkg:npm/%40tiptap/core@2.13.0
+      - pkg:npm/%40tiptap/core@2.14.0
+      - pkg:npm/%40tiptap/core@2.14.1
+      - pkg:npm/%40tiptap/core@2.22.0
+      - pkg:npm/%40tiptap/core@2.22.1
+      - pkg:npm/%40tiptap/core@2.22.2
+      - pkg:npm/%40tiptap/core@2.22.3
+      - pkg:npm/%40tiptap/core@2.23.0
+      - pkg:npm/%40tiptap/core@2.23.1
+      - pkg:npm/%40tiptap/core@2.24.0
+      - pkg:npm/%40tiptap/core@2.24.1
+      - pkg:npm/%40tiptap/core@2.24.2
+      - pkg:npm/%40tiptap/core@2.25.0
+      - pkg:npm/%40tiptap/core@2.25.1
+      - pkg:npm/%40tiptap/core@2.26.0
+      - pkg:npm/%40tiptap/core@2.26.1
+      - pkg:npm/%40tiptap/core@2.26.2
+      - pkg:npm/%40tiptap/core@2.26.3
+      - pkg:npm/%40tiptap/core@2.26.4
+      - pkg:npm/%40tiptap/core@2.27.0
+      - pkg:npm/%40tiptap/core@2.27.1
+      - pkg:npm/%40tiptap/core@2.27.2
+    fixed_packages:
+      - pkg:npm/%40tiptap/core@2.27.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ueberdosis/tiptap
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ueberdosis/tiptap
+        commit: 01d7af8c983ee5954c63734f4fa46cb23ae3246d
+        patch_text:
+      - vcs_url: https://github.com/ueberdosis/tiptap
+        commit: fa6abcce65e58c60d40c7cdf59950d4f03ce83a4
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cp6q-959q-f8rh/GHSA-cp6q-959q-f8rh.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+  - CWE-79
+references:
+  - url: https://github.com/ueberdosis/tiptap
+    reference_type:
+    reference_id:
+  - url: https://github.com/ueberdosis/tiptap/commit/01d7af8c983ee5954c63734f4fa46cb23ae3246d
+    reference_type:
+    reference_id:
+  - url: https://github.com/ueberdosis/tiptap/commit/fa6abcce65e58c60d40c7cdf59950d4f03ce83a4
+    reference_type:
+    reference_id:
+  - url: https://github.com/ueberdosis/tiptap/pull/8309
+    reference_type:
+    reference_id:
+  - url: https://github.com/ueberdosis/tiptap/releases/tag/v3.30.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/ueberdosis/tiptap/security/advisories/GHSA-cp6q-959q-f8rh
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-02 14:44:39+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.8'
+  risk_score: '2.9'

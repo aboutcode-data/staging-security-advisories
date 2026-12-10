@@ -1,0 +1,73 @@
+advisory_id: GHSA-cf2h-pxjq-68xw
+datasource_id: github_osv/GHSA-cf2h-pxjq-68xw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cf2h-pxjq-68xw/GHSA-cf2h-pxjq-68xw.json
+aliases:
+  - CVE-2026-140008
+summary: |
+  minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`)
+  **Summary.** `mergeRows()` (`src/index.ts` ~813-852, introduced in 2e1d896) iterates every part position and, for each row with a wildcard there, copies and joins the whole row to build a Map key. For a pattern made of many wildcard-only path parts this is quadratic in the number of parts, even with a single row. It runs in `new Minimatch`, so any uncached pattern pays it.
+
+  **Measured** on 11.0.6 with a pattern of `*` parts joined by `/`: 1000 parts 22 ms, 2000 parts 72 ms, 4000 parts 190 ms, 8000 parts 805 ms (about 4× per doubling). Extrapolated to the 64 KB pattern limit (~32,000 parts), one compile blocks for roughly 13 s. A leading brace group of distinct words multiplies the rows and the cost.
+
+  **Suggested fix.** Build merge keys incrementally (or hash per position) instead of joining the full row at each position, or skip merging when there is only one row; and count the work against `braceExpandMax` or a new limit.
+impacted_packages:
+  - purl: pkg:npm/minimatch
+    affected_versions: vers:npm/>=11.0.0|<=11.0.6
+    fixed_versions: vers:npm/11.0.7
+    affected_packages:
+      - pkg:npm/minimatch@11.0.0
+      - pkg:npm/minimatch@11.0.1
+      - pkg:npm/minimatch@11.0.2
+      - pkg:npm/minimatch@11.0.3
+      - pkg:npm/minimatch@11.0.4
+      - pkg:npm/minimatch@11.0.5
+      - pkg:npm/minimatch@11.0.6
+    fixed_packages:
+      - pkg:npm/minimatch@11.0.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/isaacs/minimatch
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/isaacs/minimatch
+        commit: 8a26917fa43e2b865dd6017f7acf6ac2fd5190cd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cf2h-pxjq-68xw/GHSA-cf2h-pxjq-68xw.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+references:
+  - url: https://github.com/isaacs/minimatch
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/minimatch/commit/8a26917fa43e2b865dd6017f7acf6ac2fd5190cd
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/minimatch/security/advisories/GHSA-cf2h-pxjq-68xw
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-140008
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-01 18:00:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

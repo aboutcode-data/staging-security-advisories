@@ -1,0 +1,177 @@
+advisory_id: GHSA-w5x6-r6v9-m8mg
+datasource_id: github_osv/GHSA-w5x6-r6v9-m8mg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-w5x6-r6v9-m8mg/GHSA-w5x6-r6v9-m8mg.json
+aliases:
+  - CVE-2026-134022
+summary: |
+  TastyIgniter: Password-reset request endpoint leaks account existence via response-time side channel
+  ### Summary
+  While the "forgot password" endpoint returns an identical response body regardless of whether an account exists, it performs measurably more work (a database write plus sending an email) on the "account exists" path than on the "no such account" path, allowing account enumeration via response timing under a real mail configuration.
+
+  ### Details
+  `onRequestResetPassword()` (`src/Http/Controllers/Login.php`, ~lines 164-183) only calls `resetPassword()` and `mailSendResetPasswordRequest()` inside the branch where a matching user is found. The shipped `.env.example` defaults to `QUEUE_CONNECTION=sync`, meaning "queued" mail is actually sent inline within the request in a typical out-of-the-box deployment — with a real SMTP backend, the connect+send round-trip (commonly 100ms-2s) creates a measurable timing difference versus the "no such account" path, which does no such work.
+
+  ### PoC
+  Measured locally with `MAIL_MAILER=log` (fast local file write): no measurable timing difference was observed in this configuration, as expected, since `log` does not represent a real SMTP round-trip. The finding is a confirmed mechanism in source but is environment-dependent; it would be expected to be measurable against a production deployment using a real SMTP backend, which was not available to test directly in this review.
+
+  ### Impact
+  Lets an attacker build a list of valid staff/customer email addresses by timing repeated password-reset requests against a production deployment with real SMTP — useful for follow-on phishing or credential-stuffing campaigns, not a break-in by itself.
+impacted_packages:
+  - purl: pkg:composer/tastyigniter/ti-ext-user
+    affected_versions: vers:composer/<4.2.0
+    fixed_versions: vers:composer/4.2.0
+    affected_packages:
+      - pkg:composer/tastyigniter/ti-ext-user@1.9.2
+      - pkg:composer/tastyigniter/ti-ext-user@1.10.0
+      - pkg:composer/tastyigniter/ti-ext-user@1.10.1
+      - pkg:composer/tastyigniter/ti-ext-user@1.11.0
+      - pkg:composer/tastyigniter/ti-ext-user@1.12.0
+      - pkg:composer/tastyigniter/ti-ext-user@1.12.1
+      - pkg:composer/tastyigniter/ti-ext-user@1.13.0
+      - pkg:composer/tastyigniter/ti-ext-user@1.13.1
+      - pkg:composer/tastyigniter/ti-ext-user@1.13.2
+      - pkg:composer/tastyigniter/ti-ext-user@1.13.3
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.0-beta.1
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.0
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.1
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.2
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.3
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.4
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.5
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.7
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.8
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.9
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.10
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.11
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.12
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.13
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.14
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.15
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.16
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.17
+      - pkg:composer/tastyigniter/ti-ext-user@4.0.18
+      - pkg:composer/tastyigniter/ti-ext-user@4.1.0
+      - pkg:composer/tastyigniter/ti-ext-user@4.1.1
+      - pkg:composer/tastyigniter/ti-ext-user@4.1.2
+      - pkg:composer/tastyigniter/ti-ext-user@4.1.3
+      - pkg:composer/tastyigniter/ti-ext-user@4.1.4
+    fixed_packages:
+      - pkg:composer/tastyigniter/ti-ext-user@4.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/tastyigniter/ti-theme-orange
+    affected_versions: vers:composer/<4.3.0
+    fixed_versions: vers:composer/4.3.0
+    affected_packages:
+      - pkg:composer/tastyigniter/ti-theme-orange@2.13.1
+      - pkg:composer/tastyigniter/ti-theme-orange@3.0.0
+      - pkg:composer/tastyigniter/ti-theme-orange@3.0.1
+      - pkg:composer/tastyigniter/ti-theme-orange@3.1.0
+      - pkg:composer/tastyigniter/ti-theme-orange@3.2.0
+      - pkg:composer/tastyigniter/ti-theme-orange@3.2.1
+      - pkg:composer/tastyigniter/ti-theme-orange@3.2.2
+      - pkg:composer/tastyigniter/ti-theme-orange@3.2.3
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.0-beta.1
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.0
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.1
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.2
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.3
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.4
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.5
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.6
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.7
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.8
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.9
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.10
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.11
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.12
+      - pkg:composer/tastyigniter/ti-theme-orange@4.0.13
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.0
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.1
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.2
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.3
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.4
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.5
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.6
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.7
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.8
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.9
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.10
+      - pkg:composer/tastyigniter/ti-theme-orange@4.1.11
+      - pkg:composer/tastyigniter/ti-theme-orange@4.2.0
+      - pkg:composer/tastyigniter/ti-theme-orange@4.2.1
+      - pkg:composer/tastyigniter/ti-theme-orange@4.2.2
+    fixed_packages:
+      - pkg:composer/tastyigniter/ti-theme-orange@4.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tastyigniter/ti-theme-orange
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tastyigniter/ti-theme-orange
+        commit: b741f1e60a7cb449536d79024a413ae04095f248
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/tastyigniter/ti-ext-user
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tastyigniter/ti-ext-user
+        commit: 1bcc2530f975325998b56ca23bc162119b11c990
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-w5x6-r6v9-m8mg/GHSA-w5x6-r6v9-m8mg.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-204
+references:
+  - url: https://github.com/tastyigniter/TastyIgniter
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/TastyIgniter/security/advisories/GHSA-w5x6-r6v9-m8mg
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-ext-user/commit/1bcc2530f975325998b56ca23bc162119b11c990
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-ext-user/pull/47
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-ext-user/releases/tag/v4.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-theme-orange/commit/b741f1e60a7cb449536d79024a413ae04095f248
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-theme-orange/pull/95
+    reference_type:
+    reference_id:
+  - url: https://github.com/tastyigniter/ti-theme-orange/releases/tag/v4.3.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-134022
+    reference_type:
+    reference_id: CVE-2026-134022
+exploits: []
+status: Published
+date_published: '2026-11-30 20:50:44+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

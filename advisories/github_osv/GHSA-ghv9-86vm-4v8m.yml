@@ -1,0 +1,182 @@
+advisory_id: GHSA-ghv9-86vm-4v8m
+datasource_id: github_osv/GHSA-ghv9-86vm-4v8m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-ghv9-86vm-4v8m/GHSA-ghv9-86vm-4v8m.json
+aliases:
+  - CVE-2026-137199
+summary: |
+  cross-spawn: Command injection on Windows when spawning batch files
+  ### Impact
+
+  On Windows, `cross-spawn` runs commands that aren't executables (`.exe` or `.com`), such as batch files (`.bat` or `.cmd`), through `cmd.exe`, and escapes the command and its arguments for it.
+
+  A batch file that forwards its arguments, e.g. with `%*`, makes `cmd.exe` parse them a second time. `cross-spawn` only accounted for that second parse when the batch file was an npm cmd-shim located in `node_modules/.bin`. For any other batch file, such as `npm.cmd`, globally installed package shims or user batch files, a crafted argument could break out of its quotes and run arbitrary commands:
+
+  ```js
+  const spawn = require('cross-spawn');
+
+  // Runs calc.exe on Windows
+  spawn.sync('npm', ['" & calc & "']);
+  ```
+
+  The following were also affected:
+
+  - Batch file detection could be bypassed with trailing dots or spaces in the command name (e.g. `tool.bat `), which Windows strips, similar to Node.js' CVE-2024-36138.
+  - `%VAR%` in an argument was expanded if an environment variable named `VAR^` existed.
+  - `!VAR!` in an argument was expanded if delayed expansion was enabled in the registry.
+
+  Applications are affected if they pass untrusted input as arguments to a command that runs through `cmd.exe` on Windows. Other platforms aren't affected, and neither is `options.shell`, which doesn't escape the command or its arguments by design.
+
+  ### Patches
+
+  This is fixed in `7.1.0` and `6.0.7`. Batch file arguments are now escaped with double quotes, like Rust does since the BatBadBut vulnerability (CVE-2024-24576), `%` is neutralized, `cmd.exe` runs with `/e:on /v:off`, batch files are detected after stripping trailing dots and spaces, and line breaks, which `cmd.exe` can't escape, are rejected with a `TypeError`.
+
+  Some limitations can't be fixed by any escaping, such as batch files that use `%~1` unquoted. Please see the "Windows argument escaping" section of the README.
+
+  ### Workarounds
+
+  Validate untrusted input so that only a safe subset is allowed, and call executables directly rather than through batch files.
+
+  ### Credits
+
+  Thanks to Duong Bui Thai ([LinkedIn](https://www.linkedin.com/in/thaiducng/)) for privately reporting the quote breakout through batch files outside `node_modules/.bin` and the `!VAR!` expansion under delayed expansion, and to @mohd-akram for publicly reporting the batch file injection in #171.
+impacted_packages:
+  - purl: pkg:npm/cross-spawn
+    affected_versions: vers:npm/>=7.0.0|<7.1.0
+    fixed_versions: vers:npm/7.1.0
+    affected_packages:
+      - pkg:npm/cross-spawn@7.0.0
+      - pkg:npm/cross-spawn@7.0.1
+      - pkg:npm/cross-spawn@7.0.2
+      - pkg:npm/cross-spawn@7.0.3
+      - pkg:npm/cross-spawn@7.0.4
+      - pkg:npm/cross-spawn@7.0.5
+      - pkg:npm/cross-spawn@7.0.6
+    fixed_packages:
+      - pkg:npm/cross-spawn@7.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/cross-spawn
+    affected_versions: vers:npm/<6.0.7
+    fixed_versions: vers:npm/6.0.7
+    affected_packages:
+      - pkg:npm/cross-spawn@0.1.0
+      - pkg:npm/cross-spawn@0.1.1
+      - pkg:npm/cross-spawn@0.1.2
+      - pkg:npm/cross-spawn@0.1.3
+      - pkg:npm/cross-spawn@0.1.4
+      - pkg:npm/cross-spawn@0.1.5
+      - pkg:npm/cross-spawn@0.1.6
+      - pkg:npm/cross-spawn@0.1.7
+      - pkg:npm/cross-spawn@0.2.0
+      - pkg:npm/cross-spawn@0.2.1
+      - pkg:npm/cross-spawn@0.2.2
+      - pkg:npm/cross-spawn@0.2.3
+      - pkg:npm/cross-spawn@0.2.4
+      - pkg:npm/cross-spawn@0.2.5
+      - pkg:npm/cross-spawn@0.2.6
+      - pkg:npm/cross-spawn@0.2.7
+      - pkg:npm/cross-spawn@0.2.8
+      - pkg:npm/cross-spawn@0.2.9
+      - pkg:npm/cross-spawn@0.3.0
+      - pkg:npm/cross-spawn@0.4.0
+      - pkg:npm/cross-spawn@0.4.1
+      - pkg:npm/cross-spawn@1.0.0
+      - pkg:npm/cross-spawn@1.0.1
+      - pkg:npm/cross-spawn@1.0.2
+      - pkg:npm/cross-spawn@1.0.3
+      - pkg:npm/cross-spawn@1.0.4
+      - pkg:npm/cross-spawn@2.0.0
+      - pkg:npm/cross-spawn@2.0.1
+      - pkg:npm/cross-spawn@2.1.0
+      - pkg:npm/cross-spawn@2.1.1
+      - pkg:npm/cross-spawn@2.1.2
+      - pkg:npm/cross-spawn@2.1.3
+      - pkg:npm/cross-spawn@2.1.4
+      - pkg:npm/cross-spawn@2.1.5
+      - pkg:npm/cross-spawn@2.2.0
+      - pkg:npm/cross-spawn@2.2.2
+      - pkg:npm/cross-spawn@2.2.3
+      - pkg:npm/cross-spawn@3.0.0
+      - pkg:npm/cross-spawn@3.0.1
+      - pkg:npm/cross-spawn@4.0.0
+      - pkg:npm/cross-spawn@4.0.2
+      - pkg:npm/cross-spawn@5.0.0
+      - pkg:npm/cross-spawn@5.0.1
+      - pkg:npm/cross-spawn@5.1.0
+      - pkg:npm/cross-spawn@6.0.0
+      - pkg:npm/cross-spawn@6.0.1
+      - pkg:npm/cross-spawn@6.0.2
+      - pkg:npm/cross-spawn@6.0.3
+      - pkg:npm/cross-spawn@6.0.4
+      - pkg:npm/cross-spawn@6.0.5
+      - pkg:npm/cross-spawn@6.0.6
+    fixed_packages:
+      - pkg:npm/cross-spawn@6.0.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/moxystudio/node-cross-spawn
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/moxystudio/node-cross-spawn
+        commit: 244ffeaa8473de0080c93ebbf779bb953b94114b
+        patch_text:
+      - vcs_url: https://github.com/moxystudio/node-cross-spawn
+        commit: 1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-ghv9-86vm-4v8m/GHSA-ghv9-86vm-4v8m.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-78
+references:
+  - url: https://github.com/moxystudio/node-cross-spawn
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/commit/1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/commit/244ffeaa8473de0080c93ebbf779bb953b94114b
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/issues/171
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/191
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/192
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/releases/tag/v6.0.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-ghv9-86vm-4v8m
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-137199
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-01 02:58:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.3'
+  risk_score: '4.2'
