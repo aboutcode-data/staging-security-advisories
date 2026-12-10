@@ -1,0 +1,143 @@
+advisory_id: GHSA-cfqr-cjx5-5jcm
+datasource_id: github_osv/GHSA-cfqr-cjx5-5jcm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cfqr-cjx5-5jcm/GHSA-cfqr-cjx5-5jcm.json
+aliases:
+  - CVE-2026-84305
+summary: |
+  sqlparse: Reindentation of tuple lists causes near-cap quadratic CPU consumption
+  ### Summary
+
+  When SQL is formatted with reindentation enabled, `ReindentFilter` repeatedly rebuilds prefixes of the current statement to calculate token offsets. An attacker who controls SQL sent to this opt-in formatting path can supply a parenthesized tuple list that remains just below the grouping-token cap. Thousands of offset calculations then traverse an expanding token tree, causing multi-second CPU consumption from an input of roughly 16 KB and degrading service availability.
+
+  ### Details
+
+  `ReindentFilter._get_offset()` joins the tokens returned by `_flatten_up_to_token()` to calculate the current output position. Each call begins by flattening the current statement from its start and walks until the target token. Tuple-list reindentation invokes this calculation repeatedly as it processes many parenthesized values, so later calls redo an increasingly large amount of prior work.
+
+  The vulnerable path is reached through `sqlparse.format(sql, reindent=True)` and `sqlformat --reindent`. A carefully sized tuple list completes grouping below the configured token cap and then enters the expensive reindentation path; a slightly larger input may instead be rejected quickly by the cap.
+
+  Relevant code locations:
+
+  - `sqlparse/formatter.py:170` — enabling `ReindentFilter`
+  - `sqlparse/filters/reindent.py:30` — repeated flattening from the statement start
+  - `sqlparse/filters/reindent.py:44` — prefix joining for offset calculation
+  - `sqlparse/filters/reindent.py:216` — tuple-list processing path
+
+  ### PoC
+
+  A complete validated reproduction is attached as [reindent_tuple_list_cpu_dos-poc.zip](https://github.com/user-attachments/files/29410152/reindent_tuple_list_cpu_dos-poc.zip). The archive contains `reproduction/` at its root, uses Git and Docker, and compares two same-shape tuple-list inputs formatted with reindentation enabled.
+
+  Extract the archive beside this report, then run:
+
+  ```console
+  ./reproduction/run.sh
+  ```
+
+  Observed result:
+
+  The 600-tuple baseline completed in 0.649 seconds, while the below-cap 1,425-tuple input completed in 4.999 seconds. The run emitted `EVOHUNT_REINDENT_DOS_VERIFIED` and completed successfully.
+
+  Verification method:
+
+  The verification helper formats two same-shape tuple-list payloads with `reindent=True` and fails unless the larger payload completes successfully, takes at least 2.0 seconds, and takes at least 4x the baseline.
+
+  Limitations:
+
+  No reproduction blocker was recorded. Timing varies by host, and exploitation requires the reindentation option or corresponding CLI mode to be enabled.
+
+  ### Impact
+
+  This is a CPU resource-exhaustion vulnerability in workflows that reindent attacker-controlled SQL. A small crafted tuple-list input can occupy a worker for several seconds, enabling request delays, reduced throughput, or worker starvation when payloads are processed repeatedly or concurrently.
+
+  The affected reindentation behavior is opt-in, and sqlparse itself does not provide network exposure; reachability depends on the consuming application or CLI workflow. The demonstrated effect is CPU consumption in a single formatting call, not process termination, code execution, or confidentiality or integrity impact.
+impacted_packages:
+  - purl: pkg:pypi/sqlparse
+    affected_versions: vers:pypi/<=0.5.5
+    fixed_versions: vers:pypi/0.6.0
+    affected_packages:
+      - pkg:pypi/sqlparse@0.1.0
+      - pkg:pypi/sqlparse@0.1.1
+      - pkg:pypi/sqlparse@0.1.2
+      - pkg:pypi/sqlparse@0.1.3
+      - pkg:pypi/sqlparse@0.1.4
+      - pkg:pypi/sqlparse@0.1.5
+      - pkg:pypi/sqlparse@0.1.6
+      - pkg:pypi/sqlparse@0.1.7
+      - pkg:pypi/sqlparse@0.1.8
+      - pkg:pypi/sqlparse@0.1.9
+      - pkg:pypi/sqlparse@0.1.10
+      - pkg:pypi/sqlparse@0.1.11
+      - pkg:pypi/sqlparse@0.1.12
+      - pkg:pypi/sqlparse@0.1.13
+      - pkg:pypi/sqlparse@0.1.14
+      - pkg:pypi/sqlparse@0.1.15
+      - pkg:pypi/sqlparse@0.1.16
+      - pkg:pypi/sqlparse@0.1.17
+      - pkg:pypi/sqlparse@0.1.18
+      - pkg:pypi/sqlparse@0.1.19
+      - pkg:pypi/sqlparse@0.2.0
+      - pkg:pypi/sqlparse@0.2.1
+      - pkg:pypi/sqlparse@0.2.2
+      - pkg:pypi/sqlparse@0.2.3
+      - pkg:pypi/sqlparse@0.2.4
+      - pkg:pypi/sqlparse@0.3.0
+      - pkg:pypi/sqlparse@0.3.1
+      - pkg:pypi/sqlparse@0.4.0
+      - pkg:pypi/sqlparse@0.4.1
+      - pkg:pypi/sqlparse@0.4.2
+      - pkg:pypi/sqlparse@0.4.3
+      - pkg:pypi/sqlparse@0.4.4
+      - pkg:pypi/sqlparse@0.5.0
+      - pkg:pypi/sqlparse@0.5.1
+      - pkg:pypi/sqlparse@0.5.2
+      - pkg:pypi/sqlparse@0.5.3
+      - pkg:pypi/sqlparse@0.5.4
+      - pkg:pypi/sqlparse@0.5.5
+    fixed_packages:
+      - pkg:pypi/sqlparse@0.6.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/andialbrecht/sqlparse
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/andialbrecht/sqlparse
+        commit: a51df6d9e2d31b44be9adb6bc8732517db6bf96b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cfqr-cjx5-5jcm/GHSA-cfqr-cjx5-5jcm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+references:
+  - url: https://github.com/andialbrecht/sqlparse
+    reference_type:
+    reference_id:
+  - url: https://github.com/andialbrecht/sqlparse/commit/a51df6d9e2d31b44be9adb6bc8732517db6bf96b
+    reference_type:
+    reference_id:
+  - url: https://github.com/andialbrecht/sqlparse/releases/tag/0.6.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/andialbrecht/sqlparse/security/advisories/GHSA-cfqr-cjx5-5jcm
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-01 21:20:11+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.6'
+  risk_score: '2.3'
