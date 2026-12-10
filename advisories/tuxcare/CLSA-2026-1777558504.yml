@@ -1,0 +1,138 @@
+advisory_id: CLSA-2026-1777558504
+datasource_id: tuxcare/CLSA-2026-1777558504
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2021-3928
+  - CVE-2021-3974
+  - CVE-2022-0368
+  - CVE-2022-0696
+  - CVE-2022-1629
+  - CVE-2022-1735
+  - CVE-2022-1771
+  - CVE-2022-1898
+  - CVE-2022-1968
+  - CVE-2022-2124
+summary: |
+  vim: Fix of 10 CVEs
+  - CVE-2021-3928: in suggest_trie_walk() only credit a non-word-char
+    boundary with SCORE_NONWORD when preword is non-empty, so spell
+    suggestions do not read uninitialized memory behind preword.
+  - CVE-2021-3974: in nfa_regmatch() NFA_MARK / NFA_MARK_GT /
+    NFA_MARK_LT, save reginput - regline and re-fetch regline via
+    reg_getline() after getmark_buf() so use-after-free cannot occur
+    when getmark_buf flushes the current line.
+  - CVE-2022-0368: call check_pos(curbuf, &VIsual) at the end of
+    u_undo_end() when Visual mode is active, so an undo that shortens
+    the buffer cannot leave VIsual pointing past end-of-line / end-
+    of-buffer. Adds a check_pos() helper in misc2.c.
+  - CVE-2022-0696: in win_new_tabpage() and goto_tabpage_tp(),
+    refuse to switch/create a tabpage while cmdwin_type != 0,
+    emitting e_cmdwin instead of crashing on cmdline-window re-entry.
+  - CVE-2022-1629: in find_next_quote(), after advancing past an
+    escape character return -1 if the next byte is NUL so a trailing
+    backslash cannot be read past end-of-line.
+  - CVE-2022-1735: call new check_visual_pos() helper from
+    changed_common() (misc1.c) and stop_insert() (edit.c) whenever
+    Visual mode is active so a change that shrinks the buffer cannot
+    leave VIsual pointing past end-of-line / end-of-buffer.
+  - CVE-2022-1771: cap getcmdline() recursion at 50 via a static
+    depth counter, emitting E169 "Command too recursive" on overflow
+    to prevent crash from self-recursive cmdline input (e.g. the "=@"
+    register loop).
+  - CVE-2022-1898: in nv_brackets(), copy the identifier under the
+    cursor with vim_strnsave() before calling find_pattern_in_path()
+    for "]d"/"[d", so that a match in a modified/freed line cannot
+    cause a use-after-free on ptr.
+  - CVE-2022-1968: add get_line_and_copy() helper in search.c and
+    use it instead of ml_get() in find_pattern_in_path(), so the
+    regexp cannot leave line pointing into freed buffer memory when
+    a mark invalidates the current line.
+  - CVE-2022-2124: in current_quote() (search.c), break out of the
+    selection-scan loop when line[i] is NUL so a changed line does
+    not cause a read past end-of-line while iterating up to col_end.
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/vim-X11?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-X11@2:7.4.629-8.0.1.el7_9.tuxcare.els8?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-common?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-common@2:7.4.629-8.0.1.el7_9.tuxcare.els8?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-enhanced?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-enhanced@2:7.4.629-8.0.1.el7_9.tuxcare.els8?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-filesystem?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-filesystem@2:7.4.629-8.0.1.el7_9.tuxcare.els8?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-minimal?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-minimal@2:7.4.629-8.0.1.el7_9.tuxcare.els8?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/centos7els/CLSA-2026-1777558504.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2021-3928
+    reference_type:
+    reference_id: CVE-2021-3928
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2021-3974
+    reference_type:
+    reference_id: CVE-2021-3974
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-0368
+    reference_type:
+    reference_id: CVE-2022-0368
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-0696
+    reference_type:
+    reference_id: CVE-2022-0696
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1629
+    reference_type:
+    reference_id: CVE-2022-1629
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1735
+    reference_type:
+    reference_id: CVE-2022-1735
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1771
+    reference_type:
+    reference_id: CVE-2022-1771
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1898
+    reference_type:
+    reference_id: CVE-2022-1898
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1968
+    reference_type:
+    reference_id: CVE-2022-1968
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2124
+    reference_type:
+    reference_id: CVE-2022-2124
+exploits: []
+status: Published
+date_published: '2026-04-30 14:15:07+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

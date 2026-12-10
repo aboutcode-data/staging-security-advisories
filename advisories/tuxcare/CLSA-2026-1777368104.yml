@@ -1,0 +1,97 @@
+advisory_id: CLSA-2026-1777368104
+datasource_id: tuxcare/CLSA-2026-1777368104
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2023-39810
+summary: |
+  Fix CVE(s): CVE-2023-39810
+  * SECURITY UPDATE: directory traversal in cpio extraction
+       - debian/patches/CVE-2023-39810.patch: add FEATURE_PATH_TRAVERSAL_PROTECTION
+         config option, call strip_unsafe_prefix() in data_extract_all.c to prevent
+         path traversal via ../ in archive filenames. Covers cpio, ar, rpm.
+       - Enable CONFIG_FEATURE_PATH_TRAVERSAL_PROTECTION=y in all build configs.
+       - debian/patches/CVE-2023-39810.patch: replace `echo -e` with `printf` in
+         the new cpio path-traversal testcase so it is portable to dash (the
+         Ubuntu /bin/sh).
+       - debian/testsuite-linux.diff: skip the pre-existing
+         "cpio uses by default uid/gid" test, which is fragile in the pbuilder
+         chroot (id -u returns 0 but source files retain uid=1000 from the
+         build worker, causing a spurious mismatch).
+       - debian/patches/CVE-2023-39810.patch: include the "1 blocks" summary
+         line that busybox cpio -vi emits (to stderr, merged via 2>&1) at
+         end-of-archive in the expected output of the new path-traversal
+         testcase; the functional check (file not written, exit 0) already
+         passed but the string-match failed because 1.30.1 always prints
+         "N blocks", matching the pattern used by other cpio tests in
+         testsuite/cpio.tests.
+       - debian/testsuite-linux.diff: skip the pre-existing hostname-d-works
+         test when the pbuilder chroot cannot resolve its own hostname via DNS
+         (no /etc/hosts entry for the build host).
+       - CVE-2023-39810
+impacted_packages:
+  - purl: pkg:deb/tuxcare/busybox?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/busybox@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/busybox-initramfs?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/busybox-initramfs@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/busybox-static?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/busybox-static@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/busybox-syslogd?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/busybox-syslogd@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/udhcpc?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/udhcpc@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/udhcpd?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1:1.30.1-4ubuntu6.5+tuxcare.els1
+    fixed_versions: vers:deb/1:1.30.1-4ubuntu6.5+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/udhcpd@1:1.30.1-4ubuntu6.5%2Btuxcare.els1?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu20.04els/CLSA-2026-1777368104.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2023-39810
+    reference_type:
+    reference_id: CVE-2023-39810
+exploits: []
+status: Published
+date_published: '2026-04-28 09:21:49+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

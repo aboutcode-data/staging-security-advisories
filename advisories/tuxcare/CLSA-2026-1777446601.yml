@@ -1,0 +1,138 @@
+advisory_id: CLSA-2026-1777446601
+datasource_id: tuxcare/CLSA-2026-1777446601
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2020-13935
+summary: |
+  Fix CVE(s): CVE-2020-13935
+  * SECURITY UPDATE: denial of service via crafted WebSocket frame with
+       a 64-bit payload length whose most significant bit is set. The
+       extended payload length read in WsFrameBase.processRemainingHeader()
+       was assembled into a Java long without validation. With bit 63 set
+       the value became negative, which the consumer then used as a loop
+       bound, causing an infinite loop and exhausting CPU on the server
+       thread. Affects Apache Tomcat 7.0.0 to 7.0.104, 8.5.0 to 8.5.56,
+       9.0.0.M1 to 9.0.36, and 10.0.0-M1 to 10.0.0-M6.
+       - debian/patches/CVE-2020-13935.patch: validate the 64-bit payload
+         length in processRemainingHeader() and reject frames with a
+         negative value by throwing a WsIOException carrying a
+         PROTOCOL_ERROR close reason; add the wsFrame.payloadMsbInvalid
+         message to LocalStrings.properties. Also fold the companion fix
+         4c04982870 to apply the same validation to the legacy
+         org/apache/catalina/websocket/WsFrame parser (still packaged in
+         catalina.jar via WebSocketServlet), and the regression follow-up
+         34d19fbe24 in WsFrameBase.byteArrayToLong() (0xFF -> 0xFFL) that
+         prevents silent corruption of payload lengths >= 4 bytes from
+         int-shift promotion. Additionally fold b517002093 to apply the
+         same 0xFF -> 0xFFL fix to the parallel helper
+         Conversions.byteArrayToLong() in
+         java/org/apache/catalina/util/Conversions.java, which is the
+         helper used by the legacy WsFrame parser; without it the new
+         < 0 check in the legacy parser would falsely reject legitimate
+         large frames. Backport of upstream commits f9f75c14, 34d19fbe24,
+         4c04982870 and b517002093
+         (https://github.com/apache/tomcat/commit/f9f75c14
+          https://github.com/apache/tomcat/commit/34d19fbe24
+          https://github.com/apache/tomcat/commit/4c04982870
+          https://github.com/apache/tomcat/commit/b517002093)
+       - CVE-2020-13935
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libservlet3.0-java?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libservlet3.0-java@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libservlet3.0-java-doc?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libservlet3.0-java-doc@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libtomcat7-java?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libtomcat7-java@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7-admin?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7-admin@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7-common?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7-common@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7-docs?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7-docs@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7-examples?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7-examples@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat7-user?distro=ubuntu-16.04
+    affected_versions: vers:deb/<7.0.68-1ubuntu0.4+tuxcare.els7
+    fixed_versions: vers:deb/7.0.68-1ubuntu0.4+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat7-user@7.0.68-1ubuntu0.4%2Btuxcare.els7?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu16.04els/CLSA-2026-1777446601.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2018-1336
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2018-8034
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2019-17563
+    reference_type:
+    reference_id: CVE-2019-17563
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-13935
+    reference_type:
+    reference_id: CVE-2020-13935
+exploits: []
+status: Published
+date_published: '2026-04-29 07:10:05+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

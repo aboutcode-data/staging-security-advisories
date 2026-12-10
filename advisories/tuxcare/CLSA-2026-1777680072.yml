@@ -1,0 +1,140 @@
+advisory_id: CLSA-2026-1777680072
+datasource_id: tuxcare/CLSA-2026-1777680072
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2021-3778
+  - CVE-2022-1616
+  - CVE-2022-1897
+  - CVE-2022-2125
+  - CVE-2022-2182
+  - CVE-2022-2206
+  - CVE-2022-2257
+  - CVE-2022-2849
+  - CVE-2022-3352
+  - CVE-2023-2609
+summary: |
+  vim: Fix of 9 CVEs
+  - CVE-2022-2182: in do_one_cmd(), after ";" sets curwin->w_cursor.lnum
+    to ea.line2, call check_cursor() instead of check_cursor_lnum() so
+    the column is validated too, and fall back to check_cursor_col()
+    when ea.line2 is zero, preventing read past end-of-line on ":0;'{".
+  - CVE-2022-2206: in check_shellsize(), clamp cmdline_row and msg_row
+    to Rows - 1 after limit_screen_size() so a shrinking terminal
+    cannot leave those values referencing freed screen rows.
+  - CVE-2022-2257: in str2special(), when the byte is single-byte set
+    *sp = str + (*str == NUL ? 0 : 1) so the caller cannot walk past
+    the terminating NUL when a menu item ends in a modifier-only key.
+  - CVE-2022-2849: in latin_ptr2len()/dbcs_ptr2len(), return 0 when
+    *p == NUL so loops that advance by mb_ptr2len() cannot walk past
+    the NUL terminator (matches the contract documented in
+    src/globals.h).
+  - CVE-2022-3352: in spell_load_lang(), snapshot curbuf before the
+    SpellFileMissing autocommand and break out of the retry loop if
+    the autocommand deleted/replaced curbuf, preventing a
+    use-after-free on the cached "lang"/"curbuf" pointer. Uses
+    sl.sl_lang (stack copy) for the apply_autocmds pattern to survive
+    buffer deletion.
+  - CVE-2023-2609: in get_register() (ops.c), treat y_current->y_array
+    == NULL the same as y_size == 0 and set reg->y_array to NULL, so
+    an invalid/NULL register contents cannot be walked as a valid
+    string vector.
+  - CVE-2021-3778: in find_match_text() (regexp_nfa.c), advance by
+    utf_ptr2len(regline + col + len2) under enc_utf8 instead of
+    MB_CHAR2LEN(c2), so an invalid UTF-8 byte cannot cause a read
+    past the end of the line.
+  - CVE-2022-1616: in append_command() (ex_docmd.c), change the
+    buffer-space check to "d - IObuff + 5 < IOSIZE" and skip copying
+    a multibyte character whose length would overrun IObuff, so an
+    invalid command with composing chars cannot overflow the error-
+    message buffer.
+  - CVE-2022-1897: in undo_time() (undo.c), call text_locked() /
+    text_locked_msg() and return early, so :undo / :earlier / g-
+    cannot run while the text is locked (e.g. inside a :substitute
+    callback) and free a buffer the caller is still walking.
+  - CVE-2022-2125: in get_lisp_indent() (misc1.c), after the
+    double-quoted-string skip loop break out of the outer scan loop
+    when *that is NUL so lisp indenting cannot walk past end-of-line
+    on an unterminated quote.
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/vim-X11?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-X11@2:7.4.629-8.0.1.el7_9.tuxcare.els9?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-common?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-common@2:7.4.629-8.0.1.el7_9.tuxcare.els9?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-enhanced?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-enhanced@2:7.4.629-8.0.1.el7_9.tuxcare.els9?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-filesystem?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-filesystem@2:7.4.629-8.0.1.el7_9.tuxcare.els9?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/vim-minimal?distro=centos-7
+    affected_versions: vers:rpm/<2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    fixed_versions: vers:rpm/2:7.4.629-8.0.1.el7_9.tuxcare.els9
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/vim-minimal@2:7.4.629-8.0.1.el7_9.tuxcare.els9?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/centos7els/CLSA-2026-1777680072.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2021-3778
+    reference_type:
+    reference_id: CVE-2021-3778
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1616
+    reference_type:
+    reference_id: CVE-2022-1616
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1897
+    reference_type:
+    reference_id: CVE-2022-1897
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2125
+    reference_type:
+    reference_id: CVE-2022-2125
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2182
+    reference_type:
+    reference_id: CVE-2022-2182
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2206
+    reference_type:
+    reference_id: CVE-2022-2206
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2257
+    reference_type:
+    reference_id: CVE-2022-2257
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2849
+    reference_type:
+    reference_id: CVE-2022-2849
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-3352
+    reference_type:
+    reference_id: CVE-2022-3352
+exploits: []
+status: Published
+date_published: '2026-05-02 00:01:18+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

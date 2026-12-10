@@ -1,0 +1,225 @@
+advisory_id: CLSA-2026-1777945598
+datasource_id: tuxcare/CLSA-2026-1777945598
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2020-25717
+  - CVE-2020-25719
+  - CVE-2020-25722
+summary: |
+  Fix CVE(s): CVE-2020-25717, CVE-2020-25719, CVE-2020-25722
+  * SECURITY UPDATE: domain user can become root on a domain member by
+       renaming a machine account
+       - debian/patches/CVE-2020-25717.patch: backport the el6/ol6 8-commit
+         subset (samba 3.6.23 precedent); introduce the new "min domain
+         uid" smb.conf parameter (default 1000) and enforce it in
+         check_account() so a domain logon resolving to a uid below the
+         threshold is rejected with NT_STATUS_INVALID_TOKEN, drop the
+         DOMAIN\user to user prefix-stripping fallback in smb_getpwnam(),
+         stop autocreating local users from check_account() and from the
+         kerberos guest fallback by passing create=false, drop the
+         !winbind_ping() branch in create_local_token() so a missing
+         winbindd no longer silently switches the unix-token computation,
+         and require a PAC in any domain mode (DC or member) inside
+         gensec_generate_session_info_pac() returning
+         NT_STATUS_NO_IMPERSONATION_TOKEN otherwise (the gensec hunk is the
+         jointly tagged CVE-2020-25717+CVE-2020-25719 commit, so this
+         update also delivers the member-server portion of CVE-2020-25719;
+         the DC-side portion of CVE-2020-25719 is tracked separately under
+         ELSCVE-104393)
+       - CVE-2020-25717
+     * SECURITY UPDATE: privileged attribute escalation and structural
+       objectclass change in active directory ldap server
+       - debian/patches/CVE-2020-25722.patch: in
+         source4/dsdb/samdb/ldb_modules/objectclass.c, capture the current
+         structural objectclass at the start of objectclass_do_mod and
+         reject any modify that would change it; in
+         source4/dsdb/samdb/ldb_modules/samldb.c, factor the domain
+         ntSecurityDescriptor lookup into samldb_get_domain_secdesc() and
+         add samldb_check_sensitive_attributes() invoked from samldb_add()
+         and samldb_modify() to refuse non-system writes to sidHistory,
+         gate msDS-SecondaryKrbTgtNumber on the DS-Install-Replica
+         extended right, and gate msDS-AllowedToDelegateTo on
+         SePrivEnableDelegation
+       - CVE-2020-25722
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libpam-winbind?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpam-winbind@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsmbclient-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsmbclient-dev@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libwbclient-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libwbclient-dev@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/ctdb?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/ctdb@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnss-winbind?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-winbind@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libparse-pidl-perl?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libparse-pidl-perl@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsmbclient?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsmbclient@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libwbclient0?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libwbclient0@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python-samba?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python-samba@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/registry-tools?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/registry-tools@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-common?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-common@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-common-bin?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-common-bin@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-dev@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-dsdb-modules?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-dsdb-modules@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-libs?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-libs@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-testsuite?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-testsuite@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-vfs-modules?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-vfs-modules@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/smbclient?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/smbclient@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/winbind?distro=ubuntu-16.04
+    affected_versions: vers:deb/<2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    fixed_versions: vers:deb/2:4.3.11+dfsg-0ubuntu0.16.04.34+tuxcare.els10
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/winbind@2:4.3.11%2Bdfsg-0ubuntu0.16.04.34%2Btuxcare.els10?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu16.04els/CLSA-2026-1777945598.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-25717
+    reference_type:
+    reference_id: CVE-2020-25717
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-25722
+    reference_type:
+    reference_id: CVE-2020-25722
+exploits: []
+status: Published
+date_published: '2026-05-05 01:46:44+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
