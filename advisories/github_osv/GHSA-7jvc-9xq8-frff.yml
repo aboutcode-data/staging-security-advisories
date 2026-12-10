@@ -1,0 +1,198 @@
+advisory_id: GHSA-7jvc-9xq8-frff
+datasource_id: github_osv/GHSA-7jvc-9xq8-frff
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-7jvc-9xq8-frff/GHSA-7jvc-9xq8-frff.json
+aliases:
+  - CVE-2026-71425
+summary: |
+  Outstatic: Authenticated GitHub REST proxy can send OAuth token to non-GitHub origins
+  ### Impact
+  Outstatic’s authenticated GitHub REST proxy accepted an unvalidated endpoint parameter and constructed an upstream GitHub API URL by string concatenation while attaching the authenticated user’s GitHub OAuth token.
+
+  A user with access to the Outstatic dashboard could craft a request that caused the server to send their own GitHub OAuth token to a non-GitHub host. If that token was captured, it could be used to access GitHub resources available to that same user, including private repositories depending on granted scopes.
+
+  This does not allow unauthenticated attackers to access private repository data, and it does not directly expose another user’s GitHub token without an additional same-origin execution or request-forging primitive.
+
+  ### Patches
+  The issue has been patched by validating that proxied requests resolve to the exact https://api.github.com/ origin and by restricting forwarded request headers.
+
+  Users should upgrade to v2.2.1 or later.
+
+  ### Workarounds
+  If upgrading immediately is not possible, restrict access to /api/outstatic/github to trusted dashboard users only, or temporarily disable the endpoint if it is not needed.
+
+  As a temporary code-level mitigation, reject body-provided endpoint values that do not begin with /, verify the parsed URL origin is exactly https://api.github.com/, and block forwarding of sensitive headers such as Authorization, Host, and User-Agent.
+
+  Users who suspect their token was exposed should revoke the affected GitHub OAuth authorization and sign in again.
+impacted_packages:
+  - purl: pkg:github/avitorio/outstatic
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/avitorio/outstatic
+        commit: 03b9147a04336986174ef0be1c300b3abbbec3e1
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/outstatic
+    affected_versions: vers:npm/<=2.2.0
+    fixed_versions: vers:npm/2.2.1
+    affected_packages:
+      - pkg:npm/outstatic@0.0.0
+      - pkg:npm/outstatic@0.0.1-rc
+      - pkg:npm/outstatic@0.0.1
+      - pkg:npm/outstatic@0.0.2-rc
+      - pkg:npm/outstatic@0.0.21-rc
+      - pkg:npm/outstatic@0.0.22-rc
+      - pkg:npm/outstatic@0.0.23-rc
+      - pkg:npm/outstatic@0.0.24-rc
+      - pkg:npm/outstatic@0.0.25-rc
+      - pkg:npm/outstatic@0.0.26-rc
+      - pkg:npm/outstatic@0.0.27-rc
+      - pkg:npm/outstatic@0.0.28-rc
+      - pkg:npm/outstatic@0.0.29-rc
+      - pkg:npm/outstatic@0.0.30-rc
+      - pkg:npm/outstatic@0.0.31-rc
+      - pkg:npm/outstatic@0.0.32-rc
+      - pkg:npm/outstatic@0.0.33-rc
+      - pkg:npm/outstatic@0.0.34-rc
+      - pkg:npm/outstatic@0.0.35-rc
+      - pkg:npm/outstatic@0.0.36-canary.0
+      - pkg:npm/outstatic@0.0.36-canary.1
+      - pkg:npm/outstatic@0.0.36-canary.2
+      - pkg:npm/outstatic@0.0.36-canary.3
+      - pkg:npm/outstatic@0.0.36-canary.4
+      - pkg:npm/outstatic@0.0.36-canary.5
+      - pkg:npm/outstatic@0.0.36-canary.6
+      - pkg:npm/outstatic@0.0.36-canary.7
+      - pkg:npm/outstatic@0.0.36-canary.8
+      - pkg:npm/outstatic@0.0.36-canary.9
+      - pkg:npm/outstatic@0.0.37
+      - pkg:npm/outstatic@0.0.38
+      - pkg:npm/outstatic@0.0.39
+      - pkg:npm/outstatic@0.0.40
+      - pkg:npm/outstatic@0.0.41
+      - pkg:npm/outstatic@0.1.0-alpha
+      - pkg:npm/outstatic@0.1.1-alpha
+      - pkg:npm/outstatic@0.1.11-alpha
+      - pkg:npm/outstatic@1.0.0-canary.1
+      - pkg:npm/outstatic@1.0.0-canary.2
+      - pkg:npm/outstatic@1.0.0-canary.3
+      - pkg:npm/outstatic@1.0.0-canary.4
+      - pkg:npm/outstatic@1.0.0
+      - pkg:npm/outstatic@1.0.1-canary
+      - pkg:npm/outstatic@1.0.1
+      - pkg:npm/outstatic@1.0.2-canary.1
+      - pkg:npm/outstatic@1.0.2-canary.2
+      - pkg:npm/outstatic@1.0.2
+      - pkg:npm/outstatic@1.0.3-canary.1
+      - pkg:npm/outstatic@1.0.3
+      - pkg:npm/outstatic@1.0.4
+      - pkg:npm/outstatic@1.0.5-canary.0
+      - pkg:npm/outstatic@1.0.5
+      - pkg:npm/outstatic@1.0.6-canary.0
+      - pkg:npm/outstatic@1.1.0
+      - pkg:npm/outstatic@1.2.0
+      - pkg:npm/outstatic@1.3.0
+      - pkg:npm/outstatic@1.4.0
+      - pkg:npm/outstatic@1.4.1
+      - pkg:npm/outstatic@1.4.2
+      - pkg:npm/outstatic@1.4.3
+      - pkg:npm/outstatic@1.4.4
+      - pkg:npm/outstatic@1.4.6
+      - pkg:npm/outstatic@1.4.7
+      - pkg:npm/outstatic@1.4.8
+      - pkg:npm/outstatic@1.4.9
+      - pkg:npm/outstatic@1.4.10
+      - pkg:npm/outstatic@1.4.11
+      - pkg:npm/outstatic@1.4.12
+      - pkg:npm/outstatic@1.4.13
+      - pkg:npm/outstatic@1.4.14-canary.0
+      - pkg:npm/outstatic@1.4.14
+      - pkg:npm/outstatic@1.5.0-canary.0
+      - pkg:npm/outstatic@1.5.0-canary.1
+      - pkg:npm/outstatic@1.5.0-canary.2
+      - pkg:npm/outstatic@1.5.0-canary.3
+      - pkg:npm/outstatic@2.0.0-canary.1
+      - pkg:npm/outstatic@2.0.0-canary.2
+      - pkg:npm/outstatic@2.0.0
+      - pkg:npm/outstatic@2.0.1
+      - pkg:npm/outstatic@2.0.2
+      - pkg:npm/outstatic@2.0.3
+      - pkg:npm/outstatic@2.0.4-canary.0
+      - pkg:npm/outstatic@2.0.4-canary.1
+      - pkg:npm/outstatic@2.0.4-canary.2
+      - pkg:npm/outstatic@2.0.4-canary.3
+      - pkg:npm/outstatic@2.0.4-canary.4
+      - pkg:npm/outstatic@2.0.4
+      - pkg:npm/outstatic@2.0.5
+      - pkg:npm/outstatic@2.0.6
+      - pkg:npm/outstatic@2.0.7-canary.0
+      - pkg:npm/outstatic@2.0.7-canary.1
+      - pkg:npm/outstatic@2.0.7
+      - pkg:npm/outstatic@2.0.8
+      - pkg:npm/outstatic@2.0.9
+      - pkg:npm/outstatic@2.0.10
+      - pkg:npm/outstatic@2.0.11
+      - pkg:npm/outstatic@2.0.12
+      - pkg:npm/outstatic@2.0.13
+      - pkg:npm/outstatic@2.0.14
+      - pkg:npm/outstatic@2.0.15
+      - pkg:npm/outstatic@2.0.16
+      - pkg:npm/outstatic@2.0.17-canary.0
+      - pkg:npm/outstatic@2.0.17
+      - pkg:npm/outstatic@2.0.18
+      - pkg:npm/outstatic@2.1.0-canary.0
+      - pkg:npm/outstatic@2.1.0
+      - pkg:npm/outstatic@2.1.1
+      - pkg:npm/outstatic@2.1.2
+      - pkg:npm/outstatic@2.1.3
+      - pkg:npm/outstatic@2.1.4
+      - pkg:npm/outstatic@2.1.5
+      - pkg:npm/outstatic@2.1.6
+      - pkg:npm/outstatic@2.1.7
+      - pkg:npm/outstatic@2.1.8
+      - pkg:npm/outstatic@2.1.9
+      - pkg:npm/outstatic@2.1.10
+      - pkg:npm/outstatic@2.1.11
+      - pkg:npm/outstatic@2.1.12
+      - pkg:npm/outstatic@2.2.0
+    fixed_packages:
+      - pkg:npm/outstatic@2.2.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-7jvc-9xq8-frff/GHSA-7jvc-9xq8-frff.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/avitorio/outstatic/commit/03b9147a04336986174ef0be1c300b3abbbec3e1
+    reference_type:
+    reference_id:
+  - url: https://github.com/avitorio/outstatic/releases/tag/v2.2.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/avitorio/outstatic/security/advisories/GHSA-7jvc-9xq8-frff
+    reference_type:
+    reference_id:
+  - url: https://github.com/avitorio/outstatic
+    reference_type: other
+    reference_id: outstatic
+exploits: []
+status: Published
+date_published: '2026-11-18 20:43:43+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

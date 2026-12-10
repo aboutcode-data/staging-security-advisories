@@ -1,0 +1,73 @@
+advisory_id: GHSA-82w8-65qw-gch6
+datasource_id: github_osv/GHSA-82w8-65qw-gch6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-82w8-65qw-gch6/GHSA-82w8-65qw-gch6.json
+aliases:
+  - CVE-2026-71481
+summary: |
+  ALTCHA PHP: verifySolution bypasses HMAC signature check when challenge signature is absent
+  In altcha-org/altcha v2, the verifySolution method skips HMAC signature verification when the signature field is absent from the challenge payload, even when hmacSignatureSecret is configured.
+
+  An attacker who strips the signature key from the challenge JSON passes the condition as false, bypassing tamper-detection entirely. The PoW solution check then runs against unverified parameters — allowing an attacker to self-issue a low-difficulty challenge, solve it trivially, and submit a payload that verifies as true.
+
+  Impact:
+  Complete CAPTCHA bypass on any deployment that sets hmacSignatureSecret (the recommended production configuration).
+
+  Fix:
+  The check was split so that a missing signature is explicitly rejected when a secret is configured.
+impacted_packages:
+  - purl: pkg:github/altcha-org/altcha-lib-php
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/altcha-org/altcha-lib-php
+        commit: 8b02ad2c9b82998613bac4d093517d457061cbbe
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:composer/altcha-org/altcha
+    affected_versions: vers:composer/>=2.0.0|<2.0.3
+    fixed_versions: vers:composer/2.0.3
+    affected_packages:
+      - pkg:composer/altcha-org/altcha@2.0.0
+      - pkg:composer/altcha-org/altcha@2.0.1
+      - pkg:composer/altcha-org/altcha@2.0.2
+    fixed_packages:
+      - pkg:composer/altcha-org/altcha@2.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-82w8-65qw-gch6/GHSA-82w8-65qw-gch6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-347
+references:
+  - url: https://github.com/altcha-org/altcha-lib-php
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-php/commit/8b02ad2c9b82998613bac4d093517d457061cbbe
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-php/releases/tag/v2.0.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-php/security/advisories/GHSA-82w8-65qw-gch6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-18 20:48:18+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'
