@@ -1,0 +1,57 @@
+advisory_id: GO-2026-5051
+datasource_id: golang_vulndb/GO-2026-5051
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2026-5051.yaml
+aliases: []
+summary: |
+  Out-of-bounds read and panic in ReadDir in github.com/cloudsoda/go-smb2 and github.com/hirochachacha/go-smb2
+  ReadDir and ReadDirPlus parse the QUERY_DIRECTORY SMB response by advancing
+  through entries using the server-supplied NextEntryOffset field. The pre-fix
+  code does not bound next against the remaining buffer before re-slicing, and
+  the entry decoder IsInvalid check performs length arithmetic in int after
+  narrowing from uint16.
+
+  A guest or anonymous directory listing against an attacker-controlled or
+  man-in-the-middle SMB server crashes the Go client process with a runtime panic
+  when the response contains an entry whose NextEntryOffset is larger than the
+  remaining buffer, or whose declared FileNameLength produces a length that does
+  not match the actual buffer size.
+impacted_packages:
+  - purl: pkg:golang/github.com/cloudsoda/go-smb2
+    affected_versions: vers:golang/<0.0.0-20260609183447-7b96c35f5f4b
+    fixed_versions: vers:golang/0.0.0-20260609183447-7b96c35f5f4b
+    affected_packages: []
+    fixed_packages:
+      - pkg:golang/github.com/cloudsoda/go-smb2@0.0.0-20260609183447-7b96c35f5f4b
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/cloudsoda/go-smb2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/cloudsoda/go-smb2
+        commit: 7b96c35f5f4babfc9d68a60baf5e85f2303d4a4b
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/cloudsoda/go-smb2/commit/7b96c35f5f4babfc9d68a60baf5e85f2303d4a4b
+    reference_type:
+    reference_id:
+  - url: https://github.com/golang/vulndb/issues/5051
+    reference_type:
+    reference_id:
+  - url: https://pkg.go.dev/vuln/GO-2026-5051
+    reference_type:
+    reference_id: GO-2026-5051
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

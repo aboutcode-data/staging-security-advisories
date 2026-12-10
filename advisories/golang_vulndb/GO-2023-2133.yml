@@ -1,0 +1,144 @@
+advisory_id: GO-2023-2133
+datasource_id: golang_vulndb/GO-2023-2133
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2023-2133.yaml
+aliases:
+  - CVE-2023-47090
+  - GHSA-fr2g-9hjm-wr23
+summary: |
+  Authorization bypass in github.com/nats-io/nats-server/v2
+  Without any authorization rules in the nats-server, users can connect without
+  authentication.
+
+  Before nats-server 2.2.0, all authentication and authorization rules for a
+  nats-server lived in an "authorization" block, defining users. With nats-server
+  2.2.0 all users live inside accounts. When using the authorization block, whose
+  syntax predates this, those users will be placed into the implicit global
+  account, "$G". Users inside accounts go into the newer "accounts" block.
+
+  If an "accounts" block is defined, in simple deployment scenarios this is often
+  used only to enable client access to the system account. When the only account
+  added is the system account "$SYS", the nats-server would create an implicit
+  user in "$G" and set it as the "no_auth_user" account, enabling the same
+  "without authentication" logic as without any rules.
+
+  This preserved the ability to connect simply, and then add one authenticated
+  login for system access.
+
+  But with an "authorization" block, this is wrong. Users exist in the global
+  account, with login rules. And in simple testing, they might still connect fine
+  without administrators seeing that authentication has been disabled.
+
+  In the fixed versions, using an "authorization" block will inhibit the implicit
+  creation of a "$G" user and setting it as the "no_auth_user" target. In unfixed
+  versions, just creating a second account, with no users, will also inhibit this
+  behavior.
+impacted_packages:
+  - purl: pkg:github/nats-io/nats-server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nats-io/nats-server
+        commit: fa5b7afcb64e7e887e49afdd032358802b5c4478
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:golang/github.com/nats-io/nats-server/v2
+    affected_versions: vers:golang/>=2.2.0|<2.9.23|>=2.10.0|<2.10.2
+    fixed_versions: vers:golang/2.9.23|2.10.2
+    affected_packages:
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.5
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.2.6
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.3.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.3.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.3.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.3.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.3.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.4.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.5.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.5
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.6.6
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.0-rc1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.0-rc2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.7.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.8.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.8.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.8.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.8.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.8.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.1
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.2
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.3
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.4
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.5
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.6
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.7
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.8
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.9
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.10
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.11
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.12
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.14
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.15
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.16
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.17
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.18
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.19
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.20
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.21
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.22
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.10.0
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.10.1
+    fixed_packages:
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.9.23
+      - pkg:golang/github.com/nats-io/nats-server/v2@2.10.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://advisories.nats.io/CVE/secnote-2023-01.txt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nats-io/nats-server/commit/fa5b7afcb64e7e887e49afdd032358802b5c4478
+    reference_type:
+    reference_id:
+  - url: https://github.com/nats-io/nats-server/discussions/4535
+    reference_type:
+    reference_id:
+  - url: https://github.com/nats-io/nats-server/pull/4605
+    reference_type:
+    reference_id:
+  - url: https://github.com/nats-io/nats-server/releases/tag/v2.10.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nats-io/nats-server/releases/tag/v2.9.23
+    reference_type:
+    reference_id:
+  - url: https://pkg.go.dev/vuln/GO-2023-2133
+    reference_type:
+    reference_id: GO-2023-2133
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

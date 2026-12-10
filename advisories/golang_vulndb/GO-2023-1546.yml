@@ -1,0 +1,50 @@
+advisory_id: GO-2023-1546
+datasource_id: golang_vulndb/GO-2023-1546
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2023-1546.yaml
+aliases:
+  - CVE-2023-25151
+  - GHSA-5r5m-65gx-7vrh
+summary: |
+  Denial of service in
+  go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+  The otelhttp package of opentelemetry-go-contrib is vulnerable to a
+  denial-of-service attack.
+
+  The otelhttp package uses the httpconv.ServerRequest function to annotate metric
+  measurements for the http.server.request_content_length,
+  http.server.response_content_length, and http.server.duration instruments. The
+  ServerRequest function sets the http.target attribute value to be the whole
+  request URI (including the query string). The metric instruments do not "forget"
+  previous measurement attributes when "cumulative" temporality is used, meaning
+  that the cardinality of the measurements allocated is directly correlated with
+  the unique URIs handled. If the query string is constantly random, this will
+  result in a constant increase in memory allocation that can be used in a
+  denial-of-service attack.
+impacted_packages:
+  - purl: pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
+    affected_versions: vers:golang/>=0.38.0|<0.39.0
+    fixed_versions: vers:golang/0.39.0
+    affected_packages:
+      - pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@0.38.0
+    fixed_packages:
+      - pkg:golang/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@0.39.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/open-telemetry/opentelemetry-go-contrib/security/advisories/GHSA-5r5m-65gx-7vrh
+    reference_type: other
+    reference_id: GHSA-5r5m-65gx-7vrh
+  - url: https://pkg.go.dev/vuln/GO-2023-1546
+    reference_type:
+    reference_id: GO-2023-1546
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

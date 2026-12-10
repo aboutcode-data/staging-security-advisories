@@ -1,0 +1,88 @@
+advisory_id: GO-2023-1623
+datasource_id: golang_vulndb/GO-2023-1623
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2023-1623.yaml
+aliases:
+  - CVE-2023-27483
+  - GHSA-vfvj-3m3g-m532
+summary: |
+  Out-of-memory panic in github.com/crossplane/crossplane-runtime
+  An out of memory panic vulnerability exists in the crossplane-runtime libraries.
+
+  Applications that use the Paved type's SetValue method with user-provided input
+  that is not properly validated might use excessive amounts of memory and cause
+  an out of memory panic.
+
+  In the fieldpath package, the Paved.SetValue method sets a value on the Paved
+  object according to the provided path, without any validation. This allows
+  setting values in slices at any provided index, which grows the target array up
+  to the requested index. The index is currently capped at max uint32
+  (4294967295), a large value. If callers do not validate paths' indexes on their
+  own, this could allow users to consume arbitrary amounts of memory.
+
+  Applications that do not use the Paved type's SetValue method are not affected.
+
+  Users unable to upgrade can work around this issue by parsing and validating the
+  path before passing it to the SetValue method of the Paved type, constraining
+  the index size as deemed appropriate.
+impacted_packages:
+  - purl: pkg:github/crossplane/crossplane-runtime
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/crossplane/crossplane-runtime
+        commit: 53508a9f4374604db140dd8ab2fa52276441e738
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:golang/github.com/crossplane/crossplane-runtime
+    affected_versions: vers:golang/>=0.6.0|<0.16.1|>=0.17.0|<0.19.2
+    fixed_versions: vers:golang/0.16.1|0.19.2
+    affected_packages:
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.6.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.7.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.8.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.9.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.10.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.11.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.12.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.13.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.13.1
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.14.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.14.1
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.15.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.15.1
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.16.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.17.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.17.1
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.18.0-rc.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.18.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.19.0-rc.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.19.0
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.19.1
+    fixed_packages:
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.16.1
+      - pkg:golang/github.com/crossplane/crossplane-runtime@0.19.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://pkg.go.dev/vuln/GO-2023-1623
+    reference_type:
+    reference_id:
+  - url: https://github.com/crossplane/crossplane-runtime/commit/53508a9f4374604db140dd8ab2fa52276441e738
+    reference_type: other
+    reference_id: 53508a9f4374604db140dd8ab2fa52276441e738
+  - url: https://github.com/crossplane/crossplane-runtime/security/advisories/GHSA-vfvj-3m3g-m532
+    reference_type: other
+    reference_id: GHSA-vfvj-3m3g-m532
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
