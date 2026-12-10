@@ -1,0 +1,57 @@
+advisory_id: CLSA-2026-1795815827
+datasource_id: tuxcare/CLSA-2026-1795815827
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-53784
+  - CVE-2026-53803
+summary: |
+  Fix CVE(s): CVE-2026-53784, CVE-2026-53803
+  * SECURITY UPDATE: daemon module-root path traversal via a symlinked
+       module path when "use chroot" is disabled
+       - debian/patches/CVE-2026-53784.patch: add the ownership-walk
+         resolver open_no_attacker_symlinks() to syscall.c and use it in
+         change_dir() for an absolute target of a non-chrooted daemon, so
+         a symlink planted on the module root or any of its parents can no
+         longer steer the daemon's CWD outside the module; the resolver
+         opens a pipe, socket or anonymous inode named by /dev/stderr,
+         /dev/fd/N or /proc/self/fd/N as that object instead of failing
+         with ENOENT
+       - CVE-2026-53784
+     * SECURITY UPDATE: arbitrary file overwrite via symlinked ancillary
+       output paths
+       - debian/patches/CVE-2026-53803.patch: open the --log-file /
+         "log file", --write-batch / --read-batch, "motd file",
+         "lock file" and rsyncd.conf paths through
+         open_no_attacker_symlinks(), and refuse a --read-batch file that
+         is neither a regular file nor a FIFO
+       - CVE-2026-53803
+impacted_packages:
+  - purl: pkg:deb/tuxcare/rsync?distro=ubuntu-16.04
+    affected_versions: vers:deb/<3.1.1-3ubuntu1.3+tuxcare.els22
+    fixed_versions: vers:deb/3.1.1-3ubuntu1.3+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/rsync@3.1.1-3ubuntu1.3%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu16.04els/CLSA-2026-1795815827.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53784
+    reference_type:
+    reference_id: CVE-2026-53784
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53803
+    reference_type:
+    reference_id: CVE-2026-53803
+exploits: []
+status: Published
+date_published: '2026-11-27 21:43:48+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
