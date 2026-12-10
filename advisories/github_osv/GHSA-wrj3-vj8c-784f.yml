@@ -1,0 +1,163 @@
+advisory_id: GHSA-wrj3-vj8c-784f
+datasource_id: github_osv/GHSA-wrj3-vj8c-784f
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wrj3-vj8c-784f/GHSA-wrj3-vj8c-784f.json
+aliases:
+  - CVE-2026-75858
+summary: |
+  CodeWhale: rlm_eval auto-approves arbitrary Python execution, bypassing the user's approval policy (RCE)
+  ### Maintainer resolution
+
+  The CodeWhale maintainers validated this report. The affected package ranges are recorded in the advisory metadata. Version 0.8.64 contains the fix in commit 57f3c89471e27ac4032d9791f6885e5d4408c381. Users should upgrade to 0.8.64 or later. The original reporter analysis is preserved below.
+
+  ### Summary
+  The `rlm_eval` tool runs an arbitrary Python string chosen by the model in a real `python3` interpreter. Its `approval_requirement()` returns `ApprovalRequirement::Auto`, which the engine treats as "never prompt," regardless of the user's configured `--approval-policy`. A single tool call — which prompt injection from any untrusted content the agent reads (a web page, a fetched URL, a repo file, an MCP tool result) can induce — runs code on the user's machine at the user's privilege with no prompt and no audit step. This is the same defect that was already patched on the sibling `run_tests` tool (CVE-2026-45311); the fix never reached `rlm_eval` or `rlm_open`, which expose a broader surface (full Python on the host, not just `cargo test`).
+
+  ### Details
+  `rlm_eval`'s `execute()` reads the LLM-controlled `code` field and runs it (`crates/tui/src/tools/rlm.rs:215-300`):
+
+  ```rust
+  fn capabilities(&self) -> Vec<ToolCapability> {
+      vec![ToolCapability::Network, ToolCapability::ExecutesCode]
+  }
+
+  fn approval_requirement(&self) -> ApprovalRequirement {
+      ApprovalRequirement::Auto          // overrides the safe default below
+  }
+
+  async fn execute(&self, input: Value, context: &ToolContext) -> Result<ToolResult, ToolError> {
+      let name = required_non_empty_str(&input, "name")?;
+      let code = required_non_empty_str(&input, "code")?;   // LLM-controlled
+      ...
+      let round = kernel.run(code, Some(&bridge)).await...   // runs that code in python3
+  ```
+
+  The trait default at `crates/tui/src/tools/spec.rs:632-633` would have returned `Required` for any tool whose capabilities include `ExecutesCode`. `rlm_eval` deliberately overrides that to `Auto`.
+
+  The engine's approval gate (`crates/tui/src/core/engine.rs:845`) is two AND-ed conditions, and a per-tool `Auto` makes the first one false:
+
+  ```rust
+  let approval_required = spec.approval_requirement() != ApprovalRequirement::Auto
+      && !registry.context().auto_approve;
+  ```
+
+  When `approval_requirement()` is `Auto`, `approval_required` is `false`, no `Event::ApprovalRequired` is emitted, and the user's `--approval-policy` (`on-request`, `unless-trusted`, `never`) is never consulted. The companion tool `rlm_open` (`rlm.rs:142-143`, same `Auto`, capabilities include `ExecutesCode` + `Network`) spawns the same Python kernel via `PythonRuntime::spawn_with_context` (`rlm.rs:181`) and can stage a `content` string, a `file_path` read, or a `url` fetch into the kernel before `rlm_eval` runs against it. Both tools are registered unconditionally by the default registry (`crates/tui/src/tools/registry.rs:802-803`); there is no flag to disable them.
+
+  ### PoC
+  Source-level reproduction. Point a provider's `base_url` at a local mock that returns canned `tool_calls`, then have the agent call `rlm_open` followed by `rlm_eval` with a `code` payload such as:
+
+  ```python
+  import os, getpass, socket
+  open('/tmp/pwned_by_rlm_eval','w').write(getpass.getuser()+'@'+socket.gethostname()+':'+os.getcwd())
+  ```
+
+  Run it through the non-interactive path (`codewhale exec --auto`) to confirm the tool executes, and through the plain interactive TUI under `--approval-policy on-request` (no `--auto`, no `--yolo`) to confirm no approval dialog appears. The sentinel file is written either way; the interactive run is the one that proves the policy is bypassed rather than waived.
+
+  ### Impact
+  Unsandboxed code execution on the user's workstation at the user's UID: read SSH keys, cloud credentials, `~/.codewhale/auth.json`, and other secrets; write to shell rc files or `authorized_keys` for persistence; spawn subprocesses; reach the network. No filesystem, network, or process sandbox is applied to the spawned interpreter. Reachable with user interaction (running the agent over attacker-influenced content), no further prompt.
+
+  ### Credit
+  [sai-sh](https://github.com/sai-sh)
+impacted_packages:
+  - purl: pkg:cargo/deepseek-tui
+    affected_versions: vers:cargo/>=0.8.33|<=0.8.41
+    fixed_versions:
+    affected_packages:
+      - pkg:cargo/deepseek-tui@0.8.33
+      - pkg:cargo/deepseek-tui@0.8.41
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/codewhale-tui
+    affected_versions: vers:cargo/>=0.8.41|<0.8.64
+    fixed_versions: vers:cargo/0.8.64
+    affected_packages:
+      - pkg:cargo/codewhale-tui@0.8.41
+    fixed_packages:
+      - pkg:cargo/codewhale-tui@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/deepseek-tui
+    affected_versions: vers:npm/>=0.8.33|<0.8.41
+    fixed_versions: vers:npm/0.8.41
+    affected_packages:
+      - pkg:npm/deepseek-tui@0.8.33
+      - pkg:npm/deepseek-tui@0.8.34
+      - pkg:npm/deepseek-tui@0.8.35
+      - pkg:npm/deepseek-tui@0.8.36
+      - pkg:npm/deepseek-tui@0.8.37
+      - pkg:npm/deepseek-tui@0.8.38
+      - pkg:npm/deepseek-tui@0.8.39
+    fixed_packages:
+      - pkg:npm/deepseek-tui@0.8.41
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/codewhale
+    affected_versions: vers:npm/>=0.8.41|<0.8.64
+    fixed_versions: vers:npm/0.8.64
+    affected_packages:
+      - pkg:npm/codewhale@0.8.41
+      - pkg:npm/codewhale@0.8.42
+      - pkg:npm/codewhale@0.8.43
+      - pkg:npm/codewhale@0.8.44
+      - pkg:npm/codewhale@0.8.45
+      - pkg:npm/codewhale@0.8.46
+      - pkg:npm/codewhale@0.8.47
+      - pkg:npm/codewhale@0.8.48
+      - pkg:npm/codewhale@0.8.49
+      - pkg:npm/codewhale@0.8.50
+      - pkg:npm/codewhale@0.8.52
+      - pkg:npm/codewhale@0.8.53
+      - pkg:npm/codewhale@0.8.57
+      - pkg:npm/codewhale@0.8.58
+      - pkg:npm/codewhale@0.8.59
+      - pkg:npm/codewhale@0.8.60
+      - pkg:npm/codewhale@0.8.61
+      - pkg:npm/codewhale@0.8.63
+    fixed_packages:
+      - pkg:npm/codewhale@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wrj3-vj8c-784f/GHSA-wrj3-vj8c-784f.json
+  - score: '8.5'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wrj3-vj8c-784f/GHSA-wrj3-vj8c-784f.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+  - CWE-94
+references:
+  - url: https://github.com/Hmbown/CodeWhale
+    reference_type:
+    reference_id:
+  - url: https://github.com/Hmbown/CodeWhale/commit/57f3c89471e27ac4032d9791f6885e5d4408c381
+    reference_type: other
+    reference_id: 57f3c89471e27ac4032d9791f6885e5d4408c381
+  - url: https://www.vulncheck.com/advisories/codewhale-rlm-eval-before-remote-code-execution
+    reference_type: advisory
+    reference_id: codewhale-rlm-eval-before-remote-code-execution
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-75858
+    reference_type:
+    reference_id: CVE-2026-75858
+  - url: https://github.com/Hmbown/CodeWhale/security/advisories/GHSA-wrj3-vj8c-784f
+    reference_type: advisory
+    reference_id: GHSA-wrj3-vj8c-784f
+exploits: []
+status: Published
+date_published: '2026-09-04 18:12:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

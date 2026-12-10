@@ -1,0 +1,122 @@
+advisory_id: GHSA-qvr7-q37g-v896
+datasource_id: github_osv/GHSA-qvr7-q37g-v896
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qvr7-q37g-v896/GHSA-qvr7-q37g-v896.json
+aliases: []
+summary: |
+  d9: Directus Has a Missing Cross-Origin Opener Policy
+  > Port of upstream [GHSA-8m32-p958-jg99](https://github.com/advisories/GHSA-8m32-p958-jg99) (CVE-2026-35408). d9 inherits the vulnerable code from Directus 9. Fixed in d9 by #413, released in `@wbce-d9/api` 12.5.11.
+
+  ## Summary
+
+  Directus's Single Sign-On (SSO) login pages lacked a `Cross-Origin-Opener-Policy` (COOP) HTTP response header. Without this header, a malicious cross-origin window that opens the Directus login page retains the ability to access and manipulate the `window` object of that page. An attacker can exploit this to intercept and redirect the OAuth authorization flow to an attacker-controlled OAuth client, causing the victim to unknowingly grant access to their authentication provider account (e.g. Google, Discord).
+
+  ## Impact
+
+  A successful attack allows the attacker to obtain an OAuth access token for the victim's third-party identity provider account. Depending on the scopes authorized, this can lead to:
+  - Unauthorized access to the victim's linked identity provider account
+  - Account takeover of the Directus instance if the attacker can authenticate using the stolen credentials or provider session
+
+  ## Patches
+
+  This issue has been addressed by adding the `Cross-Origin-Opener-Policy: same-origin` HTTP response header to SSO-related endpoints. This header instructs the browser to place the page in its own browsing context group, severing any reference the opener window may hold.
+
+  ## Workarounds
+
+  Users who are unable to upgrade immediately can mitigate this vulnerability by configuring their reverse proxy or web server to add the following HTTP response header to all Directus responses: `Cross-Origin-Opener-Policy: same-origin`
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<=12.5.10
+    fixed_versions: vers:npm/12.5.11
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+      - pkg:npm/%40wbce-d9/api@12.5.10
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.5.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qvr7-q37g-v896/GHSA-qvr7-q37g-v896.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-346
+  - CWE-693
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/5b79c1f3135c5e1bd18ef1d3a7fcbe4e17e9bb6e
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/pull/413
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-qvr7-q37g-v896
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-08 16:04:06+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

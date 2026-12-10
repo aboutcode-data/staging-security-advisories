@@ -1,0 +1,191 @@
+advisory_id: GHSA-3j9g-mpfq-47pc
+datasource_id: github_osv/GHSA-3j9g-mpfq-47pc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-3j9g-mpfq-47pc/GHSA-3j9g-mpfq-47pc.json
+aliases: []
+summary: |
+  d9 exposes sensitive hash fields in item revision history
+  > Port of upstream [GHSA-mvv8-v4jj-g47j](https://github.com/advisories/GHSA-mvv8-v4jj-g47j) (CVE-2026-39943). d9 inherits the vulnerable code from Directus 9. Fixed in d9 by #427, released in `@wbce-d9/api` 12.6.1 and `@wbce-d9/directus9` 12.0.21.
+
+  ### Summary
+
+  Directus stores revision records (in `directus_revisions`) whenever items are created or updated. Due to the revision snapshot code not consistently calling the `prepareDelta` sanitization pipeline, sensitive fields (including user tokens, two-factor authentication secrets, external auth identifiers, auth data, stored credentials, and AI provider API keys) could be stored in plaintext within revision records.
+
+  ### Impact
+  Any user or service account with read access to `directus_revisions` (or flow logs) could retrieve values for fields that are supposed to be concealed or encrypted at rest, including:
+  - `token`, `tfa_secret`, `external_identifier`, `auth_data`, `credentials`
+  - `ai_openai_api_key`, `ai_anthropic_api_key`, `ai_google_api_key`, `ai_openai_compatible_api_key`
+
+  This could lead to account takeover (via stolen tokens or 2FA secrets) or unauthorized use of third-party API keys stored against users.
+
+  ### Affected code paths
+
+  1. **Item create/update revisions** : The data (snapshot) field written to directus_revisions was not processed through prepareDelta, so concealed/encrypted fields were stored without redaction. Relational fields were also included, which should have been excluded.
+  2. **Authentication service** : When a user was auto-suspended after repeated failed login attempts, the revision record was created with the raw user object (including all sensitive fields) rather than the sanitized delta.
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<12.6.1
+    fixed_versions: vers:npm/12.6.1
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+      - pkg:npm/%40wbce-d9/api@12.5.10
+      - pkg:npm/%40wbce-d9/api@12.5.11
+      - pkg:npm/%40wbce-d9/api@12.6.0
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40wbce-d9/directus9
+    affected_versions: vers:npm/<12.0.21
+    fixed_versions: vers:npm/12.0.21
+    affected_packages:
+      - pkg:npm/%40wbce-d9/directus9@9.26.5
+      - pkg:npm/%40wbce-d9/directus9@9.26.6
+      - pkg:npm/%40wbce-d9/directus9@9.26.7
+      - pkg:npm/%40wbce-d9/directus9@9.26.9
+      - pkg:npm/%40wbce-d9/directus9@9.26.10
+      - pkg:npm/%40wbce-d9/directus9@9.26.11
+      - pkg:npm/%40wbce-d9/directus9@9.26.12
+      - pkg:npm/%40wbce-d9/directus9@10.0.0
+      - pkg:npm/%40wbce-d9/directus9@10.0.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.2
+      - pkg:npm/%40wbce-d9/directus9@10.2.0
+      - pkg:npm/%40wbce-d9/directus9@10.2.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.0
+      - pkg:npm/%40wbce-d9/directus9@10.3.1
+      - pkg:npm/%40wbce-d9/directus9@10.3.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.4
+      - pkg:npm/%40wbce-d9/directus9@10.3.5
+      - pkg:npm/%40wbce-d9/directus9@10.3.8
+      - pkg:npm/%40wbce-d9/directus9@10.3.9
+      - pkg:npm/%40wbce-d9/directus9@10.3.10
+      - pkg:npm/%40wbce-d9/directus9@10.3.11
+      - pkg:npm/%40wbce-d9/directus9@10.3.12
+      - pkg:npm/%40wbce-d9/directus9@10.3.13
+      - pkg:npm/%40wbce-d9/directus9@10.3.14
+      - pkg:npm/%40wbce-d9/directus9@10.3.15
+      - pkg:npm/%40wbce-d9/directus9@11.0.0
+      - pkg:npm/%40wbce-d9/directus9@11.0.1
+      - pkg:npm/%40wbce-d9/directus9@11.0.2
+      - pkg:npm/%40wbce-d9/directus9@11.0.3
+      - pkg:npm/%40wbce-d9/directus9@11.0.4
+      - pkg:npm/%40wbce-d9/directus9@11.0.5
+      - pkg:npm/%40wbce-d9/directus9@11.0.6
+      - pkg:npm/%40wbce-d9/directus9@11.0.7
+      - pkg:npm/%40wbce-d9/directus9@11.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.0
+      - pkg:npm/%40wbce-d9/directus9@12.0.1
+      - pkg:npm/%40wbce-d9/directus9@12.0.2
+      - pkg:npm/%40wbce-d9/directus9@12.0.4
+      - pkg:npm/%40wbce-d9/directus9@12.0.5
+      - pkg:npm/%40wbce-d9/directus9@12.0.6
+      - pkg:npm/%40wbce-d9/directus9@12.0.7
+      - pkg:npm/%40wbce-d9/directus9@12.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.9
+      - pkg:npm/%40wbce-d9/directus9@12.0.10
+      - pkg:npm/%40wbce-d9/directus9@12.0.11
+      - pkg:npm/%40wbce-d9/directus9@12.0.12
+      - pkg:npm/%40wbce-d9/directus9@12.0.13
+      - pkg:npm/%40wbce-d9/directus9@12.0.14
+      - pkg:npm/%40wbce-d9/directus9@12.0.15
+      - pkg:npm/%40wbce-d9/directus9@12.0.16
+      - pkg:npm/%40wbce-d9/directus9@12.0.17
+      - pkg:npm/%40wbce-d9/directus9@12.0.18
+      - pkg:npm/%40wbce-d9/directus9@12.0.19
+      - pkg:npm/%40wbce-d9/directus9@12.0.20
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/directus9@12.0.21
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-3j9g-mpfq-47pc/GHSA-3j9g-mpfq-47pc.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-312
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/7956e594eedf194da2565f13971a5c136579ad3c
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/pull/427
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/releases/tag/v12.0.21
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-3j9g-mpfq-47pc
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-mvv8-v4jj-g47j
+    reference_type:
+    reference_id: GHSA-mvv8-v4jj-g47j
+exploits: []
+status: Published
+date_published: '2026-12-08 23:00:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

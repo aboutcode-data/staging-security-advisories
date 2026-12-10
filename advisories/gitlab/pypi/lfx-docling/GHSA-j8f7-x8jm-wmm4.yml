@@ -1,0 +1,78 @@
+advisory_id: pypi/lfx-docling/GHSA-j8f7-x8jm-wmm4
+datasource_id: gitlab/pypi/lfx-docling/GHSA-j8f7-x8jm-wmm4
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/lfx-docling/GHSA-j8f7-x8jm-wmm4.yml
+aliases:
+  - GHSA-j8f7-x8jm-wmm4
+summary: |
+  Langflow: SSRF in URL-taking components (protection disabled by default / warn-only, not applied to RSS, SearXNG, Web Search, Home Assistant, Glean, Docling)
+  Before **Langflow 1.10.3**, several built-in components sent server-side HTTP requests to URLs the flow author controls, with no SSRF enforcement. An authenticated user who can build or run flows could make the Langflow server reach loopback, RFC 1918 / private networks, link-local addresses and cloud metadata endpoints (for example `http://169.254.169.254/latest/meta-data/`), and in many cases read the response back through the component output.
+
+  Two things combined to cause this:
+
+  1. **Protection disabled / warn-only.** The SSRF guard (`lfx/utils/ssrf_protection.py`, added in 1.7.0 by #10544) shipped with `ssrf_protection_enabled = False`, and its only caller, the **API Request** component, called `validate_url_for_ssrf(url, warn_only=True)`. So even with protection turned on, blocked URLs were only logged.
+  2. **Inconsistent coverage.** Other components that take a user-supplied URL or base URL did not call the guard at all: RSS Reader, SearXNG, Web Search (fetching result / RSS URLs), Home Assistant, Glean Search and Docling Serve (remote).
+
+  The problem was fixed across several PRs and is fully fixed in **Langflow 1.10.3** (and 1.11.0+). With the default settings, outbound requests from these components are now validated after DNS resolution, pinned to the validated IP (to prevent DNS rebinding) and **blocked** when they target private, loopback, link-local or metadata addresses, unless the operator allowlists the host.
+impacted_packages:
+  - purl: pkg:pypi/lfx-docling
+    affected_versions: vers:pypi/<0.1.2
+    fixed_versions: vers:pypi/0.1.2
+    affected_packages:
+      - pkg:pypi/lfx-docling@0.1.0
+      - pkg:pypi/lfx-docling@0.1.1rc0
+      - pkg:pypi/lfx-docling@0.1.1rc3
+      - pkg:pypi/lfx-docling@0.1.1rc4
+      - pkg:pypi/lfx-docling@0.1.1
+      - pkg:pypi/lfx-docling@0.1.2rc0
+      - pkg:pypi/lfx-docling@0.1.2rc1
+    fixed_packages:
+      - pkg:pypi/lfx-docling@0.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/lfx-docling/GHSA-j8f7-x8jm-wmm4.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-918
+references:
+  - url: https://github.com/langflow-ai/langflow/commit/94859df33acd70b2a1f816e26d68f5e89a7e5639
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13016
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13395
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13643
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/14033
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/14071
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/releases/tag/v1.10.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/security/advisories/GHSA-j8f7-x8jm-wmm4
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-j8f7-x8jm-wmm4
+    reference_type:
+    reference_id: GHSA-j8f7-x8jm-wmm4
+exploits: []
+status: Published
+date_published: '2026-10-06 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

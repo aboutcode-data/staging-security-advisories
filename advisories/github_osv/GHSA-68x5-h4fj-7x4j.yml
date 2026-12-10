@@ -1,0 +1,182 @@
+advisory_id: GHSA-68x5-h4fj-7x4j
+datasource_id: github_osv/GHSA-68x5-h4fj-7x4j
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-68x5-h4fj-7x4j/GHSA-68x5-h4fj-7x4j.json
+aliases:
+  - CVE-2026-97388
+summary: "Syliud PayPal Plugin: Access token leak and SSRF via unauthenticated PayPal refund\
+  \ webhook\n### Impact\n\nAn unauthenticated attacker could leak a store's PayPal OAuth 2.0\
+  \ access token and use the server as an SSRF proxy.\n\nThe refund webhook endpoint (`POST\
+  \ /paypal-webhook/api/`, route `sylius_paypal_webhook_refund_order`) did not verify that requests\
+  \ actually originated from PayPal. It read the refund resource URL straight from the request\
+  \ body (`resource.links[rel=\"up\"].href`) and, while fetching that resource, attached the\
+  \ merchant's PayPal access token as an `Authorization: Bearer` header to a request sent to\
+  \ that URL. Because the URL came from the unauthenticated request body, an attacker could\
+  \ point it at a server they control and capture the token from the incoming `Authorization`\
+  \ header.\n\nWith the leaked token an attacker can call the PayPal REST API on the merchant's\
+  \ behalf (e.g. inspect transactions, issue or manipulate refunds) for as long as the token\
+  \ is valid, and can also induce the server to send authenticated requests to arbitrary URLs\
+  \ (SSRF).\n\nThe same unverified request also drives a state change. After fetching the resource,\
+  \ the endpoint read the PayPal order id from the returned body and used it to look up a matching\
+  \ local payment, then applied the refund transition to that payment. Because the response\
+  \ came from the attacker-controlled URL, that order id was attacker-supplied as well, so by\
+  \ returning a PayPal order id that matches an existing payment an attacker could cause the\
+  \ corresponding local payment to be marked as refunded. Applying that transition does more\
+  \ than flip a local flag: it makes the plugin issue a real refund through PayPal's API using\
+  \ the merchant's own credentials, returning the captured funds to the payer and causing a\
+  \ direct financial loss to the merchant. \n\nAnyone running the plugin with the PayPal refund\
+  \ webhook in use is affected.\n\n### Patches\n\nThe issue is fixed in versions: v1.7.9, v2.0.11\
+  \ and above.\n\n### Workarounds\n\nIf you cannot update the plugin immediately, create a patched\
+  \ copy of the affected class in your application's `src/` directory and override the Sylius\
+  \ service definition to use it.\n\n#### Step 1. Create the decorator class `src/PayPal/HostValidatingGenericApi.php`\n\
+  \n```php\n<?php\n\ndeclare(strict_types=1);\n\nnamespace App\\PayPal;\n\nuse Sylius\\PayPalPlugin\\\
+  Api\\GenericApiInterface;\nuse Sylius\\PayPalPlugin\\Exception\\PayPalWrongDataException;\n\
+  \nfinal readonly class HostValidatingGenericApi implements GenericApiInterface\n{\n    public\
+  \ function __construct(\n        private GenericApiInterface $inner,\n        private string\
+  \ $baseUrl,\n    ) {\n    }\n\n    public function get(string $token, string $url): array\n\
+  \    {\n        $this->assertPayPalHost($url);\n\n        return $this->inner->get($token,\
+  \ $url);\n    }\n\n    private function assertPayPalHost(string $url): void\n    {\n     \
+  \   $allowedHost = strtolower((string) parse_url($this->baseUrl, \\PHP_URL_HOST));\n     \
+  \   if ('' === $allowedHost) {\n            throw new \\RuntimeException(sprintf(\n      \
+  \          'No PayPal API base URL host is configured in %s; refusing to attach the access\
+  \ token to any outbound request.',\n                self::class,\n            ));\n      \
+  \  }\n\n        $allowedHosts = [$allowedHost];\n        if (str_starts_with($allowedHost,\
+  \ 'api.')) {\n            $allowedHosts[] = 'api-m.' . substr($allowedHost, 4);\n        }\
+  \ elseif (str_starts_with($allowedHost, 'api-m.')) {\n            $allowedHosts[] = 'api.'\
+  \ . substr($allowedHost, 6);\n        }\n\n        $parts = parse_url($url);\n        if ($parts\
+  \ === false || ($parts['scheme'] ?? null) !== 'https' || !isset($parts['host'])) {\n     \
+  \       throw new PayPalWrongDataException();\n        }\n\n        $host = rtrim(strtolower($parts['host']),\
+  \ '.');\n        if (!in_array($host, $allowedHosts, true)) {\n            throw new PayPalWrongDataException();\n\
+  \        }\n    }\n}\n```\n\n#### Step 2. Register the Sylius service `config/services.yaml`\n\
+  \n```yaml\nservices:\n    App\\PayPal\\HostValidatingGenericApi:\n        decorates: sylius_paypal.api.generic\n\
+  \        arguments:\n            $inner: '@.inner'\n            $baseUrl: '%sylius_paypal.api_base_url%'\n\
+  ```\n\n#### Step 3. Clear the cache\n\n```bash\nbin/console cache:clear\n```\n\n### For more\
+  \ information\n\nIf you have any questions or comments about this advisory:\n* Open an issue\
+  \ in [Sylius issues](https://github.com/Sylius/Sylius/issues)\n* Email us at security@sylius.com"
+impacted_packages:
+  - purl: pkg:composer/sylius/paypal-plugin
+    affected_versions: vers:composer/<1.7.9
+    fixed_versions: vers:composer/1.7.9
+    affected_packages:
+      - pkg:composer/sylius/paypal-plugin@0.1.0
+      - pkg:composer/sylius/paypal-plugin@0.1.1
+      - pkg:composer/sylius/paypal-plugin@0.2.0
+      - pkg:composer/sylius/paypal-plugin@0.2.1
+      - pkg:composer/sylius/paypal-plugin@0.3.0
+      - pkg:composer/sylius/paypal-plugin@0.3.1
+      - pkg:composer/sylius/paypal-plugin@1.0.0-BETA.1
+      - pkg:composer/sylius/paypal-plugin@1.0.0-BETA.2
+      - pkg:composer/sylius/paypal-plugin@1.0.0-BETA.3
+      - pkg:composer/sylius/paypal-plugin@1.0.0-BETA.4
+      - pkg:composer/sylius/paypal-plugin@1.0.0-RC.1
+      - pkg:composer/sylius/paypal-plugin@1.0.0-RC.2
+      - pkg:composer/sylius/paypal-plugin@1.0.0
+      - pkg:composer/sylius/paypal-plugin@1.0.1
+      - pkg:composer/sylius/paypal-plugin@1.0.2
+      - pkg:composer/sylius/paypal-plugin@1.0.3
+      - pkg:composer/sylius/paypal-plugin@1.0.4
+      - pkg:composer/sylius/paypal-plugin@1.1.0
+      - pkg:composer/sylius/paypal-plugin@1.1.1
+      - pkg:composer/sylius/paypal-plugin@1.2.0
+      - pkg:composer/sylius/paypal-plugin@1.2.1
+      - pkg:composer/sylius/paypal-plugin@1.2.2
+      - pkg:composer/sylius/paypal-plugin@1.2.3
+      - pkg:composer/sylius/paypal-plugin@1.2.4
+      - pkg:composer/sylius/paypal-plugin@1.3.0
+      - pkg:composer/sylius/paypal-plugin@1.3.1
+      - pkg:composer/sylius/paypal-plugin@1.3.2
+      - pkg:composer/sylius/paypal-plugin@1.4.0
+      - pkg:composer/sylius/paypal-plugin@1.4.1
+      - pkg:composer/sylius/paypal-plugin@1.4.2
+      - pkg:composer/sylius/paypal-plugin@1.5.0
+      - pkg:composer/sylius/paypal-plugin@1.5.1
+      - pkg:composer/sylius/paypal-plugin@1.5.2
+      - pkg:composer/sylius/paypal-plugin@1.5.3
+      - pkg:composer/sylius/paypal-plugin@1.6.0
+      - pkg:composer/sylius/paypal-plugin@1.6.1
+      - pkg:composer/sylius/paypal-plugin@1.6.2
+      - pkg:composer/sylius/paypal-plugin@1.6.3
+      - pkg:composer/sylius/paypal-plugin@1.7.0
+      - pkg:composer/sylius/paypal-plugin@1.7.1
+      - pkg:composer/sylius/paypal-plugin@1.7.2
+      - pkg:composer/sylius/paypal-plugin@1.7.3
+      - pkg:composer/sylius/paypal-plugin@1.7.4
+      - pkg:composer/sylius/paypal-plugin@1.7.5
+      - pkg:composer/sylius/paypal-plugin@1.7.6
+      - pkg:composer/sylius/paypal-plugin@1.7.7
+      - pkg:composer/sylius/paypal-plugin@1.7.8
+    fixed_packages:
+      - pkg:composer/sylius/paypal-plugin@1.7.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/sylius/paypal-plugin
+    affected_versions: vers:composer/>=2.0.0|<2.0.11
+    fixed_versions: vers:composer/2.0.11
+    affected_packages:
+      - pkg:composer/sylius/paypal-plugin@2.0.0
+      - pkg:composer/sylius/paypal-plugin@2.0.1
+      - pkg:composer/sylius/paypal-plugin@2.0.2
+      - pkg:composer/sylius/paypal-plugin@2.0.3
+      - pkg:composer/sylius/paypal-plugin@2.0.4
+      - pkg:composer/sylius/paypal-plugin@2.0.5
+      - pkg:composer/sylius/paypal-plugin@2.0.6
+      - pkg:composer/sylius/paypal-plugin@2.0.7
+      - pkg:composer/sylius/paypal-plugin@2.0.8
+      - pkg:composer/sylius/paypal-plugin@2.0.9
+      - pkg:composer/sylius/paypal-plugin@2.0.10
+    fixed_packages:
+      - pkg:composer/sylius/paypal-plugin@2.0.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-68x5-h4fj-7x4j/GHSA-68x5-h4fj-7x4j.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+  - CWE-345
+  - CWE-918
+  - CWE-522
+references:
+  - url: https://github.com/Sylius/PayPalPlugin
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/commit/25e4989e7ad2360a0aa534f80ac93e6555d933b5
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/commit/d27f6b6b11b64b358bf8123817fcb666d781dfd2
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/pull/666
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/pull/670
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/releases/tag/v1.7.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/releases/tag/v2.0.11
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sylius/PayPalPlugin/security/advisories/GHSA-68x5-h4fj-7x4j
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-97388
+    reference_type:
+    reference_id: CVE-2026-97388
+exploits: []
+status: Published
+date_published: '2026-12-08 21:19:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

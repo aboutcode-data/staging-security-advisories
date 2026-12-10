@@ -1,7 +1,8 @@
 advisory_id: GHSA-jc55-246c-r88f
 datasource_id: github_osv/GHSA-jc55-246c-r88f
 datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2024/11/GHSA-jc55-246c-r88f/GHSA-jc55-246c-r88f.json
-aliases: []
+aliases:
+  - CVE-2024-58358
 summary: |
   SurrealDB has an Uncaught Exception Handling Nonexistent Role
   Roles for system users are stored as generic `Ident` values and converted as strings and into the `Role` enum whenever IAM operations are to be performed that require processing the user roles. This conversion expects those identifiers to only contain the values `owner`, `editor` and `viewer` and will return an error otherwise. However, the `unwrap()` method would be called on this result when implementing `std::convert::From<&Ident> for Role`, which would result in a panic where a nonexistent role was used.
@@ -20,11 +21,27 @@ summary: |
 
   Affected users who are unable to update may want to limit access to users with the `owner` role at any level to trusted parties only. To limit the impact of the denial of service, SurrealDB administrators may also want to ensure that the SurrealDB process is running so that it can be automatically re-started after a crash.
 
-  ### References
+  ### Resourcess
 
-  - #5079
-  - #5092
-impacted_packages: []
+  - [#5079](https://github.com/surrealdb/surrealdb/pull/5079)
+  - [#5092](https://github.com/surrealdb/surrealdb/pull/5092)
+impacted_packages:
+  - purl: pkg:cargo/surrealdb
+    affected_versions: vers:cargo/<2.1.0
+    fixed_versions: vers:cargo/2.1.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/surrealdb@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/surrealdb-core
+    affected_versions: vers:cargo/<2.1.0
+    fixed_versions: vers:cargo/2.1.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/surrealdb-core@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '4.9'
     scoring_system: cvssv3.1
@@ -39,9 +56,6 @@ severities:
 weaknesses:
   - CWE-248
 references:
-  - url: https://github.com/surrealdb/surrealdb
-    reference_type:
-    reference_id:
   - url: https://github.com/surrealdb/surrealdb/pull/5079
     reference_type:
     reference_id:
@@ -51,3 +65,21 @@ references:
   - url: https://github.com/surrealdb/surrealdb/security/advisories/GHSA-jc55-246c-r88f
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-58358
+    reference_type:
+    reference_id: CVE-2024-58358
+  - url: https://github.com/surrealdb/surrealdb
+    reference_type: other
+    reference_id: surrealdb
+  - url: https://www.vulncheck.com/advisories/surrealdb-before-denial-of-service-via-nonexistent-role
+    reference_type: advisory
+    reference_id: surrealdb-before-denial-of-service-via-nonexistent-role
+exploits: []
+status: Published
+date_published: '2024-11-22 20:11:44+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.4'
+  risk_score: '2.2'

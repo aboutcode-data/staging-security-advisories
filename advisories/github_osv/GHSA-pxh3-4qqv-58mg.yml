@@ -1,0 +1,107 @@
+advisory_id: GHSA-pxh3-4qqv-58mg
+datasource_id: github_osv/GHSA-pxh3-4qqv-58mg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-pxh3-4qqv-58mg/GHSA-pxh3-4qqv-58mg.json
+aliases:
+  - CVE-2026-61713
+summary: |
+  Servo Sandbox bypass: declarative refresh can auto-navigate a sandboxed iframe
+  A sandboxed iframe can auto-navigate itself via declarative refresh even when automatic features should be blocked. This allows attacker-controlled embedded content to redirect itself without user action.
+
+  ### Summary
+  Servo allows a sandboxed iframe to auto-navigate itself via declarative refresh in configurations that should block automatic features.
+
+  The issue reproduces in the must-block rows of the matrix:
+
+  - `sandbox=""`
+  - `sandbox="allow-same-origin"`
+  - `sandbox="allow-forms"`
+  - `sandbox="allow-same-origin allow-forms"`
+
+  This is a client-side sandbox-policy bypass. It does not by itself prove script execution or parent DOM access, but it does let attacker-controlled sandboxed content redirect itself without user action.
+
+  ### Details
+  The declarative refresh path is missing sandbox enforcement:
+
+  - [components/script/dom/document/document.rs:239] `RefreshRedirectDue::invoke()` contains `TODO: check sandbox`
+  - [components/script/dom/document/document.rs:4522] the refresh scheduler contains `TODO: handle active sandboxing flag`
+
+  The implementation currently schedules and executes the refresh without enforcing the sandboxed automatic-features restriction described by the HTML spec comments in the same code.
+
+  What I observed:
+
+  - In Servo, the must-block rows above navigated successfully.
+  - In Chrome, the same rows were blocked.
+
+  ### PoC
+  Serve the HTML files in this folder over HTTP.
+
+  Files:
+  - [child.html](https://github.com/user-attachments/files/27770907/child.html)
+  - [success.html](https://github.com/user-attachments/files/27770910/success.html)
+  - [viewer.html](https://github.com/user-attachments/files/27770911/viewer.html)
+
+  Steps:
+
+  1. Open `viewer.html` over HTTP.
+  2. The page shows a visible sandboxed iframe.
+  3. In a correct browser, the iframe stays on `child.html`.
+  4. In Servo, the iframe visibly turns into the `success.html` page.
+
+  ### Impact
+  This is a client-side sandbox-policy bypass.
+
+  Confirmed impact:
+
+  - autonomous iframe self-navigation in sandbox configurations that should block it
+  - framed phishing / content swap after initial render
+  - redirect loops / annoyance / limited DoS
+impacted_packages:
+  - purl: pkg:cargo/servo
+    affected_versions: vers:cargo/<0.3.0
+    fixed_versions: vers:cargo/0.3.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/servo@0.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-pxh3-4qqv-58mg/GHSA-pxh3-4qqv-58mg.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-693
+references:
+  - url: https://github.com/servo/servo
+    reference_type:
+    reference_id:
+  - url: https://github.com/servo/servo/commit/70df09e72f40fab45493ffee3821e7a1a31ae4d2
+    reference_type:
+    reference_id:
+  - url: https://github.com/servo/servo/pull/45116
+    reference_type:
+    reference_id:
+  - url: https://github.com/servo/servo/releases/tag/v0.3.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/servo/servo/security/advisories/GHSA-pxh3-4qqv-58mg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61713
+    reference_type:
+    reference_id: CVE-2026-61713
+exploits: []
+status: Published
+date_published: '2026-11-19 20:45:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.5'
+  risk_score: '3.8'

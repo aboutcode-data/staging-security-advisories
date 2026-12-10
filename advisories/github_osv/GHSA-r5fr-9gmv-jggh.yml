@@ -4,7 +4,7 @@ datasource_url: https://github.com/github/advisory-database/blob/main/advisories
 aliases:
   - CVE-2026-46689
 summary: |
-  scim_proton and kanidm_proto have an authenticated process abort via SCIM filter stack exhaustion
+  scim_proto and kanidm_proto have an authenticated process abort via SCIM filter stack exhaustion
   ### Summary
 
   A single unauthenticated `GET` to any `/scim/v1/...` endpoint with a `?filter=` query string of a few thousand nested parentheses (≈ 4–12 KB) drives the recursive-descent PEG parser past the worker thread's stack guard page. Rust responds to stack overflow with `std::process::abort()` — the entire `kanidmd` process exits. The parse runs inside axum's `Query<ScimEntryGetQuery>` extractor, before any handler body and therefore before any ACL check.
@@ -80,7 +80,25 @@ summary: |
   - The 6 011-byte variant (`depth=3000`) fits under the nginx default `large_client_header_buffers` limit of 8 KB, so a typical reverse proxy does not mitigate.
 
   **Affected**: v1.7.0 through `master` @ edf50b9da.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/scim_proto
+    affected_versions: vers:cargo/<=1.9.2
+    fixed_versions: vers:cargo/1.9.3
+    affected_packages:
+      - pkg:cargo/scim_proto@1.9.2
+    fixed_packages:
+      - pkg:cargo/scim_proto@1.9.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/kanidm_proto
+    affected_versions: vers:cargo/<=1.9.2
+    fixed_versions: vers:cargo/1.9.3
+    affected_packages:
+      - pkg:cargo/kanidm_proto@1.9.2
+    fixed_packages:
+      - pkg:cargo/kanidm_proto@1.9.3
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '8.7'
     scoring_system: cvssv4
@@ -93,9 +111,9 @@ severities:
     published_at:
     url:
 weaknesses:
+  - CWE-674
   - CWE-400
   - CWE-248
-  - CWE-674
 references:
   - url: https://github.com/kanidm/kanidm
     reference_type:
@@ -103,3 +121,18 @@ references:
   - url: https://github.com/kanidm/kanidm/security/advisories/GHSA-r5fr-9gmv-jggh
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-46689
+    reference_type:
+    reference_id: CVE-2026-46689
+  - url: https://github.com/kanidm/kanidm/releases/tag/v1.9.3
+    reference_type: other
+    reference_id: v1.9.3
+exploits: []
+status: Published
+date_published: '2026-05-06 23:38:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

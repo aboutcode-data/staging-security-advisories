@@ -13,7 +13,34 @@ summary: |
   - Trace-level logging is enabled or warn-level logging is enabled and the random source (the `getrandom` crate) is unable to provide a new seed
 
   `TryRng` (previously `RngCore`) methods for `ThreadRng` use `unsafe` code to cast `*mut BlockRng<ReseedingCore>` to `&mut BlockRng<ReseedingCore>`. When all the above conditions are met this results in an aliased mutable reference, violating the Stacked Borrows rules. Miri is able to detect this violation in sample code. Since construction of [aliased mutable references is Undefined Behaviour](https://doc.rust-lang.org/stable/nomicon/references.html), the behaviour of optimized builds is hard to predict.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/rand
+    affected_versions: vers:cargo/>=0.9.0|<0.9.3
+    fixed_versions: vers:cargo/0.9.3
+    affected_packages:
+      - pkg:cargo/rand@0.9.0
+    fixed_packages:
+      - pkg:cargo/rand@0.9.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/rand
+    affected_versions: vers:cargo/>=0.7.0|<0.8.6
+    fixed_versions: vers:cargo/0.8.6
+    affected_packages:
+      - pkg:cargo/rand@0.7.0
+    fixed_packages:
+      - pkg:cargo/rand@0.8.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/rand
+    affected_versions: vers:cargo/0.10.0
+    fixed_versions: vers:cargo/0.10.1
+    affected_packages:
+      - pkg:cargo/rand@0.10.0
+    fixed_packages:
+      - pkg:cargo/rand@0.10.1
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: LOW
     scoring_system: generic_textual
@@ -32,3 +59,12 @@ references:
   - url: https://rustsec.org/advisories/RUSTSEC-2026-0097.html
     reference_type:
     reference_id:
+exploits: []
+status: Published
+date_published: '2026-04-14 01:03:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

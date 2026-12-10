@@ -1,0 +1,149 @@
+advisory_id: GHSA-8rrx-5c4m-whxc
+datasource_id: github_osv/GHSA-8rrx-5c4m-whxc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8rrx-5c4m-whxc/GHSA-8rrx-5c4m-whxc.json
+aliases: []
+summary: |
+  django-cms missing authorization exposes non-PageContent plugin content
+  ### Impact
+
+  The frontend-editing object endpoints `render_object_preview` and `render_object_edit` performed no object-level authorization for objects that are not `PageContent`. Both are registered through `admin_site.admin_view()`, which only requires an active staff account, so **any authenticated, active staff user — including one holding no permissions at all — could render, and therefore read, the full plugin content of any frontend-editable object**, without permission to view or change it:
+
+  ```
+  GET /<lang>/admin/cms/placeholder/object/<content_type_id>/preview/<object_id>/
+  GET /<lang>/admin/cms/placeholder/object/<content_type_id>/edit/<object_id>/
+  ```
+
+  Both `content_type_id` and `object_id` are small sequential integers and can be enumerated.
+
+  The `PageContent` branch of `render_object_endpoint()` was authorized (via `render_page()` → `user_can_view_page()`), but the branch handling every other frontend-editable model was not. The three checks that did run on that path — `is_editable_model()`, membership in `toolbar_enabled_models`, and `toolbar.object_is_editable()` — are capability and versioning-state checks, not permission checks, and the last is skipped entirely for preview.
+
+  This is an **incomplete fix for GHSA-8qj2-c6q4-f399**. That advisory added `user_can_view_placeholder_source()` to the non-`PageContent` branch of the sibling endpoint `render_object_structure`, but the identical branch in `render_object_endpoint` — which backs both preview and edit — was left unchanged. The endpoints patched here disclose more than the one patched previously: the structure board exposes placeholder and plugin metadata, whereas preview and edit render the object's complete plugin output.
+
+  Impact is limited to disclosure. The plugin mutation endpoints (`add_plugin`, `edit_plugin`, `delete_plugin`, `move_plugin`, `clear_placeholder`) enforce change permission independently and correctly deny the same actor, hence `I:N` in the vector.
+
+  Deployments are affected if they register a non-`PageContent` model for frontend editing through `cms_toolbar_enabled_models`. This includes common add-ons: for example `djangocms-alias` registers `AliasContent`, whose render function returns a `TemplateResponse` without a permission check of its own. Aliases routinely hold content scoped to particular editors or sites.
+
+  ### Patches
+
+  Fixed in **django CMS 5.1.2** and **5.0.11**, both released 27 August 2026. The non-`PageContent` branch of `render_object_endpoint()` in `cms/views.py` now performs the same object-level view check as the structure endpoint:
+
+  ```python
+  else:
+      content_type_obj = content_type.get_object_for_this_type(pk=object_id)
+      # Enforce the same object-level view check as the structure endpoint
+      # (and, for the page branch above, render_page()'s user_can_view_page).
+      if not user_can_view_placeholder_source(request.user, content_type_obj):
+          raise Http404
+  ```
+
+  Unauthorized users now receive `404`. View permission is required for both endpoints, matching the structure endpoint; mutations remain separately gated by change permission at the plugin endpoints. Regression tests were added in `cms/tests/test_views.py` (`NonPageContentObjectEndpointTests`).
+
+  Upgrade paths:
+
+  * **5.1.x** → upgrade to **5.1.2** or later.
+  * **5.0.x** → upgrade to **5.0.11** or later.
+  * **4.1.x and earlier** are no longer supported and will not receive a fix. These releases are also missing the fix for GHSA-8qj2-c6q4-f399. Users still on 4.x must upgrade to a supported 5.x release.
+
+  ### Workarounds
+
+  None. The affected endpoints are required for frontend editing and cannot be safely disabled or restricted through configuration. Upgrade to django CMS 5.1.2 or 5.0.11.
+
+
+  ### For more information
+
+  If you have any questions or comments about this advisory, email us at security@django-cms.org.
+impacted_packages:
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/>=4.0.0|<5.0.11
+    fixed_versions: vers:pypi/5.0.11
+    affected_packages:
+      - pkg:pypi/django-cms@4.0.0
+      - pkg:pypi/django-cms@4.1.0rc1
+      - pkg:pypi/django-cms@4.1.0rc2
+      - pkg:pypi/django-cms@4.1.0rc3
+      - pkg:pypi/django-cms@4.1.0rc4
+      - pkg:pypi/django-cms@4.1.0rc5
+      - pkg:pypi/django-cms@4.1.0
+      - pkg:pypi/django-cms@4.1.1
+      - pkg:pypi/django-cms@4.1.2
+      - pkg:pypi/django-cms@4.1.3
+      - pkg:pypi/django-cms@4.1.4
+      - pkg:pypi/django-cms@4.1.5
+      - pkg:pypi/django-cms@4.1.6
+      - pkg:pypi/django-cms@4.1.7
+      - pkg:pypi/django-cms@4.1.9
+      - pkg:pypi/django-cms@4.1.10
+      - pkg:pypi/django-cms@4.1.11
+      - pkg:pypi/django-cms@5.0.0a1
+      - pkg:pypi/django-cms@5.0.0
+      - pkg:pypi/django-cms@5.0.1
+      - pkg:pypi/django-cms@5.0.2
+      - pkg:pypi/django-cms@5.0.3
+      - pkg:pypi/django-cms@5.0.4
+      - pkg:pypi/django-cms@5.0.5
+      - pkg:pypi/django-cms@5.0.6
+      - pkg:pypi/django-cms@5.0.7
+      - pkg:pypi/django-cms@5.0.8
+      - pkg:pypi/django-cms@5.0.9
+      - pkg:pypi/django-cms@5.0.10
+    fixed_packages:
+      - pkg:pypi/django-cms@5.0.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/>=5.1.0|<5.1.2
+    fixed_versions: vers:pypi/5.1.2
+    affected_packages:
+      - pkg:pypi/django-cms@5.1.0
+      - pkg:pypi/django-cms@5.1.1
+    fixed_packages:
+      - pkg:pypi/django-cms@5.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8rrx-5c4m-whxc/GHSA-8rrx-5c4m-whxc.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/django-cms/django-cms
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/040a7b1ba3eeed017bb2ebae795c5c011d3fab88
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/542c331ed0e2180a6d6401893d14e86bdac09495
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8794
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8809
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.0.11
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.1.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/security/advisories/GHSA-8rrx-5c4m-whxc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 00:43:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

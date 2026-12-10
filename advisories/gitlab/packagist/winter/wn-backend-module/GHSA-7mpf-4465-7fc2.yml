@@ -1,0 +1,84 @@
+advisory_id: packagist/winter/wn-backend-module/GHSA-7mpf-4465-7fc2
+datasource_id: gitlab/packagist/winter/wn-backend-module/GHSA-7mpf-4465-7fc2
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-backend-module/GHSA-7mpf-4465-7fc2.yml
+aliases:
+  - CVE-2026-125341
+  - GHSA-7mpf-4465-7fc2
+summary: |
+  Winter: Stored XSS through Backend List widget image columns
+  `Backend\Widgets\Lists::evalImageTypeValue()` interpolated the resolved image URL into a single-quoted `src` attribute without escaping it. Where a list column of type [`image`](https://wintercms.com/docs/v1.2/docs/backend/lists#image) rendered an attacker-influenced value, that value could break out of the attribute and inject arbitrary attributes — including event handlers — into the backend list, executing in the session of whichever backend user viewed it.
+
+  Winter core ships no `image` list column, so a default installation is unaffected. Exploitation requires a plugin that renders attacker-influenced values through one.
+
+  The supported [image sources](https://wintercms.com/docs/v1.2/docs/services/image-resizing#available-sources) are plugins, themes, the Media Library, the uploads directory, and `Attach\File` models; an arbitrary external URL is not among them. `ImageResizer::filterGetUrl()` returns the value it was given when it cannot resolve an image, however, so an unsupported value reached the attribute verbatim rather than being rejected.
+
+  As with previous issues of this kind the severity is limited: an attacker must already be able to store the value, and a backend user must then open the affected list. Note that validating a stored URL was not necessarily sufficient — a payload can survive `filter_var($url, FILTER_VALIDATE_URL)`, since `/` is valid both in a URL path and after a quoted HTML attribute value.
+impacted_packages:
+  - purl: pkg:composer/winter/wn-backend-module
+    affected_versions: vers:composer/>=1.1.0|<1.2.14
+    fixed_versions: vers:composer/1.2.14
+    affected_packages:
+      - pkg:composer/winter/wn-backend-module@1.1.0
+      - pkg:composer/winter/wn-backend-module@1.1.2
+      - pkg:composer/winter/wn-backend-module@1.1.3
+      - pkg:composer/winter/wn-backend-module@1.1.4
+      - pkg:composer/winter/wn-backend-module@1.1.5
+      - pkg:composer/winter/wn-backend-module@1.1.6
+      - pkg:composer/winter/wn-backend-module@1.1.7
+      - pkg:composer/winter/wn-backend-module@1.1.8
+      - pkg:composer/winter/wn-backend-module@1.1.9
+      - pkg:composer/winter/wn-backend-module@1.1.10
+      - pkg:composer/winter/wn-backend-module@1.1.11
+      - pkg:composer/winter/wn-backend-module@1.2.0
+      - pkg:composer/winter/wn-backend-module@1.2.1
+      - pkg:composer/winter/wn-backend-module@1.2.2
+      - pkg:composer/winter/wn-backend-module@1.2.3
+      - pkg:composer/winter/wn-backend-module@1.2.4
+      - pkg:composer/winter/wn-backend-module@1.2.5
+      - pkg:composer/winter/wn-backend-module@1.2.6
+      - pkg:composer/winter/wn-backend-module@1.2.7
+      - pkg:composer/winter/wn-backend-module@1.2.8
+      - pkg:composer/winter/wn-backend-module@1.2.9
+      - pkg:composer/winter/wn-backend-module@1.2.10
+      - pkg:composer/winter/wn-backend-module@1.2.11
+      - pkg:composer/winter/wn-backend-module@1.2.12
+      - pkg:composer/winter/wn-backend-module@1.2.13
+    fixed_packages:
+      - pkg:composer/winter/wn-backend-module@1.2.14
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-backend-module/GHSA-7mpf-4465-7fc2.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-79
+references:
+  - url: https://github.com/wintercms/winter/commit/0941c9816181095fe35d58e78e6d0c4a49238967
+    reference_type:
+    reference_id:
+  - url: https://github.com/wintercms/winter/releases/tag/v1.2.14
+    reference_type:
+    reference_id:
+  - url: https://github.com/wintercms/winter/security/advisories/GHSA-7mpf-4465-7fc2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-125341
+    reference_type:
+    reference_id: CVE-2026-125341
+  - url: https://github.com/advisories/GHSA-7mpf-4465-7fc2
+    reference_type:
+    reference_id: GHSA-7mpf-4465-7fc2
+exploits: []
+status: Published
+date_published: '2026-08-20 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

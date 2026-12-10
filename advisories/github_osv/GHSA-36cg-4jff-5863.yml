@@ -8,7 +8,15 @@ summary: |
   Affected versions of this crate unconditionally implement Send/Sync for SyncChannel<T>. SyncChannel<T> doesn't provide access to &T but merely serves as a channel that consumes and returns owned T.
 
   Users can create UB in safe Rust by sending T: !Send to other threads with SyncChannel::send/recv APIs. Using T = Arc<Cell<_> allows to create data races (which can lead to memory corruption), and using T = MutexGuard<T> allows to unlock a mutex from a thread that didn't lock the mutex.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/signal-simple
+    affected_versions: vers:cargo/<=0.1.1
+    fixed_versions:
+    affected_packages:
+      - pkg:cargo/signal-simple@0.1.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '8.1'
     scoring_system: cvssv3.1
@@ -30,12 +38,21 @@ references:
   - url: https://github.com/kitsuneninetails/signal-rust/issues/2
     reference_type:
     reference_id:
-  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-36446
-    reference_type:
-    reference_id:
   - url: https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/signal-simple/RUSTSEC-2020-0126.md
     reference_type:
     reference_id:
   - url: https://rustsec.org/advisories/RUSTSEC-2020-0126.html
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-36446
+    reference_type:
+    reference_id: CVE-2020-36446
+exploits: []
+status: Published
+date_published: '2021-08-25 20:59:13+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.3'
+  risk_score: '3.6'

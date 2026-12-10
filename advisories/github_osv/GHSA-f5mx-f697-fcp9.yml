@@ -1,0 +1,721 @@
+advisory_id: GHSA-f5mx-f697-fcp9
+datasource_id: github_osv/GHSA-f5mx-f697-fcp9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f5mx-f697-fcp9/GHSA-f5mx-f697-fcp9.json
+aliases:
+  - CVE-2026-110781
+summary: |
+  ESPHome: XSS via malformed SSID in the captive portal
+  > **Who should care:** This is a targeted, close range attack that most operators will never face. Every outcome, including the theft of the home WiFi credentials, requires an attacker physically within WiFi range of one specific device for the whole attack: in range to broadcast the fake networks that carry the payload, and in range as a client on the device's fallback access point to receive anything the payload captures. There is no remote or scalable path and nothing is exposed to the internet. The highest impact, firmware takeover, adds two further requirements on top: the attacker must run a WiFi network the device can join, and the operator must have skipped ESPHome's [security best practices](https://esphome.io/guides/security_best_practices/); a device with an OTA password and API encryption cannot be reflashed this way and is limited to the credential theft. The realistic concern is high value targets and shared radio environments such as apartments and offices. It is rated High for the worst case capability, not because it is easy or likely. See the severity rationale for detail.
+
+  ## Summary
+
+  The captive portal lists nearby WiFi networks. The name of each network came straight from over the air beacon frames and was written into the page as HTML with no encoding, so anyone within WiFi range can broadcast a network whose name is a fragment of HTML and have it run as JavaScript in the browser of whoever opens the portal. The portal is served without authentication by design, so this happens even on devices that set a `web_server` password, and from there the script can drive the device's unauthenticated endpoints to steal the home WiFi credentials and, on a device that has not followed ESPHome's security best practices, take the device over. The victim clicks nothing: the payload arrives in beacon frames, and the operating system opens the portal on its own once the victim joins the device's fallback hotspot.
+
+  ## Details
+
+  The portal frontend built each scan result as an HTML string and assigned it to `innerHTML`, interpolating the network name directly (`${ap.ssid}` in `packages/captive-portal/src/main.ts` in `esphome-webserver`). The `html()` wrapper it passed through is `h.join("")` and encodes nothing. That code is compiled into `captive_index.h` and the portal always serves the bundled copy, so no configuration produces a safer page.
+
+  The firmware had a related defect. `handle_config` in `captive_portal.cpp` wrote the network name into `/config.json` without escaping, so a name containing a quote or a backslash could break out of the JSON string and inject arbitrary structure into the response.
+
+  Authentication does not limit either one. The portal handler is registered with `add_handler_without_auth`, so the page and `/config.json` are served with no credentials even when `web_server` has `auth` configured. The OTA endpoint is likewise always present: `captive_portal` auto loads `ota.web_server`, so every device with a portal serves `POST /update`, and `web_server: ota: false` does not remove it because it continues to be served while the portal is active. `/update` does sit behind the auth middleware when `web_server: auth:` is set, though a device using the captive portal commonly has no `web_server` section at all.
+
+  A network name is capped at 32 octets by IEEE 802.11. This does not limit the attack, because the portal renders every network name into the same page and a payload can be split across several broadcast networks and reassembled there.
+
+  ## Impact
+
+  The injected script runs on the portal page served by the device, unauthenticated, with no victim interaction beyond joining the hotspot. It can call the device's endpoints as that page. During the fallback the device is its own access point with no upstream, and the auto opened captive portal browser is bound to that network, so the script cannot reach the internet: it cannot fetch a firmware image, and it cannot send anything it captures to the attacker unless the attacker is also a client on the fallback access point, which requires that access point to be open.
+
+  The most reliable action is theft of the home WiFi credentials. The station form submits as `GET /wifisave?ssid=...&psk=...`, and `/wifisave` is unauthenticated, so the script can read the home network name and password as the operator submits them, subject to the egress limit above.
+
+  Firmware takeover is possible but conditional, and does not happen in a single upload. The firmware image is far too large to carry in the beacon split payload and cannot be fetched offline, so the path is to reprovision the device: the script calls `GET /wifisave` with an attacker network the device then joins. This requires the attacker to run a WiFi network within range for the device to associate to. Once the device leaves the fallback state, the captive portal is torn down and, with it, the HTTP server it started, so `/update` survives into normal operation only when `web_server:` is also configured. On the attacker's network the device can then be reflashed only through a channel the operator left unprotected: web OTA (`/update`) reachable and without a `web_server` password, native OTA (`ota:`) without a password, or the API (`api:`) with encryption disabled. A device that follows ESPHome's [security best practices](https://esphome.io/guides/security_best_practices/), with an OTA password and API encryption, cannot be reflashed this way; the attack then reduces to relocating the device onto the attacker's network and the credential theft floor above. The device's own web, OTA, and API secrets are never exposed by this issue.
+
+  ## Severity rationale
+
+  **The practical risk to most installations is well below what 8.8 suggests.** The score reflects what an attacker gains, which is full firmware replacement, rather than how likely they are to be in a position to try. Exploitation requires being physically within WiFi range of one specific device, or leaving a small battery powered board near it, and waiting for a window in which that device is in its fallback portal. Nothing here is reachable from the internet and there is no way to sweep for victims remotely. For a detached home with no untrusted parties nearby, this is a targeted attack that most operators will never face. The exposure is meaningful for apartment buildings, shared offices, and anywhere someone untrusted sits within radio range for long stretches.
+
+  The score is anchored to the firmware takeover, which is the reasonable worst case rather than the common one. It requires the attacker to run a WiFi network in range for the device to be reprovisioned onto, and it requires the operator to have left a flashing channel unprotected: web OTA without a `web_server` password, native OTA without a password, or the API with encryption disabled. A device that follows the security best practices is not reflashable through this issue, and the impact reduces to the credential theft floor. The base score reflects the unprotected configuration, as CVSS prescribes; operators who followed the hardening guidance should read their own exposure as the lower floor.
+
+  The portal state that the attack depends on is reached in normal use. A device that has just been flashed, or that has never been given working credentials, comes up in the fallback portal as its ordinary provisioning path, and that is the same moment the operator types their home WiFi password into the form. A device that is already connected can be knocked off the network with a deauthentication frame, which ESP32 and ESP8266 devices do not defend against by default.
+
+  ## Patches
+
+  Fixed in 2026.7.3. The frontend now creates the element and assigns the network name with `textContent`, so it cannot be parsed as markup, and the firmware escapes the name through the shared `json_escape_into_buffer` helper before writing it into the JSON.
+
+  Because the page is compiled into the firmware image, devices must be rebuilt with 2026.7.3 or newer and reflashed. Upgrading the ESPHome installation alone does not protect devices already in the field.
+
+  ## Workarounds
+
+  Remove `captive_portal:` from the configuration and rebuild. This removes both the vulnerable page and the `/update` endpoint the component auto loads.
+
+  `web_server: ota: false` is not a workaround, as the OTA endpoint is still served while the captive portal is active. `web_server: auth:` is not a workaround for the scripting either, since the portal is served without authentication by design; it does gate `POST /update`, which removes the firmware takeover but leaves the theft of the WiFi password.
+
+  Network level controls do not apply here. The attacker only broadcasts beacon frames and never joins the device's access point or the operator's network, so a password on the fallback access point, MAC filtering and network segmentation make no difference.
+impacted_packages:
+  - purl: pkg:pypi/esphome
+    affected_versions: vers:pypi/<2026.7.3
+    fixed_versions: vers:pypi/2026.7.3
+    affected_packages:
+      - pkg:pypi/esphome@1.10.1
+      - pkg:pypi/esphome@1.11.0b1
+      - pkg:pypi/esphome@1.11.0b2
+      - pkg:pypi/esphome@1.11.0b3
+      - pkg:pypi/esphome@1.11.0
+      - pkg:pypi/esphome@1.11.1
+      - pkg:pypi/esphome@1.11.2
+      - pkg:pypi/esphome@1.12.0b1
+      - pkg:pypi/esphome@1.12.0b2
+      - pkg:pypi/esphome@1.12.0b3
+      - pkg:pypi/esphome@1.12.0b4
+      - pkg:pypi/esphome@1.12.0
+      - pkg:pypi/esphome@1.12.1
+      - pkg:pypi/esphome@1.12.2
+      - pkg:pypi/esphome@1.13.0b1
+      - pkg:pypi/esphome@1.13.0b2
+      - pkg:pypi/esphome@1.13.0b3
+      - pkg:pypi/esphome@1.13.0b4
+      - pkg:pypi/esphome@1.13.0b5
+      - pkg:pypi/esphome@1.13.0b6
+      - pkg:pypi/esphome@1.13.0b7
+      - pkg:pypi/esphome@1.13.0
+      - pkg:pypi/esphome@1.13.1
+      - pkg:pypi/esphome@1.13.2
+      - pkg:pypi/esphome@1.13.3
+      - pkg:pypi/esphome@1.13.4
+      - pkg:pypi/esphome@1.13.5
+      - pkg:pypi/esphome@1.13.6
+      - pkg:pypi/esphome@1.14.0b1
+      - pkg:pypi/esphome@1.14.0b2
+      - pkg:pypi/esphome@1.14.0b3
+      - pkg:pypi/esphome@1.14.0b4
+      - pkg:pypi/esphome@1.14.0b5
+      - pkg:pypi/esphome@1.14.0
+      - pkg:pypi/esphome@1.14.1
+      - pkg:pypi/esphome@1.14.2
+      - pkg:pypi/esphome@1.14.3
+      - pkg:pypi/esphome@1.14.4
+      - pkg:pypi/esphome@1.14.5
+      - pkg:pypi/esphome@1.15.0b1
+      - pkg:pypi/esphome@1.15.0b2
+      - pkg:pypi/esphome@1.15.0b3
+      - pkg:pypi/esphome@1.15.0b4
+      - pkg:pypi/esphome@1.15.0
+      - pkg:pypi/esphome@1.15.1
+      - pkg:pypi/esphome@1.15.2
+      - pkg:pypi/esphome@1.15.3
+      - pkg:pypi/esphome@1.16.0b1
+      - pkg:pypi/esphome@1.16.0b2
+      - pkg:pypi/esphome@1.16.0b3
+      - pkg:pypi/esphome@1.16.0b4
+      - pkg:pypi/esphome@1.16.0b5
+      - pkg:pypi/esphome@1.16.0b6
+      - pkg:pypi/esphome@1.16.0b7
+      - pkg:pypi/esphome@1.16.0b8
+      - pkg:pypi/esphome@1.16.0
+      - pkg:pypi/esphome@1.16.1
+      - pkg:pypi/esphome@1.16.2
+      - pkg:pypi/esphome@1.17.0b1
+      - pkg:pypi/esphome@1.17.0
+      - pkg:pypi/esphome@1.17.1
+      - pkg:pypi/esphome@1.17.2
+      - pkg:pypi/esphome@1.18.0b1
+      - pkg:pypi/esphome@1.18.0b2
+      - pkg:pypi/esphome@1.18.0b3
+      - pkg:pypi/esphome@1.18.0b4
+      - pkg:pypi/esphome@1.18.0
+      - pkg:pypi/esphome@1.19.0b1
+      - pkg:pypi/esphome@1.19.0b2
+      - pkg:pypi/esphome@1.19.0b3
+      - pkg:pypi/esphome@1.19.0b4
+      - pkg:pypi/esphome@1.19.0b5
+      - pkg:pypi/esphome@1.19.0b6
+      - pkg:pypi/esphome@1.19.0b7
+      - pkg:pypi/esphome@1.19.0
+      - pkg:pypi/esphome@1.19.1
+      - pkg:pypi/esphome@1.19.2
+      - pkg:pypi/esphome@1.19.3
+      - pkg:pypi/esphome@1.19.4
+      - pkg:pypi/esphome@1.20.0b1
+      - pkg:pypi/esphome@1.20.0b2
+      - pkg:pypi/esphome@1.20.0b3
+      - pkg:pypi/esphome@1.20.0b4
+      - pkg:pypi/esphome@1.20.0b5
+      - pkg:pypi/esphome@1.20.0b6
+      - pkg:pypi/esphome@1.20.0
+      - pkg:pypi/esphome@1.20.1
+      - pkg:pypi/esphome@1.20.2
+      - pkg:pypi/esphome@1.20.3
+      - pkg:pypi/esphome@1.20.4
+      - pkg:pypi/esphome@1.21.0b1
+      - pkg:pypi/esphome@1.21.0b2
+      - pkg:pypi/esphome@1.21.0b3
+      - pkg:pypi/esphome@2021.8.0
+      - pkg:pypi/esphome@2021.8.1
+      - pkg:pypi/esphome@2021.8.2
+      - pkg:pypi/esphome@2021.9.0b1
+      - pkg:pypi/esphome@2021.9.0b2
+      - pkg:pypi/esphome@2021.9.0b3
+      - pkg:pypi/esphome@2021.9.0b4
+      - pkg:pypi/esphome@2021.9.0b5
+      - pkg:pypi/esphome@2021.9.0
+      - pkg:pypi/esphome@2021.9.1
+      - pkg:pypi/esphome@2021.9.2
+      - pkg:pypi/esphome@2021.9.3
+      - pkg:pypi/esphome@2021.10.0b1
+      - pkg:pypi/esphome@2021.10.0b2
+      - pkg:pypi/esphome@2021.10.0b3
+      - pkg:pypi/esphome@2021.10.0b4
+      - pkg:pypi/esphome@2021.10.0b5
+      - pkg:pypi/esphome@2021.10.0b6
+      - pkg:pypi/esphome@2021.10.0b7
+      - pkg:pypi/esphome@2021.10.0b8
+      - pkg:pypi/esphome@2021.10.0b9
+      - pkg:pypi/esphome@2021.10.0b10
+      - pkg:pypi/esphome@2021.10.0b11
+      - pkg:pypi/esphome@2021.10.0
+      - pkg:pypi/esphome@2021.10.1
+      - pkg:pypi/esphome@2021.10.2
+      - pkg:pypi/esphome@2021.10.3
+      - pkg:pypi/esphome@2021.11.0b1
+      - pkg:pypi/esphome@2021.11.0b2
+      - pkg:pypi/esphome@2021.11.0b3
+      - pkg:pypi/esphome@2021.11.0b4
+      - pkg:pypi/esphome@2021.11.0b5
+      - pkg:pypi/esphome@2021.11.0b6
+      - pkg:pypi/esphome@2021.11.0b7
+      - pkg:pypi/esphome@2021.11.0b8
+      - pkg:pypi/esphome@2021.11.0b9
+      - pkg:pypi/esphome@2021.11.0
+      - pkg:pypi/esphome@2021.11.1
+      - pkg:pypi/esphome@2021.11.2
+      - pkg:pypi/esphome@2021.11.3
+      - pkg:pypi/esphome@2021.11.4
+      - pkg:pypi/esphome@2021.12.0b1
+      - pkg:pypi/esphome@2021.12.0b2
+      - pkg:pypi/esphome@2021.12.0b3
+      - pkg:pypi/esphome@2021.12.0b4
+      - pkg:pypi/esphome@2021.12.0b5
+      - pkg:pypi/esphome@2021.12.0b6
+      - pkg:pypi/esphome@2021.12.0
+      - pkg:pypi/esphome@2021.12.1
+      - pkg:pypi/esphome@2021.12.2
+      - pkg:pypi/esphome@2021.12.3
+      - pkg:pypi/esphome@2022.1.0b1
+      - pkg:pypi/esphome@2022.1.0b2
+      - pkg:pypi/esphome@2022.1.0b3
+      - pkg:pypi/esphome@2022.1.0b4
+      - pkg:pypi/esphome@2022.1.0
+      - pkg:pypi/esphome@2022.1.1
+      - pkg:pypi/esphome@2022.1.2
+      - pkg:pypi/esphome@2022.1.3
+      - pkg:pypi/esphome@2022.1.4
+      - pkg:pypi/esphome@2022.2.0b1
+      - pkg:pypi/esphome@2022.2.0b2
+      - pkg:pypi/esphome@2022.2.0b3
+      - pkg:pypi/esphome@2022.2.0
+      - pkg:pypi/esphome@2022.2.1
+      - pkg:pypi/esphome@2022.2.2
+      - pkg:pypi/esphome@2022.2.3
+      - pkg:pypi/esphome@2022.2.4
+      - pkg:pypi/esphome@2022.2.5
+      - pkg:pypi/esphome@2022.2.6
+      - pkg:pypi/esphome@2022.3.0b1
+      - pkg:pypi/esphome@2022.3.0b2
+      - pkg:pypi/esphome@2022.3.0
+      - pkg:pypi/esphome@2022.3.1
+      - pkg:pypi/esphome@2022.3.2
+      - pkg:pypi/esphome@2022.4.0b1
+      - pkg:pypi/esphome@2022.4.0b2
+      - pkg:pypi/esphome@2022.4.0b3
+      - pkg:pypi/esphome@2022.4.0b4
+      - pkg:pypi/esphome@2022.4.0
+      - pkg:pypi/esphome@2022.5.0b1
+      - pkg:pypi/esphome@2022.5.0b2
+      - pkg:pypi/esphome@2022.5.0b3
+      - pkg:pypi/esphome@2022.5.0b4
+      - pkg:pypi/esphome@2022.5.0
+      - pkg:pypi/esphome@2022.5.1
+      - pkg:pypi/esphome@2022.6.0b1
+      - pkg:pypi/esphome@2022.6.0b2
+      - pkg:pypi/esphome@2022.6.0b3
+      - pkg:pypi/esphome@2022.6.0b4
+      - pkg:pypi/esphome@2022.6.0
+      - pkg:pypi/esphome@2022.6.1
+      - pkg:pypi/esphome@2022.6.2
+      - pkg:pypi/esphome@2022.6.3
+      - pkg:pypi/esphome@2022.8.0b1
+      - pkg:pypi/esphome@2022.8.0b2
+      - pkg:pypi/esphome@2022.8.0b3
+      - pkg:pypi/esphome@2022.8.0
+      - pkg:pypi/esphome@2022.8.1
+      - pkg:pypi/esphome@2022.8.2
+      - pkg:pypi/esphome@2022.8.3
+      - pkg:pypi/esphome@2022.9.0b1
+      - pkg:pypi/esphome@2022.9.0b2
+      - pkg:pypi/esphome@2022.9.0b3
+      - pkg:pypi/esphome@2022.9.0b4
+      - pkg:pypi/esphome@2022.9.0b5
+      - pkg:pypi/esphome@2022.9.0
+      - pkg:pypi/esphome@2022.9.1
+      - pkg:pypi/esphome@2022.9.2
+      - pkg:pypi/esphome@2022.9.3
+      - pkg:pypi/esphome@2022.9.4
+      - pkg:pypi/esphome@2022.10.0b1
+      - pkg:pypi/esphome@2022.10.0b2
+      - pkg:pypi/esphome@2022.10.0
+      - pkg:pypi/esphome@2022.10.1
+      - pkg:pypi/esphome@2022.10.2
+      - pkg:pypi/esphome@2022.11.0b1
+      - pkg:pypi/esphome@2022.11.0b2
+      - pkg:pypi/esphome@2022.11.0b3
+      - pkg:pypi/esphome@2022.11.0b4
+      - pkg:pypi/esphome@2022.11.0b5
+      - pkg:pypi/esphome@2022.11.0b6
+      - pkg:pypi/esphome@2022.11.0
+      - pkg:pypi/esphome@2022.11.1
+      - pkg:pypi/esphome@2022.11.2
+      - pkg:pypi/esphome@2022.11.3
+      - pkg:pypi/esphome@2022.11.4
+      - pkg:pypi/esphome@2022.11.5
+      - pkg:pypi/esphome@2022.12.0b1
+      - pkg:pypi/esphome@2022.12.0b2
+      - pkg:pypi/esphome@2022.12.0b3
+      - pkg:pypi/esphome@2022.12.0b4
+      - pkg:pypi/esphome@2022.12.0b5
+      - pkg:pypi/esphome@2022.12.0b6
+      - pkg:pypi/esphome@2022.12.0
+      - pkg:pypi/esphome@2022.12.1
+      - pkg:pypi/esphome@2022.12.2
+      - pkg:pypi/esphome@2022.12.3
+      - pkg:pypi/esphome@2022.12.4
+      - pkg:pypi/esphome@2022.12.5
+      - pkg:pypi/esphome@2022.12.6
+      - pkg:pypi/esphome@2022.12.7
+      - pkg:pypi/esphome@2022.12.8
+      - pkg:pypi/esphome@2023.2.0b1
+      - pkg:pypi/esphome@2023.2.0b2
+      - pkg:pypi/esphome@2023.2.0b3
+      - pkg:pypi/esphome@2023.2.0b4
+      - pkg:pypi/esphome@2023.2.0b5
+      - pkg:pypi/esphome@2023.2.0
+      - pkg:pypi/esphome@2023.2.1
+      - pkg:pypi/esphome@2023.2.2
+      - pkg:pypi/esphome@2023.2.3
+      - pkg:pypi/esphome@2023.2.4
+      - pkg:pypi/esphome@2023.3.0b1
+      - pkg:pypi/esphome@2023.3.0b2
+      - pkg:pypi/esphome@2023.3.0b3
+      - pkg:pypi/esphome@2023.3.0b4
+      - pkg:pypi/esphome@2023.3.0b5
+      - pkg:pypi/esphome@2023.3.0b6
+      - pkg:pypi/esphome@2023.3.0
+      - pkg:pypi/esphome@2023.3.1
+      - pkg:pypi/esphome@2023.3.2
+      - pkg:pypi/esphome@2023.4.0b1
+      - pkg:pypi/esphome@2023.4.0b2
+      - pkg:pypi/esphome@2023.4.0b3
+      - pkg:pypi/esphome@2023.4.0b4
+      - pkg:pypi/esphome@2023.4.0
+      - pkg:pypi/esphome@2023.4.1
+      - pkg:pypi/esphome@2023.4.2
+      - pkg:pypi/esphome@2023.4.3
+      - pkg:pypi/esphome@2023.4.4
+      - pkg:pypi/esphome@2023.5.0b1
+      - pkg:pypi/esphome@2023.5.0b2
+      - pkg:pypi/esphome@2023.5.0b3
+      - pkg:pypi/esphome@2023.5.0b4
+      - pkg:pypi/esphome@2023.5.0b5
+      - pkg:pypi/esphome@2023.5.0
+      - pkg:pypi/esphome@2023.5.1
+      - pkg:pypi/esphome@2023.5.2
+      - pkg:pypi/esphome@2023.5.3
+      - pkg:pypi/esphome@2023.5.4
+      - pkg:pypi/esphome@2023.5.5
+      - pkg:pypi/esphome@2023.6.0b1
+      - pkg:pypi/esphome@2023.6.0b2
+      - pkg:pypi/esphome@2023.6.0b3
+      - pkg:pypi/esphome@2023.6.0b4
+      - pkg:pypi/esphome@2023.6.0b5
+      - pkg:pypi/esphome@2023.6.0b6
+      - pkg:pypi/esphome@2023.6.0b7
+      - pkg:pypi/esphome@2023.6.0
+      - pkg:pypi/esphome@2023.6.1
+      - pkg:pypi/esphome@2023.6.2
+      - pkg:pypi/esphome@2023.6.3
+      - pkg:pypi/esphome@2023.6.4
+      - pkg:pypi/esphome@2023.6.5
+      - pkg:pypi/esphome@2023.7.0b1
+      - pkg:pypi/esphome@2023.7.0b2
+      - pkg:pypi/esphome@2023.7.0b3
+      - pkg:pypi/esphome@2023.7.0
+      - pkg:pypi/esphome@2023.7.1
+      - pkg:pypi/esphome@2023.8.0b1
+      - pkg:pypi/esphome@2023.8.0b2
+      - pkg:pypi/esphome@2023.8.0b3
+      - pkg:pypi/esphome@2023.8.0b4
+      - pkg:pypi/esphome@2023.8.0
+      - pkg:pypi/esphome@2023.8.1
+      - pkg:pypi/esphome@2023.8.2
+      - pkg:pypi/esphome@2023.8.3
+      - pkg:pypi/esphome@2023.9.0b1
+      - pkg:pypi/esphome@2023.9.0b2
+      - pkg:pypi/esphome@2023.9.0b3
+      - pkg:pypi/esphome@2023.9.0b4
+      - pkg:pypi/esphome@2023.9.0
+      - pkg:pypi/esphome@2023.9.1
+      - pkg:pypi/esphome@2023.9.2
+      - pkg:pypi/esphome@2023.9.3
+      - pkg:pypi/esphome@2023.10.0b1
+      - pkg:pypi/esphome@2023.10.0b2
+      - pkg:pypi/esphome@2023.10.0b3
+      - pkg:pypi/esphome@2023.10.0b4
+      - pkg:pypi/esphome@2023.10.0
+      - pkg:pypi/esphome@2023.10.1
+      - pkg:pypi/esphome@2023.10.2
+      - pkg:pypi/esphome@2023.10.3
+      - pkg:pypi/esphome@2023.10.4
+      - pkg:pypi/esphome@2023.10.5
+      - pkg:pypi/esphome@2023.10.6
+      - pkg:pypi/esphome@2023.11.0b1
+      - pkg:pypi/esphome@2023.11.0b2
+      - pkg:pypi/esphome@2023.11.0b3
+      - pkg:pypi/esphome@2023.11.0b4
+      - pkg:pypi/esphome@2023.11.0b5
+      - pkg:pypi/esphome@2023.11.0b6
+      - pkg:pypi/esphome@2023.11.0b7
+      - pkg:pypi/esphome@2023.11.0
+      - pkg:pypi/esphome@2023.11.1
+      - pkg:pypi/esphome@2023.11.2
+      - pkg:pypi/esphome@2023.11.3
+      - pkg:pypi/esphome@2023.11.4
+      - pkg:pypi/esphome@2023.11.5
+      - pkg:pypi/esphome@2023.11.6
+      - pkg:pypi/esphome@2023.12.0b1
+      - pkg:pypi/esphome@2023.12.0b2
+      - pkg:pypi/esphome@2023.12.0b3
+      - pkg:pypi/esphome@2023.12.0b4
+      - pkg:pypi/esphome@2023.12.0b5
+      - pkg:pypi/esphome@2023.12.0b6
+      - pkg:pypi/esphome@2023.12.0
+      - pkg:pypi/esphome@2023.12.1
+      - pkg:pypi/esphome@2023.12.2
+      - pkg:pypi/esphome@2023.12.3
+      - pkg:pypi/esphome@2023.12.4
+      - pkg:pypi/esphome@2023.12.5
+      - pkg:pypi/esphome@2023.12.6
+      - pkg:pypi/esphome@2023.12.7
+      - pkg:pypi/esphome@2023.12.8
+      - pkg:pypi/esphome@2023.12.9
+      - pkg:pypi/esphome@2024.2.0b1
+      - pkg:pypi/esphome@2024.2.0b2
+      - pkg:pypi/esphome@2024.2.0b3
+      - pkg:pypi/esphome@2024.2.0
+      - pkg:pypi/esphome@2024.2.1
+      - pkg:pypi/esphome@2024.2.2
+      - pkg:pypi/esphome@2024.3.0b1
+      - pkg:pypi/esphome@2024.3.0b2
+      - pkg:pypi/esphome@2024.3.0b3
+      - pkg:pypi/esphome@2024.3.0b4
+      - pkg:pypi/esphome@2024.3.0b5
+      - pkg:pypi/esphome@2024.3.0
+      - pkg:pypi/esphome@2024.3.1
+      - pkg:pypi/esphome@2024.3.2
+      - pkg:pypi/esphome@2024.4.0b1
+      - pkg:pypi/esphome@2024.4.0b2
+      - pkg:pypi/esphome@2024.4.0b3
+      - pkg:pypi/esphome@2024.4.0
+      - pkg:pypi/esphome@2024.4.1
+      - pkg:pypi/esphome@2024.4.2
+      - pkg:pypi/esphome@2024.5.0b1
+      - pkg:pypi/esphome@2024.5.0b2
+      - pkg:pypi/esphome@2024.5.0b3
+      - pkg:pypi/esphome@2024.5.0b4
+      - pkg:pypi/esphome@2024.5.0b5
+      - pkg:pypi/esphome@2024.5.0b6
+      - pkg:pypi/esphome@2024.5.0
+      - pkg:pypi/esphome@2024.5.1
+      - pkg:pypi/esphome@2024.5.2
+      - pkg:pypi/esphome@2024.5.3
+      - pkg:pypi/esphome@2024.5.4
+      - pkg:pypi/esphome@2024.5.5
+      - pkg:pypi/esphome@2024.6.0b1
+      - pkg:pypi/esphome@2024.6.0b2
+      - pkg:pypi/esphome@2024.6.0b3
+      - pkg:pypi/esphome@2024.6.0b4
+      - pkg:pypi/esphome@2024.6.0b5
+      - pkg:pypi/esphome@2024.6.0
+      - pkg:pypi/esphome@2024.6.1
+      - pkg:pypi/esphome@2024.6.2
+      - pkg:pypi/esphome@2024.6.3
+      - pkg:pypi/esphome@2024.6.4
+      - pkg:pypi/esphome@2024.6.5
+      - pkg:pypi/esphome@2024.6.6
+      - pkg:pypi/esphome@2024.7.0b1
+      - pkg:pypi/esphome@2024.7.0b2
+      - pkg:pypi/esphome@2024.7.0b3
+      - pkg:pypi/esphome@2024.7.0b4
+      - pkg:pypi/esphome@2024.7.0
+      - pkg:pypi/esphome@2024.7.1
+      - pkg:pypi/esphome@2024.7.2
+      - pkg:pypi/esphome@2024.7.3
+      - pkg:pypi/esphome@2024.8.0b1
+      - pkg:pypi/esphome@2024.8.0b2
+      - pkg:pypi/esphome@2024.8.0b3
+      - pkg:pypi/esphome@2024.8.0b4
+      - pkg:pypi/esphome@2024.8.0
+      - pkg:pypi/esphome@2024.8.1
+      - pkg:pypi/esphome@2024.8.2
+      - pkg:pypi/esphome@2024.8.3
+      - pkg:pypi/esphome@2024.9.0b1
+      - pkg:pypi/esphome@2024.9.0b2
+      - pkg:pypi/esphome@2024.9.0b3
+      - pkg:pypi/esphome@2024.9.0b4
+      - pkg:pypi/esphome@2024.9.0
+      - pkg:pypi/esphome@2024.9.1
+      - pkg:pypi/esphome@2024.9.2
+      - pkg:pypi/esphome@2024.10.0b1
+      - pkg:pypi/esphome@2024.10.0b2
+      - pkg:pypi/esphome@2024.10.0
+      - pkg:pypi/esphome@2024.10.1
+      - pkg:pypi/esphome@2024.10.2
+      - pkg:pypi/esphome@2024.10.3
+      - pkg:pypi/esphome@2024.11.0b1
+      - pkg:pypi/esphome@2024.11.0b2
+      - pkg:pypi/esphome@2024.11.0b3
+      - pkg:pypi/esphome@2024.11.0b4
+      - pkg:pypi/esphome@2024.11.0
+      - pkg:pypi/esphome@2024.11.1
+      - pkg:pypi/esphome@2024.11.2
+      - pkg:pypi/esphome@2024.11.3
+      - pkg:pypi/esphome@2024.12.0b1
+      - pkg:pypi/esphome@2024.12.0b2
+      - pkg:pypi/esphome@2024.12.0b3
+      - pkg:pypi/esphome@2024.12.0
+      - pkg:pypi/esphome@2024.12.1
+      - pkg:pypi/esphome@2024.12.2
+      - pkg:pypi/esphome@2024.12.3
+      - pkg:pypi/esphome@2024.12.4
+      - pkg:pypi/esphome@2025.2.0b1
+      - pkg:pypi/esphome@2025.2.0b2
+      - pkg:pypi/esphome@2025.2.0b3
+      - pkg:pypi/esphome@2025.2.0b4
+      - pkg:pypi/esphome@2025.2.0b5
+      - pkg:pypi/esphome@2025.2.0b6
+      - pkg:pypi/esphome@2025.2.0
+      - pkg:pypi/esphome@2025.2.1
+      - pkg:pypi/esphome@2025.2.2
+      - pkg:pypi/esphome@2025.3.0b1
+      - pkg:pypi/esphome@2025.3.0b2
+      - pkg:pypi/esphome@2025.3.0b3
+      - pkg:pypi/esphome@2025.3.0b4
+      - pkg:pypi/esphome@2025.3.0b5
+      - pkg:pypi/esphome@2025.3.0
+      - pkg:pypi/esphome@2025.3.1
+      - pkg:pypi/esphome@2025.3.2
+      - pkg:pypi/esphome@2025.3.3
+      - pkg:pypi/esphome@2025.4.0b1
+      - pkg:pypi/esphome@2025.4.0b2
+      - pkg:pypi/esphome@2025.4.0b3
+      - pkg:pypi/esphome@2025.4.0
+      - pkg:pypi/esphome@2025.4.1
+      - pkg:pypi/esphome@2025.4.2
+      - pkg:pypi/esphome@2025.5.0b2
+      - pkg:pypi/esphome@2025.5.0b3
+      - pkg:pypi/esphome@2025.5.0b4
+      - pkg:pypi/esphome@2025.5.0b5
+      - pkg:pypi/esphome@2025.5.0b6
+      - pkg:pypi/esphome@2025.5.0
+      - pkg:pypi/esphome@2025.5.1
+      - pkg:pypi/esphome@2025.5.2
+      - pkg:pypi/esphome@2025.6.0b1
+      - pkg:pypi/esphome@2025.6.0b2
+      - pkg:pypi/esphome@2025.6.0b3
+      - pkg:pypi/esphome@2025.6.0
+      - pkg:pypi/esphome@2025.6.1
+      - pkg:pypi/esphome@2025.6.2
+      - pkg:pypi/esphome@2025.6.3
+      - pkg:pypi/esphome@2025.7.0b1
+      - pkg:pypi/esphome@2025.7.0b2
+      - pkg:pypi/esphome@2025.7.0b3
+      - pkg:pypi/esphome@2025.7.0b4
+      - pkg:pypi/esphome@2025.7.0b5
+      - pkg:pypi/esphome@2025.7.0
+      - pkg:pypi/esphome@2025.7.1
+      - pkg:pypi/esphome@2025.7.2
+      - pkg:pypi/esphome@2025.7.3
+      - pkg:pypi/esphome@2025.7.4
+      - pkg:pypi/esphome@2025.7.5
+      - pkg:pypi/esphome@2025.8.0b1
+      - pkg:pypi/esphome@2025.8.0b2
+      - pkg:pypi/esphome@2025.8.0b3
+      - pkg:pypi/esphome@2025.8.0b4
+      - pkg:pypi/esphome@2025.8.0
+      - pkg:pypi/esphome@2025.8.1
+      - pkg:pypi/esphome@2025.8.2
+      - pkg:pypi/esphome@2025.8.3
+      - pkg:pypi/esphome@2025.8.4
+      - pkg:pypi/esphome@2025.9.0b1
+      - pkg:pypi/esphome@2025.9.0b2
+      - pkg:pypi/esphome@2025.9.0b3
+      - pkg:pypi/esphome@2025.9.0b4
+      - pkg:pypi/esphome@2025.9.0
+      - pkg:pypi/esphome@2025.9.1
+      - pkg:pypi/esphome@2025.9.2
+      - pkg:pypi/esphome@2025.9.3
+      - pkg:pypi/esphome@2025.10.0b1
+      - pkg:pypi/esphome@2025.10.0b2
+      - pkg:pypi/esphome@2025.10.0b3
+      - pkg:pypi/esphome@2025.10.0b4
+      - pkg:pypi/esphome@2025.10.0
+      - pkg:pypi/esphome@2025.10.1
+      - pkg:pypi/esphome@2025.10.2
+      - pkg:pypi/esphome@2025.10.3
+      - pkg:pypi/esphome@2025.10.4
+      - pkg:pypi/esphome@2025.10.5
+      - pkg:pypi/esphome@2025.11.0b1
+      - pkg:pypi/esphome@2025.11.0b2
+      - pkg:pypi/esphome@2025.11.0b3
+      - pkg:pypi/esphome@2025.11.0b4
+      - pkg:pypi/esphome@2025.11.0b5
+      - pkg:pypi/esphome@2025.11.0
+      - pkg:pypi/esphome@2025.11.1
+      - pkg:pypi/esphome@2025.11.2
+      - pkg:pypi/esphome@2025.11.3
+      - pkg:pypi/esphome@2025.11.4
+      - pkg:pypi/esphome@2025.11.5
+      - pkg:pypi/esphome@2025.12.0b1
+      - pkg:pypi/esphome@2025.12.0b2
+      - pkg:pypi/esphome@2025.12.0b3
+      - pkg:pypi/esphome@2025.12.0b4
+      - pkg:pypi/esphome@2025.12.0b5
+      - pkg:pypi/esphome@2025.12.0
+      - pkg:pypi/esphome@2025.12.1
+      - pkg:pypi/esphome@2025.12.2
+      - pkg:pypi/esphome@2025.12.3
+      - pkg:pypi/esphome@2025.12.4
+      - pkg:pypi/esphome@2025.12.5
+      - pkg:pypi/esphome@2025.12.6
+      - pkg:pypi/esphome@2025.12.7
+      - pkg:pypi/esphome@2026.1.0b1
+      - pkg:pypi/esphome@2026.1.0b2
+      - pkg:pypi/esphome@2026.1.0b3
+      - pkg:pypi/esphome@2026.1.0b4
+      - pkg:pypi/esphome@2026.1.0
+      - pkg:pypi/esphome@2026.1.1
+      - pkg:pypi/esphome@2026.1.2
+      - pkg:pypi/esphome@2026.1.3
+      - pkg:pypi/esphome@2026.1.4
+      - pkg:pypi/esphome@2026.1.5
+      - pkg:pypi/esphome@2026.2.0b1
+      - pkg:pypi/esphome@2026.2.0b2
+      - pkg:pypi/esphome@2026.2.0b3
+      - pkg:pypi/esphome@2026.2.0b4
+      - pkg:pypi/esphome@2026.2.0b5
+      - pkg:pypi/esphome@2026.2.0
+      - pkg:pypi/esphome@2026.2.1
+      - pkg:pypi/esphome@2026.2.2
+      - pkg:pypi/esphome@2026.2.3
+      - pkg:pypi/esphome@2026.2.4
+      - pkg:pypi/esphome@2026.3.0b1
+      - pkg:pypi/esphome@2026.3.0b2
+      - pkg:pypi/esphome@2026.3.0b3
+      - pkg:pypi/esphome@2026.3.0b4
+      - pkg:pypi/esphome@2026.3.0b5
+      - pkg:pypi/esphome@2026.3.0
+      - pkg:pypi/esphome@2026.3.1
+      - pkg:pypi/esphome@2026.3.2
+      - pkg:pypi/esphome@2026.3.3
+      - pkg:pypi/esphome@2026.4.0b1
+      - pkg:pypi/esphome@2026.4.0b2
+      - pkg:pypi/esphome@2026.4.0b3
+      - pkg:pypi/esphome@2026.4.0
+      - pkg:pypi/esphome@2026.4.1
+      - pkg:pypi/esphome@2026.4.2
+      - pkg:pypi/esphome@2026.4.3
+      - pkg:pypi/esphome@2026.4.4
+      - pkg:pypi/esphome@2026.4.5
+      - pkg:pypi/esphome@2026.5.0b1
+      - pkg:pypi/esphome@2026.5.0b2
+      - pkg:pypi/esphome@2026.5.0b3
+      - pkg:pypi/esphome@2026.5.0b4
+      - pkg:pypi/esphome@2026.5.0
+      - pkg:pypi/esphome@2026.5.1
+      - pkg:pypi/esphome@2026.5.2
+      - pkg:pypi/esphome@2026.5.3
+      - pkg:pypi/esphome@2026.6.0b1
+      - pkg:pypi/esphome@2026.6.0b2
+      - pkg:pypi/esphome@2026.6.0b3
+      - pkg:pypi/esphome@2026.6.0b4
+      - pkg:pypi/esphome@2026.6.0
+      - pkg:pypi/esphome@2026.6.1
+      - pkg:pypi/esphome@2026.6.2
+      - pkg:pypi/esphome@2026.6.3
+      - pkg:pypi/esphome@2026.6.4
+      - pkg:pypi/esphome@2026.6.5
+      - pkg:pypi/esphome@2026.7.0b1
+      - pkg:pypi/esphome@2026.7.0b2
+      - pkg:pypi/esphome@2026.7.0b3
+      - pkg:pypi/esphome@2026.7.0b4
+      - pkg:pypi/esphome@2026.7.0
+      - pkg:pypi/esphome@2026.7.1
+      - pkg:pypi/esphome@2026.7.2
+    fixed_packages:
+      - pkg:pypi/esphome@2026.7.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:A/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f5mx-f697-fcp9/GHSA-f5mx-f697-fcp9.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+  - CWE-79
+references:
+  - url: https://github.com/esphome/esphome
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/commit/56512abb7ed62734f3a7299c6acdc45b3f5a2fde
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/commit/a930baab7c88f2c8ab5c2bbdae917ee071c3c7e0
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/commit/d93772fed694d662913047ab6a79e9c7c0a55c91
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/pull/17872
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/pull/17899
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/releases/tag/2026.7.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome/security/advisories/GHSA-f5mx-f697-fcp9
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome-webserver/commit/e9b398929aceae3ba83b274f1a64d456a1868604
+    reference_type:
+    reference_id:
+  - url: https://github.com/esphome/esphome-webserver/pull/216
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-110781
+    reference_type:
+    reference_id: CVE-2026-110781
+exploits: []
+status: Published
+date_published: '2026-12-08 20:34:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'

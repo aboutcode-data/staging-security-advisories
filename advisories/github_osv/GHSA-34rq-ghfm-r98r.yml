@@ -1,0 +1,178 @@
+advisory_id: GHSA-34rq-ghfm-r98r
+datasource_id: github_osv/GHSA-34rq-ghfm-r98r
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-34rq-ghfm-r98r/GHSA-34rq-ghfm-r98r.json
+aliases:
+  - CVE-2026-104205
+summary: |
+  HTML Minifier Next: JSON script minification decodes `\u003C` escapes, allowing payload breakout from `<script>`
+  ### Impact
+
+  JSON script content is minified by round-tripping it through `JSON.parse()`/`JSON.stringify()`. `JSON.stringify()` writes `<` and `/` literally, so any `\u003C` escaping in the source is lost.
+
+  Frameworks seem to add that escaping (Nuxt, Next.js, and JSON-LD generators) precisely so that a nested `</script>` inside the data cannot terminate the container, and such payloads routinely carry user-supplied content. Removing it lets the payload break out of its `<script>` element and become live DOM—including a second, executing `<script>`. The output still passes HTML validation, so nothing downstream catches it.
+
+  Recognized JSON script types are affected: `application/json`, `application/ld+json`, `application/manifest+json`, `application/vnd.geo+json`, `application/problem+json`, `application/merge-patch+json`, `application/json-patch+json`, `importmap`, and `speculationrules`.
+
+  Minification is applied automatically, with no option to disable it, so no configuration is required to be affected.
+
+  ### Repro
+
+  Tested with HTML Minifier Next 7.5.1 on Node 24.18.
+
+  ```js
+  import { minify } from 'html-minifier-next'
+
+  const html = '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body>'
+    + '<script type="application/json">'
+    + '{"c":"\\u003Cscript>alert(1)\\u003C\\u002Fscript>\\u003Cp>injected\\u003C\\u002Fp>"}'
+    + '</script><p>real</p></body></html>'
+
+  console.log(await minify(html, {}))
+  ```
+
+  Expected: the JSON content is left as-is apart from whitespace.
+
+  Actual: the escapes are decoded, so the output contains a literal `</script>`:
+
+  ```html
+  <script type="application/json">{"c":"<script>alert(1)</script><p>injected</p>"}</script>
+  ```
+
+  That literal `</script>` ends the script element. Parsing the output confirms two `<p>` elements where the input had one, the second having escaped the payload.
+
+  ### Patches
+
+  Fixed in 7.5.2 by re-escaping after stringifying:
+
+  ```js
+  JSON.stringify(JSON.parse(text)).replace(/</g, '\\u003C')
+  ```
+
+  The parsed value is unchanged (`<` and `\u003C` are the same character to a JSON parser), and payloads without markup come out byte-identical.
+
+  ### Workarounds
+
+  None for affected versions—JSON script minification is unconditional. Upgrade to 7.5.2.
+impacted_packages:
+  - purl: pkg:npm/html-minifier-next
+    affected_versions: vers:npm/>=4.6.0|<7.5.2
+    fixed_versions: vers:npm/7.5.2
+    affected_packages:
+      - pkg:npm/html-minifier-next@4.6.0
+      - pkg:npm/html-minifier-next@4.6.1
+      - pkg:npm/html-minifier-next@4.7.0
+      - pkg:npm/html-minifier-next@4.7.1
+      - pkg:npm/html-minifier-next@4.8.0
+      - pkg:npm/html-minifier-next@4.8.2
+      - pkg:npm/html-minifier-next@4.8.3
+      - pkg:npm/html-minifier-next@4.9.0
+      - pkg:npm/html-minifier-next@4.9.1
+      - pkg:npm/html-minifier-next@4.9.2
+      - pkg:npm/html-minifier-next@4.10.0
+      - pkg:npm/html-minifier-next@4.11.0
+      - pkg:npm/html-minifier-next@4.11.1
+      - pkg:npm/html-minifier-next@4.12.0
+      - pkg:npm/html-minifier-next@4.12.1
+      - pkg:npm/html-minifier-next@4.12.2
+      - pkg:npm/html-minifier-next@4.13.0
+      - pkg:npm/html-minifier-next@4.14.0
+      - pkg:npm/html-minifier-next@4.14.1
+      - pkg:npm/html-minifier-next@4.14.3
+      - pkg:npm/html-minifier-next@4.15.0
+      - pkg:npm/html-minifier-next@4.15.1
+      - pkg:npm/html-minifier-next@4.15.2
+      - pkg:npm/html-minifier-next@4.16.0
+      - pkg:npm/html-minifier-next@4.16.1
+      - pkg:npm/html-minifier-next@4.16.2
+      - pkg:npm/html-minifier-next@4.16.3
+      - pkg:npm/html-minifier-next@4.16.4
+      - pkg:npm/html-minifier-next@4.17.0
+      - pkg:npm/html-minifier-next@4.17.1
+      - pkg:npm/html-minifier-next@4.17.2
+      - pkg:npm/html-minifier-next@4.18.0
+      - pkg:npm/html-minifier-next@4.19.0
+      - pkg:npm/html-minifier-next@4.19.1
+      - pkg:npm/html-minifier-next@5.0.0
+      - pkg:npm/html-minifier-next@5.0.1
+      - pkg:npm/html-minifier-next@5.0.2
+      - pkg:npm/html-minifier-next@5.0.3
+      - pkg:npm/html-minifier-next@5.0.5
+      - pkg:npm/html-minifier-next@5.0.6
+      - pkg:npm/html-minifier-next@5.1.0
+      - pkg:npm/html-minifier-next@5.1.1
+      - pkg:npm/html-minifier-next@5.1.2
+      - pkg:npm/html-minifier-next@5.1.3
+      - pkg:npm/html-minifier-next@5.1.4
+      - pkg:npm/html-minifier-next@5.1.5
+      - pkg:npm/html-minifier-next@5.1.6
+      - pkg:npm/html-minifier-next@5.1.7
+      - pkg:npm/html-minifier-next@5.2.0
+      - pkg:npm/html-minifier-next@5.2.1
+      - pkg:npm/html-minifier-next@5.2.2
+      - pkg:npm/html-minifier-next@6.0.0
+      - pkg:npm/html-minifier-next@6.1.1
+      - pkg:npm/html-minifier-next@6.1.2
+      - pkg:npm/html-minifier-next@6.1.3
+      - pkg:npm/html-minifier-next@6.1.4
+      - pkg:npm/html-minifier-next@6.1.5
+      - pkg:npm/html-minifier-next@6.2.0
+      - pkg:npm/html-minifier-next@6.2.1
+      - pkg:npm/html-minifier-next@6.2.2
+      - pkg:npm/html-minifier-next@6.2.3
+      - pkg:npm/html-minifier-next@6.2.4
+      - pkg:npm/html-minifier-next@6.2.5
+      - pkg:npm/html-minifier-next@6.2.6
+      - pkg:npm/html-minifier-next@6.2.7
+      - pkg:npm/html-minifier-next@6.2.8
+      - pkg:npm/html-minifier-next@6.2.9
+      - pkg:npm/html-minifier-next@6.2.10
+      - pkg:npm/html-minifier-next@6.2.11
+      - pkg:npm/html-minifier-next@7.0.0
+      - pkg:npm/html-minifier-next@7.1.0
+      - pkg:npm/html-minifier-next@7.2.0
+      - pkg:npm/html-minifier-next@7.3.0
+      - pkg:npm/html-minifier-next@7.4.0
+      - pkg:npm/html-minifier-next@7.5.0
+      - pkg:npm/html-minifier-next@7.5.1
+    fixed_packages:
+      - pkg:npm/html-minifier-next@7.5.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-34rq-ghfm-r98r/GHSA-34rq-ghfm-r98r.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/j9t/html-minifier-next
+    reference_type:
+    reference_id:
+  - url: https://github.com/j9t/html-minifier-next/commit/6727b949f88d9b67dcf580483ca7149f82ea134d
+    reference_type:
+    reference_id:
+  - url: https://github.com/j9t/html-minifier-next/pull/319
+    reference_type:
+    reference_id:
+  - url: https://github.com/j9t/html-minifier-next/security/advisories/GHSA-34rq-ghfm-r98r
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-104205
+    reference_type:
+    reference_id: CVE-2026-104205
+exploits: []
+status: Published
+date_published: '2026-12-08 21:16:09+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'

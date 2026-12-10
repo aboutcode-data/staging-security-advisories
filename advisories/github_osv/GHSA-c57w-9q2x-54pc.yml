@@ -1,0 +1,118 @@
+advisory_id: GHSA-c57w-9q2x-54pc
+datasource_id: github_osv/GHSA-c57w-9q2x-54pc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-c57w-9q2x-54pc/GHSA-c57w-9q2x-54pc.json
+aliases:
+  - CVE-2026-77284
+summary: |
+  Morgan: Path traversal via attacker-controlled filenames and URLs from a package index
+  ### Impact
+  Morgan's `mirror` command trusts the `filename` and `url` fields returned by a
+  package index without validation. A malicious or compromised index — or a
+  network attacker able to tamper with index responses — can supply a filename
+  containing path separators or `..`, or a non-HTTP download URL, causing Morgan
+  to write attacker-controlled content to arbitrary locations outside the index
+  directory.
+
+  When mirroring, Morgan reads the PEP 691 Simple API JSON from the configured
+  index and, for each file, builds a destination path by joining the index path,
+  the package name, and the index-supplied filename:
+
+  ```python
+  filepath = os.path.join(self.index_path, requirement.name, fileinfo["filename"])
+  ```
+
+  The filename is used as-is. A crafted filename such as `../../evil-1.0.tar.gz`
+  survives `packaging`'s sdist/wheel filename parsing and directs the subsequent
+  download to write outside the intended directory. Because the write can target
+  files such as a user's shell profile, a cron directory, or a Python
+  `site-packages` directory, this can escalate to arbitrary code execution with
+  the privileges of the user running the mirror. Separately, the download step
+  honors whatever scheme the index provides in the `url` field: a `file://` URL
+  causes Morgan to copy a local file into the index, disclosing its contents.
+
+  Exploitation requires control of, or the ability to tamper with, the package
+  index that the victim mirrors from. Deployments that mirror from the default
+  index (pypi.org) over HTTPS are not exposed to arbitrary third parties, since
+  PyPI validates its own filenames and TLS prevents tampering; the risk applies
+  to users mirroring from untrusted, internal, or third-party indexes, or facing
+  a man-in-the-middle.
+
+  ### Patches
+  The vulnerability is fixed in **0.15.0**; all versions up to and including
+  0.14.4 are affected. Users should upgrade to 0.15.0 or later. The fix:
+
+  1. Rejects filenames that contain path separators (`/`, `\`), the Windows drive
+     and NTFS alternate-data-stream separator (`:`), NUL bytes, or that consist
+     only of dots, before building the target path.
+  2. Adds a containment check: the resolved target path (`os.path.realpath`) must
+     remain inside the package's directory within the index
+     (`os.path.commonpath`), independent of platform-specific path quirks.
+  3. Restricts download URLs to the `http` and `https` schemes.
+
+  ### Workarounds
+  Users who cannot upgrade immediately should mirror only from trusted indexes
+  reached over HTTPS (e.g. pypi.org), and audit the index directory for
+  unexpected files written outside package subdirectories.
+impacted_packages:
+  - purl: pkg:pypi/morgan
+    affected_versions: vers:pypi/<=0.14.4
+    fixed_versions: vers:pypi/0.15.0
+    affected_packages:
+      - pkg:pypi/morgan@0.9.0
+      - pkg:pypi/morgan@0.10.0
+      - pkg:pypi/morgan@0.11.0
+      - pkg:pypi/morgan@0.11.1
+      - pkg:pypi/morgan@0.11.2
+      - pkg:pypi/morgan@0.12.0
+      - pkg:pypi/morgan@0.12.1
+      - pkg:pypi/morgan@0.12.2
+      - pkg:pypi/morgan@0.12.3
+      - pkg:pypi/morgan@0.13.0
+      - pkg:pypi/morgan@0.13.1
+      - pkg:pypi/morgan@0.13.2
+      - pkg:pypi/morgan@0.13.3
+      - pkg:pypi/morgan@0.13.4
+      - pkg:pypi/morgan@0.14.0
+      - pkg:pypi/morgan@0.14.1
+      - pkg:pypi/morgan@0.14.2
+      - pkg:pypi/morgan@0.14.3
+      - pkg:pypi/morgan@0.14.4
+    fixed_packages:
+      - pkg:pypi/morgan@0.15.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-c57w-9q2x-54pc/GHSA-c57w-9q2x-54pc.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/python-morgan/morgan
+    reference_type:
+    reference_id:
+  - url: https://github.com/python-morgan/morgan/commit/d10c6a433df45d903f40069fe87dcadd9734f82e
+    reference_type:
+    reference_id:
+  - url: https://github.com/python-morgan/morgan/releases/tag/v0.15.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/python-morgan/morgan/security/advisories/GHSA-c57w-9q2x-54pc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-07 22:55:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.9'
+  risk_score: '3.5'

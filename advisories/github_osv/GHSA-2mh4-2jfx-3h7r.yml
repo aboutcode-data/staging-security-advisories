@@ -1,0 +1,123 @@
+advisory_id: GHSA-2mh4-2jfx-3h7r
+datasource_id: github_osv/GHSA-2mh4-2jfx-3h7r
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-2mh4-2jfx-3h7r/GHSA-2mh4-2jfx-3h7r.json
+aliases: []
+summary: |
+  d9: Response cache key omits role and share scope; anonymous, share and public-role requests can share cached responses
+  ### Summary
+  The response cache key is derived only from version, user, path and query. Share-token requests leave `user` as `null`, so anonymous requests, share-session requests and all public-role requests collapse onto the same cache key. With caching enabled, a response generated for one context can be served to another, disclosing data across trust boundaries.
+
+  ### Details
+  - `api/src/utils/get-cache-key.ts:12`: the hashed object is `{ version, user, path, query }`.
+    There is no `role` and no share scope in the key.
+  - `api/src/middleware/authenticate.ts` (JWT/share path): for share tokens, `user` is not
+    set (remains `null`), because `req.accountability.user` is only populated when
+    `payload.id` exists. Different roles and share scopes therefore hash to the same key
+    when the user id is null.
+  - `api/src/middleware/cache.ts:22-51`: serves cached responses keyed by the above.
+
+  ### PoC
+  With `CACHE_ENABLED=true`:
+  1. Have a request run under one context (e.g. a share session or a specific public-role
+     configuration) populate the cache for a given path+query.
+  2. Issue the same path+query anonymously or under a different role whose accountability
+     also yields `user = null`.
+  3. The cached response from the first context is returned, even though permissions
+     differ.
+
+  ### Impact
+  Sensitive information disclosure across trust boundaries via the cache (CWE-524, CWE-639). Conditional on `CACHE_ENABLED`.
+
+  **Suggested fix:** include the role id and the share scope (and any accountability that affects permission filtering) in the cache key.
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<12.5.9
+    fixed_versions: vers:npm/12.5.9
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.5.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-2mh4-2jfx-3h7r/GHSA-2mh4-2jfx-3h7r.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-524
+  - CWE-639
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/0f20df670
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-2mh4-2jfx-3h7r
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-08 16:03:02+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

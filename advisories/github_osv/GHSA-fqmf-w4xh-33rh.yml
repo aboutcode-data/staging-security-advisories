@@ -105,7 +105,15 @@ summary: |
   The default value of `destination_is_initially_empty` is `false`, so some applications may be affected even if they don't attempt checkouts in nonempty directories. The 0777 permissions are applied to files that are created earlier in the same checkout, as well as those that already existed, regardless of their prior permissions. On preexisting files, 0777 is set *even if [`overwrite_existing`](https://github.com/GitoxideLabs/gitoxide/blob/8d84818240d44e1f5fe78a231b5d9bffd0283918/gix-worktree-state/src/checkout/mod.rs#L54-L58) is `false`*, as that prevents the checkout from changing file contents but not permissions.
 
   Files not tracked/staged as executable are not checked out with insecure permissions. Such a file that previously existed keeps its old permissions. However, this may include executable permissions that no longer match repository metadata, as well as undesired write permissions acquired from a previous vulnerable checkout. `set_mode(0o777)` clears other bits, so the bug is not exacerbated by the presence of setuid/setgid bits. In some applications, the vulnerable strategy may be used only for files rewritten by a [long running](https://git-scm.com/docs/gitattributes/2.40.0#_long_running_filter_process) smudge filter or only in the presence of [delays](https://git-scm.com/docs/gitattributes/2.40.0#_delay).
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/gix-worktree-state
+    affected_versions: vers:cargo/<0.17.0
+    fixed_versions: vers:cargo/0.17.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/gix-worktree-state@0.17.0
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '5.0'
     scoring_system: cvssv3.1
@@ -124,12 +132,21 @@ references:
   - url: https://github.com/GitoxideLabs/gitoxide
     reference_type:
     reference_id:
-  - url: https://github.com/GitoxideLabs/gitoxide/security/advisories/GHSA-fqmf-w4xh-33rh
+  - url: https://rustsec.org/advisories/RUSTSEC-2025-0001.html
     reference_type:
     reference_id:
   - url: https://nvd.nist.gov/vuln/detail/CVE-2025-22620
     reference_type:
-    reference_id:
-  - url: https://rustsec.org/advisories/RUSTSEC-2025-0001.html
-    reference_type:
-    reference_id:
+    reference_id: CVE-2025-22620
+  - url: https://github.com/GitoxideLabs/gitoxide/security/advisories/GHSA-fqmf-w4xh-33rh
+    reference_type: other
+    reference_id: GHSA-fqmf-w4xh-33rh
+exploits: []
+status: Published
+date_published: '2025-01-21 21:13:06+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.5'
+  risk_score: '2.2'

@@ -1,0 +1,172 @@
+advisory_id: GHSA-g6xm-f9xp-qq35
+datasource_id: github_osv/GHSA-g6xm-f9xp-qq35
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-g6xm-f9xp-qq35/GHSA-g6xm-f9xp-qq35.json
+aliases:
+  - CVE-2026-102825
+summary: |
+  Russh: Configured server auth-attempt cap is not enforced in the USERAUTH_REQUEST runtime path
+  ### Details
+
+  #### Affected versions and vulnerable location
+
+  - Confirmed present on default branch `main` at HEAD `0089c89c94753bebbec12b956c07a1cd38740379`.
+  - Crate version at HEAD: `0.62.4`.
+  - Vulnerable locations on current default branch:
+    - `russh/src/server/mod.rs:91` (`pub max_auth_attempts: usize`)
+    - `russh/src/server/mod.rs:121` (default `max_auth_attempts: 10`)
+    - `russh/src/server/encrypted.rs:89` (`USERAUTH_REQUEST` dispatch into auth handler path)
+    - `russh/src/server/encrypted.rs:98` (`self.common.auth_attempts += 1`)
+    - `russh/src/server/encrypted.rs:53` (only runtime read of `auth_attempts`, used for initial reject timing, not attempt limiting)
+  - Default-branch history check did not show a newer merged commit adding enforcement against `config.max_auth_attempts`.
+
+  #### Reachability trace verified
+
+  1. Entry point: exported server API `server::run_stream` in `russh/src/server/mod.rs:1049`.
+  2. Session run loop in `russh/src/server/session.rs` processes incoming packets and calls `reply(...)` (`server/session.rs:725`).
+  3. `reply` forwards encrypted packets to `session.server_read_encrypted(...)` (`server/mod.rs:1221`).
+  4. `server_read_encrypted` routes `USERAUTH_REQUEST` to `enc.server_read_auth_request(...)` (`server/encrypted.rs:89`).
+  5. On each request, `self.common.auth_attempts += 1` executes (`server/encrypted.rs:98`).
+  6. No comparison against `self.common.config.max_auth_attempts` is present in this runtime flow.
+
+  ### PoC
+
+  #### Reproduction steps and observed output
+
+  I did not run a full server process in this environment because Rust tooling is unavailable. I verified the issue from source and command output on the audited tree.
+
+  1. Show where `max_auth_attempts` appears:
+
+  ```bash
+  rtk rg -n "max_auth_attempts" .scratch/russh/russh/src/server/mod.rs .scratch/russh/russh/src/server/encrypted.rs .scratch/russh/russh/src/server/session.rs
+  ```
+
+  Observed:
+
+  ```text
+  .scratch/russh/russh/src/server/mod.rs:91:    pub max_auth_attempts: usize,
+  .scratch/russh/russh/src/server/mod.rs:121:            max_auth_attempts: 10,
+  .scratch/russh/russh/src/server/mod.rs:148:            .field("max_auth_attempts", &self.max_auth_attempts)
+  ```
+
+  2. Show runtime auth-attempt handling:
+
+  ```bash
+  rtk rg -n "auth_attempts == 0|auth_attempts \\+= 1" .scratch/russh/russh/src/server/encrypted.rs
+  ```
+
+  Observed:
+
+  ```text
+  53:        let initial_none_rejection_wait_until = if self.common.auth_attempts == 0 {
+  98:                self.common.auth_attempts += 1;
+  ```
+
+  3. Show production entrypoint-to-auth path references:
+
+  ```bash
+  rtk rg -n "pub async fn run_stream|match reply\\(|server_read_encrypted\\(|server_read_auth_request\\(" .scratch/russh/russh/src/server/mod.rs .scratch/russh/russh/src/server/session.rs .scratch/russh/russh/src/server/encrypted.rs
+  ```
+
+  Observed:
+
+  ```text
+  .scratch/russh/russh/src/server/encrypted.rs:89:                enc.server_read_auth_request(
+  .scratch/russh/russh/src/server/session.rs:725:                            match reply(&mut self, &mut handler, &mut pkt).await {
+  .scratch/russh/russh/src/server/mod.rs:1049:pub async fn run_stream<H, R>(
+  .scratch/russh/russh/src/server/mod.rs:1221:    session.server_read_encrypted(handler, pkt).await
+  ```
+
+  4. Toolchain check:
+
+  ```bash
+  cargo --version
+  ```
+
+  Observed:
+
+  ```text
+  /bin/bash: line 1: cargo: command not found
+  ```
+
+  ### Impact
+
+  #### Attacker model
+
+  - Attacker: unauthenticated remote client with TCP reachability to a russh-backed SSH service.
+  - Preconditions: deployer expects `server::Config.max_auth_attempts` to cap attempts.
+  - Impact: repeated `USERAUTH_REQUEST` attempts continue for a single connection beyond configured limit, increasing online guessing opportunity and backend auth workload.
+
+  ### Suggested fix
+
+  Enforce `max_auth_attempts` in the `USERAUTH_REQUEST` branch before invoking auth-method handlers, and fail closed once threshold is reached.
+
+  Concrete patch direction in `russh/src/server/encrypted.rs`:
+
+  ```rust
+  if self.common.config.max_auth_attempts > 0
+      && self.common.auth_attempts >= self.common.config.max_auth_attempts
+  {
+      self.common.disconnect(
+          Disconnect::NoMoreAuthMethodsAvailable,
+          "Too many authentication attempts",
+          "",
+      )?;
+      return Ok(());
+  }
+  ```
+
+  ### How it was found and a note on tooling
+
+  The researcher synthesized three lens outputs, then revalidated each claim against current `main`: source presence and commit history, advisory overlap checks in both GitHub advisories and OSV, entrypoint-to-sink reachability, attacker-model realism, and execution-claim integrity. The researcher used `gh`, `git`, `rg`, and direct source inspection under `.scratch/russh`. Because Rust tooling is unavailable in this worker, this report is intentionally marked `source-only`.
+
+  AI assistance was used while investigating this and while drafting this report. The finding was verified by reading the cited code at HEAD. The vulnerability was not executed it, and that limit is stated plainly above rather than left implied.
+
+  Credits: arpitjain099.
+impacted_packages:
+  - purl: pkg:cargo/russh
+    affected_versions: vers:cargo/<=0.62.5
+    fixed_versions: vers:cargo/0.62.6
+    affected_packages:
+      - pkg:cargo/russh@0.62.5
+    fixed_packages:
+      - pkg:cargo/russh@0.62.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-g6xm-f9xp-qq35/GHSA-g6xm-f9xp-qq35.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-307
+references:
+  - url: https://github.com/Eugeny/russh
+    reference_type:
+    reference_id:
+  - url: https://github.com/Eugeny/russh/commit/f8fd0b11a393364dc7f01a182482d86adafdd653
+    reference_type:
+    reference_id:
+  - url: https://github.com/Eugeny/russh/releases/tag/v0.62.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/Eugeny/russh/security/advisories/GHSA-g6xm-f9xp-qq35
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102825
+    reference_type:
+    reference_id: CVE-2026-102825
+exploits: []
+status: Published
+date_published: '2026-09-30 23:26:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

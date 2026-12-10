@@ -10,7 +10,15 @@ summary: |
   Only users of the RwLock implementation are affected. Users of Once (including users of lazy_static with the spin_no_std feature enabled) are NOT affected.
 
   On strongly ordered CPU architectures like x86, the only real way that this would lead to a memory corruption is if the compiler reorders an access after the lock is yielded, which is possible but in practice unlikely. It is a more serious issue on weakly ordered architectures such as ARM which, except in the presence of certain instructions, allow the hardware to decide which accesses are seen at what times. Therefore on an ARM system it is likely that using the wrong memory ordering would result in a memory corruption, even if the compiler itself doesn't reorder the memory accesses in a buggy way.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/spin
+    affected_versions: vers:cargo/<0.5.2
+    fixed_versions: vers:cargo/0.5.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/spin@0.5.2
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '7.5'
     scoring_system: cvssv3.1
@@ -34,9 +42,18 @@ references:
   - url: https://github.com/mvdnes/spin-rs/pull/66
     reference_type:
     reference_id:
-  - url: https://nvd.nist.gov/vuln/detail/CVE-2019-16137
-    reference_type:
-    reference_id:
   - url: https://rustsec.org/advisories/RUSTSEC-2019-0013.html
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2019-16137
+    reference_type:
+    reference_id: CVE-2019-16137
+exploits: []
+status: Published
+date_published: '2021-08-25 20:44:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

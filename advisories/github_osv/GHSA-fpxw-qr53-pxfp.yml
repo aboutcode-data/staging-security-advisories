@@ -1,0 +1,187 @@
+advisory_id: GHSA-fpxw-qr53-pxfp
+datasource_id: github_osv/GHSA-fpxw-qr53-pxfp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-fpxw-qr53-pxfp/GHSA-fpxw-qr53-pxfp.json
+aliases:
+  - CVE-2026-77304
+summary: |
+  LLM Council: verify() transmits committed credential files (.env, .npmrc, .yarnrc) to third-party LLM providers
+  ### Impact
+
+  `llm-council-core`'s `verify()` assembles a prompt from file contents read out of a git snapshot and sends it to the configured third-party LLM provider(s) (OpenRouter, Anthropic, OpenAI, …). Two independent defects caused **committed credential files to be included in that prompt**, and therefore transmitted off-machine (CWE-200).
+
+  **1. `target_paths=None` bypassed all filtering (#543).** The text/garbage filters ran only when a caller passed an explicit `target_paths`. With `target_paths` omitted — the **default** at both `run_verification()` and the MCP `verify` tool — the pipeline ran `git diff-tree --name-only` and passed the result straight to the file fetcher: no text check, no garbage check, no warning. **Any commit that merely touched a `.env` transmitted its full contents**, along with binary blobs and lockfiles.
+
+  **2. Credential files on the text allowlist (#540).** `TEXT_EXTENSIONS` contained `.env`, `.env.example`, `.env.sample`, and — not identified in the original report — **`.npmrc`** and **`.yarnrc`** (which routinely hold `//registry.npmjs.org/:_authToken=…`). `secrets.yaml`/`secrets.yml` rode in via the `.yaml`/`.yml` entries.
+
+  **Who is impacted — and the bound.** Only content **committed to git** is reachable: every byte is read via `git cat-file` / `git show <sha>:<path>`, never the filesystem. An untracked or `.gitignore`d `.env` — the common case, holding a developer's real keys — was never readable. There is no remote attacker; disclosure is caused by the operator's own `verify`/`gate` invocation. So the affected party is anyone who **committed a credential file and then ran `verify`/`gate`/MCP `verify` over a commit that touched it**.
+
+  **> If that is you, rotate the affected credentials.** They were already in your git history (which is not a secret store) and were arguably compromised before Council read them; Council widened the exposure, it did not create it.
+
+  **How to check whether you were affected** (affected users cannot be enumerated — the prompts went to third parties and no telemetry is collected on their contents):
+
+  ```bash
+  # 1. Were credential files ever committed?
+  git log --all --diff-filter=A --name-only --pretty=format: \
+    | sort -u | grep -Ei '(^|/)(\.env($|\.)|\.npmrc|\.yarnrc|\.pypirc|secrets\.ya?ml|\.git-credentials|id_rsa)'
+
+  # 2. Did a verify run touch a commit that contained them?
+  #    Local verification transcripts record snapshot_id per run.
+  ls .council/logs/ 2>/dev/null && grep -rl "snapshot_id" .council/logs/ | head
+  ```
+
+  Then review your LLM provider's data-retention / zero-retention settings for the relevant period.
+
+  ### Patches
+
+  Fixed in **`llm-council-core` 0.39.0**. Upgrade to `>= 0.39.0`.
+
+  - Every candidate-path producer — including the `git diff-tree` branch — is routed through a single non-bypassable selector; an unfiltered fetch is no longer representable (enforced by an architecture test).
+  - A compiled-in, case-insensitive, non-overridable secret-path denylist excludes `.env*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `.yarnrc`, `.pypirc`, `.git-credentials`, `.aws/credentials`, `kubeconfig`, `secrets.y*ml`, `terraform.tfvars`, and others **before any blob is fetched**.
+
+  Affected range `>= 0.22.0, < 0.39.0`. v0.21.0 fetched no file contents (no leak possible); v0.22.0 introduced the prompt-building path that embeds file contents via the unfiltered `diff-tree` branch, and `.env`-on-the-allowlist (#540) followed at v0.23.0. Confirmed by reading the code at each tag.
+
+  ### Workarounds
+
+  If you cannot upgrade immediately:
+
+  1. Always pass an explicit `target_paths` naming only the files to review (avoids defect 1, not defect 2).
+  2. Ensure credential files are not committed to the repository.
+  3. Do not run `verify` / `gate` over commit ranges that touch credential files.
+
+  ### Related
+
+  - Design rationale: [ADR-053 — Verify File Selection & Trust Boundary](https://github.com/amiable-dev/llm-council/blob/master/docs/adr/ADR-053-verify-file-selection-trust-boundary.md)
+  - Fix release: [v0.39.0](https://github.com/amiable-dev/llm-council/releases/tag/v0.39.0)
+  - Tracking issues: [#543](https://github.com/amiable-dev/llm-council/issues/543) (unfiltered default path), [#540](https://github.com/amiable-dev/llm-council/issues/540) (credential files on the text allowlist)
+  - CWE-200: Exposure of Sensitive Information to an Unauthorized Actor
+  - Precedent (secrets rendered readable outside the trust boundary; guidance "assume leaked, rotate"): [CVE-2025-30066 / GHSA-mrrh-fwg8-r2c3](https://github.com/advisories/GHSA-mrrh-fwg8-r2c3)
+
+  _Found during maintainer triage while drafting ADR-053, prompted by a Council review of PR #539._
+impacted_packages:
+  - purl: pkg:pypi/llm-council-core
+    affected_versions: vers:pypi/>=0.22.0|<0.39.0
+    fixed_versions: vers:pypi/0.39.0
+    affected_packages:
+      - pkg:pypi/llm-council-core@0.22.0
+      - pkg:pypi/llm-council-core@0.23.0
+      - pkg:pypi/llm-council-core@0.23.1
+      - pkg:pypi/llm-council-core@0.24.0
+      - pkg:pypi/llm-council-core@0.24.1
+      - pkg:pypi/llm-council-core@0.24.2
+      - pkg:pypi/llm-council-core@0.24.3
+      - pkg:pypi/llm-council-core@0.24.5
+      - pkg:pypi/llm-council-core@0.24.6
+      - pkg:pypi/llm-council-core@0.24.7
+      - pkg:pypi/llm-council-core@0.24.8
+      - pkg:pypi/llm-council-core@0.24.9
+      - pkg:pypi/llm-council-core@0.24.10
+      - pkg:pypi/llm-council-core@0.24.11
+      - pkg:pypi/llm-council-core@0.24.12
+      - pkg:pypi/llm-council-core@0.24.13
+      - pkg:pypi/llm-council-core@0.24.14
+      - pkg:pypi/llm-council-core@0.24.15
+      - pkg:pypi/llm-council-core@0.24.16
+      - pkg:pypi/llm-council-core@0.24.17
+      - pkg:pypi/llm-council-core@0.24.18
+      - pkg:pypi/llm-council-core@0.24.19
+      - pkg:pypi/llm-council-core@0.24.20
+      - pkg:pypi/llm-council-core@0.24.21
+      - pkg:pypi/llm-council-core@0.24.22
+      - pkg:pypi/llm-council-core@0.24.23
+      - pkg:pypi/llm-council-core@0.24.24
+      - pkg:pypi/llm-council-core@0.24.25
+      - pkg:pypi/llm-council-core@0.24.26
+      - pkg:pypi/llm-council-core@0.24.27
+      - pkg:pypi/llm-council-core@0.24.28
+      - pkg:pypi/llm-council-core@0.24.29
+      - pkg:pypi/llm-council-core@0.24.30
+      - pkg:pypi/llm-council-core@0.24.31
+      - pkg:pypi/llm-council-core@0.24.32
+      - pkg:pypi/llm-council-core@0.24.33
+      - pkg:pypi/llm-council-core@0.24.34
+      - pkg:pypi/llm-council-core@0.24.35
+      - pkg:pypi/llm-council-core@0.24.36
+      - pkg:pypi/llm-council-core@0.24.37
+      - pkg:pypi/llm-council-core@0.24.38
+      - pkg:pypi/llm-council-core@0.24.39
+      - pkg:pypi/llm-council-core@0.24.40
+      - pkg:pypi/llm-council-core@0.24.41
+      - pkg:pypi/llm-council-core@0.24.42
+      - pkg:pypi/llm-council-core@0.24.43
+      - pkg:pypi/llm-council-core@0.24.44
+      - pkg:pypi/llm-council-core@0.24.45
+      - pkg:pypi/llm-council-core@0.25.0
+      - pkg:pypi/llm-council-core@0.26.0
+      - pkg:pypi/llm-council-core@0.27.0
+      - pkg:pypi/llm-council-core@0.27.1
+      - pkg:pypi/llm-council-core@0.28.0
+      - pkg:pypi/llm-council-core@0.29.0
+      - pkg:pypi/llm-council-core@0.30.0
+      - pkg:pypi/llm-council-core@0.31.0
+      - pkg:pypi/llm-council-core@0.32.0
+      - pkg:pypi/llm-council-core@0.33.0
+      - pkg:pypi/llm-council-core@0.34.0
+      - pkg:pypi/llm-council-core@0.35.0
+      - pkg:pypi/llm-council-core@0.36.0
+      - pkg:pypi/llm-council-core@0.37.0
+      - pkg:pypi/llm-council-core@0.37.1
+      - pkg:pypi/llm-council-core@0.38.0
+      - pkg:pypi/llm-council-core@0.38.1
+      - pkg:pypi/llm-council-core@0.38.2
+    fixed_packages:
+      - pkg:pypi/llm-council-core@0.39.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-fpxw-qr53-pxfp/GHSA-fpxw-qr53-pxfp.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+references:
+  - url: https://github.com/amiable-dev/llm-council
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/commit/548d5f0b70175c8e1250e35bf8e5f29693bc3536
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/commit/64188d47c4238819a33f2f5c5d9addba264b1d1d
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/issues/540
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/issues/543
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/pull/564
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/pull/565
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/releases/tag/v0.39.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/amiable-dev/llm-council/security/advisories/GHSA-fpxw-qr53-pxfp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77304
+    reference_type:
+    reference_id: CVE-2026-77304
+exploits: []
+status: Published
+date_published: '2026-12-07 22:40:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

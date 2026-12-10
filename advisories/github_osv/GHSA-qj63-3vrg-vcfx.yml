@@ -1,0 +1,117 @@
+advisory_id: GHSA-qj63-3vrg-vcfx
+datasource_id: github_osv/GHSA-qj63-3vrg-vcfx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qj63-3vrg-vcfx/GHSA-qj63-3vrg-vcfx.json
+aliases:
+  - CVE-2026-62373
+summary: |
+  OpenDJ: OpenAM JMX MBean-argument deserialization without a serial filter
+  ## Summary
+
+  The CVE-2026-46495 fix scoped its JEP 290 deserialization filter to the JMX authentication credentials only (`jmx.remote.rmi.server.credentials.filter.pattern`). No connector-wide `jmx.remote.rmi.server.serial.filter.pattern` and no JVM-wide `jdk.serialFilter` are configured. As a result, once a client authenticates, the arguments of MBean operations (the `Object[] params` of `invoke()`) are unmarshalled by the JMX/RMI server with no serial filter at all.
+
+  ## Impact
+
+  An authenticated directory user holding the `JMX_READ` privilege, on a deployment where the JMX connection handler is enabled, can drive native Java deserialization of arbitrary object graphs through MBean operation arguments. With a suitable gadget on the server classpath this can lead to RCE; absent a gadget it is still an unrestricted-deserialization sink (DoS via resource-exhausting graphs). It is the post-authentication continuation of CVE-2026-46495, which closed only the pre-auth credentials slot.
+
+  ## Preconditions
+
+  - JMX connection handler is **disabled by default**.
+  - Requires valid credentials **and** the `JMX_READ` privilege (not anonymous, unlike the original CVE).
+  - RCE is gadget-dependent.
+
+  ## Remediation
+
+  Install the connector-wide `jmx.remote.rmi.server.serial.filter.pattern` alongside the credentials filter, allowlisting only the JDK / JMX management types OpenDJ accepts as MBean operation arguments and attribute values, and rejecting everything else with a trailing `!*`:
+
+  ```
+  maxdepth=20;java.lang.*;java.math.BigInteger;java.math.BigDecimal;java.util.*;javax.management.*;javax.management.openmbean.*;!*
+  ```
+impacted_packages:
+  - purl: pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy
+    affected_versions: vers:maven/<=5.1.1
+    fixed_versions: vers:maven/5.1.2
+    affected_packages:
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.7
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.8
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.9
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.10
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.11
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.12
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.13
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.14
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.4.15
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.3
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.4
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.5
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.6
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.7
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.8
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.5.9
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.6.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.6.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.6.3
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.6.4
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.6.5
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.7.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.8.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.8.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.8.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.9.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.9.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.9.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.9.3
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.9.4
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.10.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.10.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@4.10.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.0.1
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.0.2
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.0.3
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.0.4
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.1.0
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.1.1
+    fixed_packages:
+      - pkg:maven/org.openidentityplatform.opendj/opendj-server-legacy@5.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qj63-3vrg-vcfx/GHSA-qj63-3vrg-vcfx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-502
+references:
+  - url: https://github.com/OpenIdentityPlatform/OpenDJ
+    reference_type:
+    reference_id:
+  - url: https://github.com/OpenIdentityPlatform/OpenDJ/commit/80e9ebd30a966c3d445575b4d20be77f4b7f8dfb
+    reference_type:
+    reference_id:
+  - url: https://github.com/OpenIdentityPlatform/OpenDJ/releases/tag/5.1.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/OpenIdentityPlatform/OpenDJ/security/advisories/GHSA-qj63-3vrg-vcfx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62373
+    reference_type:
+    reference_id: CVE-2026-62373
+exploits: []
+status: Published
+date_published: '2026-12-07 22:41:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

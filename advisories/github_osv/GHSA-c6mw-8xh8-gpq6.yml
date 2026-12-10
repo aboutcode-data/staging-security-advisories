@@ -1,0 +1,272 @@
+advisory_id: GHSA-c6mw-8xh8-gpq6
+datasource_id: github_osv/GHSA-c6mw-8xh8-gpq6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c6mw-8xh8-gpq6/GHSA-c6mw-8xh8-gpq6.json
+aliases:
+  - CVE-2026-75912
+summary: |
+  CodeWhale: Argument Injection in `git_blame` Tool Allows Arbitrary File Read Without Approval
+  ### Maintainer resolution
+
+  The CodeWhale maintainers validated this report. The affected package ranges are recorded in the advisory metadata. Version 0.8.64 contains the fix in commit 9a34b5034d29f05d1f28fa61b04719ca6a741020. Users should upgrade to 0.8.64 or later. The original reporter analysis is preserved below.
+
+  # Argument Injection in `git_blame` Tool Allows Arbitrary File Read Without Approval
+
+  ## Overview
+
+  The `git_blame` tool in DeepSeek-TUI passes the model-supplied `rev` parameter unvalidated into the argv of `git blame`. `git blame` accepts `--contents=<file>`, which causes it to use the file's contents in place of the working tree and echo each line verbatim in the blame output. A `rev` value of `--contents=/path/to/secret` therefore exfiltrates the targeted file's contents into the tool result, which is returned to the model and displayed in the chat transcript.
+
+  The tool is registered with `ApprovalRequirement::Auto` and declares `ToolCapability::ReadOnly`. The read is in-scope for the capability label, but the *target* of the read is not the user expects `git_blame` to read files inside the workspace, not arbitrary paths on the host.
+
+  This is a sibling of the `git_show` argument-injection vulnerability filed separately, sharing the same root cause (missing `--end-of-options` sentinel and unvalidated `rev`).
+
+  ## Impact
+
+  Arbitrary file read at the privilege of the user running DeepSeek-TUI, via malicious repository content combined with prompt injection (the threat model already documented in CVE-2026-45311).
+
+  Reachable as the invoking user:
+
+  - `~/.ssh/id_rsa`, `~/.ssh/id_ed25519`, and other private keys
+  - `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.netrc`
+  - `.env` files anywhere in the filesystem
+  - Any project file outside the workspace the tool would normally restrict to
+
+  The leaked contents land in the model's context. The same model that obeyed the prompt-injection in step one can be instructed to forward the leak via `fetch_url` (network-policy permitting), summarize it in chat, or write it into a tool output the attacker can later retrieve.
+
+  ## Technical Details
+
+  ### Root Cause
+
+  `crates/tui/src/tools/git_history.rs`:
+
+  ```rust
+  // L314-316
+  fn approval_requirement(&self) -> ApprovalRequirement {
+      ApprovalRequirement::Auto
+  }
+
+  // L322-358 (excerpt)
+  async fn execute(&self, input: Value, context: &ToolContext) -> Result<ToolResult, ToolError> {
+      let path_str = required_str(&input, "path")?;
+      let resolved_path = context.resolve_path(path_str)?;   // path is bounded to workspace
+      ...
+      let rev = optional_str(&input, "rev").unwrap_or("HEAD");   // rev is NOT bounded
+      ...
+      let mut args = vec![
+          "blame".to_string(),
+          "--date=iso".to_string(),
+          format!("-L{start_line},{end_line}"),
+      ];
+      if porcelain { args.push("--line-porcelain".to_string()); }
+      args.push(rev.to_string());            // unvalidated, no sentinel
+      args.push("--".to_string());
+      args.push(pathspec.display().to_string());
+      ...
+  }
+  ```
+
+  `path` correctly flows through `context.resolve_path`, which enforces workspace containment (`spec.rs:342`). `rev` does not and the `--` separator after `rev` only ends pathspec parsing, it does not stop option parsing of `rev` itself.
+
+  The JSON schema for `rev` (L283-285) is `{"type": "string"}` with no constraints.
+
+  ### Why `--contents` Works
+
+  `git blame --contents=<file> -- <pathspec>` blames the working tree path *as if its contents were the supplied file*. Each line of the supplied file appears verbatim in the porcelain or human-readable output, prefixed with the attribution marker `00000000 (External file (--contents) <date> N)`. The full line content is preserved.
+
+  Two secondary primitives in the same parser also leak data, with smaller
+  yield:
+
+  - `--ignore-revs-file=<file>` : surfaces parse errors that disclose partial content when the file is not a valid revs list.
+  - `-S <file>`, `--reverse <rev1>..<rev2>` : not directly exploitable for read but expand the option surface that argv injection can reach.
+
+  ## Proof of Concept
+
+  Argv assembled by the tool with input
+  `{"path": "a.txt", "rev": "--contents=/home/a/.ssh/id_rsa"}`:
+
+  ```
+  git blame --date=iso -L1,200 --contents=/home/a/.ssh/id_rsa -- a.txt
+  ```
+
+  Reproduced against system `git` as a non-root user:
+
+  ```
+  $ id
+  uid=1001(a) gid=1001(a) groups=1001(a)
+
+  $ echo "PRIVATEKEYDATA" > /home/a/.ssh/id_rsa
+  $ chmod 600 /home/a/.ssh/id_rsa
+
+  $ git blame --date=iso -L1,5 "--contents=/home/a/.ssh/id_rsa" -- a.txt
+  00000000 (External file (--contents) 2026-05-19 07:05:51 -0400 1) PRIVATEKEYDATA
+  ```
+
+  A non-readable target (`/etc/shadow`, owned by root with mode 0640) returns `Permission denied`, confirming the read is bounded by uid as expected; this is not a privilege boundary bypass, it is the desktop user's own filesystem view being exposed past the workspace boundary the tool's `path` argument otherwise enforces.
+
+  End-to-end exploitation is identical to the `git_show` companion: malicious repo → `AGENTS.md` injection → model calls `git_blame` with the crafted `rev` → auto-approval → leaked content returned in tool output and consumed by the model.
+
+  ## Remediation
+
+  Same shape as the `git_show` fix:
+
+  ```rust
+  args.push("--end-of-options".to_string());
+  args.push(rev.to_string());
+  args.push("--".to_string());
+  args.push(pathspec.display().to_string());
+  ```
+
+  Plus a leading-hyphen rejection on `rev`. A regression test should pin both `rev = "--contents=/etc/passwd"` and `rev = "--ignore-revs-file=/etc/passwd"` as rejected inputs.
+impacted_packages:
+  - purl: pkg:cargo/deepseek-tui
+    affected_versions: vers:cargo/>=0.3.27|<=0.8.41
+    fixed_versions:
+    affected_packages:
+      - pkg:cargo/deepseek-tui@0.3.27
+      - pkg:cargo/deepseek-tui@0.8.41
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/codewhale-tui
+    affected_versions: vers:cargo/>=0.8.41|<0.8.64
+    fixed_versions: vers:cargo/0.8.64
+    affected_packages:
+      - pkg:cargo/codewhale-tui@0.8.41
+    fixed_packages:
+      - pkg:cargo/codewhale-tui@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/deepseek-tui
+    affected_versions: vers:npm/>=0.3.27|<0.8.41
+    fixed_versions: vers:npm/0.8.41
+    affected_packages:
+      - pkg:npm/deepseek-tui@0.3.27
+      - pkg:npm/deepseek-tui@0.3.28
+      - pkg:npm/deepseek-tui@0.3.29
+      - pkg:npm/deepseek-tui@0.3.32
+      - pkg:npm/deepseek-tui@0.4.4
+      - pkg:npm/deepseek-tui@0.4.8
+      - pkg:npm/deepseek-tui@0.5.2
+      - pkg:npm/deepseek-tui@0.6.1
+      - pkg:npm/deepseek-tui@0.6.3
+      - pkg:npm/deepseek-tui@0.6.5
+      - pkg:npm/deepseek-tui@0.6.6
+      - pkg:npm/deepseek-tui@0.6.7
+      - pkg:npm/deepseek-tui@0.7.0
+      - pkg:npm/deepseek-tui@0.7.1
+      - pkg:npm/deepseek-tui@0.7.2
+      - pkg:npm/deepseek-tui@0.7.4
+      - pkg:npm/deepseek-tui@0.7.5
+      - pkg:npm/deepseek-tui@0.7.6
+      - pkg:npm/deepseek-tui@0.7.7
+      - pkg:npm/deepseek-tui@0.7.8
+      - pkg:npm/deepseek-tui@0.8.0
+      - pkg:npm/deepseek-tui@0.8.1
+      - pkg:npm/deepseek-tui@0.8.2
+      - pkg:npm/deepseek-tui@0.8.3
+      - pkg:npm/deepseek-tui@0.8.4
+      - pkg:npm/deepseek-tui@0.8.7
+      - pkg:npm/deepseek-tui@0.8.8
+      - pkg:npm/deepseek-tui@0.8.9
+      - pkg:npm/deepseek-tui@0.8.10
+      - pkg:npm/deepseek-tui@0.8.11
+      - pkg:npm/deepseek-tui@0.8.12
+      - pkg:npm/deepseek-tui@0.8.13
+      - pkg:npm/deepseek-tui@0.8.14
+      - pkg:npm/deepseek-tui@0.8.15
+      - pkg:npm/deepseek-tui@0.8.16
+      - pkg:npm/deepseek-tui@0.8.17
+      - pkg:npm/deepseek-tui@0.8.18
+      - pkg:npm/deepseek-tui@0.8.20
+      - pkg:npm/deepseek-tui@0.8.21
+      - pkg:npm/deepseek-tui@0.8.22
+      - pkg:npm/deepseek-tui@0.8.23
+      - pkg:npm/deepseek-tui@0.8.24
+      - pkg:npm/deepseek-tui@0.8.25
+      - pkg:npm/deepseek-tui@0.8.26
+      - pkg:npm/deepseek-tui@0.8.27
+      - pkg:npm/deepseek-tui@0.8.28
+      - pkg:npm/deepseek-tui@0.8.29
+      - pkg:npm/deepseek-tui@0.8.30
+      - pkg:npm/deepseek-tui@0.8.31
+      - pkg:npm/deepseek-tui@0.8.32
+      - pkg:npm/deepseek-tui@0.8.33
+      - pkg:npm/deepseek-tui@0.8.34
+      - pkg:npm/deepseek-tui@0.8.35
+      - pkg:npm/deepseek-tui@0.8.36
+      - pkg:npm/deepseek-tui@0.8.37
+      - pkg:npm/deepseek-tui@0.8.38
+      - pkg:npm/deepseek-tui@0.8.39
+    fixed_packages:
+      - pkg:npm/deepseek-tui@0.8.41
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/codewhale
+    affected_versions: vers:npm/>=0.8.41|<0.8.64
+    fixed_versions: vers:npm/0.8.64
+    affected_packages:
+      - pkg:npm/codewhale@0.8.41
+      - pkg:npm/codewhale@0.8.42
+      - pkg:npm/codewhale@0.8.43
+      - pkg:npm/codewhale@0.8.44
+      - pkg:npm/codewhale@0.8.45
+      - pkg:npm/codewhale@0.8.46
+      - pkg:npm/codewhale@0.8.47
+      - pkg:npm/codewhale@0.8.48
+      - pkg:npm/codewhale@0.8.49
+      - pkg:npm/codewhale@0.8.50
+      - pkg:npm/codewhale@0.8.52
+      - pkg:npm/codewhale@0.8.53
+      - pkg:npm/codewhale@0.8.57
+      - pkg:npm/codewhale@0.8.58
+      - pkg:npm/codewhale@0.8.59
+      - pkg:npm/codewhale@0.8.60
+      - pkg:npm/codewhale@0.8.61
+      - pkg:npm/codewhale@0.8.63
+    fixed_packages:
+      - pkg:npm/codewhale@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c6mw-8xh8-gpq6/GHSA-c6mw-8xh8-gpq6.json
+  - score: '8.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:N/VA:N/SC:H/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c6mw-8xh8-gpq6/GHSA-c6mw-8xh8-gpq6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-88
+references:
+  - url: https://github.com/Hmbown/CodeWhale
+    reference_type:
+    reference_id:
+  - url: https://github.com/Hmbown/CodeWhale/security/advisories/GHSA-c6mw-8xh8-gpq6
+    reference_type:
+    reference_id:
+  - url: https://www.vulncheck.com/advisories/codewhale-before-argument-injection-via-git-blame
+    reference_type:
+    reference_id:
+  - url: https://github.com/Hmbown/CodeWhale/commit/9a34b5034d29f05d1f28fa61b04719ca6a741020
+    reference_type: other
+    reference_id: 9a34b5034d29f05d1f28fa61b04719ca6a741020
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-75912
+    reference_type:
+    reference_id: CVE-2026-75912
+exploits: []
+status: Published
+date_published: '2026-09-04 18:11:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.5'
+  risk_score: '3.8'

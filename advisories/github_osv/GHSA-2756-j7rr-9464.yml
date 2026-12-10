@@ -1,0 +1,247 @@
+advisory_id: GHSA-2756-j7rr-9464
+datasource_id: github_osv/GHSA-2756-j7rr-9464
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-2756-j7rr-9464/GHSA-2756-j7rr-9464.json
+aliases:
+  - CVE-2026-59972
+summary: |
+  unzipper: Zip Slip Arbitrary File Write via Sibling-Prefix Path Validation Bypass
+  A path traversal vulnerability exists in `unzipper` (latest version 0.12.3) that allows ZIP archive entries to be written outside the intended extraction directory.
+
+  Although CVE-2018-1002203 addressed classic `../../` traversal attacks, the current protection relies on a string-prefix check that does not enforce directory boundaries. An attacker can craft archive entries that escape into sibling directories whose names share the extraction directory's prefix.
+
+  For example:
+
+  * Extraction directory: `/tmp/dest`
+  * Malicious archive entry: `../dest-evil/escaped.txt`
+
+  This results in a file being written to:
+
+  ```text
+  /tmp/dest-evil/escaped.txt
+  ```
+
+  which is outside the intended extraction root.
+
+  ## Affected Versions
+
+  * All versions up to and including `0.12.3`
+  * No patched version currently available
+
+  ## Vulnerability Type
+
+  * CWE-22: Improper Limitation of a Pathname to a Restricted Directory ("Path Traversal")
+  * Zip Slip / Arbitrary File Write
+
+  ## Root Cause
+
+  In `lib/extract.js`:
+
+  ```js
+  opts.path = path.resolve(path.normalize(opts.path));
+
+  const extractPath = path.join(
+    opts.path,
+    entry.path.replace(/\\/g, '/')
+  );
+
+  if (extractPath.indexOf(opts.path) != 0) {
+    return cb();
+  }
+  ```
+
+  The validation only checks whether the resulting path begins with the destination string.
+
+  Example:
+
+  ```text
+  Destination: /srv/out
+  Target Path: /srv/out-evil/file.txt
+  ```
+
+  Since `/srv/out-evil/file.txt` begins with `/srv/out`, the check succeeds even though the file is outside the extraction root.
+
+  A similar validation issue exists in `lib/Open/directory.js`.
+
+  ## Proof of Concept
+
+  Create a ZIP archive containing:
+
+  ```text
+  ../dest-evil/escaped.txt
+  ```
+
+  and extract it using:
+
+  ```js
+  const unzipper = require('unzipper');
+  const fs = require('fs');
+
+  fs.createReadStream('evil.zip')
+    .pipe(unzipper.Extract({ path: '/tmp/dest' }));
+  ```
+
+  Observed output:
+
+  ```text
+  escaped OUTSIDE dest?       true => PWNED: unzipper sibling-prefix zip-slip
+  classic ../../ blocked?     true
+  intended dest contents:     []
+  >>> VULNERABLE: file written outside extraction root
+  ```
+
+  The classic `../../` vector remains blocked, demonstrating that this is a bypass of the existing mitigation rather than the original CVE-2018-1002203 issue.
+
+  ## Impact
+
+  Applications that extract untrusted ZIP archives using `unzipper` may allow attackers to write files outside the intended extraction directory.
+
+  Potential consequences include:
+
+  * Overwriting application files
+  * Creating attacker-controlled files in adjacent directories
+  * Corrupting configuration or build artifacts
+  * Potential code execution where writable locations are subsequently executed or served
+
+  While the attack is constrained to sibling paths sharing a destination prefix, the package's widespread adoption significantly increases potential impact.
+
+  ## Suggested Fix
+
+  Replace the string-prefix validation with a boundary-aware containment check:
+
+  ```js
+  const rel = path.relative(opts.path, extractPath);
+
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return cb();
+  }
+  ```
+
+  Alternatively, compare against:
+
+  ```js
+  opts.path + path.sep
+  ```
+
+  to ensure path-boundary enforcement.
+
+  The same fix should be applied consistently in both `lib/extract.js` and `lib/Open/directory.js`.
+impacted_packages:
+  - purl: pkg:npm/unzipper
+    affected_versions: vers:npm/<=0.12.3
+    fixed_versions: vers:npm/0.12.4
+    affected_packages:
+      - pkg:npm/unzipper@0.1.11
+      - pkg:npm/unzipper@0.2.0
+      - pkg:npm/unzipper@0.3.0
+      - pkg:npm/unzipper@0.3.1
+      - pkg:npm/unzipper@0.3.2
+      - pkg:npm/unzipper@0.4.0
+      - pkg:npm/unzipper@0.4.1
+      - pkg:npm/unzipper@0.5.0
+      - pkg:npm/unzipper@0.6.0
+      - pkg:npm/unzipper@0.7.0
+      - pkg:npm/unzipper@0.7.1
+      - pkg:npm/unzipper@0.7.2
+      - pkg:npm/unzipper@0.7.3
+      - pkg:npm/unzipper@0.7.4
+      - pkg:npm/unzipper@0.7.5
+      - pkg:npm/unzipper@0.7.6
+      - pkg:npm/unzipper@0.8.0
+      - pkg:npm/unzipper@0.8.1
+      - pkg:npm/unzipper@0.8.2
+      - pkg:npm/unzipper@0.8.3
+      - pkg:npm/unzipper@0.8.4
+      - pkg:npm/unzipper@0.8.5
+      - pkg:npm/unzipper@0.8.6
+      - pkg:npm/unzipper@0.8.7
+      - pkg:npm/unzipper@0.8.8
+      - pkg:npm/unzipper@0.8.9
+      - pkg:npm/unzipper@0.8.11
+      - pkg:npm/unzipper@0.8.12
+      - pkg:npm/unzipper@0.8.13
+      - pkg:npm/unzipper@0.8.14
+      - pkg:npm/unzipper@0.9.0-rc1
+      - pkg:npm/unzipper@0.9.0-rc10
+      - pkg:npm/unzipper@0.9.0-rc2
+      - pkg:npm/unzipper@0.9.0-rc3
+      - pkg:npm/unzipper@0.9.0-rc4
+      - pkg:npm/unzipper@0.9.0-rc5
+      - pkg:npm/unzipper@0.9.0-rc6
+      - pkg:npm/unzipper@0.9.0-rc8
+      - pkg:npm/unzipper@0.9.0-rc9
+      - pkg:npm/unzipper@0.9.0
+      - pkg:npm/unzipper@0.9.1
+      - pkg:npm/unzipper@0.9.2
+      - pkg:npm/unzipper@0.9.3
+      - pkg:npm/unzipper@0.9.4
+      - pkg:npm/unzipper@0.9.5
+      - pkg:npm/unzipper@0.9.6
+      - pkg:npm/unzipper@0.9.7
+      - pkg:npm/unzipper@0.9.8
+      - pkg:npm/unzipper@0.9.9
+      - pkg:npm/unzipper@0.9.10
+      - pkg:npm/unzipper@0.9.11
+      - pkg:npm/unzipper@0.9.12
+      - pkg:npm/unzipper@0.9.13
+      - pkg:npm/unzipper@0.9.14
+      - pkg:npm/unzipper@0.9.15
+      - pkg:npm/unzipper@0.10.0
+      - pkg:npm/unzipper@0.10.1
+      - pkg:npm/unzipper@0.10.2
+      - pkg:npm/unzipper@0.10.3
+      - pkg:npm/unzipper@0.10.4
+      - pkg:npm/unzipper@0.10.5
+      - pkg:npm/unzipper@0.10.6
+      - pkg:npm/unzipper@0.10.7
+      - pkg:npm/unzipper@0.10.8
+      - pkg:npm/unzipper@0.10.9
+      - pkg:npm/unzipper@0.10.10
+      - pkg:npm/unzipper@0.10.11
+      - pkg:npm/unzipper@0.10.14
+      - pkg:npm/unzipper@0.11.2
+      - pkg:npm/unzipper@0.11.3
+      - pkg:npm/unzipper@0.11.4
+      - pkg:npm/unzipper@0.11.5
+      - pkg:npm/unzipper@0.11.6
+      - pkg:npm/unzipper@0.12.1
+      - pkg:npm/unzipper@0.12.2
+      - pkg:npm/unzipper@0.12.3
+    fixed_packages:
+      - pkg:npm/unzipper@0.12.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-2756-j7rr-9464/GHSA-2756-j7rr-9464.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/ZJONSSON/node-unzipper
+    reference_type:
+    reference_id:
+  - url: https://github.com/ZJONSSON/node-unzipper/commit/dd164d828787396d3b657ec08291dac885c11c87
+    reference_type:
+    reference_id:
+  - url: https://github.com/ZJONSSON/node-unzipper/security/advisories/GHSA-2756-j7rr-9464
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59972
+    reference_type:
+    reference_id: CVE-2026-59972
+exploits: []
+status: Published
+date_published: '2026-12-07 22:12:24+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.3'
+  risk_score: '3.6'

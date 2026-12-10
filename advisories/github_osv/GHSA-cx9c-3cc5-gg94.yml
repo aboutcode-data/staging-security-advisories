@@ -1,0 +1,400 @@
+advisory_id: GHSA-cx9c-3cc5-gg94
+datasource_id: github_osv/GHSA-cx9c-3cc5-gg94
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cx9c-3cc5-gg94/GHSA-cx9c-3cc5-gg94.json
+aliases: []
+summary: |
+  django-cms privilege escalation via global page permissions
+  ## Summary
+
+  On installations running with `CMS_PERMISSION = True`, a non-superuser delegate whose
+  only elevated right is `can_change_permissions` can use the *Page global permissions*
+  admin to grant themselves — or any other account — page rights they do not hold,
+  including `can_publish`, `can_delete`, `can_change_advanced_settings` and
+  `can_move_page`, site-wide.
+
+  This breaks the invariant documented in `docs/explanation/permissions.rst`, that
+  delegated administrators "cannot hand out rights they do not have."
+
+  ## Details
+
+  django CMS restricts per-page permission grants: `PagePermissionInlineAdmin.get_formset()`
+  excludes each `can_*` flag the acting user does not themselves hold.
+
+  `GlobalPagePermissionAdmin`, which manages the site-wide equivalent, had no such
+  restriction. It defined only `has_add_permission` / `has_change_permission` /
+  `has_delete_permission`, which gate *access to the changelist* but not *which flags may
+  be set*. `GlobalPagePermissionAdminForm` exposed all eight `can_*` flags through a bare
+  `Meta.fields` list, with no `__init__`, no `clean()` and no queryset limiting.
+
+  `BasePermissionAdminForm.__init__` forces to `False` only the permission fields **absent**
+  from `base_fields`. That is an effective defence for the inline, where `get_formset()`
+  actually removes fields — but on the global form every flag is present, so the loop was a
+  no-op and nothing was constrained.
+
+  Reaching the admin requires `permissions._has_global_permission(user, site, 'change')`,
+  which needs only:
+
+  1. the Django model permission `cms.change_globalpagepermission`, and
+  2. with `CMS_PERMISSION = True`, an existing `GlobalPagePermission` for the user carrying
+     `can_change_permissions = True`.
+
+  **Superuser is not required.** This is precisely the "delegated permission manager" role
+  the permission system is designed to support, which is what makes the escalation
+  meaningful rather than theoretical.
+
+  Affected code (paths as of 5.1.2):
+
+  - `cms/admin/forms.py` — `GlobalPagePermissionAdminForm.Meta.fields`, all flags exposed
+  - `cms/admin/forms.py` — `BasePermissionAdminForm.__init__`, only nullifies absent fields
+  - `cms/admin/permissionadmin.py` — `GlobalPagePermissionAdmin`, no restricting hook
+  - `cms/utils/permissions.py` — `_has_global_permission`, the access gate
+
+  ## Proof of concept
+
+  Setup: `CMS_PERMISSION = True`. Delegate is non-superuser staff holding the Django model
+  permissions `cms.add_globalpagepermission` and `cms.change_globalpagepermission`, plus the
+  usual page model permissions a content manager carries (`cms.change_page`,
+  `cms.publish_page`, `cms.change_page_advanced_settings`, `cms.move_page`,
+  `cms.delete_page`). Their single `GlobalPagePermission` row has `can_change = True` and
+  `can_change_permissions = True`, every other flag `False`.
+
+  Baseline: `user_can_publish_page()` and `user_can_change_page_advanced_settings()` return
+  `False` for the delegate on any page.
+
+  ```
+  POST /admin/cms/globalpagepermission/add/
+  user=<self>&sites=<site>&can_add=on&can_change=on&can_delete=on&can_publish=on
+  &can_change_advanced_settings=on&can_change_permissions=on&can_move_page=on&can_view=on
+  ```
+
+  Result: HTTP 302, and a new `GlobalPagePermission` is stored for the delegate with
+  `can_delete = can_publish = can_change_advanced_settings = can_move_page = True`.
+  `user_can_publish_page()`, `user_can_change_page_advanced_settings()` and
+  `user_can_move_page()` then all return `True`.
+
+  > **Note on the two permission layers.** The page-permission checks are wrapped in
+  > `@auth_permission_required(...)`, so they also require the corresponding Django *model*
+  > permissions. With only the two `globalpagepermission` model perms, the escalated row is
+  > still written but the effective checks stay `False`. The transition to `True` requires
+  > the delegate to also hold the page model permissions — which any staff content manager
+  > normally does. The stored-privilege escalation happens either way.
+
+  ## Impact
+
+  A partially-trusted delegate escalates to full page-management rights across the site —
+  publish, delete, advanced settings, move — none of which they were granted, and can
+  confer the same on any other account. Combined with `can_change_permissions` this is a
+  self-service privilege escalation inside the delegated-permission model.
+
+  Because `GlobalPagePermission` rows carry no audit fields, an escalated grant is
+  indistinguishable from a legitimate one on inspection alone. See *Detection* below.
+
+  ## Patches
+
+  <!-- FILL IN before publishing: patched versions per supported branch. -->
+
+  The fix restricts grantable flags in three layers:
+
+  1. **`cms/utils/permissions.py` — `get_grantable_global_permissions(user, site_ids=None)`**
+     Single source of truth for what a user may hand out, with site-aware semantics:
+     `None` → the union of flags held on any site; `[]` → an empty `sites` means *every*
+     site and so requires an equally unrestricted grant; a list of ids → the intersection
+     across those sites, so a flag held on one site cannot be used to grant it on another.
+     Superusers and `CMS_PERMISSION = False` short-circuit to everything.
+  2. **`GlobalPagePermissionAdmin.get_exclude()`** drops every `can_*` flag the acting user
+     does not hold, mirroring `PagePermissionInlineAdmin.get_formset()`. Excluding the field
+     keeps it out of the rendered form *and* out of a crafted POST.
+  3. **`GlobalPagePermissionAdminForm.clean()`** enforces the invariant server-side on save,
+     catching the narrower cross-site case (holds `can_publish` on site A, grants it for
+     A + B).
+
+  Editing an existing row does not silently revoke flags the manager may not grant: a flag
+  you may not grant is one you may not remove.
+
+  ## Workarounds
+
+  For installations that cannot upgrade immediately, the precise minimal mitigation is to
+  **revoke the Django model permissions `cms.add_globalpagepermission` and
+  `cms.change_globalpagepermission` from every non-superuser account and group**:
+
+  ```python
+  from django.contrib.auth.models import Group, Permission
+  from django.contrib.auth import get_user_model
+
+  perms = Permission.objects.filter(
+      content_type__app_label="cms",
+      codename__in=["add_globalpagepermission", "change_globalpagepermission"],
+  )
+  for user in get_user_model().objects.filter(is_superuser=False):
+      user.user_permissions.remove(*perms)
+  for group in Group.objects.all():
+      group.permissions.remove(*perms)
+  ```
+
+  Delegates retain per-page permission management through the page-permission inline, which
+  restricts flags correctly. Only site-wide grants become superuser-only.
+
+  Setting `CMS_PERMISSION = False` also closes the path, but disables the permission system
+  wholesale and is not a like-for-like substitute.
+
+  ## Detection
+
+  `GlobalPagePermission` has no `created_by` or timestamp fields, so review every row and
+  confirm each grant is intended:
+
+  ```python
+  from cms.models import GlobalPagePermission
+
+  for perm in GlobalPagePermission.objects.all():
+      flags = [f for f in perm.get_all_permissions() if getattr(perm, f)]
+      print(perm.pk, perm.audience, list(perm.sites.values_list("domain", flat=True)), flags)
+  ```
+
+  Django's admin log does record who created or changed each row, and is the stronger
+  signal — any entry here by a non-superuser is worth investigating:
+
+  ```python
+  from django.contrib.admin.models import LogEntry
+  from django.contrib.contenttypes.models import ContentType
+  from cms.models import GlobalPagePermission
+
+  ct = ContentType.objects.get_for_model(GlobalPagePermission)
+  for e in LogEntry.objects.filter(content_type=ct).select_related("user"):
+      print(e.action_time, e.user, e.get_action_flag_display(), e.object_repr, e.change_message)
+  ```
+
+  When reading the output, keep in mind that `can_add`, `can_change`, `can_delete`,
+  `can_publish` and `can_move_page` all default to `True` on the model, so rows created
+  programmatically (rather than through the admin) routinely carry more flags than the
+  calling code passed. A broad flag set is therefore not on its own evidence of abuse;
+  correlate with the admin log below.
+
+  Note that admin log entries are prunable and absence of evidence is not evidence of
+  absence.
+
+  ## Affected versions
+
+  Verified present and unchanged in 3.11, 4.1, 5.0.11, 5.1.2 and current `main`:
+  `GlobalPagePermissionAdminForm` is a bare `Meta.fields` list in every one, and
+  `GlobalPagePermissionAdmin` defines no restricting hook in any of them. Only installations
+  running `CMS_PERMISSION = True` are affected.
+
+  ## Credit
+
+  Reported by Fatih Şeker (`@fatihsugar`), who provided a complete, accurate analysis and a
+  working end-to-end proof of concept.
+impacted_packages:
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/<5.0.12
+    fixed_versions: vers:pypi/5.0.12
+    affected_packages:
+      - pkg:pypi/django-cms@2.0.1
+      - pkg:pypi/django-cms@2.0.2
+      - pkg:pypi/django-cms@2.1.1
+      - pkg:pypi/django-cms@2.1.2
+      - pkg:pypi/django-cms@2.1.3
+      - pkg:pypi/django-cms@2.1.4
+      - pkg:pypi/django-cms@2.1.5
+      - pkg:pypi/django-cms@2.2
+      - pkg:pypi/django-cms@2.2.1
+      - pkg:pypi/django-cms@2.3.1
+      - pkg:pypi/django-cms@2.3.2
+      - pkg:pypi/django-cms@2.3.3
+      - pkg:pypi/django-cms@2.3.4
+      - pkg:pypi/django-cms@2.3.5
+      - pkg:pypi/django-cms@2.3.6
+      - pkg:pypi/django-cms@2.3.7
+      - pkg:pypi/django-cms@2.3.8
+      - pkg:pypi/django-cms@2.4.0
+      - pkg:pypi/django-cms@2.4.1
+      - pkg:pypi/django-cms@2.4.2
+      - pkg:pypi/django-cms@2.4.3
+      - pkg:pypi/django-cms@3.0
+      - pkg:pypi/django-cms@3.0.1
+      - pkg:pypi/django-cms@3.0.2
+      - pkg:pypi/django-cms@3.0.3
+      - pkg:pypi/django-cms@3.0.4
+      - pkg:pypi/django-cms@3.0.5
+      - pkg:pypi/django-cms@3.0.6
+      - pkg:pypi/django-cms@3.0.7
+      - pkg:pypi/django-cms@3.0.8
+      - pkg:pypi/django-cms@3.0.9
+      - pkg:pypi/django-cms@3.0.10
+      - pkg:pypi/django-cms@3.0.11
+      - pkg:pypi/django-cms@3.0.12
+      - pkg:pypi/django-cms@3.0.13
+      - pkg:pypi/django-cms@3.0.14
+      - pkg:pypi/django-cms@3.0.15
+      - pkg:pypi/django-cms@3.0.16
+      - pkg:pypi/django-cms@3.0.17
+      - pkg:pypi/django-cms@3.0.18
+      - pkg:pypi/django-cms@3.1.0b1
+      - pkg:pypi/django-cms@3.1.0rc1
+      - pkg:pypi/django-cms@3.1.0rc2
+      - pkg:pypi/django-cms@3.1.0
+      - pkg:pypi/django-cms@3.1.1
+      - pkg:pypi/django-cms@3.1.2
+      - pkg:pypi/django-cms@3.1.3
+      - pkg:pypi/django-cms@3.1.4
+      - pkg:pypi/django-cms@3.1.5
+      - pkg:pypi/django-cms@3.1.6
+      - pkg:pypi/django-cms@3.1.7
+      - pkg:pypi/django-cms@3.2.0
+      - pkg:pypi/django-cms@3.2.1
+      - pkg:pypi/django-cms@3.2.2
+      - pkg:pypi/django-cms@3.2.3
+      - pkg:pypi/django-cms@3.2.4
+      - pkg:pypi/django-cms@3.2.5
+      - pkg:pypi/django-cms@3.3.0rc2
+      - pkg:pypi/django-cms@3.3.0rc3
+      - pkg:pypi/django-cms@3.3.0rc4
+      - pkg:pypi/django-cms@3.3.0
+      - pkg:pypi/django-cms@3.3.1
+      - pkg:pypi/django-cms@3.3.2
+      - pkg:pypi/django-cms@3.3.3
+      - pkg:pypi/django-cms@3.3.4
+      - pkg:pypi/django-cms@3.4.0
+      - pkg:pypi/django-cms@3.4.1
+      - pkg:pypi/django-cms@3.4.2
+      - pkg:pypi/django-cms@3.4.3
+      - pkg:pypi/django-cms@3.4.4
+      - pkg:pypi/django-cms@3.4.5
+      - pkg:pypi/django-cms@3.4.6
+      - pkg:pypi/django-cms@3.4.7
+      - pkg:pypi/django-cms@3.5.0
+      - pkg:pypi/django-cms@3.5.1
+      - pkg:pypi/django-cms@3.5.2
+      - pkg:pypi/django-cms@3.5.3
+      - pkg:pypi/django-cms@3.5.4
+      - pkg:pypi/django-cms@3.6.0rc1
+      - pkg:pypi/django-cms@3.6.0rc3
+      - pkg:pypi/django-cms@3.6.0
+      - pkg:pypi/django-cms@3.6.1
+      - pkg:pypi/django-cms@3.7.0rc1
+      - pkg:pypi/django-cms@3.7.0rc2
+      - pkg:pypi/django-cms@3.7.0
+      - pkg:pypi/django-cms@3.7.1
+      - pkg:pypi/django-cms@3.7.2
+      - pkg:pypi/django-cms@3.7.3
+      - pkg:pypi/django-cms@3.7.4
+      - pkg:pypi/django-cms@3.8.0rc1
+      - pkg:pypi/django-cms@3.8.0
+      - pkg:pypi/django-cms@3.8.1
+      - pkg:pypi/django-cms@3.8.2
+      - pkg:pypi/django-cms@3.9.0rc1
+      - pkg:pypi/django-cms@3.9.0rc2
+      - pkg:pypi/django-cms@3.9.0rc3
+      - pkg:pypi/django-cms@3.9.0
+      - pkg:pypi/django-cms@3.10.0rc1
+      - pkg:pypi/django-cms@3.10.0rc2
+      - pkg:pypi/django-cms@3.10.0
+      - pkg:pypi/django-cms@3.10.1rc1
+      - pkg:pypi/django-cms@3.10.1
+      - pkg:pypi/django-cms@3.11.0
+      - pkg:pypi/django-cms@3.11.1rc1
+      - pkg:pypi/django-cms@3.11.1
+      - pkg:pypi/django-cms@3.11.2
+      - pkg:pypi/django-cms@3.11.3
+      - pkg:pypi/django-cms@3.11.4
+      - pkg:pypi/django-cms@3.11.5
+      - pkg:pypi/django-cms@3.11.6
+      - pkg:pypi/django-cms@3.11.7
+      - pkg:pypi/django-cms@3.11.8
+      - pkg:pypi/django-cms@3.11.9
+      - pkg:pypi/django-cms@3.11.10
+      - pkg:pypi/django-cms@3.11.11
+      - pkg:pypi/django-cms@4.1.0rc1
+      - pkg:pypi/django-cms@4.1.0rc2
+      - pkg:pypi/django-cms@4.1.0rc3
+      - pkg:pypi/django-cms@4.1.0rc4
+      - pkg:pypi/django-cms@4.1.0rc5
+      - pkg:pypi/django-cms@4.1.0
+      - pkg:pypi/django-cms@4.1.1
+      - pkg:pypi/django-cms@4.1.2
+      - pkg:pypi/django-cms@4.1.3
+      - pkg:pypi/django-cms@4.1.4
+      - pkg:pypi/django-cms@4.1.5
+      - pkg:pypi/django-cms@4.1.6
+      - pkg:pypi/django-cms@4.1.7
+      - pkg:pypi/django-cms@4.1.9
+      - pkg:pypi/django-cms@4.1.10
+      - pkg:pypi/django-cms@4.1.11
+      - pkg:pypi/django-cms@5.0.0a1
+      - pkg:pypi/django-cms@5.0.0
+      - pkg:pypi/django-cms@5.0.1
+      - pkg:pypi/django-cms@5.0.2
+      - pkg:pypi/django-cms@5.0.3
+      - pkg:pypi/django-cms@5.0.4
+      - pkg:pypi/django-cms@5.0.5
+      - pkg:pypi/django-cms@5.0.6
+      - pkg:pypi/django-cms@5.0.7
+      - pkg:pypi/django-cms@5.0.8
+      - pkg:pypi/django-cms@5.0.9
+      - pkg:pypi/django-cms@5.0.10
+      - pkg:pypi/django-cms@5.0.11
+    fixed_packages:
+      - pkg:pypi/django-cms@5.0.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/>=5.1.0|<5.1.3
+    fixed_versions: vers:pypi/5.1.3
+    affected_packages:
+      - pkg:pypi/django-cms@5.1.0
+      - pkg:pypi/django-cms@5.1.1
+      - pkg:pypi/django-cms@5.1.2
+    fixed_packages:
+      - pkg:pypi/django-cms@5.1.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:L/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cx9c-3cc5-gg94/GHSA-cx9c-3cc5-gg94.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-269
+  - CWE-266
+references:
+  - url: https://github.com/django-cms/django-cms
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/2309c59408239bb078ecd8ecf6786ee5eb245019
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/560c2dac6be72979a9c58085576b5a1c03271faa
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8874
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8877
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8878
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.0.12
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.1.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/security/advisories/GHSA-cx9c-3cc5-gg94
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 00:41:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.4'
+  risk_score: '2.7'

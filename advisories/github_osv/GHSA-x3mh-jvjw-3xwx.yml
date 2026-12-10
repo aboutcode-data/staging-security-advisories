@@ -6,7 +6,24 @@ aliases:
 summary: |
   openssl-src's infinite loop in `BN_mod_sqrt()` reachable when parsing certificates
   The BN_mod_sqrt() function, which computes a modular square root, contains a bug that can cause it to loop forever for non-prime moduli. Internally this function is used when parsing certificates that contain elliptic curve public keys in compressed form or explicit elliptic curve parameters with a base point encoded in compressed form. It is possible to trigger the infinite loop by crafting a certificate that has invalid explicit curve parameters. Since certificate parsing happens prior to verification of the certificate signature, any process that parses an externally supplied certificate may thus be subject to a denial of service attack. The infinite loop can also be reached when parsing crafted private keys as they can contain explicit elliptic curve parameters. Thus vulnerable situations include: - TLS clients consuming server certificates - TLS servers consuming client certificates - Hosting providers taking certificates or private keys from customers - Certificate authorities parsing certification requests from subscribers - Anything else which parses ASN.1 elliptic curve parameters Also any other applications that use the BN_mod_sqrt() where the attacker can control the parameter values are vulnerable to this DoS issue. In the OpenSSL 1.0.2 version the public key is not parsed during initial parsing of the certificate which makes it slightly harder to trigger the infinite loop. However any operation which requires the public key from the certificate will trigger the infinite loop. In particular the attacker can use a self-signed certificate to trigger the loop during verification of the certificate signature. This issue affects OpenSSL versions 1.0.2, 1.1.1 and 3.0. It was addressed in the releases of 1.1.1n and 3.0.2 on the 15th March 2022. Fixed in OpenSSL 3.0.2 (Affected 3.0.0,3.0.1). Fixed in OpenSSL 1.1.1n (Affected 1.1.1-1.1.1m). Fixed in OpenSSL 1.0.2zd (Affected 1.0.2-1.0.2zc).
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/openssl-src
+    affected_versions: vers:cargo/>=300.0.0|<300.0.5
+    fixed_versions: vers:cargo/300.0.5
+    affected_packages:
+      - pkg:cargo/openssl-src@300.0.0
+    fixed_packages:
+      - pkg:cargo/openssl-src@300.0.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/openssl-src
+    affected_versions: vers:cargo/<111.18.0
+    fixed_versions: vers:cargo/111.18.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/openssl-src@111.18.0
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '7.5'
     scoring_system: cvssv3.1
@@ -27,15 +44,6 @@ references:
   - url: https://cert-portal.siemens.com/productcert/pdf/ssa-712929.pdf
     reference_type:
     reference_id:
-  - url: http://seclists.org/fulldisclosure/2022/May/33
-    reference_type:
-    reference_id:
-  - url: http://seclists.org/fulldisclosure/2022/May/35
-    reference_type:
-    reference_id:
-  - url: http://seclists.org/fulldisclosure/2022/May/38
-    reference_type:
-    reference_id:
   - url: https://git.openssl.org/gitweb/?p=openssl.git%3Ba=commitdiff%3Bh=3118eb64934499d93db3230748a452351d1d9a65
     reference_type:
     reference_id:
@@ -43,15 +51,6 @@ references:
     reference_type:
     reference_id:
   - url: https://git.openssl.org/gitweb/?p=openssl.git%3Ba=commitdiff%3Bh=a466912611aa6cbdf550cd10601390e587451246
-    reference_type:
-    reference_id:
-  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=3118eb64934499d93db3230748a452351d1d9a65
-    reference_type:
-    reference_id:
-  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=380085481c64de749a6dd25cdf0bcf4360b30f83
-    reference_type:
-    reference_id:
-  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=a466912611aa6cbdf550cd10601390e587451246
     reference_type:
     reference_id:
   - url: https://lists.debian.org/debian-lts-announce/2022/03/msg00023.html
@@ -93,27 +92,6 @@ references:
   - url: https://security.netapp.com/advisory/ntap-20240621-0006
     reference_type:
     reference_id:
-  - url: https://support.apple.com/kb/HT213255
-    reference_type:
-    reference_id:
-  - url: https://support.apple.com/kb/HT213256
-    reference_type:
-    reference_id:
-  - url: https://support.apple.com/kb/HT213257
-    reference_type:
-    reference_id:
-  - url: https://www.debian.org/security/2022/dsa-5103
-    reference_type:
-    reference_id:
-  - url: https://www.openssl.org/news/secadv/20220315.txt
-    reference_type:
-    reference_id:
-  - url: https://www.oracle.com/security-alerts/cpuapr2022.html
-    reference_type:
-    reference_id:
-  - url: https://www.oracle.com/security-alerts/cpujul2022.html
-    reference_type:
-    reference_id:
   - url: https://www.tenable.com/security/tns-2022-06
     reference_type:
     reference_id:
@@ -126,9 +104,57 @@ references:
   - url: https://www.tenable.com/security/tns-2022-09
     reference_type:
     reference_id:
+  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=380085481c64de749a6dd25cdf0bcf4360b30f83
+    reference_type: commit
+    reference_id: 1.0.2zd git commit
+  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=3118eb64934499d93db3230748a452351d1d9a65
+    reference_type: commit
+    reference_id: 1.1.1n git commit
+  - url: https://security.gentoo.org/glsa/202210-02
+    reference_type: advisory
+    reference_id: 202210-02
+  - url: https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=a466912611aa6cbdf550cd10601390e587451246
+    reference_type: commit
+    reference_id: 3.0.2 git commit
+  - url: http://seclists.org/fulldisclosure/2022/May/33
+    reference_type: mailing_list
+    reference_id: 33
+  - url: http://seclists.org/fulldisclosure/2022/May/35
+    reference_type: mailing_list
+    reference_id: 35
+  - url: http://seclists.org/fulldisclosure/2022/May/38
+    reference_type: mailing_list
+    reference_id: 38
+  - url: https://www.oracle.com/security-alerts/cpuapr2022.html
+    reference_type: other
+    reference_id: cpuapr2022.html
+  - url: https://www.oracle.com/security-alerts/cpujul2022.html
+    reference_type: other
+    reference_id: cpujul2022.html
   - url: https://nvd.nist.gov/vuln/detail/CVE-2022-0778
     reference_type:
     reference_id: CVE-2022-0778
-  - url: https://security.gentoo.org/glsa/202210-02
-    reference_type:
-    reference_id: GLSA-202210-02
+  - url: https://www.debian.org/security/2022/dsa-5103
+    reference_type: advisory
+    reference_id: dsa-5103
+  - url: https://support.apple.com/kb/HT213255
+    reference_type: other
+    reference_id: HT213255
+  - url: https://support.apple.com/kb/HT213256
+    reference_type: other
+    reference_id: HT213256
+  - url: https://support.apple.com/kb/HT213257
+    reference_type: other
+    reference_id: HT213257
+  - url: https://www.openssl.org/news/secadv/20220315.txt
+    reference_type: advisory
+    reference_id: OpenSSL Advisory
+exploits: []
+status: Published
+date_published: '2022-03-16 00:00:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

@@ -1,0 +1,127 @@
+advisory_id: GHSA-qchf-7rv9-8wmm
+datasource_id: github_osv/GHSA-qchf-7rv9-8wmm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qchf-7rv9-8wmm/GHSA-qchf-7rv9-8wmm.json
+aliases:
+  - CVE-2026-145478
+summary: |
+  d9: OpenID login's arbitrary query parameters override `redirect_uri`, `state`, `nonce` and `code_challenge`
+  ### Summary
+  The OpenID login handler forwards every request query parameter (except `prompt` and `redirect`) into the authorization URL, and merges them after the security parameters. An attacker-supplied `redirect_uri` therefore overrides the server-set one. Depending on the identity provider's redirect-URI validation, this can lead to authorization code theft and account takeover.
+
+  ### Details
+  File `api/src/auth/drivers/openid.ts`:
+  - Lines 215-221: all query params except `prompt`/`redirect` are collected into
+    `additionalParams` and passed to `provider.generateAuthUrl(codeVerifier, prompt, additionalParams)`.
+  - Lines 110-121: `generateAuthUrl` builds the params object as
+    `{ ...paramsConfig, code_challenge, code_challenge_method, state, nonce, redirect_uri, ...additionalParams }`.
+    Because `...additionalParams` is spread **after** `redirect_uri`, `state`, `nonce` and
+    `code_challenge`, any of these can be overridden by the caller.
+
+  The OAuth2 driver is not affected: `oauth2.ts:183` calls `generateAuthUrl` without `additionalParams`. Origin is fork-specific (introduced in commits `3e418cf02`, reworked in `b0cf593da`).
+
+  ### PoC
+  With an OpenID provider configured, open:
+
+  ```
+  GET /auth/login/<oidc-provider>/?redirect_uri=https://attacker.example/cb
+  ```
+
+  The generated authorization URL carries `redirect_uri=https://attacker.example/cb`. If the IdP accepts that redirect URI (loose or wildcard-subpath configuration), the authorization code is delivered to the attacker. Overriding `state`/`nonce` only causes a login failure server-side (they are checked against the cookie value at `openid.ts:143-149`), but these values should still not be attacker-controllable.
+
+  ### Impact
+  Open redirect / CSRF-adjacent flow tampering (CWE-601, CWE-352). Where the IdP's redirect-URI check is permissive, this becomes authorization code interception leading to account takeover. Even against strict IdPs, allowing callers to override protocol parameters weakens the login flow.
+
+  **Suggested fix:** place `...additionalParams` **before** the security parameters so the server-set `redirect_uri`/`state`/`nonce`/`code_challenge` always win, or restrict `additionalParams` to an explicit allowlist of harmless keys.
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<=12.5.9
+    fixed_versions: vers:npm/12.5.10
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.5.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qchf-7rv9-8wmm/GHSA-qchf-7rv9-8wmm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-601
+  - CWE-352
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/7f20016c7de2a65f3153412362bdedec5e26833c
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-qchf-7rv9-8wmm
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-08 16:03:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

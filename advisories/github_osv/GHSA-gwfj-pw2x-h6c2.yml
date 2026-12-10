@@ -6,7 +6,16 @@ aliases:
 summary: |
   Out of bounds read in simd-json
   The affected version of this crate did not guard against accessing memory beyond the range of its input data. A pointer cast to read the data into a 256-bit register could lead to a segmentation fault when the end plus the 32 bytes (256 bit) read would overlap into the next page during string parsing. This allows an attacker to eventually crash a service. The flaw was corrected by using a padding buffer for the last read from the input. So that we are we never read over the boundary of the input data.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/simd-json
+    affected_versions: vers:cargo/>=0.1.13|<0.1.15
+    fixed_versions: vers:cargo/0.1.15
+    affected_packages:
+      - pkg:cargo/simd-json@0.1.13
+    fixed_packages:
+      - pkg:cargo/simd-json@0.1.15
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '7.5'
     scoring_system: cvssv3.1
@@ -27,9 +36,18 @@ references:
   - url: https://github.com/Licenser/simdjson-rs/pull/27
     reference_type:
     reference_id:
-  - url: https://nvd.nist.gov/vuln/detail/CVE-2019-15550
-    reference_type:
-    reference_id:
   - url: https://rustsec.org/advisories/RUSTSEC-2019-0008.html
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2019-15550
+    reference_type:
+    reference_id: CVE-2019-15550
+exploits: []
+status: Published
+date_published: '2021-08-25 20:43:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

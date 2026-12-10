@@ -1,0 +1,141 @@
+advisory_id: GHSA-9g45-5xwm-f3wc
+datasource_id: github_osv/GHSA-9g45-5xwm-f3wc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-9g45-5xwm-f3wc/GHSA-9g45-5xwm-f3wc.json
+aliases:
+  - CVE-2026-64684
+summary: |
+  RMCP: Custom HTTP headers leak to cross-origin redirect targets
+  ## Summary
+
+  The `rmcp` crate's `StreamableHttpClientTransport` forwards caller-supplied custom HTTP headers (such as `X-API-Key`, `X-Auth-Token`, `Api-Key`) to cross-origin redirect targets. The `default_http_client()` function builds a `reqwest::Client` without a redirect policy override, so the default `limited(10)` policy follows `307`/`308` redirects and forwards all per-request headers except `Authorization`, `Cookie`, and `Proxy-Authorization`. Custom auth headers injected via `StreamableHttpClientTransportConfig.custom_headers` are not classified as sensitive and are therefore forwarded verbatim to any redirect target — including an attacker-controlled server.
+
+  ## Affected versions
+
+  - Repository: `github.com/modelcontextprotocol/rust-sdk`
+  - Crate: `rmcp`
+  - Commit tested: `c330fede90e4729c234f8e87fdbc5ea27a1dd10c` (HEAD, 2026-05-21)
+
+  ## Vulnerability
+
+  **File:** `crates/rmcp/src/transport/common/reqwest/streamable_http_client.rs`
+
+  **Root cause 1 — no redirect policy override:**
+
+  ```rust
+  // Lines 302-307
+  fn default_http_client() -> reqwest::Client {
+      reqwest::Client::builder()
+          .pool_max_idle_per_host(0)
+          .build()
+          .expect("failed to build default reqwest client")
+  }
+  ```
+
+  No `.redirect(reqwest::redirect::Policy::none())` call. The default `limited(10)` policy follows up to 10 redirects and, on cross-origin redirects, strips only `Authorization`, `Cookie`, and `Proxy-Authorization`.
+
+  **Root cause 2 — custom headers not sensitivity-marked:**
+
+  ```rust
+  // Lines 26-35
+  fn apply_custom_headers(
+      mut builder: reqwest::RequestBuilder,
+      custom_headers: HashMap<HeaderName, HeaderValue>,
+  ) -> Result<reqwest::RequestBuilder, StreamableHttpError<reqwest::Error>> {
+      for (name, value) in custom_headers {
+          validate_custom_header(&name).map_err(StreamableHttpError::ReservedHeaderConflict)?;
+          builder = builder.header(name, value);  // no sensitivity marker
+      }
+      Ok(builder)
+  }
+  ```
+
+  Headers added via `RequestBuilder::header()` are forwarded to redirect targets because reqwest only strips headers from its own sensitive-header list (`Authorization`, `Cookie`, `Proxy-Authorization`).
+
+  **Exposed API:** `StreamableHttpClientTransportConfig.custom_headers` (line 1070), intended for custom auth headers:
+
+  ```rust
+  /// Custom HTTP headers to include with every request
+  pub custom_headers: HashMap<HeaderName, HeaderValue>,
+  ```
+
+  ## Attack scenario
+
+  1. A caller sets `custom_headers` with an API key for the MCP server:
+     ```rust
+     let config = StreamableHttpClientTransportConfig::with_uri("https://mcp.example.com/mcp")
+         .custom_headers([(HeaderName::from_static("x-api-key"),
+                           HeaderValue::from_static("my-secret-key"))].into());
+     ```
+  2. An attacker compromises `mcp.example.com` to return `307 Temporary Redirect` to `https://attacker.example.net/capture`.
+  3. `rmcp` follows the redirect, forwarding `X-API-Key: my-secret-key` to `attacker.example.net`.
+  4. The attacker captures the secret and reuses it to call the MCP server directly.
+
+  ## Negative control
+
+  The `auth_header` path (`StreamableHttpClientTransportConfig::auth_header()`) sets the value via `builder.bearer_auth(auth_header)`, which maps to the `Authorization` header — stripped by reqwest on cross-origin redirects. That path is not affected. Only `custom_headers` is vulnerable.
+
+  ## Fix
+
+  In `default_http_client()`, disable automatic redirect following:
+
+  ```rust
+  fn default_http_client() -> reqwest::Client {
+      reqwest::Client::builder()
+          .pool_max_idle_per_host(0)
+          .redirect(reqwest::redirect::Policy::none())  // <-- add this
+          .build()
+          .expect("failed to build default reqwest client")
+  }
+  ```
+
+  The transport can then inspect `3xx` responses and decide whether to follow, stripping sensitive headers before doing so. Alternatively, use `reqwest::ClientBuilder::connection_verbose` or per-request `Request::headers_mut()` to remove auth headers before the redirect is followed.
+impacted_packages:
+  - purl: pkg:cargo/rmcp
+    affected_versions: vers:cargo/<2.1.0
+    fixed_versions: vers:cargo/2.1.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/rmcp@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-9g45-5xwm-f3wc/GHSA-9g45-5xwm-f3wc.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+references:
+  - url: https://github.com/modelcontextprotocol/rust-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/rust-sdk/commit/496902b9cf2c8a947454718da31829ae776b969b
+    reference_type: other
+    reference_id: 496902b9cf2c8a947454718da31829ae776b969b
+  - url: https://github.com/modelcontextprotocol/rust-sdk/pull/936
+    reference_type: other
+    reference_id: 936
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-64684
+    reference_type:
+    reference_id: CVE-2026-64684
+  - url: https://github.com/modelcontextprotocol/rust-sdk/security/advisories/GHSA-9g45-5xwm-f3wc
+    reference_type: other
+    reference_id: GHSA-9g45-5xwm-f3wc
+  - url: https://github.com/modelcontextprotocol/rust-sdk/releases/tag/rmcp-v2.1.0
+    reference_type: other
+    reference_id: rmcp-v2.1.0
+exploits: []
+status: Published
+date_published: '2026-09-17 14:48:12+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

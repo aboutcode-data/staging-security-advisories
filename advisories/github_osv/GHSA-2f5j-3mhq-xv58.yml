@@ -6,7 +6,15 @@ aliases:
 summary: |
   Double free in sys-info
   Affected versions of sys-info use a static, global, list to store temporary disk information while running. The function that cleans up this list, DFCleanup, assumes a single threaded environment and will try to free the same memory twice in a multithreaded environment. This results in consistent double-frees and segfaults when calling sys_info::disk_info from multiple threads at once. The issue was fixed by moving the global variable into a local scope.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:cargo/sys-info
+    affected_versions: vers:cargo/<0.8.0
+    fixed_versions: vers:cargo/0.8.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/sys-info@0.8.0
+    fixed_in_commits: []
+    introduced_in_commits: []
 severities:
   - score: '9.8'
     scoring_system: cvssv3.1
@@ -27,12 +35,21 @@ references:
   - url: https://github.com/FillZpp/sys-info-rs/issues/63
     reference_type:
     reference_id:
-  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-36434
-    reference_type:
-    reference_id:
   - url: https://raw.githubusercontent.com/rustsec/advisory-db/main/crates/sys-info/RUSTSEC-2020-0100.md
     reference_type:
     reference_id:
   - url: https://rustsec.org/advisories/RUSTSEC-2020-0100.html
     reference_type:
     reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2020-36434
+    reference_type:
+    reference_id: CVE-2020-36434
+exploits: []
+status: Published
+date_published: '2021-08-25 20:58:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.8'
+  risk_score: '4.4'

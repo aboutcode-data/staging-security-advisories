@@ -1,0 +1,259 @@
+advisory_id: GHSA-x88r-fhx7-52h6
+datasource_id: github_osv/GHSA-x88r-fhx7-52h6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-x88r-fhx7-52h6/GHSA-x88r-fhx7-52h6.json
+aliases:
+  - CVE-2026-62970
+summary: |
+  Nextcloud MCP Server: Unauthenticated cross-user scope tampering & disclosure on the user-management API (`/users/{id}/scopes` & `/access`)
+  ### Summary
+  The management endpoints `PATCH /api/v1/users/{user_id}/scopes` and `GET /api/v1/users/{user_id}/access` authenticate via `_extract_basic_auth`, which validates **only that the Basic-auth username equals the `{user_id}` path segment — the password is never checked**. An attacker who knows a victim's username (not a secret) sends `Authorization: Basic base64("victim:ANYTHING")` and can: **rewrite the victim's stored MCP app-password scopes** (grant `files.write`/`contacts.write`/… to escalate, or strip them to deny the victim access), and **read the victim's provisioned scopes, loginName and metadata**.
+
+  The real credential validator `_validate_nextcloud_credentials` (an OCS auth round-trip) exists and is used by `provision_app_password` / `delete_app_password` — but is **not** called by these handlers. The asymmetry proves the omission is a bug, not by-design.
+
+  ### Affected
+  `nextcloud_mcp_server/api/access.py` + `api/passwords.py`, HEAD `04b76cc` (v0.126.3).
+
+  ### Vulnerable code
+  `api/passwords.py` `_extract_basic_auth` (lines 150–164) — the only authorization check:
+  ```python
+  if username != path_user_id:
+      return (..., 403)            # the ONLY gate
+  return username, password, None  # password returned but NEVER validated
+  ```
+  `api/access.py` `update_user_scopes` (line 96) discards the password and proceeds:
+  ```python
+  username, _, error_response = _extract_basic_auth(request, path_user_id)   # password -> _
+  ...
+  await storage.update_app_password_scopes(user_id=username, scopes=scopes)  # writes with no credential check
+  ```
+  `update_user_scopes.__code__.co_names` does NOT contain `_validate_nextcloud_credentials` (verified at runtime). By contrast `_validate_nextcloud_credentials` (`passwords.py:190`, an OCS `/cloud/user` auth call) IS invoked by `provision_app_password` (`:385`) and `delete_app_password` (`:525`).
+
+  ### Reachability (unauthenticated)
+  The routes are mounted on the **main** app (`app.py:2466-2476`). `AuthenticationMiddleware` is added **only** to the separate `browser_app` (`app.py:2701-2703`, mounted at `/app`), NOT the main app. The main app's `BasicAuthMiddleware` (`app.py:623`) is pure pass-through (docstring: credentials are “passed through directly”; it only base64-decodes then `await self.app(...)`, never validates/rejects). So the endpoints are reachable with any / no valid password; the sole gate is the `username == path` string compare.
+
+  ### PoC (executed)
+  The PoC loads the **verbatim upstream** `access.py` + `passwords.py` by path (`importlib`, files git-pristine at HEAD `04b76cc`) and calls the genuine handlers:
+  ```
+  ATTACK: PATCH /api/v1/users/victim/scopes
+  Authorization: Basic base64('victim:WRONGPASSWORD-attacker-does-not-know-it')
+  Body: {'scopes': ['notes.read','notes.write','files.write','contacts.write']}
+  --- update_user_scopes() RESPONSE ---  HTTP 200
+  victim's scopes AFTER the unauthenticated PATCH: ['notes.read','notes.write','files.write','contacts.write']
+  --- get_user_access() with a DIFFERENT wrong password ---  HTTP 200 | leaked scopes
+  --- CONTROL: username != path (someoneelse vs /users/victim/) ---  HTTP 403
+    -> 403 confirms the SOLE guard is username==path; the password is never checked.
+  RESULT: VULNERABILITY CONFIRMED — unauthenticated cross-user scope tampering. (EXIT 0)
+  ```
+  The genuine upstream `passwords.py:152` `logger.warning` fired during the CONTROL case — proof the real bytes executed. (Full PoC available on request.)
+
+  ### Impact
+  Any party who knows a victim's username can tamper with that victim's authorization scopes without credentials (Integrity), strip them to break the victim's access (Availability), and read their scope/metadata (Confidentiality). On a multi-user deployment with the management API reachable, this is a cross-user broken-access-control on a state-changing endpoint.
+
+  ### Severity
+  `PR:N` is defensible — no valid credential is required, only the victim's username (not a secret); `I:H` (arbitrary rewrite of the victim's scopes). Floor lever: a deployment that runs the management API localhost-only/operator-only would lower AV — but the code ships it on the main HTTP app with no auth, and the docstring itself claims BasicAuth “serves as the authorization check” (which the code does not enforce). Not Critical (no RCE / full account takeover).
+
+  ### Remediation
+  Call `_validate_nextcloud_credentials(host, username, password, …)` in `update_user_scopes`, `get_user_access`, and `get_app_password_status` (exactly as `provision_app_password` / `delete_app_password` already do) before any read/write. Username-equality is not authentication.
+
+  ### Dedup / freshness (re-verified live)
+  The only published advisory is `GHSA-8vh3-g2qg-2h2c` / CVE-2026-55640 — a **different** sink (unauth `POST /webhooks/nextcloud`, fixed 0.117.2). No PR/issue for `update_user_scopes` / scope-password. First-party code (not vendored). Fresh at HEAD `04b76cc`.
+impacted_packages:
+  - purl: pkg:pypi/nextcloud-mcp-server
+    affected_versions: vers:pypi/<=0.126.3
+    fixed_versions: vers:pypi/0.126.4
+    affected_packages:
+      - pkg:pypi/nextcloud-mcp-server@0.17.1
+      - pkg:pypi/nextcloud-mcp-server@0.65.3
+      - pkg:pypi/nextcloud-mcp-server@0.65.4
+      - pkg:pypi/nextcloud-mcp-server@0.66.0
+      - pkg:pypi/nextcloud-mcp-server@0.66.1
+      - pkg:pypi/nextcloud-mcp-server@0.66.2
+      - pkg:pypi/nextcloud-mcp-server@0.67.0
+      - pkg:pypi/nextcloud-mcp-server@0.68.0
+      - pkg:pypi/nextcloud-mcp-server@0.68.1
+      - pkg:pypi/nextcloud-mcp-server@0.68.2
+      - pkg:pypi/nextcloud-mcp-server@0.68.3
+      - pkg:pypi/nextcloud-mcp-server@0.68.4
+      - pkg:pypi/nextcloud-mcp-server@0.69.0
+      - pkg:pypi/nextcloud-mcp-server@0.70.0
+      - pkg:pypi/nextcloud-mcp-server@0.70.1
+      - pkg:pypi/nextcloud-mcp-server@0.70.2
+      - pkg:pypi/nextcloud-mcp-server@0.70.3
+      - pkg:pypi/nextcloud-mcp-server@0.70.4
+      - pkg:pypi/nextcloud-mcp-server@0.71.0
+      - pkg:pypi/nextcloud-mcp-server@0.72.0
+      - pkg:pypi/nextcloud-mcp-server@0.72.1
+      - pkg:pypi/nextcloud-mcp-server@0.72.2
+      - pkg:pypi/nextcloud-mcp-server@0.72.3
+      - pkg:pypi/nextcloud-mcp-server@0.72.4
+      - pkg:pypi/nextcloud-mcp-server@0.72.5
+      - pkg:pypi/nextcloud-mcp-server@0.72.6
+      - pkg:pypi/nextcloud-mcp-server@0.72.7
+      - pkg:pypi/nextcloud-mcp-server@0.73.0
+      - pkg:pypi/nextcloud-mcp-server@0.73.1
+      - pkg:pypi/nextcloud-mcp-server@0.73.2
+      - pkg:pypi/nextcloud-mcp-server@0.74.0
+      - pkg:pypi/nextcloud-mcp-server@0.75.0
+      - pkg:pypi/nextcloud-mcp-server@0.75.1
+      - pkg:pypi/nextcloud-mcp-server@0.75.2
+      - pkg:pypi/nextcloud-mcp-server@0.76.0
+      - pkg:pypi/nextcloud-mcp-server@0.77.0
+      - pkg:pypi/nextcloud-mcp-server@0.77.1
+      - pkg:pypi/nextcloud-mcp-server@0.78.0
+      - pkg:pypi/nextcloud-mcp-server@0.79.0
+      - pkg:pypi/nextcloud-mcp-server@0.79.1
+      - pkg:pypi/nextcloud-mcp-server@0.79.2
+      - pkg:pypi/nextcloud-mcp-server@0.79.3
+      - pkg:pypi/nextcloud-mcp-server@0.80.0
+      - pkg:pypi/nextcloud-mcp-server@0.81.0
+      - pkg:pypi/nextcloud-mcp-server@0.82.0
+      - pkg:pypi/nextcloud-mcp-server@0.83.0
+      - pkg:pypi/nextcloud-mcp-server@0.83.1
+      - pkg:pypi/nextcloud-mcp-server@0.83.2
+      - pkg:pypi/nextcloud-mcp-server@0.83.3
+      - pkg:pypi/nextcloud-mcp-server@0.83.4
+      - pkg:pypi/nextcloud-mcp-server@0.84.0
+      - pkg:pypi/nextcloud-mcp-server@0.84.1
+      - pkg:pypi/nextcloud-mcp-server@0.84.2
+      - pkg:pypi/nextcloud-mcp-server@0.85.0
+      - pkg:pypi/nextcloud-mcp-server@0.85.1
+      - pkg:pypi/nextcloud-mcp-server@0.86.0
+      - pkg:pypi/nextcloud-mcp-server@0.86.1
+      - pkg:pypi/nextcloud-mcp-server@0.86.2
+      - pkg:pypi/nextcloud-mcp-server@0.86.3
+      - pkg:pypi/nextcloud-mcp-server@0.86.4
+      - pkg:pypi/nextcloud-mcp-server@0.87.0
+      - pkg:pypi/nextcloud-mcp-server@0.87.1
+      - pkg:pypi/nextcloud-mcp-server@0.87.2
+      - pkg:pypi/nextcloud-mcp-server@0.88.0
+      - pkg:pypi/nextcloud-mcp-server@0.88.1
+      - pkg:pypi/nextcloud-mcp-server@0.88.2
+      - pkg:pypi/nextcloud-mcp-server@0.88.3
+      - pkg:pypi/nextcloud-mcp-server@0.89.0
+      - pkg:pypi/nextcloud-mcp-server@0.90.0
+      - pkg:pypi/nextcloud-mcp-server@0.90.1
+      - pkg:pypi/nextcloud-mcp-server@0.90.2
+      - pkg:pypi/nextcloud-mcp-server@0.91.0
+      - pkg:pypi/nextcloud-mcp-server@0.91.1
+      - pkg:pypi/nextcloud-mcp-server@0.91.2
+      - pkg:pypi/nextcloud-mcp-server@0.91.3
+      - pkg:pypi/nextcloud-mcp-server@0.92.0
+      - pkg:pypi/nextcloud-mcp-server@0.92.1
+      - pkg:pypi/nextcloud-mcp-server@0.93.0
+      - pkg:pypi/nextcloud-mcp-server@0.94.0
+      - pkg:pypi/nextcloud-mcp-server@0.94.1
+      - pkg:pypi/nextcloud-mcp-server@0.95.0
+      - pkg:pypi/nextcloud-mcp-server@0.96.0
+      - pkg:pypi/nextcloud-mcp-server@0.97.0
+      - pkg:pypi/nextcloud-mcp-server@0.98.0
+      - pkg:pypi/nextcloud-mcp-server@0.98.1
+      - pkg:pypi/nextcloud-mcp-server@0.99.0
+      - pkg:pypi/nextcloud-mcp-server@0.100.0
+      - pkg:pypi/nextcloud-mcp-server@0.101.0
+      - pkg:pypi/nextcloud-mcp-server@0.101.1
+      - pkg:pypi/nextcloud-mcp-server@0.101.2
+      - pkg:pypi/nextcloud-mcp-server@0.101.3
+      - pkg:pypi/nextcloud-mcp-server@0.101.4
+      - pkg:pypi/nextcloud-mcp-server@0.102.0
+      - pkg:pypi/nextcloud-mcp-server@0.103.0
+      - pkg:pypi/nextcloud-mcp-server@0.104.0
+      - pkg:pypi/nextcloud-mcp-server@0.104.1
+      - pkg:pypi/nextcloud-mcp-server@0.105.0
+      - pkg:pypi/nextcloud-mcp-server@0.106.0
+      - pkg:pypi/nextcloud-mcp-server@0.107.0
+      - pkg:pypi/nextcloud-mcp-server@0.108.0
+      - pkg:pypi/nextcloud-mcp-server@0.108.1
+      - pkg:pypi/nextcloud-mcp-server@0.108.2
+      - pkg:pypi/nextcloud-mcp-server@0.108.3
+      - pkg:pypi/nextcloud-mcp-server@0.109.0
+      - pkg:pypi/nextcloud-mcp-server@0.109.1
+      - pkg:pypi/nextcloud-mcp-server@0.110.0
+      - pkg:pypi/nextcloud-mcp-server@0.110.1
+      - pkg:pypi/nextcloud-mcp-server@0.110.2
+      - pkg:pypi/nextcloud-mcp-server@0.111.0
+      - pkg:pypi/nextcloud-mcp-server@0.112.0
+      - pkg:pypi/nextcloud-mcp-server@0.113.0
+      - pkg:pypi/nextcloud-mcp-server@0.113.1
+      - pkg:pypi/nextcloud-mcp-server@0.114.0
+      - pkg:pypi/nextcloud-mcp-server@0.115.0
+      - pkg:pypi/nextcloud-mcp-server@0.115.1
+      - pkg:pypi/nextcloud-mcp-server@0.116.0
+      - pkg:pypi/nextcloud-mcp-server@0.117.0
+      - pkg:pypi/nextcloud-mcp-server@0.117.1
+      - pkg:pypi/nextcloud-mcp-server@0.117.2
+      - pkg:pypi/nextcloud-mcp-server@0.118.0
+      - pkg:pypi/nextcloud-mcp-server@0.119.0
+      - pkg:pypi/nextcloud-mcp-server@0.120.0
+      - pkg:pypi/nextcloud-mcp-server@0.120.1
+      - pkg:pypi/nextcloud-mcp-server@0.120.2
+      - pkg:pypi/nextcloud-mcp-server@0.120.3
+      - pkg:pypi/nextcloud-mcp-server@0.120.4
+      - pkg:pypi/nextcloud-mcp-server@0.120.5
+      - pkg:pypi/nextcloud-mcp-server@0.121.0
+      - pkg:pypi/nextcloud-mcp-server@0.121.1
+      - pkg:pypi/nextcloud-mcp-server@0.121.2
+      - pkg:pypi/nextcloud-mcp-server@0.121.3
+      - pkg:pypi/nextcloud-mcp-server@0.122.0
+      - pkg:pypi/nextcloud-mcp-server@0.122.1
+      - pkg:pypi/nextcloud-mcp-server@0.122.2
+      - pkg:pypi/nextcloud-mcp-server@0.123.0
+      - pkg:pypi/nextcloud-mcp-server@0.123.1
+      - pkg:pypi/nextcloud-mcp-server@0.123.2
+      - pkg:pypi/nextcloud-mcp-server@0.124.0
+      - pkg:pypi/nextcloud-mcp-server@0.124.1
+      - pkg:pypi/nextcloud-mcp-server@0.124.2
+      - pkg:pypi/nextcloud-mcp-server@0.124.3
+      - pkg:pypi/nextcloud-mcp-server@0.124.4
+      - pkg:pypi/nextcloud-mcp-server@0.125.0
+      - pkg:pypi/nextcloud-mcp-server@0.125.1
+      - pkg:pypi/nextcloud-mcp-server@0.126.0
+      - pkg:pypi/nextcloud-mcp-server@0.126.1
+      - pkg:pypi/nextcloud-mcp-server@0.126.2
+      - pkg:pypi/nextcloud-mcp-server@0.126.3
+    fixed_packages:
+      - pkg:pypi/nextcloud-mcp-server@0.126.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-x88r-fhx7-52h6/GHSA-x88r-fhx7-52h6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+  - CWE-639
+  - CWE-306
+references:
+  - url: https://github.com/cbcoutinho/nextcloud-mcp-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/cbcoutinho/nextcloud-mcp-server/commit/9739058e94510433a587fdb9fa38aee2d5325e40
+    reference_type:
+    reference_id:
+  - url: https://github.com/cbcoutinho/nextcloud-mcp-server/pull/974
+    reference_type:
+    reference_id:
+  - url: https://github.com/cbcoutinho/nextcloud-mcp-server/releases/tag/v0.126.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/cbcoutinho/nextcloud-mcp-server/security/advisories/GHSA-x88r-fhx7-52h6
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62970
+    reference_type:
+    reference_id: CVE-2026-62970
+exploits: []
+status: Published
+date_published: '2026-12-07 22:54:18+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

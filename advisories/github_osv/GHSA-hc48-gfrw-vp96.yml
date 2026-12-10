@@ -1,0 +1,104 @@
+advisory_id: GHSA-hc48-gfrw-vp96
+datasource_id: github_osv/GHSA-hc48-gfrw-vp96
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hc48-gfrw-vp96/GHSA-hc48-gfrw-vp96.json
+aliases:
+  - CVE-2026-86006
+summary: |
+  Apollo ConfigService v1 /notifications endpoint outside ClientAuthenticationFilter allows unauthenticated change-detection oracl
+  ## Summary
+  Apollo ConfigService's deprecated v1 notification endpoint is mapped at bare `/notifications`, but the `ClientAuthenticationFilter` (which enforces AccessKey signatures) is registered for only `/configs/*`, `/configfiles/*`, `/notifications/v2`, and `/notifications/v2/*`. As a result, the v1 `/notifications` endpoint of an AccessKey-protected application is reachable UNAUTHENTICATED, giving an attacker a namespace-existence and real-time change-detection oracle for a protected app without any secret.
+
+  ## Root Cause
+  `ConfigServiceAutoConfiguration.java` registers `ClientAuthenticationFilter` for exactly four servlet patterns (`/configs/*`, `/configfiles/*`, `/notifications/v2`, `/notifications/v2/*`). The deprecated but still-active v1 `NotificationController` is mapped at `@RestController @RequestMapping("/notifications")` with a bare `@GetMapping pollNotification(@RequestParam appId, @RequestParam cluster, ...)` (NotificationController.java:53-54, 88-95). Servlet URL-pattern matching: `"/notifications/v2"` is exact-match and `"/notifications/v2/*"` is a prefix-match requiring the `/notifications/v2` prefix — neither matches the request path `/notifications`. `@Deprecated` does not unregister the bean; it is component-scanned and even wired as a live `ReleaseMessageListener`. No other gate protects business paths: the only path-scoped `SecurityFilterChain` is `securityMatcher("/eureka/**")` and the `apollo-biz` `WebSecurityConfig` declares no `authorizeHttpRequests` (permit-all). The 2.5.2 fix for CVE-2026-59954 (commit `d7cd9e73`) added coverage for `/notifications/v2` only — not the v1 path.
+
+  ## Impact
+  An unauthenticated attacker can poll v1 notifications for an AccessKey-protected app, obtaining: (a) existence/watchability of a protected `appId`+`cluster`+`namespace`, and (b) a real-time change-detection oracle (the `notificationId` increments on every release). Metadata only — config VALUES are not disclosed. This is the protection the maintainer explicitly extended the filter to provide for the v2 twin.
+
+  ## Proof of Concept
+  With a FILTER-mode AccessKey enabled for `secret-app`:
+  `GET /notifications?appId=secret-app&cluster=default&namespace=application&notificationId=-1` (no `Authorization`/`Timestamp` headers)
+  returns `200 {"namespaceName":"application","notificationId":<id>}` on release — a change/existence oracle with no secret.
+
+  ## Attack Chain
+  1. **Entry:** Operator enables a FILTER-mode AccessKey for `secret-app`. **Guard:** filter gates `/configs/*`, `/configfiles/*`, `/notifications/v2`, `/notifications/v2/*`. **Bypass proof:** none of the four patterns matches `/notifications` (v1) under servlet matching semantics.
+  2. **Entry:** Attacker sends `GET /notifications?appId=secret-app&cluster=default&namespace=application&notificationId=-1`. **Guard:** `ClientAuthenticationFilter.doFilter` would 401 an unsigned request. **Bypass proof:** the filter is not registered for `/notifications`, so `doFilter` is never invoked; request dispatches straight to the controller.
+  3. **Sink:** `NotificationController.pollNotification` resolves the real appId, assembles watch keys, and returns `ApolloConfigNotification(namespace, latest.getId())` → change-detection/existence oracle. **Guard:** none.
+
+  ## Bypass Evidence
+  Servlet pattern-match simulation (Tomcat semantics): `/configs/*`, `/configfiles/*`, `/notifications/v2`, `/notifications/v2/*` all return False for request path `/notifications`; `/notifications/v2` and `/notifications/v2/anything` correctly return True (v2 IS covered). `git show v2.5.2:.../ConfigServiceAutoConfiguration.java` shows only the four patterns; `git show v2.5.2:.../NotificationController.java` shows the live v1 controller. Same on HEAD.
+
+  ## Affected Versions
+  `<= 2.5.2` — the v1 `/notifications` endpoint has never been covered by `ClientAuthenticationFilter`; still uncovered on the latest release (2.5.2) and HEAD. Requires an AccessKey to be enabled for the target app (same precondition as CVE-2026-59954).
+
+  ## Suggested Fix
+  Register `ClientAuthenticationFilter` for `/notifications` and `/notifications/*` (mirroring the v2 patterns), or retire the deprecated v1 controller. Add a `ConfigServiceAutoConfigurationTest` assertion for the v1 path analogous to the existing v2 test.
+
+  ---
+  Reported by **zx (Jace)** — GitHub: @manus-use
+impacted_packages:
+  - purl: pkg:maven/com.ctrip.framework.apollo/apollo
+    affected_versions: vers:maven/<3.0.0
+    fixed_versions: vers:maven/3.0.0
+    affected_packages:
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.0.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.1.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.1.1
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.1.2
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.2.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.3.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.4.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.5.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.5.1
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.6.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.6.2
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.7.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.8.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.9.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.9.1
+      - pkg:maven/com.ctrip.framework.apollo/apollo@1.9.2
+      - pkg:maven/com.ctrip.framework.apollo/apollo@2.0.0-RC1
+      - pkg:maven/com.ctrip.framework.apollo/apollo@2.0.0
+      - pkg:maven/com.ctrip.framework.apollo/apollo@2.0.1
+    fixed_packages:
+      - pkg:maven/com.ctrip.framework.apollo/apollo@3.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hc48-gfrw-vp96/GHSA-hc48-gfrw-vp96.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+  - CWE-306
+references:
+  - url: https://github.com/apolloconfig/apollo
+    reference_type:
+    reference_id:
+  - url: https://github.com/apolloconfig/apollo/commit/cdaedad3cd85989e37c717e81ed050f46c6a8bcc
+    reference_type:
+    reference_id:
+  - url: https://github.com/apolloconfig/apollo/releases/tag/v3.0.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/apolloconfig/apollo/security/advisories/GHSA-hc48-gfrw-vp96
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86006
+    reference_type:
+    reference_id: CVE-2026-86006
+exploits: []
+status: Published
+date_published: '2026-12-08 19:16:41+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

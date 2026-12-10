@@ -1,0 +1,171 @@
+advisory_id: pypi/pyload-ng/GHSA-jq7h-wrvp-3rgx
+datasource_id: gitlab/pypi/pyload-ng/GHSA-jq7h-wrvp-3rgx
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/pyload-ng/GHSA-jq7h-wrvp-3rgx.yml
+aliases:
+  - CVE-2026-123813
+  - GHSA-jq7h-wrvp-3rgx
+summary: |
+  pyLoad: Privilege revocation and password change through the REST API do not invalidate the user's session
+  An admin who revokes a user's privileges through the REST API does not actually revoke them, because the session carrying those privileges is never invalidated.
+
+  pyLoad authorizes each request from values copied into the Flask session at login. set_session in webui/app/helpers.py writes role and perms once, and both login_required and the session branch of apikey_auth read them back from the session rather than from the database. The fix for GHSA-66hx-chf7-3332 handled this by deleting the user's session files, but the call was added only in webui/app/blueprints/json_blueprint.py, at the three WebUI form handlers. Api.set_user_permission and Api.change_password in core/api/__init__.py write to the database and return. Both are exported over /api/<func> and both appear in the OpenAPI spec the project serves at /api, so the documented administration interface takes the unpatched route.
+
+  I should concede an overlap up front. GHSA-66hx-chf7-3332 does name the core method in its own Details, pointing at set_user_permission and noting that it updates the database role and permission only. What that advisory does not do is name /api/set_user_permission as a reachable route, and it does not mention change_password at all, which is the half I think is new.
+
+  I ran this against pyload-ng 0.5.0b3.dev101 installed from PyPI, on a real instance with real users. Demoting an admin from role 0 to role 1 with permission 0 by POSTing /api/set_user_permission updated the database immediately. The demoted user's existing session still returned 200 on /api/get_userdir, still loaded /settings, and still wrote reconnect.script through /api/set_config_value, which is the admin-only option CVE-2026-33509 was published for. The identical change through /json/update_users killed that session at once: the same request returned 401 and /settings redirected to the login page.
+
+  The password path behaves the same way. After POSTing /api/change_password for a user, their old password was refused at login and the new one accepted, but the session opened under the old password kept working. Through /json/change_password it was dropped. So an owner who rotates a password through the API to evict somebody does not evict them.
+
+  One limit worth stating: the API-key branch of apikey_auth reads the user from the database on every request, so key-authenticated callers are not stale. This affects the session branch only.
+
+  webui.session_lifetime defaults to 44640 minutes, so a stale session can outlive the revocation by about a month.
+
+  I think the invalidation belongs beside the database write in the core API rather than in the blueprint, so that every caller of these operations picks it up. Re-reading role and permission from the database per request would close the whole class, but that is a larger change and I have not measured what it would cost here.
+
+  I used AI assistance while investigating this, and every result above was executed by me against the released wheel with the paired control runs shown.
+impacted_packages:
+  - purl: pkg:pypi/pyload-ng
+    affected_versions: vers:pypi/<=0.5.0b3.dev101
+    fixed_versions:
+    affected_packages:
+      - pkg:pypi/pyload-ng@0.5.0a5.dev528
+      - pkg:pypi/pyload-ng@0.5.0a5.dev532
+      - pkg:pypi/pyload-ng@0.5.0a5.dev535
+      - pkg:pypi/pyload-ng@0.5.0a5.dev536
+      - pkg:pypi/pyload-ng@0.5.0a5.dev537
+      - pkg:pypi/pyload-ng@0.5.0a5.dev539
+      - pkg:pypi/pyload-ng@0.5.0a5.dev540
+      - pkg:pypi/pyload-ng@0.5.0a5.dev545
+      - pkg:pypi/pyload-ng@0.5.0a5.dev562
+      - pkg:pypi/pyload-ng@0.5.0a5.dev564
+      - pkg:pypi/pyload-ng@0.5.0a5.dev565
+      - pkg:pypi/pyload-ng@0.5.0a6.dev570
+      - pkg:pypi/pyload-ng@0.5.0a6.dev578
+      - pkg:pypi/pyload-ng@0.5.0a6.dev587
+      - pkg:pypi/pyload-ng@0.5.0a7.dev596
+      - pkg:pypi/pyload-ng@0.5.0a8.dev602
+      - pkg:pypi/pyload-ng@0.5.0a9.dev615
+      - pkg:pypi/pyload-ng@0.5.0a9.dev629
+      - pkg:pypi/pyload-ng@0.5.0a9.dev632
+      - pkg:pypi/pyload-ng@0.5.0a9.dev641
+      - pkg:pypi/pyload-ng@0.5.0a9.dev643
+      - pkg:pypi/pyload-ng@0.5.0a9.dev655
+      - pkg:pypi/pyload-ng@0.5.0a9.dev806
+      - pkg:pypi/pyload-ng@0.5.0b1.dev1
+      - pkg:pypi/pyload-ng@0.5.0b1.dev2
+      - pkg:pypi/pyload-ng@0.5.0b1.dev3
+      - pkg:pypi/pyload-ng@0.5.0b1.dev4
+      - pkg:pypi/pyload-ng@0.5.0b1.dev5
+      - pkg:pypi/pyload-ng@0.5.0b2.dev9
+      - pkg:pypi/pyload-ng@0.5.0b2.dev10
+      - pkg:pypi/pyload-ng@0.5.0b2.dev11
+      - pkg:pypi/pyload-ng@0.5.0b2.dev12
+      - pkg:pypi/pyload-ng@0.5.0b3.dev13
+      - pkg:pypi/pyload-ng@0.5.0b3.dev14
+      - pkg:pypi/pyload-ng@0.5.0b3.dev17
+      - pkg:pypi/pyload-ng@0.5.0b3.dev18
+      - pkg:pypi/pyload-ng@0.5.0b3.dev19
+      - pkg:pypi/pyload-ng@0.5.0b3.dev20
+      - pkg:pypi/pyload-ng@0.5.0b3.dev21
+      - pkg:pypi/pyload-ng@0.5.0b3.dev22
+      - pkg:pypi/pyload-ng@0.5.0b3.dev24
+      - pkg:pypi/pyload-ng@0.5.0b3.dev26
+      - pkg:pypi/pyload-ng@0.5.0b3.dev27
+      - pkg:pypi/pyload-ng@0.5.0b3.dev28
+      - pkg:pypi/pyload-ng@0.5.0b3.dev29
+      - pkg:pypi/pyload-ng@0.5.0b3.dev30
+      - pkg:pypi/pyload-ng@0.5.0b3.dev31
+      - pkg:pypi/pyload-ng@0.5.0b3.dev32
+      - pkg:pypi/pyload-ng@0.5.0b3.dev33
+      - pkg:pypi/pyload-ng@0.5.0b3.dev34
+      - pkg:pypi/pyload-ng@0.5.0b3.dev35
+      - pkg:pypi/pyload-ng@0.5.0b3.dev38
+      - pkg:pypi/pyload-ng@0.5.0b3.dev39
+      - pkg:pypi/pyload-ng@0.5.0b3.dev40
+      - pkg:pypi/pyload-ng@0.5.0b3.dev41
+      - pkg:pypi/pyload-ng@0.5.0b3.dev42
+      - pkg:pypi/pyload-ng@0.5.0b3.dev43
+      - pkg:pypi/pyload-ng@0.5.0b3.dev44
+      - pkg:pypi/pyload-ng@0.5.0b3.dev45
+      - pkg:pypi/pyload-ng@0.5.0b3.dev46
+      - pkg:pypi/pyload-ng@0.5.0b3.dev47
+      - pkg:pypi/pyload-ng@0.5.0b3.dev48
+      - pkg:pypi/pyload-ng@0.5.0b3.dev49
+      - pkg:pypi/pyload-ng@0.5.0b3.dev50
+      - pkg:pypi/pyload-ng@0.5.0b3.dev51
+      - pkg:pypi/pyload-ng@0.5.0b3.dev52
+      - pkg:pypi/pyload-ng@0.5.0b3.dev53
+      - pkg:pypi/pyload-ng@0.5.0b3.dev54
+      - pkg:pypi/pyload-ng@0.5.0b3.dev57
+      - pkg:pypi/pyload-ng@0.5.0b3.dev60
+      - pkg:pypi/pyload-ng@0.5.0b3.dev62
+      - pkg:pypi/pyload-ng@0.5.0b3.dev64
+      - pkg:pypi/pyload-ng@0.5.0b3.dev65
+      - pkg:pypi/pyload-ng@0.5.0b3.dev66
+      - pkg:pypi/pyload-ng@0.5.0b3.dev67
+      - pkg:pypi/pyload-ng@0.5.0b3.dev68
+      - pkg:pypi/pyload-ng@0.5.0b3.dev69
+      - pkg:pypi/pyload-ng@0.5.0b3.dev70
+      - pkg:pypi/pyload-ng@0.5.0b3.dev71
+      - pkg:pypi/pyload-ng@0.5.0b3.dev72
+      - pkg:pypi/pyload-ng@0.5.0b3.dev73
+      - pkg:pypi/pyload-ng@0.5.0b3.dev74
+      - pkg:pypi/pyload-ng@0.5.0b3.dev75
+      - pkg:pypi/pyload-ng@0.5.0b3.dev76
+      - pkg:pypi/pyload-ng@0.5.0b3.dev77
+      - pkg:pypi/pyload-ng@0.5.0b3.dev78
+      - pkg:pypi/pyload-ng@0.5.0b3.dev79
+      - pkg:pypi/pyload-ng@0.5.0b3.dev80
+      - pkg:pypi/pyload-ng@0.5.0b3.dev81
+      - pkg:pypi/pyload-ng@0.5.0b3.dev82
+      - pkg:pypi/pyload-ng@0.5.0b3.dev85
+      - pkg:pypi/pyload-ng@0.5.0b3.dev87
+      - pkg:pypi/pyload-ng@0.5.0b3.dev88
+      - pkg:pypi/pyload-ng@0.5.0b3.dev89
+      - pkg:pypi/pyload-ng@0.5.0b3.dev90
+      - pkg:pypi/pyload-ng@0.5.0b3.dev91
+      - pkg:pypi/pyload-ng@0.5.0b3.dev92
+      - pkg:pypi/pyload-ng@0.5.0b3.dev93
+      - pkg:pypi/pyload-ng@0.5.0b3.dev94
+      - pkg:pypi/pyload-ng@0.5.0b3.dev95
+      - pkg:pypi/pyload-ng@0.5.0b3.dev96
+      - pkg:pypi/pyload-ng@0.5.0b3.dev97
+      - pkg:pypi/pyload-ng@0.5.0b3.dev98
+      - pkg:pypi/pyload-ng@0.5.0b3.dev99
+      - pkg:pypi/pyload-ng@0.5.0b3.dev100
+      - pkg:pypi/pyload-ng@0.5.0b3.dev101
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/pyload-ng/GHSA-jq7h-wrvp-3rgx.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-613
+references:
+  - url: https://github.com/pyload/pyload/commit/3e726ba271a6b1015e3a0ea6dc7e46a8f71a62ad
+    reference_type:
+    reference_id:
+  - url: https://github.com/pyload/pyload/security/advisories/GHSA-jq7h-wrvp-3rgx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-123813
+    reference_type:
+    reference_id: CVE-2026-123813
+  - url: https://github.com/advisories/GHSA-jq7h-wrvp-3rgx
+    reference_type:
+    reference_id: GHSA-jq7h-wrvp-3rgx
+exploits: []
+status: Published
+date_published: '2026-10-09 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

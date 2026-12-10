@@ -1,0 +1,122 @@
+advisory_id: GHSA-f42p-ffpq-jh5c
+datasource_id: github_osv/GHSA-f42p-ffpq-jh5c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f42p-ffpq-jh5c/GHSA-f42p-ffpq-jh5c.json
+aliases: []
+summary: |
+  d9: `isRedirectAllowedOnLogin` bypass caused when backslash-prefixed targets are treated as relative; port is ignored in the PUBLIC_URL check
+  ### Summary
+  The central login redirect validator only rejects targets starting with `//`. Targets using a backslash (`/\evil.example`, `\/evil.example`) are neither parseable as a URL nor start with `//`, so they are accepted as relative. Browsers normalize backslashes to slashes for special schemes, turning such a `Location` into a protocol-relative authority, i.e. an open redirect. Additionally the PUBLIC_URL comparison ignores the port. This validator is the only redirect guard on the SSO start routes, so the bypass propagates to them.
+
+  ### Details
+  File `api/src/utils/is-redirect-allowed-on-login.ts`:
+  - Lines 23-31: for values that do not parse as a `URL`, only `startsWith('//')` is
+    checked; everything else is treated as an allowed relative path. Backslash variants
+    are not caught, and no test covers them
+    (`api/src/utils/is-redirect-allowed-on-login.test.ts` covers only `//example.com`
+    forms).
+  - Lines 46-48: the allowlist/PUBLIC_URL comparison uses `protocol//hostname` only, so a
+    differing port (e.g. `https://cms.example.com:8443`) passes when
+    `PUBLIC_URL=https://cms.example.com`.
+
+  Callers relying on this function: `saml.ts:135`, `oauth2.ts:172`, `openid.ts:206,248`.
+
+  ### PoC
+  Trigger any SSO start route that echoes `redirect` into a server-side `Location`, with `?redirect=/\evil.example`. The validator returns `true` (treated as relative), and the resulting `Location: /\evil.example` is interpreted by the browser as `//evil.example`, i.e. a cross-origin redirect.
+
+  ### Impact
+  Open redirect (CWE-601) wherever this validator is the sole guard, in particular the SAML/OIDC/OAuth start routes. Enables trusted-domain phishing.
+
+  **Suggested fix:** normalize or reject backslashes before the check; include the port in the PUBLIC_URL/allowlist comparison; add regression tests for backslash and protocol-relative variants.
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<=12.5.10
+    fixed_versions: vers:npm/12.5.11
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+      - pkg:npm/%40wbce-d9/api@12.5.10
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.5.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f42p-ffpq-jh5c/GHSA-f42p-ffpq-jh5c.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-601
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/e0655b1bf7b332620e22022d116deff1b163977b
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-f42p-ffpq-jh5c
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-08 16:13:11+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.9'
+  risk_score: '1.9'

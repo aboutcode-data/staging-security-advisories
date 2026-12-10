@@ -1,0 +1,119 @@
+advisory_id: pypi/PyJWT/GHSA-pxh4-856f-4h89
+datasource_id: gitlab/pypi/PyJWT/GHSA-pxh4-856f-4h89
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/PyJWT/GHSA-pxh4-856f-4h89.yml
+aliases:
+  - GHSA-pxh4-856f-4h89
+summary: |
+  PyJWT: HS256/384/512 verify accepts empty HMAC key via oct JWK (PyJWK/PyJWKClient) enabling token forgery
+  `HMACAlgorithm.from_jwk` accepts a symmetric (`kty=oct`) JWK whose `k` value is
+  the empty string and returns a zero-length key without raising. When a token is
+  then verified with that key object (a `PyJWK`, or a `PyJWK` resolved by
+  `PyJWKSet` / `PyJWKClient`), the HMAC verifier computes
+  `HMAC(key=b"", signing_input)` and accepts any token an attacker forged with the
+  same empty key. The attacker needs no secret knowledge: they reproduce the digest
+  locally with an empty key and set the token's `kid` to the empty-`k` JWK.
+
+  The empty-key rejection that `HMACAlgorithm.prepare_key` performs for
+  string/bytes secrets (added in 2.13.0) was never propagated to the sibling
+  `from_jwk` code path, so the JWK/JWKS verification route stays exploitable. Under
+  default decode options this path only emits an `InsecureKeyLengthWarning`, not an
+  error, so verification still succeeds. This is the same "empty/nil HMAC key is
+  accepted by verify" defect the JWT ecosystem is currently closing library-side:
+  fast-jwt CVE-2026-44351 (CVSS 9.1) and ruby-jwt CVE-2026-45363 both added a
+  library-side reject-empty-HMAC-key precondition.
+impacted_packages:
+  - purl: pkg:pypi/pyjwt
+    affected_versions: vers:pypi/<2.14.0
+    fixed_versions: vers:pypi/2.14.0
+    affected_packages:
+      - pkg:pypi/pyjwt@0.1.1
+      - pkg:pypi/pyjwt@0.1.2
+      - pkg:pypi/pyjwt@0.1.3
+      - pkg:pypi/pyjwt@0.1.4
+      - pkg:pypi/pyjwt@0.1.5
+      - pkg:pypi/pyjwt@0.1.6
+      - pkg:pypi/pyjwt@0.1.7
+      - pkg:pypi/pyjwt@0.1.8
+      - pkg:pypi/pyjwt@0.1.9
+      - pkg:pypi/pyjwt@0.2.0
+      - pkg:pypi/pyjwt@0.2.1
+      - pkg:pypi/pyjwt@0.2.3
+      - pkg:pypi/pyjwt@0.3.0
+      - pkg:pypi/pyjwt@0.3.1
+      - pkg:pypi/pyjwt@0.3.2
+      - pkg:pypi/pyjwt@0.4.0
+      - pkg:pypi/pyjwt@0.4.1
+      - pkg:pypi/pyjwt@0.4.2
+      - pkg:pypi/pyjwt@0.4.3
+      - pkg:pypi/pyjwt@1.0.0
+      - pkg:pypi/pyjwt@1.0.1
+      - pkg:pypi/pyjwt@1.1.0
+      - pkg:pypi/pyjwt@1.3.0
+      - pkg:pypi/pyjwt@1.4.0
+      - pkg:pypi/pyjwt@1.4.1
+      - pkg:pypi/pyjwt@1.4.2
+      - pkg:pypi/pyjwt@1.5.0
+      - pkg:pypi/pyjwt@1.5.1
+      - pkg:pypi/pyjwt@1.5.2
+      - pkg:pypi/pyjwt@1.5.3
+      - pkg:pypi/pyjwt@1.6.0
+      - pkg:pypi/pyjwt@1.6.1
+      - pkg:pypi/pyjwt@1.6.3
+      - pkg:pypi/pyjwt@1.6.4
+      - pkg:pypi/pyjwt@1.7.0
+      - pkg:pypi/pyjwt@1.7.1
+      - pkg:pypi/pyjwt@2.0.0a1
+      - pkg:pypi/pyjwt@2.0.0a2
+      - pkg:pypi/pyjwt@2.0.0
+      - pkg:pypi/pyjwt@2.0.1
+      - pkg:pypi/pyjwt@2.1.0
+      - pkg:pypi/pyjwt@2.2.0
+      - pkg:pypi/pyjwt@2.3.0
+      - pkg:pypi/pyjwt@2.4.0
+      - pkg:pypi/pyjwt@2.5.0
+      - pkg:pypi/pyjwt@2.6.0
+      - pkg:pypi/pyjwt@2.7.0
+      - pkg:pypi/pyjwt@2.8.0
+      - pkg:pypi/pyjwt@2.9.0
+      - pkg:pypi/pyjwt@2.10.0
+      - pkg:pypi/pyjwt@2.10.1
+      - pkg:pypi/pyjwt@2.11.0
+      - pkg:pypi/pyjwt@2.12.0
+      - pkg:pypi/pyjwt@2.12.1
+      - pkg:pypi/pyjwt@2.13.0
+    fixed_packages:
+      - pkg:pypi/pyjwt@2.14.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/PyJWT/GHSA-pxh4-856f-4h89.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-347
+references:
+  - url: https://github.com/jpadilla/pyjwt/commit/af8181ca0bec5e6b372fbba9afbe23702b787ceb
+    reference_type:
+    reference_id:
+  - url: https://github.com/jpadilla/pyjwt/releases/tag/2.14.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/jpadilla/pyjwt/security/advisories/GHSA-pxh4-856f-4h89
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-pxh4-856f-4h89
+    reference_type:
+    reference_id: GHSA-pxh4-856f-4h89
+exploits: []
+status: Published
+date_published: '2026-10-22 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

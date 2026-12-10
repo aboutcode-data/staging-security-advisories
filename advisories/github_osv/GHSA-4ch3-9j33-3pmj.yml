@@ -1,0 +1,151 @@
+advisory_id: GHSA-4ch3-9j33-3pmj
+datasource_id: github_osv/GHSA-4ch3-9j33-3pmj
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4ch3-9j33-3pmj/GHSA-4ch3-9j33-3pmj.json
+aliases:
+  - CVE-2026-58494
+summary: |
+  Wasmtime: WASI hard links bypass wasmtime-wasi's FilePerms for destination
+  ## Summary
+
+  Wasmtime's WASI filesystem implementation lets a guest with a read-only source file capability overwrite that file by hard-linking it into another preopen that allows file writes. An attacker who can run a WASI guest can bypass `WasiCtxBuilder` per-preopen `FilePerms` and modify host files that were exposed as `FilePerms::READ`.
+
+  This attack is possible through the wasip1, wasip2, and wasip3 interfaces to the WASI filesystem.
+
+  This attack is also possible through an indirection of renaming a hardlink into another preopen.
+
+  ### Details
+
+  `WasiCtxBuilder::preopened_dir` documents `file_perms` as the maximum permissions usable for files in that preopen. However, hard-link creation and renaming only checked directory mutation for permission, and not whether the file permissions matched.
+
+  This makes an attack possible where:
+  * a read-only file `target` exists in a preopen with only FilePerms::READ
+  * a hardlink named `alias`, with destination to the `target`, is created in a preopen with FilePerms::READ | FilePerms::WRITE
+  * the attacker opens the file `alias` for writing, in which they can overwrite `target`
+
+  The same attack is possible by way of renaming:
+  * a read-only file `target` exists in a preopen with only FilePerms::READ
+  * a hardlink named `alias`, with destination to the `target`, is created in that same preopen
+  * the `alias` file is renamed into a preopen with FilePerms::READ | FilePerms::WRITE
+  * the attacker opens the file `alias` for writing, in which they can overwrite `target`
+
+  Symbolic links are not a vector for this attack because the wasi-filesystem interfaces already enforces that the destination for a symlink is under the same preopen. We do not believe there are any other vectors to this attack because there are no other wasi filesystem interfaces that take multiple borrows of a descriptor resource for e.g. the source and destination in different descriptors.
+
+  ### Remediation
+
+  The definition of `Dir::link_at` and `Dir::rename_at` in wasmtime-wasi's `src/filesystem.rs` now have an additional permissions check that ensures the source and destination values for the directory permissions `perms` and the file permissions `file_perms` are identical.
+
+  ```rust
+          if self.perms != new_dir.perms || self.file_perms != new_dir.file_perms {
+              return Err(ErrorCode::NotPermitted);
+          }
+  ```
+
+  ### Impact
+
+  Only wasmtime-wasi embeddings that use a combination of DirPerms::MUTATE with FilePerms::READ, as well as using a second preopen with higher permissions (FilePerms::WRITE as well), are affected by this bug, e.g. those that use in the WasiCtxBuilder:
+
+  ```rust
+  builder.preopened_dir("readwrite", "readwrite", DirPerms::READ | DirPerms::MUTATE, FilePerms::READ | FilePerms::WRITE);
+  builder.preopened_dir("readonly", "readonly", DirPerms::READ | DirPerms::MUTATE, FilePerms::READ);
+  ```
+
+  In particular, the Wasmtime project's wasmtime-cli's use of wasmtime-wasi is not affected, because it always sets FilePerms::all() for all preopens.
+impacted_packages:
+  - purl: pkg:cargo/wasmtime-wasi
+    affected_versions: vers:cargo/<24.0.11
+    fixed_versions: vers:cargo/24.0.11
+    affected_packages: []
+    fixed_packages:
+      - pkg:cargo/wasmtime-wasi@24.0.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/wasmtime-wasi
+    affected_versions: vers:cargo/>=25.0.0|<36.0.12
+    fixed_versions: vers:cargo/36.0.12
+    affected_packages:
+      - pkg:cargo/wasmtime-wasi@25.0.0
+    fixed_packages:
+      - pkg:cargo/wasmtime-wasi@36.0.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/wasmtime-wasi
+    affected_versions: vers:cargo/>=37.0.0|<45.0.3
+    fixed_versions: vers:cargo/45.0.3
+    affected_packages:
+      - pkg:cargo/wasmtime-wasi@37.0.0
+    fixed_packages:
+      - pkg:cargo/wasmtime-wasi@45.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/wasmtime-wasi
+    affected_versions: vers:cargo/>=46.0.0|<46.0.1
+    fixed_versions: vers:cargo/46.0.1
+    affected_packages:
+      - pkg:cargo/wasmtime-wasi@46.0.0
+    fixed_packages:
+      - pkg:cargo/wasmtime-wasi@46.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4ch3-9j33-3pmj/GHSA-4ch3-9j33-3pmj.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-281
+references:
+  - url: https://github.com/bytecodealliance/wasmtime
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/commit/5ddfd5f1ef28f2041fa07d237ad0336e167b0e0c
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/commit/7db94cdcf0c79cb3dfde884b534b653f2dd83367
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/commit/8a250aac0962ca1364b5f16525720e9d0b39edcd
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/commit/d3ceb56ec35f39e02496eeb4e2d9c7f4fb964d9e
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/pull/13725
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/releases/tag/v24.0.11
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/releases/tag/v36.0.12
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/releases/tag/v45.0.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/releases/tag/v46.0.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-4ch3-9j33-3pmj
+    reference_type:
+    reference_id:
+  - url: https://rustsec.org/advisories/RUSTSEC-2026-0188.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-58494
+    reference_type:
+    reference_id: CVE-2026-58494
+exploits: []
+status: Published
+date_published: '2026-10-16 19:57:26+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

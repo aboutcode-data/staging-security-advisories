@@ -1,0 +1,257 @@
+advisory_id: GHSA-x6qc-fv74-f8r2
+datasource_id: github_osv/GHSA-x6qc-fv74-f8r2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-x6qc-fv74-f8r2/GHSA-x6qc-fv74-f8r2.json
+aliases:
+  - CVE-2026-137007
+summary: |
+  django CMS: Paste-a-copy IDOR discloses unauthorized plugin content
+  ### Summary
+
+  The `move_plugin` admin endpoint copies an arbitrary plugin's content into a placeholder the requester controls, without checking the requester's permission on the placeholder the plugin is copied from. Any staff user can read the content of any plugin in the installation, including pages, sites and clipboards they have no access to.
+
+  This is the same class of issue as GHSA-4xfr-4p46-gc6p, in a second pair of functions that the fix released in 5.0.8 did not cover.
+
+  ## Details
+
+  `PlaceholderAdmin.move_plugin()` performs a "paste" instead of a move when the request  sets  `move_a_copy`. The plugin to paste is resolved from a client-supplied id via  `_get_plugin_from_id()`, which performs no authorization of its own, and is then handed  to  `_paste_plugin()` or `_paste_placeholder()`. Both helpers only checked the *target*  placeholder  (`has_copy_from_clipboard_permission()` and `Placeholder.check_source()`). Nothing   verified that  the requester is allowed to read the plugin's own placeholder, or that the plugin came  from their  clipboard at all — which is the only operation these helpers exist for.
+
+  A second, contributing issue: `UserSettings.has_placeholder_change_permission()` and  `PlaceholderForeignKey.run_checks()` granted every user permission on *every* clipboard,  not only  their own. Clipboards are per-user and may hold content other users must not see.
+
+  Two variants were confirmed against the `move-plugin` endpoint:
+
+  1. **Any plugin.** With `plugin_id` pointing at a plugin in a restricted placeholder and   `placeholder_id` pointing at a placeholder the attacker controls, the plugin and its   descendants    are copied verbatim into the attacker's placeholder and persisted there.
+  2. **Any other user's clipboard.** With `plugin_id` pointing at the `PlaceholderPlugin`   in another     user's clipboard, that clipboard's contents are copied into the attacker's own.
+
+  The attacker's own clipboard is always a valid target, since a user may always write to  it. No  per-page or per-placeholder permission configuration is required for the attack to work.
+
+  ## Impact
+  A staff user holding the Django `add` permission for a plugin model can exfiltrate the  content of  any plugin of that type anywhere in the installation — other pages, other sites, other  users'  clipboards — regardless of page, placeholder or object permissions. The copied plugins  persist in  a placeholder the attacker controls and remain readable through the normal edit and  preview UI.
+
+  Exploitation requires an authenticated staff account. It does *not* require  `CMS_PERMISSION=True`  or any per-page permission setup. Integrity and availability are not affected: the  copies are only  written to placeholders the attacker is already allowed to write to.
+
+  ## Patches
+  - django CMS 5.0.10
+  - django CMS 5.1.1
+
+  The fix adds a source-side authorization check to both paste helpers, via a new  overridable  `PlaceholderAdmin.has_paste_from_source_permission()` hook, and restricts clipboard  permissions to  the clipboard's owner.
+
+  Projects that override `_paste_plugin()` or `_paste_placeholder()` in a custom  placeholder admin  must apply the same source-side check.
+
+  ## Workarounds
+
+  There is no configuration-level workaround; upgrade to a patched release. Until then, limit staff  accounts to trusted users, and note that granting a user the `add` permission for any  plugin model  effectively grants read access to every plugin of that type in the installation.
+
+  ## Related
+
+  - Related advisory: GHSA-4xfr-4p46-gc6p (Clipboard copy IDOR discloses unauthorized  plugin
+      content), fixed in 5.0.8
+impacted_packages:
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/<5.0.10
+    fixed_versions: vers:pypi/5.0.10
+    affected_packages:
+      - pkg:pypi/django-cms@2.0.1
+      - pkg:pypi/django-cms@2.0.2
+      - pkg:pypi/django-cms@2.1.1
+      - pkg:pypi/django-cms@2.1.2
+      - pkg:pypi/django-cms@2.1.3
+      - pkg:pypi/django-cms@2.1.4
+      - pkg:pypi/django-cms@2.1.5
+      - pkg:pypi/django-cms@2.2
+      - pkg:pypi/django-cms@2.2.1
+      - pkg:pypi/django-cms@2.3.1
+      - pkg:pypi/django-cms@2.3.2
+      - pkg:pypi/django-cms@2.3.3
+      - pkg:pypi/django-cms@2.3.4
+      - pkg:pypi/django-cms@2.3.5
+      - pkg:pypi/django-cms@2.3.6
+      - pkg:pypi/django-cms@2.3.7
+      - pkg:pypi/django-cms@2.3.8
+      - pkg:pypi/django-cms@2.4.0
+      - pkg:pypi/django-cms@2.4.1
+      - pkg:pypi/django-cms@2.4.2
+      - pkg:pypi/django-cms@2.4.3
+      - pkg:pypi/django-cms@3.0
+      - pkg:pypi/django-cms@3.0.1
+      - pkg:pypi/django-cms@3.0.2
+      - pkg:pypi/django-cms@3.0.3
+      - pkg:pypi/django-cms@3.0.4
+      - pkg:pypi/django-cms@3.0.5
+      - pkg:pypi/django-cms@3.0.6
+      - pkg:pypi/django-cms@3.0.7
+      - pkg:pypi/django-cms@3.0.8
+      - pkg:pypi/django-cms@3.0.9
+      - pkg:pypi/django-cms@3.0.10
+      - pkg:pypi/django-cms@3.0.11
+      - pkg:pypi/django-cms@3.0.12
+      - pkg:pypi/django-cms@3.0.13
+      - pkg:pypi/django-cms@3.0.14
+      - pkg:pypi/django-cms@3.0.15
+      - pkg:pypi/django-cms@3.0.16
+      - pkg:pypi/django-cms@3.0.17
+      - pkg:pypi/django-cms@3.0.18
+      - pkg:pypi/django-cms@3.1.0b1
+      - pkg:pypi/django-cms@3.1.0rc1
+      - pkg:pypi/django-cms@3.1.0rc2
+      - pkg:pypi/django-cms@3.1.0
+      - pkg:pypi/django-cms@3.1.1
+      - pkg:pypi/django-cms@3.1.2
+      - pkg:pypi/django-cms@3.1.3
+      - pkg:pypi/django-cms@3.1.4
+      - pkg:pypi/django-cms@3.1.5
+      - pkg:pypi/django-cms@3.1.6
+      - pkg:pypi/django-cms@3.1.7
+      - pkg:pypi/django-cms@3.2.0
+      - pkg:pypi/django-cms@3.2.1
+      - pkg:pypi/django-cms@3.2.2
+      - pkg:pypi/django-cms@3.2.3
+      - pkg:pypi/django-cms@3.2.4
+      - pkg:pypi/django-cms@3.2.5
+      - pkg:pypi/django-cms@3.3.0rc2
+      - pkg:pypi/django-cms@3.3.0rc3
+      - pkg:pypi/django-cms@3.3.0rc4
+      - pkg:pypi/django-cms@3.3.0
+      - pkg:pypi/django-cms@3.3.1
+      - pkg:pypi/django-cms@3.3.2
+      - pkg:pypi/django-cms@3.3.3
+      - pkg:pypi/django-cms@3.3.4
+      - pkg:pypi/django-cms@3.4.0
+      - pkg:pypi/django-cms@3.4.1
+      - pkg:pypi/django-cms@3.4.2
+      - pkg:pypi/django-cms@3.4.3
+      - pkg:pypi/django-cms@3.4.4
+      - pkg:pypi/django-cms@3.4.5
+      - pkg:pypi/django-cms@3.4.6
+      - pkg:pypi/django-cms@3.4.7
+      - pkg:pypi/django-cms@3.5.0
+      - pkg:pypi/django-cms@3.5.1
+      - pkg:pypi/django-cms@3.5.2
+      - pkg:pypi/django-cms@3.5.3
+      - pkg:pypi/django-cms@3.5.4
+      - pkg:pypi/django-cms@3.6.0rc1
+      - pkg:pypi/django-cms@3.6.0rc3
+      - pkg:pypi/django-cms@3.6.0
+      - pkg:pypi/django-cms@3.6.1
+      - pkg:pypi/django-cms@3.7.0rc1
+      - pkg:pypi/django-cms@3.7.0rc2
+      - pkg:pypi/django-cms@3.7.0
+      - pkg:pypi/django-cms@3.7.1
+      - pkg:pypi/django-cms@3.7.2
+      - pkg:pypi/django-cms@3.7.3
+      - pkg:pypi/django-cms@3.7.4
+      - pkg:pypi/django-cms@3.8.0rc1
+      - pkg:pypi/django-cms@3.8.0
+      - pkg:pypi/django-cms@3.8.1
+      - pkg:pypi/django-cms@3.8.2
+      - pkg:pypi/django-cms@3.9.0rc1
+      - pkg:pypi/django-cms@3.9.0rc2
+      - pkg:pypi/django-cms@3.9.0rc3
+      - pkg:pypi/django-cms@3.9.0
+      - pkg:pypi/django-cms@3.10.0rc1
+      - pkg:pypi/django-cms@3.10.0rc2
+      - pkg:pypi/django-cms@3.10.0
+      - pkg:pypi/django-cms@3.10.1rc1
+      - pkg:pypi/django-cms@3.10.1
+      - pkg:pypi/django-cms@3.11.0
+      - pkg:pypi/django-cms@3.11.1rc1
+      - pkg:pypi/django-cms@3.11.1
+      - pkg:pypi/django-cms@3.11.2
+      - pkg:pypi/django-cms@3.11.3
+      - pkg:pypi/django-cms@3.11.4
+      - pkg:pypi/django-cms@3.11.5
+      - pkg:pypi/django-cms@3.11.6
+      - pkg:pypi/django-cms@3.11.7
+      - pkg:pypi/django-cms@3.11.8
+      - pkg:pypi/django-cms@3.11.9
+      - pkg:pypi/django-cms@3.11.10
+      - pkg:pypi/django-cms@3.11.11
+      - pkg:pypi/django-cms@4.1.0rc1
+      - pkg:pypi/django-cms@4.1.0rc2
+      - pkg:pypi/django-cms@4.1.0rc3
+      - pkg:pypi/django-cms@4.1.0rc4
+      - pkg:pypi/django-cms@4.1.0rc5
+      - pkg:pypi/django-cms@4.1.0
+      - pkg:pypi/django-cms@4.1.1
+      - pkg:pypi/django-cms@4.1.2
+      - pkg:pypi/django-cms@4.1.3
+      - pkg:pypi/django-cms@4.1.4
+      - pkg:pypi/django-cms@4.1.5
+      - pkg:pypi/django-cms@4.1.6
+      - pkg:pypi/django-cms@4.1.7
+      - pkg:pypi/django-cms@4.1.9
+      - pkg:pypi/django-cms@4.1.10
+      - pkg:pypi/django-cms@4.1.11
+      - pkg:pypi/django-cms@5.0.0a1
+      - pkg:pypi/django-cms@5.0.0
+      - pkg:pypi/django-cms@5.0.1
+      - pkg:pypi/django-cms@5.0.2
+      - pkg:pypi/django-cms@5.0.3
+      - pkg:pypi/django-cms@5.0.4
+      - pkg:pypi/django-cms@5.0.5
+      - pkg:pypi/django-cms@5.0.6
+      - pkg:pypi/django-cms@5.0.7
+      - pkg:pypi/django-cms@5.0.8
+      - pkg:pypi/django-cms@5.0.9
+    fixed_packages:
+      - pkg:pypi/django-cms@5.0.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/django-cms
+    affected_versions: vers:pypi/>=5.1.0|<5.1.1
+    fixed_versions: vers:pypi/5.1.1
+    affected_packages:
+      - pkg:pypi/django-cms@5.1.0
+    fixed_packages:
+      - pkg:pypi/django-cms@5.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-x6qc-fv74-f8r2/GHSA-x6qc-fv74-f8r2.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/django-cms/django-cms
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/373607d2e9d073c5f3787c9c1d99cec377a95657
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/commit/55130261246916a62f579e62cdf59ab7a7a15912
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8746
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/pull/8757
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.0.10
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/releases/tag/5.1.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/django-cms/django-cms/security/advisories/GHSA-x6qc-fv74-f8r2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-137007
+    reference_type:
+    reference_id: CVE-2026-137007
+exploits: []
+status: Published
+date_published: '2026-12-08 20:24:29+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

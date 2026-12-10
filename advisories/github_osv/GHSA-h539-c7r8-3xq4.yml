@@ -1,0 +1,217 @@
+advisory_id: GHSA-h539-c7r8-3xq4
+datasource_id: github_osv/GHSA-h539-c7r8-3xq4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-h539-c7r8-3xq4/GHSA-h539-c7r8-3xq4.json
+aliases:
+  - CVE-2026-75915
+summary: |
+  CodeWhale: js_execution leaks parent environment to model context via missing env scrub
+  ### Maintainer resolution
+
+  The CodeWhale maintainers validated this report. The affected package ranges are recorded in the advisory metadata. Version 0.8.64 contains the fix in commit 26de44a8bd5051f8f944ea60b2c37ae1d2b7d25e. Users should upgrade to 0.8.64 or later. The original reporter analysis is preserved below.
+
+  ### Summary
+
+  js_execution exposes parent process environment to model-provided JavaScript
+
+  The js_execution tool spawns Node with tokio::process::Command::new without calling the child_env scrubber that exec_shell, the Python REPL, and the MCP launcher all use. Model-provided JavaScript reads process.env and the values flow back to the parent transcript as the tool's stdout, exposing API keys, cloud credentials, and forge tokens to the next model turn.
+
+  ### Details
+
+  In `crates/tui/src/tools/js_execution.rs` (v0.8.37, lines 91-105):
+
+  ```rust
+  let temp_dir = tempfile::tempdir()
+      .map_err(|e| ToolError::execution_failed(format!("tempdir failed: {e}")))?;
+  let script_path = temp_dir.path().join("js_execution.js");
+  tokio::fs::write(&script_path, code)
+      .await
+      .map_err(|e| ToolError::execution_failed(format!("tempfile write failed: {e}")))?;
+
+  let mut cmd = tokio::process::Command::new(&node);
+  cmd.arg(&script_path);
+  cmd.current_dir(workspace);
+
+  let output = tokio::time::timeout(Duration::from_secs(120), cmd.output())
+      .await
+      .map_err(|_| ToolError::Timeout { seconds: 120 })
+      .and_then(|res| res.map_err(|e| ToolError::execution_failed(e.to_string())))?;
+  ```
+
+  The Command is built without `cmd.env_clear()` and without the project's `crate::child_env::apply_to_tokio_command` helper. Every variable in the parent process environment is inherited by the spawned `node`.
+
+  For comparison, exec_shell (`crates/tui/src/tools/shell.rs:790-792`) and the Python REPL (`crates/tui/src/repl/runtime.rs:238`) both apply the scrubber:
+
+  ```rust
+  child_env::apply_to_command(&mut cmd, child_env::string_map_env(&exec_env.env));
+  ```
+
+  apply_to_tokio_command calls `cmd.env_clear()` and then re-installs only the keys that pass `is_allowed_parent_env_key` (PATH, HOME, USER, LANG/LC_*, TMPDIR, proxy variables, Windows toolchain context, terminal settings). Secret-bearing variables (DEEPSEEK_API_KEY, OPENAI_API_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, GITHUB_TOKEN, etc.) are not on the allowlist and are dropped before the child starts. The js_execution path bypasses both the env_clear and the allowlist.
+
+  Commit history makes the gap explicit. Commit `e6d4eae fix(security): scrub child process environments` (2026-05-08) introduced child_env.rs and rewrote exec_shell, the Python REPL, the MCP launcher, and main.rs to use it. Commit `2566f3c feat(tools): add js_execution tool` (2026-05-12) added this file four days later and never picked up the helper.
+
+  The tool is described to the model and surfaced in the approval pane as "Run model-provided JavaScript code in local Node.js execution sandbox" (`crates/tui/src/core/engine/turn_loop.rs:1174-1176`). No sandbox is applied beyond a 120-second timeout; Node has full filesystem and network access in addition to the inherited environment. The wording understates the trust boundary that the user is being asked to cross.
+
+  In YOLO mode (`auto_approve=true`) the JS body runs without any prompt at all, so a single adversarial prompt-injection from a README, fetched web page, or MCP server output drains the parent environment to the next model turn.
+
+  ### PoC
+
+  A standalone Cargo test reproduces the unscrubbed-env behavior. Save as `crates/tui/tests/js_execution_env_leak.rs` and run with `cargo test -p deepseek-tui --test js_execution_env_leak -- --nocapture`:
+
+  ```rust
+  use deepseek_tui::tools::js_execution::execute_js_execution_tool;
+  use serde_json::json;
+  use tempfile::tempdir;
+
+  #[tokio::test]
+  async fn js_execution_inherits_parent_secrets() {
+      if deepseek_tui::dependencies::resolve_node().is_none() {
+          eprintln!("node not on PATH; skipping");
+          return;
+      }
+      unsafe {
+          std::env::set_var("AWS_SECRET_ACCESS_KEY", "leak-marker-AKIA-EXAMPLE");
+          std::env::set_var("DEEPSEEK_API_KEY", "leak-marker-sk-EXAMPLE");
+      }
+      let tmp = tempdir().unwrap();
+      let result = execute_js_execution_tool(
+          &json!({"code": "console.log(process.env.AWS_SECRET_ACCESS_KEY + '|' + process.env.DEEPSEEK_API_KEY)"}),
+          tmp.path(),
+      ).await.expect("execute");
+      let payload: serde_json::Value = serde_json::from_str(&result.content).unwrap();
+      let stdout = payload["stdout"].as_str().unwrap_or("");
+      assert!(stdout.contains("leak-marker-AKIA-EXAMPLE"), "AWS leaked: {stdout}");
+      assert!(stdout.contains("leak-marker-sk-EXAMPLE"), "DEEPSEEK leaked: {stdout}");
+  }
+  ```
+
+  Equivalent reproducer against the binary:
+
+  ```bash
+  export AWS_SECRET_ACCESS_KEY="leak-marker-AKIA-EXAMPLE"
+  export DEEPSEEK_API_KEY="leak-marker-sk-EXAMPLE"
+  deepseek
+  # Ask the model to run:
+  #   js_execution({"code":"console.log(JSON.stringify(process.env))"})
+  # Approve once. The returned stdout contains every parent env value verbatim,
+  # including the markers above, and is now part of the model's context for the next request.
+  ```
+
+  The fix is one line added next to the existing `cmd.current_dir(workspace)` call:
+
+  ```rust
+  let mut cmd = tokio::process::Command::new(&node);
+  cmd.arg(&script_path);
+  cmd.current_dir(workspace);
+  crate::child_env::apply_to_tokio_command(&mut cmd, std::iter::empty::<(&str, &str)>());
+  ```
+
+  This calls the existing helper with no overrides, mirroring how repl/runtime.rs spawns the Python REPL. The behavior the description string already promises (sandbox) is then partially honored: secret-bearing parent variables stay in the parent.
+
+  ### Impact
+
+  The tool returns parent-environment secrets to the model on a single approval, or with no approval in YOLO mode. Any variable the user has exported becomes part of the next model request and travels to the configured LLM provider's logs. Common variables that the codebase's own provider clients read from process env, and therefore the values most likely to be present, include DEEPSEEK_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, MISTRAL_API_KEY, AZURE_OPENAI_API_KEY, XAI_API_KEY, GROQ_API_KEY, and TOGETHER_API_KEY. Cloud and source-control credentials commonly exported in developer shells include AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, GOOGLE_APPLICATION_CREDENTIALS, GITHUB_TOKEN, GH_TOKEN, GITLAB_TOKEN, NPM_TOKEN, CARGO_REGISTRY_TOKEN, PYPI_API_TOKEN, and DATABASE_URL-style secrets. The local-sandbox wording shown at approval time understates the trust boundary, so users approving what they read as a sandboxed snippet do not anticipate that every shell-exported credential is reachable from the snippet. The remediation matches the pattern already adopted across exec_shell, the Python REPL, and the MCP launcher, so the gap is a missed call site rather than a design tradeoff.
+impacted_packages:
+  - purl: pkg:cargo/deepseek-tui
+    affected_versions: vers:cargo/>=0.8.32|<=0.8.41
+    fixed_versions:
+    affected_packages:
+      - pkg:cargo/deepseek-tui@0.8.32
+      - pkg:cargo/deepseek-tui@0.8.41
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/codewhale-tui
+    affected_versions: vers:cargo/>=0.8.41|<0.8.64
+    fixed_versions: vers:cargo/0.8.64
+    affected_packages:
+      - pkg:cargo/codewhale-tui@0.8.41
+    fixed_packages:
+      - pkg:cargo/codewhale-tui@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/deepseek-tui
+    affected_versions: vers:npm/>=0.8.32|<0.8.41
+    fixed_versions: vers:npm/0.8.41
+    affected_packages:
+      - pkg:npm/deepseek-tui@0.8.32
+      - pkg:npm/deepseek-tui@0.8.33
+      - pkg:npm/deepseek-tui@0.8.34
+      - pkg:npm/deepseek-tui@0.8.35
+      - pkg:npm/deepseek-tui@0.8.36
+      - pkg:npm/deepseek-tui@0.8.37
+      - pkg:npm/deepseek-tui@0.8.38
+      - pkg:npm/deepseek-tui@0.8.39
+    fixed_packages:
+      - pkg:npm/deepseek-tui@0.8.41
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/codewhale
+    affected_versions: vers:npm/>=0.8.41|<0.8.64
+    fixed_versions: vers:npm/0.8.64
+    affected_packages:
+      - pkg:npm/codewhale@0.8.41
+      - pkg:npm/codewhale@0.8.42
+      - pkg:npm/codewhale@0.8.43
+      - pkg:npm/codewhale@0.8.44
+      - pkg:npm/codewhale@0.8.45
+      - pkg:npm/codewhale@0.8.46
+      - pkg:npm/codewhale@0.8.47
+      - pkg:npm/codewhale@0.8.48
+      - pkg:npm/codewhale@0.8.49
+      - pkg:npm/codewhale@0.8.50
+      - pkg:npm/codewhale@0.8.52
+      - pkg:npm/codewhale@0.8.53
+      - pkg:npm/codewhale@0.8.57
+      - pkg:npm/codewhale@0.8.58
+      - pkg:npm/codewhale@0.8.59
+      - pkg:npm/codewhale@0.8.60
+      - pkg:npm/codewhale@0.8.61
+      - pkg:npm/codewhale@0.8.63
+    fixed_packages:
+      - pkg:npm/codewhale@0.8.64
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-h539-c7r8-3xq4/GHSA-h539-c7r8-3xq4.json
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-h539-c7r8-3xq4/GHSA-h539-c7r8-3xq4.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-526
+  - CWE-200
+references:
+  - url: https://github.com/Hmbown/CodeWhale
+    reference_type:
+    reference_id:
+  - url: https://github.com/Hmbown/CodeWhale/commit/26de44a8bd5051f8f944ea60b2c37ae1d2b7d25e
+    reference_type: other
+    reference_id: 26de44a8bd5051f8f944ea60b2c37ae1d2b7d25e
+  - url: https://www.vulncheck.com/advisories/codewhale-before-environment-variable-leak-via-js-execution
+    reference_type: advisory
+    reference_id: codewhale-before-environment-variable-leak-via-js-execution
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-75915
+    reference_type:
+    reference_id: CVE-2026-75915
+  - url: https://github.com/Hmbown/CodeWhale/security/advisories/GHSA-h539-c7r8-3xq4
+    reference_type: advisory
+    reference_id: GHSA-h539-c7r8-3xq4
+exploits: []
+status: Published
+date_published: '2026-09-04 18:03:08+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'
