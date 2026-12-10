@@ -1,0 +1,219 @@
+advisory_id: npm/nodemailer/GHSA-g73g-hqqh-jr95
+datasource_id: gitlab/npm/nodemailer/GHSA-g73g-hqqh-jr95
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-g73g-hqqh-jr95.yml
+aliases:
+  - GHSA-g73g-hqqh-jr95
+summary: |
+  Nodemailer: RFC 5322 comment inside an angle-bracket address is never stripped
+  Nodemailer's address parser has three published, patched fixes for RFC 5322 comment `( ... )` handling inside an addr-spec: GHSA-cc9r-2j5m-2m83 (comment glued two domain atoms into one), GHSA-g57g-f23g-4646 (the same glue for a quoted local part), and the related ReDoS fixes GHSA-prgh-xp8r-p3m5 / GHSA-v53p-9fqp-m79j. All three fixes live in `_handleAddress()`'s `joins` / `_recoverAddrSpec()` logic in `src/addressparser/index.ts`, and that logic is exercised whenever the local text-accumulation path in the tokenizer runs.
+
+  That logic is **never reached at all** for the single most common way a recipient is written: a display name followed by an angle-bracket address, `Name <local@domain>`. When the input inside the angle brackets itself contains an RFC 5322 comment, e.g.
+
+  ```
+  Legit User <user@good-corp.com(x)evil.com>
+  ```
+
+  the comment is not recognized as an operator, is not stripped, and the parenthesis characters survive **verbatim** inside the parsed address. That value is used as-is for `envelope.to` and is written raw onto the wire in the `RCPT TO` SMTP command. I confirmed this end to end:
+
+  * against nodemailer's own `jsonTransport`/`streamTransport` (`envelope.to` and the emitted `To:` header both carry the malformed value), and
+  * against a real SMTP server (`aiosmtpd`), where the malformed value is fatal to the transaction (`501 Syntax: RCPT TO: <address> [SP <mail-parameters>]`, all recipients rejected).
+
+  This reproduces unmodified on every version I tested from `6.9.16` through the current `10.0.12` HEAD, i.e. it predates and survives all three of the address-parser advisories above unchanged, because it is a different root cause in a code path those fixes never touch.
+impacted_packages:
+  - purl: pkg:npm/nodemailer
+    affected_versions: vers:npm/>=3.0.0|<10.0.13
+    fixed_versions: vers:npm/10.0.13
+    affected_packages:
+      - pkg:npm/nodemailer@3.0.0
+      - pkg:npm/nodemailer@3.0.1
+      - pkg:npm/nodemailer@3.0.2
+      - pkg:npm/nodemailer@3.1.0
+      - pkg:npm/nodemailer@3.1.1
+      - pkg:npm/nodemailer@3.1.2
+      - pkg:npm/nodemailer@3.1.3
+      - pkg:npm/nodemailer@3.1.4
+      - pkg:npm/nodemailer@3.1.5
+      - pkg:npm/nodemailer@3.1.6
+      - pkg:npm/nodemailer@3.1.7
+      - pkg:npm/nodemailer@3.1.8
+      - pkg:npm/nodemailer@4.0.0
+      - pkg:npm/nodemailer@4.0.1
+      - pkg:npm/nodemailer@4.1.0
+      - pkg:npm/nodemailer@4.1.1
+      - pkg:npm/nodemailer@4.1.2
+      - pkg:npm/nodemailer@4.1.3
+      - pkg:npm/nodemailer@4.2.0
+      - pkg:npm/nodemailer@4.3.0
+      - pkg:npm/nodemailer@4.3.1
+      - pkg:npm/nodemailer@4.4.0
+      - pkg:npm/nodemailer@4.4.1
+      - pkg:npm/nodemailer@4.4.2
+      - pkg:npm/nodemailer@4.5.0
+      - pkg:npm/nodemailer@4.6.0
+      - pkg:npm/nodemailer@4.6.1
+      - pkg:npm/nodemailer@4.6.2
+      - pkg:npm/nodemailer@4.6.3
+      - pkg:npm/nodemailer@4.6.4
+      - pkg:npm/nodemailer@4.6.5
+      - pkg:npm/nodemailer@4.6.6
+      - pkg:npm/nodemailer@4.6.7
+      - pkg:npm/nodemailer@4.6.8
+      - pkg:npm/nodemailer@4.7.0
+      - pkg:npm/nodemailer@5.0.0
+      - pkg:npm/nodemailer@5.0.1
+      - pkg:npm/nodemailer@5.1.0
+      - pkg:npm/nodemailer@5.1.1
+      - pkg:npm/nodemailer@6.0.0
+      - pkg:npm/nodemailer@6.1.0
+      - pkg:npm/nodemailer@6.1.1
+      - pkg:npm/nodemailer@6.2.1
+      - pkg:npm/nodemailer@6.3.0
+      - pkg:npm/nodemailer@6.3.1
+      - pkg:npm/nodemailer@6.4.0
+      - pkg:npm/nodemailer@6.4.1
+      - pkg:npm/nodemailer@6.4.2
+      - pkg:npm/nodemailer@6.4.3
+      - pkg:npm/nodemailer@6.4.4
+      - pkg:npm/nodemailer@6.4.5
+      - pkg:npm/nodemailer@6.4.6
+      - pkg:npm/nodemailer@6.4.7
+      - pkg:npm/nodemailer@6.4.8
+      - pkg:npm/nodemailer@6.4.10
+      - pkg:npm/nodemailer@6.4.11
+      - pkg:npm/nodemailer@6.4.12
+      - pkg:npm/nodemailer@6.4.13
+      - pkg:npm/nodemailer@6.4.14
+      - pkg:npm/nodemailer@6.4.15
+      - pkg:npm/nodemailer@6.4.16
+      - pkg:npm/nodemailer@6.4.17
+      - pkg:npm/nodemailer@6.4.18
+      - pkg:npm/nodemailer@6.5.0
+      - pkg:npm/nodemailer@6.6.0
+      - pkg:npm/nodemailer@6.6.1
+      - pkg:npm/nodemailer@6.6.2
+      - pkg:npm/nodemailer@6.6.3
+      - pkg:npm/nodemailer@6.6.4
+      - pkg:npm/nodemailer@6.6.5
+      - pkg:npm/nodemailer@6.7.0
+      - pkg:npm/nodemailer@6.7.1
+      - pkg:npm/nodemailer@6.7.2
+      - pkg:npm/nodemailer@6.7.3
+      - pkg:npm/nodemailer@6.7.4
+      - pkg:npm/nodemailer@6.7.5
+      - pkg:npm/nodemailer@6.7.6
+      - pkg:npm/nodemailer@6.7.7
+      - pkg:npm/nodemailer@6.7.8
+      - pkg:npm/nodemailer@6.8.0
+      - pkg:npm/nodemailer@6.9.0
+      - pkg:npm/nodemailer@6.9.1
+      - pkg:npm/nodemailer@6.9.2
+      - pkg:npm/nodemailer@6.9.3
+      - pkg:npm/nodemailer@6.9.4
+      - pkg:npm/nodemailer@6.9.5
+      - pkg:npm/nodemailer@6.9.6
+      - pkg:npm/nodemailer@6.9.7
+      - pkg:npm/nodemailer@6.9.8
+      - pkg:npm/nodemailer@6.9.9
+      - pkg:npm/nodemailer@6.9.10
+      - pkg:npm/nodemailer@6.9.11
+      - pkg:npm/nodemailer@6.9.12
+      - pkg:npm/nodemailer@6.9.13
+      - pkg:npm/nodemailer@6.9.14
+      - pkg:npm/nodemailer@6.9.15
+      - pkg:npm/nodemailer@6.9.16
+      - pkg:npm/nodemailer@6.10.0
+      - pkg:npm/nodemailer@6.10.1
+      - pkg:npm/nodemailer@7.0.0
+      - pkg:npm/nodemailer@7.0.1
+      - pkg:npm/nodemailer@7.0.2
+      - pkg:npm/nodemailer@7.0.3
+      - pkg:npm/nodemailer@7.0.4
+      - pkg:npm/nodemailer@7.0.5
+      - pkg:npm/nodemailer@7.0.6
+      - pkg:npm/nodemailer@7.0.7
+      - pkg:npm/nodemailer@7.0.9
+      - pkg:npm/nodemailer@7.0.10
+      - pkg:npm/nodemailer@7.0.11
+      - pkg:npm/nodemailer@7.0.12
+      - pkg:npm/nodemailer@7.0.13
+      - pkg:npm/nodemailer@8.0.0
+      - pkg:npm/nodemailer@8.0.1
+      - pkg:npm/nodemailer@8.0.2
+      - pkg:npm/nodemailer@8.0.3
+      - pkg:npm/nodemailer@8.0.4
+      - pkg:npm/nodemailer@8.0.5
+      - pkg:npm/nodemailer@8.0.6
+      - pkg:npm/nodemailer@8.0.7
+      - pkg:npm/nodemailer@8.0.8
+      - pkg:npm/nodemailer@8.0.9
+      - pkg:npm/nodemailer@8.0.10
+      - pkg:npm/nodemailer@8.0.11
+      - pkg:npm/nodemailer@9.0.0
+      - pkg:npm/nodemailer@9.0.1
+      - pkg:npm/nodemailer@9.0.2
+      - pkg:npm/nodemailer@9.0.3
+      - pkg:npm/nodemailer@9.0.4
+      - pkg:npm/nodemailer@9.0.5
+      - pkg:npm/nodemailer@9.0.6
+      - pkg:npm/nodemailer@9.1.0
+      - pkg:npm/nodemailer@9.1.1
+      - pkg:npm/nodemailer@10.0.0
+      - pkg:npm/nodemailer@10.0.1
+      - pkg:npm/nodemailer@10.0.2
+      - pkg:npm/nodemailer@10.0.3
+      - pkg:npm/nodemailer@10.0.4
+      - pkg:npm/nodemailer@10.0.5
+      - pkg:npm/nodemailer@10.0.6
+      - pkg:npm/nodemailer@10.0.7
+      - pkg:npm/nodemailer@10.0.8
+      - pkg:npm/nodemailer@10.0.9
+      - pkg:npm/nodemailer@10.0.10
+      - pkg:npm/nodemailer@10.0.11
+      - pkg:npm/nodemailer@10.0.12
+    fixed_packages:
+      - pkg:npm/nodemailer@10.0.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodemailer/nodemailer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodemailer/nodemailer
+        commit: a502247555fd81773eac337486781f3b6008e16a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-g73g-hqqh-jr95.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-20
+  - CWE-436
+references:
+  - url: https://github.com/nodemailer/nodemailer/commit/a502247555fd81773eac337486781f3b6008e16a
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/releases/tag/v10.0.13
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/security/advisories/GHSA-g73g-hqqh-jr95
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-g73g-hqqh-jr95
+    reference_type:
+    reference_id: GHSA-g73g-hqqh-jr95
+exploits: []
+status: Published
+date_published: '2026-10-27 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
