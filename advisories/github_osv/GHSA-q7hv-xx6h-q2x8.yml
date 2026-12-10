@@ -1,0 +1,71 @@
+advisory_id: GHSA-q7hv-xx6h-q2x8
+datasource_id: github_osv/GHSA-q7hv-xx6h-q2x8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q7hv-xx6h-q2x8/GHSA-q7hv-xx6h-q2x8.json
+aliases:
+  - CVE-2026-26287
+summary: |
+  External Secrets Operator: label enforcement bypass in webhook generator enables secret exfiltration
+  ## Summary
+  A bug in the `webhook` generator initialization order incorrectly cleared the label-enforcement flag (`EnforceLabels`) after it was set, resulting in the provider-side check for `external-secrets.io/type=webhook` being skipped (and the operation to succeed while it should have failed with `secret does not contain needed label 'external-secrets.io/type: webhook'. Update secret label to use it with webhook`.
+
+  ## Impact
+  A user with the permission to create webhook generator can set the webhook generator to a victim' secret (which was not previously labelled for webhook's use), and exfiltrate it to a malicious URL.
+
+  ## Mitigations
+  Until you upgrade, you can reduce risk by:
+  - disabling webhook generators if not needed (or denying `generators.external-secrets.io/v1alpha1` `Webhook` via an admission policy);
+  - restricting RBAC: limit who can create generators of kind `Webhook`;
+  - enforcing an admission policy (OPA Gatekeeper / Kyverno) requiring referenced secrets to be labeled `external-secrets.io/type=webhook`;
+  - restricting egress from external-secrets controller pods to an allowlist (kubernetes `NetworkPolicy` / service mesh egress policy).
+
+  ## References
+  - PR #5901 (fix: webhook initialization order)
+impacted_packages:
+  - purl: pkg:github/external-secrets/external-secrets
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/external-secrets/external-secrets
+        commit: 25aa09275861e3ed6fc5d2a1a60b9ac3df4a93ba
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q7hv-xx6h-q2x8/GHSA-q7hv-xx6h-q2x8.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-696
+references:
+  - url: https://github.com/external-secrets/external-secrets
+    reference_type:
+    reference_id:
+  - url: https://github.com/external-secrets/external-secrets/commit/25aa09275861e3ed6fc5d2a1a60b9ac3df4a93ba
+    reference_type:
+    reference_id:
+  - url: https://github.com/external-secrets/external-secrets/pull/5901
+    reference_type:
+    reference_id:
+  - url: https://github.com/external-secrets/external-secrets/releases/tag/v1.3.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/external-secrets/external-secrets/security/advisories/GHSA-q7hv-xx6h-q2x8
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-06 15:29:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.4'
+  risk_score: '3.2'

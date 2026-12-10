@@ -1,0 +1,82 @@
+advisory_id: GHSA-xjh9-v7x6-24jw
+datasource_id: github_osv/GHSA-xjh9-v7x6-24jw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xjh9-v7x6-24jw/GHSA-xjh9-v7x6-24jw.json
+aliases:
+  - CVE-2026-19484
+summary: |
+  @fastify/busboy vulnerable to Denial of Service via oversized multipart boundary
+  ### Impact
+
+  Versions of `@fastify/busboy` from 3.1.0 and prior to 3.2.1 are vulnerable to a Denial of Service. The vendored streaming multipart search stores its default skip distance in a `Uint8Array(256)`. A multipart boundary of exactly 252 bytes makes the search needle 256 bytes, and the table entry wraps to zero, so a crafted request keeps the search in a CPU-bound loop and stalls the Node.js event loop. An unauthenticated client can trigger this with a single small request. Applications that use `@fastify/busboy` to parse multipart/form-data, directly or through `@fastify/multipart`, are affected.
+
+  ### Patches
+
+  Fixed in version 3.2.1.
+
+  ### Workarounds
+
+  Validate the multipart boundary before parsing and reject any boundary longer than the RFC 2046 limit of 70 characters (for example at a reverse proxy or in an onRequest hook). Upgrading to 3.2.1 removes the issue.
+impacted_packages:
+  - purl: pkg:npm/%40fastify/busboy
+    affected_versions: vers:npm/>=3.1.0|<3.2.1
+    fixed_versions: vers:npm/3.2.1
+    affected_packages:
+      - pkg:npm/%40fastify/busboy@3.1.0
+      - pkg:npm/%40fastify/busboy@3.1.1
+      - pkg:npm/%40fastify/busboy@3.2.0
+    fixed_packages:
+      - pkg:npm/%40fastify/busboy@3.2.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fastify/busboy
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fastify/busboy
+        commit: 632a237e7fb6b3b7a30e0de8fab2ee72ca5bf722
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xjh9-v7x6-24jw/GHSA-xjh9-v7x6-24jw.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1322
+  - CWE-835
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/busboy
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/busboy/commit/632a237e7fb6b3b7a30e0de8fab2ee72ca5bf722
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/busboy/releases/tag/v3.2.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/busboy/security/advisories/GHSA-xjh9-v7x6-24jw
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-19484
+    reference_type:
+    reference_id: CVE-2026-19484
+exploits: []
+status: Published
+date_published: '2026-10-02 23:16:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

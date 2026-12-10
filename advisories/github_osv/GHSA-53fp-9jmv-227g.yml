@@ -1,0 +1,115 @@
+advisory_id: GHSA-53fp-9jmv-227g
+datasource_id: github_osv/GHSA-53fp-9jmv-227g
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-53fp-9jmv-227g/GHSA-53fp-9jmv-227g.json
+aliases:
+  - CVE-2026-73607
+summary: |
+  SiYuan: Outline state for any document, including documents forbidden to readers, is returned by /api/storage/getOutlineStorage with no access check
+  ### Summary
+
+  `/api/storage/getOutlineStorage` is registered with `CheckAuth` only and performs no authorization of any kind. Given a document identifier it returns that document's stored outline state, regardless of the document's publish tier.
+
+  The two write endpoints for the same data, `setOutlineStorage` and `removeOutlineStorage`, both carry `CheckAdminRole` and `CheckReadonly`. Only the read path is unguarded.
+
+  ### Details
+
+  **Routes.** `kernel/api/router.go:103` on master, `:108` on the development branch:
+
+  ```go
+  ginServer.Handle("POST", "/api/storage/getOutlineStorage",    model.CheckAuth, getOutlineStorage)
+  ginServer.Handle("POST", "/api/storage/setOutlineStorage",    model.CheckAuth, model.CheckAdminRole, model.CheckReadonly, setOutlineStorage)
+  ginServer.Handle("POST", "/api/storage/removeOutlineStorage", model.CheckAuth, model.CheckAdminRole, model.CheckReadonly, removeOutlineStorage)
+  ```
+
+  **Handler.** `kernel/api/storage.go:466` on the development branch, `:469` on master, identical. It binds `docID` and calls `model.GetOutlineStorage(docID)`, which iterates the stored outline documents and returns the entry whose `DocID` matches. There is no filter function on this path at all: no `*gin.Context`, no publish-access check, no password check, no visibility check. The caller supplies the identifier and receives the payload.
+
+  **What is stored.** `type OutlineDoc { DocID string; Data map[string]any }`. The client writes it from `app/src/layout/dock/Outline.ts:742`:
+
+  ```js
+  fetchPost("/api/storage/setOutlineStorage", {
+      docID: this.blockId,
+      val: { expandIds: this.tree.getExpandIds() }
+  });
+  ```
+
+  So the payload is the set of heading block identifiers the administrator has expanded in the outline pane for that document. Secondarily, an empty result versus a populated one indicates whether the administrator has ever worked with that document's outline.
+
+  **Not covered by the local-storage fix.** Commit `4daee87d4` addressed `getLocalStorage`, `getLocalStorageVal`, `getLocalStorageVals` and `FilterLocalStorageByPublishAccess`. The word "outline" does not appear in that diff. That filter was under-inclusive; this endpoint has no filter to be under-inclusive.
+
+  ### Proof of Concept
+
+  Kernel 3.7.2, publish mode on port 6808, `Publish.Auth.Enable` false, anonymous client with no auth header.
+
+  An administrator wrote outline state through the authenticated port:
+
+  ```
+  POST /api/storage/setOutlineStorage
+  {"docID":"<doc id>","val":{"openIDs":["<heading id>","<heading id>"]}}
+  → {"code":0,"msg":"","data":null}
+  ```
+
+  The same value read back anonymously:
+
+  ```
+  POST http://127.0.0.1:6808/api/storage/getOutlineStorage
+  {"docID":"<doc id>"}
+  → {"code":0,"msg":"","data":{"openIDs":["<heading id>","<heading id>"]}}
+  ```
+
+  With that document set to the forbidden tier, on the same anonymous session:
+
+  | Endpoint | Result |
+  |---|---|
+  | `getDoc` (control) | `protyle-password--forbidden` placeholder, content withheld |
+  | `getOutlineStorage` | full payload returned |
+
+  The control establishes that the session is correctly denied the document itself.
+
+  ### Impact
+
+  An anonymous reader in publish mode, or any publish `RoleReader`, retrieves the administrator's outline state for any document whose identifier they hold, including documents in the forbidden tier that the publish filters otherwise withhold entirely. The disclosed values are heading block identifiers, usable as input to other endpoints, and the presence or absence of an entry indicates whether the administrator has worked with that document.
+
+  No document text is returned. Confidentiality only.
+
+  ### Suggested fix
+
+  Gate the read path as the write paths already are. Either add `CheckAdminRole` and `CheckReadonly` at the route, matching `setOutlineStorage` and `removeOutlineStorage`, or pass `*gin.Context` into `GetOutlineStorage` and apply `checkBlockTreeAccessableByPublishAccess` against the requested `docID` before returning anything.
+impacted_packages: []
+severities:
+  - score: '5.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-53fp-9jmv-227g/GHSA-53fp-9jmv-227g.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/siyuan-note/siyuan
+    reference_type:
+    reference_id:
+  - url: https://github.com/siyuan-note/siyuan/releases/tag/v3.8.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/siyuan-note/siyuan/security/advisories/GHSA-53fp-9jmv-227g
+    reference_type:
+    reference_id:
+  - url: https://www.vulncheck.com/advisories/siyuan-before-information-disclosure-via-getoutlinestorage
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-73607
+    reference_type:
+    reference_id: CVE-2026-73607
+exploits: []
+status: Published
+date_published: '2026-10-01 15:44:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.2'
+  risk_score: '2.6'

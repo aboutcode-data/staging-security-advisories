@@ -1,0 +1,96 @@
+advisory_id: GHSA-jqcg-44mw-7w3h
+datasource_id: github_osv/GHSA-jqcg-44mw-7w3h
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-jqcg-44mw-7w3h/GHSA-jqcg-44mw-7w3h.json
+aliases:
+  - CVE-2026-90711
+summary: |
+  proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet
+  ### Impact
+
+  `proxy-addr` determines which network hops are trusted proxies so that `X-Forwarded-For` can be believed. When an application configures a trust subnet as an IPv4-mapped IPv6 address with a short prefix, such as `::ffff:10.0.0.0/8` (the correct spelling is `::ffff:10.0.0.0/104`), the subnet compiles with all-zero leading bits and matches every IPv4 address instead of the block it names. The same happens for any IPv6 trust subnet with zero leading bits, such as `::/1`.
+
+  Every unauthenticated client is then trusted as a proxy at hop 0, so `proxyaddr(req, trust)`, and therefore `req.ip` and `req.ips` in Express, returns whatever the client sends in `X-Forwarded-For`. This defeats IP-based access control, rate limiting, geolocation, and audit logging. The misconfiguration compiles without any error, and the same block written correctly behaves correctly, so the difference is not visible from the configuration.
+
+  ### Patches
+
+  Upgrade to `proxy-addr` 2.0.8. An IPv4 address now matches an IPv6 trust subnet only when that subnet is a genuine IPv4-mapped subnet whose prefix covers the mapped marker.
+
+  ### Workarounds
+
+  Write IPv4 trust subnets in plain IPv4 notation (for example `10.0.0.0/8`). If IPv4-mapped IPv6 notation is required, use the full form so the prefix covers the mapped marker (for example `::ffff:10.0.0.0/104` for the `10.0.0.0/8` block).
+impacted_packages:
+  - purl: pkg:npm/proxy-addr
+    affected_versions: vers:npm/>=1.1.0|<2.0.8
+    fixed_versions: vers:npm/2.0.8
+    affected_packages:
+      - pkg:npm/proxy-addr@1.1.0
+      - pkg:npm/proxy-addr@1.1.1
+      - pkg:npm/proxy-addr@1.1.2
+      - pkg:npm/proxy-addr@1.1.3
+      - pkg:npm/proxy-addr@1.1.4
+      - pkg:npm/proxy-addr@1.1.5
+      - pkg:npm/proxy-addr@2.0.0
+      - pkg:npm/proxy-addr@2.0.1
+      - pkg:npm/proxy-addr@2.0.2
+      - pkg:npm/proxy-addr@2.0.3
+      - pkg:npm/proxy-addr@2.0.4
+      - pkg:npm/proxy-addr@2.0.5
+      - pkg:npm/proxy-addr@2.0.6
+      - pkg:npm/proxy-addr@2.0.7
+    fixed_packages:
+      - pkg:npm/proxy-addr@2.0.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jshttp/proxy-addr
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jshttp/proxy-addr
+        commit: 780911d84d18e2c5fa008ed0c0d387631ec11965
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-jqcg-44mw-7w3h/GHSA-jqcg-44mw-7w3h.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-697
+  - CWE-290
+  - CWE-348
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/jshttp/proxy-addr
+    reference_type:
+    reference_id:
+  - url: https://github.com/jshttp/proxy-addr/commit/780911d84d18e2c5fa008ed0c0d387631ec11965
+    reference_type:
+    reference_id:
+  - url: https://github.com/jshttp/proxy-addr/releases/tag/v2.0.8
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-90711
+    reference_type:
+    reference_id: CVE-2026-90711
+  - url: https://github.com/jshttp/proxy-addr/security/advisories/GHSA-jqcg-44mw-7w3h
+    reference_type: other
+    reference_id: GHSA-jqcg-44mw-7w3h
+exploits: []
+status: Published
+date_published: '2026-10-05 23:30:26+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

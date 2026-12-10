@@ -1,0 +1,66 @@
+advisory_id: GHSA-4wwp-f6gw-6qm5
+datasource_id: github_osv/GHSA-4wwp-f6gw-6qm5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4wwp-f6gw-6qm5/GHSA-4wwp-f6gw-6qm5.json
+aliases: []
+summary: "SiYuan: TLS Private Keys Readable via getFile (Incomplete Blocklist)\n### Summary:\n\
+  `IsForbiddenAbsPath()` only blocks `conf/conf.json` by exact match. The TLS private key (conf/key.pem)\
+  \ and CA private key (conf/ca.key) live in the same conf/ directory and are absent from the\
+  \ blocklist. Any authenticated user can retrieve them via POST `/api/file/getFile`.\n\n###\
+  \ Root cause\n`kernel/util/path_guard.go`, `IsForbiddenAbsPath()` has no entry for TLS key\
+  \ material. The `getFile` handler at kernel/api/file.go:497 skips the blocklist for RoleAdministrator,\
+  \ and in v3.8.1 all authenticated users receive RoleAdministrator (no non-admin role is currently\
+  \ issued to direct API consumers). The files are generated on every boot regardless of whether\
+  \ TLS is active.\n\n### Steps to reproduce:\n```\n# No token required on a default no-auth-code\
+  \ instance\ncurl -s -X POST http://TARGET:6806/api/file/getFile \\\n  -H \"Content-Type: application/json\"\
+  \ \\\n  -d '{\"path\": \"/conf/key.pem\"}'\n```\n```\ncurl -s -X POST http://TARGET:6806/api/file/getFile\
+  \ \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"path\": \"/conf/ca.key\"}'\n```\n\
+  \n**Response:** Raw PEM private key bytes.\n\n<img width=\"927\" height=\"467\" alt=\"2026-08-19_14-19\"\
+  \ src=\"https://github.com/user-attachments/assets/12e0787f-6bfc-416a-b5ad-a22954e45c48\"\
+  \ />\n\n### Impact:\nOn deployments with TLS enabled (--ssl flag or NetworkServeTLS), possession\
+  \ of `key.pem` allows decryption of captured HTTPS traffic. Possession of `ca.key` allows\
+  \ signing certificates trusted by any client that imported SiYuan's locaprompts users to do).\
+  \ The files exist on every installation even whenTLS is currently inactive.\n\n### Prior art:\
+  \ \nThis is the same class of bug as GHSA-9jfx-rc58-h23j (conf.json readable via template\
+  \ render) and GHSA-c8r8-95hg-mp34 (MCP file tool blocklist incomplete). The fix is to add\
+  \ `conf/key.pem`, `conf/ca.key`, `conf/cert.pem`, and `conf/ca.crt` to `IsForbiddenAbsPath()`."
+impacted_packages:
+  - purl: pkg:github/siyuan-note/siyuan
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/siyuan-note/siyuan
+        commit: 256d73aa7f94aead7ba255b668e32c140af23137
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-552
+references:
+  - url: https://github.com/siyuan-note/siyuan
+    reference_type:
+    reference_id:
+  - url: https://github.com/siyuan-note/siyuan/commit/256d73aa7f94aead7ba255b668e32c140af23137
+    reference_type:
+    reference_id:
+  - url: https://github.com/siyuan-note/siyuan/releases/tag/v3.8.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/siyuan-note/siyuan/security/advisories/GHSA-4wwp-f6gw-6qm5
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-05 17:32:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

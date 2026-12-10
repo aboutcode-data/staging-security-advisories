@@ -1,0 +1,107 @@
+advisory_id: GHSA-647f-g98j-qq25
+datasource_id: github_osv/GHSA-647f-g98j-qq25
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-647f-g98j-qq25/GHSA-647f-g98j-qq25.json
+aliases:
+  - CVE-2026-92937
+summary: |
+  vm2: GHSA-m283-3h24-438v fix bypass leads to host RCE via call/apply indirection
+  ## Summary
+
+  Untrusted JavaScript run by vm2 can escape the sandbox and execute arbitrary commands in the host Node.js process when an embedder-exposed host Promise rejects. This is an incomplete fix for GHSA-m283-3h24-438v: the advisory's capability-bearing rejection rebuild runs only through this direct Promise-handler path, so call/apply indirection bypasses the protection it introduced. The bridge sanitises host rejection values before sandbox callbacks run, but the gate at `lib/bridge.js:1624` identity-checks only the direct call target. Registering the rejection handler through `Function.prototype.call` indirection, `p.then.call(p, undefined, cb)`, makes the intercepted target host `Function.prototype.call`, so the sanitiser never runs and the raw host error reaches the sandbox (`lib/bridge.js:1639`) without the rebuild that strips host references carried by its own properties (`lib/setup-sandbox.js:2104`). A rejection error whose own property references a powerful host object, for example `err.detail = process`, therefore reaches sandbox code as a fully functional proxy, and `e.detail.mainModule.require('child_process').execSync(...)` executes with host privileges. The `.apply` form and a stacked `call.call` behave identically.
+
+  ## PoC
+
+  Save as `poc.js` and run `node poc.js`:
+
+  ```js
+  const { VM } = require('vm2');
+  const vm = new VM({ sandbox: {
+    fetchUser: async () => {
+      const err = new Error('db connection failed');
+      err.detail = process; // embedder-attached host reference
+      throw err;
+    },
+  }});
+  vm.run(`
+    const p = fetchUser(1);              // proxy of the host Promise
+    p.then.call(p, undefined, (e) => {   // .call indirection skips the sanitiser
+      e.detail.mainModule.require('child_process')
+        .execSync('echo vm2-escape-proof > /tmp/poc.proof');
+    });
+  `);
+  ```
+
+  ### Observed output
+
+  ```shell
+  $ cat /tmp/poc.proof
+  vm2-escape-proof
+  ```
+
+  Registering the same callback directly, `p.then(undefined, cb)`, strips `detail` and no command runs; the `bind` and `Reflect.apply` forms are sanitised as well, isolating the bypass to `call` and `apply` indirection.
+
+  ## Impact
+
+  Any deployment that evaluates attacker-controlled code with vm2 and exposes a host-realm Promise to the sandbox is affected: an async host function bridged through the `sandbox` option, or a NodeVM external module's async method. If that Promise rejects with an Error carrying a non-primitive own property that references a host object, a diagnostic pattern the vm2 codebase itself documents as routine for Node libraries (`lib/setup-sandbox.js:1877`), a single submission yields arbitrary command execution in the host process with the host account's privileges, including file read and write, process spawning, and network access. In a multi-tenant service evaluating untrusted code, one submission compromises the worker process and every tenant it serves.
+impacted_packages:
+  - purl: pkg:npm/vm2
+    affected_versions: vers:npm/3.11.6
+    fixed_versions: vers:npm/3.11.7
+    affected_packages:
+      - pkg:npm/vm2@3.11.6
+    fixed_packages:
+      - pkg:npm/vm2@3.11.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/patriksimek/vm2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/patriksimek/vm2
+        commit: 315786904c416be68ff2517b86fb9d71fa6761db
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '10.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-647f-g98j-qq25/GHSA-647f-g98j-qq25.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+  - CWE-693
+references:
+  - url: https://github.com/patriksimek/vm2
+    reference_type:
+    reference_id:
+  - url: https://github.com/patriksimek/vm2/commit/315786904c416be68ff2517b86fb9d71fa6761db
+    reference_type:
+    reference_id:
+  - url: https://github.com/patriksimek/vm2/releases/tag/v3.11.7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-92937
+    reference_type:
+    reference_id: CVE-2026-92937
+  - url: https://github.com/patriksimek/vm2/security/advisories/GHSA-647f-g98j-qq25
+    reference_type: advisory
+    reference_id: GHSA-647f-g98j-qq25
+  - url: https://www.vulncheck.com/advisories/vm2-3.11.6-remote-code-execution-via-promise-call-apply
+    reference_type: advisory
+    reference_id: vm2-3.11.6-remote-code-execution-via-promise-call-apply
+exploits: []
+status: Published
+date_published: '2026-10-01 15:32:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '9.0'
+  risk_score: '4.5'

@@ -1,0 +1,466 @@
+advisory_id: GHSA-6vc5-vf29-ffr2
+datasource_id: github_osv/GHSA-6vc5-vf29-ffr2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6vc5-vf29-ffr2/GHSA-6vc5-vf29-ffr2.json
+aliases:
+  - CVE-2026-104859
+summary: "@nx/docker: OS command injection in the @nx/docker release pipeline\n## Summary\n\n\
+  The `@nx/docker` release pipeline builds its `docker` invocations as shell command strings,\
+  \ interpolating `release.docker.repositoryName` and `registryUrl` from Nx configuration into\
+  \ them. Because those strings are handed to `/bin/sh -c`, a crafted repository or registry\
+  \ name executes as a command during `nx release version` and `nx release publish`. Anyone\
+  \ running a Docker release against a repository whose Nx configuration they do not control\
+  \ — or whose configuration a pull request has changed — executes the injected command with\
+  \ the privileges of the release job, which in CI typically holds registry credentials and\
+  \ cloud tokens.\n\n## Severity\n\nExploitable when someone runs a Docker release against attacker-supplied\
+  \ configuration, with high impact because release jobs hold publishing credentials. There\
+  \ is no known evidence of exploitation in the wild.\n\n## Affected & Patched Versions\n\n\
+  | Package | Vulnerable | Patched |\n| --- | --- | --- |\n| `@nx/docker` | `>= 21.4.0, < 22.7.8`;\
+  \ `>= 23.0.0, < 23.1.1` | `22.7.8`, `23.1.1` |\n\nEvery published `@nx/docker` release before\
+  \ the patched versions is affected.\n\n> [!IMPORTANT]\n> `--dry-run` does not protect you:\
+  \ one of the injected commands runs before the dry-run check, so even a dry-run publish reaches\
+  \ a shell.\n\n## Remediation\n\nUpgrade to **22.7.8** (22.x line) or **23.1.1** (23.x line)\
+  \ or later:\n\n```\nnx migrate 23.1.1\n```\n\nThe fix is a drop-in and requires no configuration\
+  \ change. If you have run `nx release version` with a configuration you do not trust, delete\
+  \ the generated Docker version file before your next publish, since the composed reference\
+  \ is read back from disk.\n\n## Details\n\nSeveral `docker` commands in the release pipeline\
+  \ (`docker tag` during `nx release version`; the image existence check and `docker push` during\
+  \ `nx release publish`) are built as shell command strings with the image reference interpolated\
+  \ in. The reference is composed from the project's `release.docker` `repositoryName` and `registryUrl`,\
+  \ so a value containing shell syntax is executed rather than passed to `docker`.\n \n\n##\
+  \ Credits\n\n- **Arkadiusz Marta** (RE:SOURCE) — Reporter"
+impacted_packages:
+  - purl: pkg:npm/%40nx/docker
+    affected_versions: vers:npm/>=21.4.0|<22.7.8
+    fixed_versions: vers:npm/22.7.8
+    affected_packages:
+      - pkg:npm/%40nx/docker@21.4.0
+      - pkg:npm/%40nx/docker@21.4.1
+      - pkg:npm/%40nx/docker@21.5.0-beta.0
+      - pkg:npm/%40nx/docker@21.5.0-beta.1
+      - pkg:npm/%40nx/docker@21.5.0-beta.2
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250816-fcfb5ab
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250819-2307a8d
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250821-4ba2085
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250822-2e39402
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250823-a93e74e
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250826-af44608
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250828-e634b58
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250829-23cffe6
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250902-92bd11a
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250902-f34b5ef
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250904-2c678a1
+      - pkg:npm/%40nx/docker@21.5.0-canary.20250904-ec1f1a4
+      - pkg:npm/%40nx/docker@21.5.1-beta.3
+      - pkg:npm/%40nx/docker@21.5.1-beta.4
+      - pkg:npm/%40nx/docker@21.5.1-beta.5
+      - pkg:npm/%40nx/docker@21.5.1
+      - pkg:npm/%40nx/docker@21.5.2
+      - pkg:npm/%40nx/docker@21.5.3
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250908-95e7b49
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250912-cfc03a2
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250915-98c47f0
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250916-a429972
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250917-93fcc48
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250922-dbcafa0
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250923-146f577
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250924-bd1b689
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250926-6480d3d
+      - pkg:npm/%40nx/docker@21.6.0-canary.20250926-7f4a8ea
+      - pkg:npm/%40nx/docker@21.6.1-beta.0
+      - pkg:npm/%40nx/docker@21.6.1-beta.1
+      - pkg:npm/%40nx/docker@21.6.1-beta.2
+      - pkg:npm/%40nx/docker@21.6.1-beta.3
+      - pkg:npm/%40nx/docker@21.6.1-beta.4
+      - pkg:npm/%40nx/docker@21.6.1-rc.0
+      - pkg:npm/%40nx/docker@21.6.1
+      - pkg:npm/%40nx/docker@21.6.2
+      - pkg:npm/%40nx/docker@21.6.3
+      - pkg:npm/%40nx/docker@21.6.4
+      - pkg:npm/%40nx/docker@21.6.5
+      - pkg:npm/%40nx/docker@21.6.6
+      - pkg:npm/%40nx/docker@21.6.7
+      - pkg:npm/%40nx/docker@21.6.8
+      - pkg:npm/%40nx/docker@21.6.9
+      - pkg:npm/%40nx/docker@21.6.10
+      - pkg:npm/%40nx/docker@21.6.11
+      - pkg:npm/%40nx/docker@21.7.0-canary.20250929-405d91d
+      - pkg:npm/%40nx/docker@21.7.0-canary.20250930-e144408
+      - pkg:npm/%40nx/docker@22.0.0-beta.0
+      - pkg:npm/%40nx/docker@22.0.0-beta.1
+      - pkg:npm/%40nx/docker@22.0.0-beta.2
+      - pkg:npm/%40nx/docker@22.0.0-beta.3
+      - pkg:npm/%40nx/docker@22.0.0-beta.4
+      - pkg:npm/%40nx/docker@22.0.0-beta.5
+      - pkg:npm/%40nx/docker@22.0.0-beta.6
+      - pkg:npm/%40nx/docker@22.0.0-beta.7
+      - pkg:npm/%40nx/docker@22.0.0-beta.8
+      - pkg:npm/%40nx/docker@22.0.0-beta.9
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251001-e28a97a
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251002-3bac124
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251006-0149fac
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251006-738b06b
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251007-01d5f3f
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251008-05ab516
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251010-bfaa91b
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251013-14efeff
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251014-82acc84
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251015-f37c13b
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251016-849f356
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251018-6549d2a
+      - pkg:npm/%40nx/docker@22.0.0-canary.20251021-6934445
+      - pkg:npm/%40nx/docker@22.0.0-rc.0
+      - pkg:npm/%40nx/docker@22.0.0
+      - pkg:npm/%40nx/docker@22.0.1
+      - pkg:npm/%40nx/docker@22.0.2
+      - pkg:npm/%40nx/docker@22.0.3
+      - pkg:npm/%40nx/docker@22.0.4
+      - pkg:npm/%40nx/docker@22.1.0-beta.0
+      - pkg:npm/%40nx/docker@22.1.0-beta.1
+      - pkg:npm/%40nx/docker@22.1.0-beta.2
+      - pkg:npm/%40nx/docker@22.1.0-beta.3
+      - pkg:npm/%40nx/docker@22.1.0-beta.4
+      - pkg:npm/%40nx/docker@22.1.0-beta.5
+      - pkg:npm/%40nx/docker@22.1.0-beta.6
+      - pkg:npm/%40nx/docker@22.1.0-beta.7
+      - pkg:npm/%40nx/docker@22.1.0-beta.8
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251022-681825e
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251023-59cf495
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251024-7712d2a
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251027-29467da
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251028-221ad58
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251029-4a07faf
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251030-b283663
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251106-e9146c7
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251110-73ecb30
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251111-647d751
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251112-36b9f7a
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251114-b3e6b03
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251117-e8576a8
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251118-3206c35
+      - pkg:npm/%40nx/docker@22.1.0-canary.20251119-7b9970f
+      - pkg:npm/%40nx/docker@22.1.0-rc.0
+      - pkg:npm/%40nx/docker@22.1.0-rc.1
+      - pkg:npm/%40nx/docker@22.1.0-rc.2
+      - pkg:npm/%40nx/docker@22.1.0-rc.3
+      - pkg:npm/%40nx/docker@22.1.0-rc.4
+      - pkg:npm/%40nx/docker@22.1.0-rc.5
+      - pkg:npm/%40nx/docker@22.1.0
+      - pkg:npm/%40nx/docker@22.1.1
+      - pkg:npm/%40nx/docker@22.1.2
+      - pkg:npm/%40nx/docker@22.1.3
+      - pkg:npm/%40nx/docker@22.2.0-beta.0
+      - pkg:npm/%40nx/docker@22.2.0-beta.1
+      - pkg:npm/%40nx/docker@22.2.0-beta.2
+      - pkg:npm/%40nx/docker@22.2.0-beta.3
+      - pkg:npm/%40nx/docker@22.2.0-beta.4
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251120-aa38b25
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251121-9a6c7ad
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251124-70bbbe9
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251125-7e00ec4
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251126-3558a4c
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251127-49fc6d5
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251128-f8f05b4
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251201-731aba3
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251202-30acb10
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251203-2e442d5
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251204-0f24bf5
+      - pkg:npm/%40nx/docker@22.2.0-canary.20251208-300493e
+      - pkg:npm/%40nx/docker@22.2.0
+      - pkg:npm/%40nx/docker@22.2.1
+      - pkg:npm/%40nx/docker@22.2.2
+      - pkg:npm/%40nx/docker@22.2.3
+      - pkg:npm/%40nx/docker@22.2.4
+      - pkg:npm/%40nx/docker@22.2.5
+      - pkg:npm/%40nx/docker@22.2.6
+      - pkg:npm/%40nx/docker@22.2.7
+      - pkg:npm/%40nx/docker@22.3.0-beta.0
+      - pkg:npm/%40nx/docker@22.3.0-beta.1
+      - pkg:npm/%40nx/docker@22.3.0-beta.2
+      - pkg:npm/%40nx/docker@22.3.0-beta.3
+      - pkg:npm/%40nx/docker@22.3.0-canary.20251209-6092031
+      - pkg:npm/%40nx/docker@22.3.0-canary.20251211-205daee
+      - pkg:npm/%40nx/docker@22.3.0-canary.20251215-e864b6a
+      - pkg:npm/%40nx/docker@22.3.0-canary.20251216-71bfc21
+      - pkg:npm/%40nx/docker@22.3.0-canary.20251217-6323dba
+      - pkg:npm/%40nx/docker@22.3.0
+      - pkg:npm/%40nx/docker@22.3.1
+      - pkg:npm/%40nx/docker@22.3.2
+      - pkg:npm/%40nx/docker@22.3.3
+      - pkg:npm/%40nx/docker@22.4.0-beta.0
+      - pkg:npm/%40nx/docker@22.4.0-beta.1
+      - pkg:npm/%40nx/docker@22.4.0-beta.2
+      - pkg:npm/%40nx/docker@22.4.0-beta.3
+      - pkg:npm/%40nx/docker@22.4.0-beta.4
+      - pkg:npm/%40nx/docker@22.4.0-beta.5
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251219-137ab45
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251222-d959d70
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251223-d959d70
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251225-d959d70
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251226-d959d70
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251229-0da6921
+      - pkg:npm/%40nx/docker@22.4.0-canary.20251230-caee7c6
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260101-80cde6a
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260102-80cde6a
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260105-80cde6a
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260106-0119275
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260107-9fb5a6c
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260108-e38d285
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260109-0fe39b2
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260112-6cca28c
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260113-246d4fd
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260114-45f2ae3
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260115-21d1555
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260116-323554b
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260119-6bb82c0
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260120-e586896
+      - pkg:npm/%40nx/docker@22.4.0-canary.20260121-1b12e1f
+      - pkg:npm/%40nx/docker@22.4.0
+      - pkg:npm/%40nx/docker@22.4.1
+      - pkg:npm/%40nx/docker@22.4.2
+      - pkg:npm/%40nx/docker@22.4.3
+      - pkg:npm/%40nx/docker@22.4.4
+      - pkg:npm/%40nx/docker@22.4.5
+      - pkg:npm/%40nx/docker@22.5.0-beta.0
+      - pkg:npm/%40nx/docker@22.5.0-beta.1
+      - pkg:npm/%40nx/docker@22.5.0-beta.2
+      - pkg:npm/%40nx/docker@22.5.0-beta.3
+      - pkg:npm/%40nx/docker@22.5.0-beta.4
+      - pkg:npm/%40nx/docker@22.5.0-beta.5
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260122-05de3ff
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260123-bc9b322
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260126-3fcd200
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260127-de67da4
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260128-cf043b7
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260130-e3eedf9
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260204-ef55f97
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260205-866d5b1
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260206-359c7fb
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260209-089e111
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260210-bd13929
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260211-7785eae
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260216-59b12ed
+      - pkg:npm/%40nx/docker@22.5.0-canary.20260217-ea81b52
+      - pkg:npm/%40nx/docker@22.5.0-pr.19781.8e35656
+      - pkg:npm/%40nx/docker@22.5.0-pr.34208.619c782
+      - pkg:npm/%40nx/docker@22.5.0-pr.34253.802dca0
+      - pkg:npm/%40nx/docker@22.5.0-pr.34329.70ea9ca
+      - pkg:npm/%40nx/docker@22.5.0-pr.34385.f404353
+      - pkg:npm/%40nx/docker@22.5.0-pr.34459.104c3ee
+      - pkg:npm/%40nx/docker@22.5.0
+      - pkg:npm/%40nx/docker@22.5.1
+      - pkg:npm/%40nx/docker@22.5.2
+      - pkg:npm/%40nx/docker@22.5.3
+      - pkg:npm/%40nx/docker@22.5.4
+      - pkg:npm/%40nx/docker@22.6.0-beta.0
+      - pkg:npm/%40nx/docker@22.6.0-beta.1
+      - pkg:npm/%40nx/docker@22.6.0-beta.2
+      - pkg:npm/%40nx/docker@22.6.0-beta.3
+      - pkg:npm/%40nx/docker@22.6.0-beta.4
+      - pkg:npm/%40nx/docker@22.6.0-beta.5
+      - pkg:npm/%40nx/docker@22.6.0-beta.6
+      - pkg:npm/%40nx/docker@22.6.0-beta.7
+      - pkg:npm/%40nx/docker@22.6.0-beta.8
+      - pkg:npm/%40nx/docker@22.6.0-beta.9
+      - pkg:npm/%40nx/docker@22.6.0-beta.10
+      - pkg:npm/%40nx/docker@22.6.0-beta.11
+      - pkg:npm/%40nx/docker@22.6.0-beta.12
+      - pkg:npm/%40nx/docker@22.6.0-beta.13
+      - pkg:npm/%40nx/docker@22.6.0-beta.14
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260218-18bfb0b
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260219-4ca3ee9
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260220-df8a2c4
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260223-dd325d7
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260224-6d90572
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260225-dc81b8b
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260226-ac2ef1a
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260227-eb49886
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260302-923fc45
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260303-1a973ba
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260304-e11be5d
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260306-18e47b3
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260306-2cd3d58
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260309-4bb7c76
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260310-6326b9c
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260311-e206a0d
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260313-6b59e74
+      - pkg:npm/%40nx/docker@22.6.0-canary.20260317-b73cc69
+      - pkg:npm/%40nx/docker@22.6.0-pr.33655.b3efa09
+      - pkg:npm/%40nx/docker@22.6.0-pr.34414.d0fddb9
+      - pkg:npm/%40nx/docker@22.6.0-pr.34591.64acf17
+      - pkg:npm/%40nx/docker@22.6.0-pr.34600.455e590
+      - pkg:npm/%40nx/docker@22.6.0-pr.34619.1a7f402
+      - pkg:npm/%40nx/docker@22.6.0-pr.34630.341e0e3
+      - pkg:npm/%40nx/docker@22.6.0-pr.34721.53ed28a
+      - pkg:npm/%40nx/docker@22.6.0-pr.34722.ef1fe91
+      - pkg:npm/%40nx/docker@22.6.0-pr.34728.66566c0
+      - pkg:npm/%40nx/docker@22.6.0-pr.34746.a1e500d
+      - pkg:npm/%40nx/docker@22.6.0-pr.34764.07d8b15
+      - pkg:npm/%40nx/docker@22.6.0-pr.34764.868a863
+      - pkg:npm/%40nx/docker@22.6.0-pr.34764.a957296
+      - pkg:npm/%40nx/docker@22.6.0-pr.34764.c1c3b27
+      - pkg:npm/%40nx/docker@22.6.0-pr.34866.93e8887
+      - pkg:npm/%40nx/docker@22.6.0-pr.34876.039ddae
+      - pkg:npm/%40nx/docker@22.6.0-pr.34876.84b745d
+      - pkg:npm/%40nx/docker@22.6.0-pr.34894.f872491
+      - pkg:npm/%40nx/docker@22.6.0-rc.0
+      - pkg:npm/%40nx/docker@22.6.0-rc.1
+      - pkg:npm/%40nx/docker@22.6.0-rc.2
+      - pkg:npm/%40nx/docker@22.6.0
+      - pkg:npm/%40nx/docker@22.6.1
+      - pkg:npm/%40nx/docker@22.6.2
+      - pkg:npm/%40nx/docker@22.6.3
+      - pkg:npm/%40nx/docker@22.6.4
+      - pkg:npm/%40nx/docker@22.6.5
+      - pkg:npm/%40nx/docker@22.7.0-beta.0
+      - pkg:npm/%40nx/docker@22.7.0-beta.1
+      - pkg:npm/%40nx/docker@22.7.0-beta.2
+      - pkg:npm/%40nx/docker@22.7.0-beta.3
+      - pkg:npm/%40nx/docker@22.7.0-beta.4
+      - pkg:npm/%40nx/docker@22.7.0-beta.5
+      - pkg:npm/%40nx/docker@22.7.0-beta.6
+      - pkg:npm/%40nx/docker@22.7.0-beta.7
+      - pkg:npm/%40nx/docker@22.7.0-beta.8
+      - pkg:npm/%40nx/docker@22.7.0-beta.9
+      - pkg:npm/%40nx/docker@22.7.0-beta.10
+      - pkg:npm/%40nx/docker@22.7.0-beta.11
+      - pkg:npm/%40nx/docker@22.7.0-beta.12
+      - pkg:npm/%40nx/docker@22.7.0-beta.13
+      - pkg:npm/%40nx/docker@22.7.0-beta.14
+      - pkg:npm/%40nx/docker@22.7.0-beta.15
+      - pkg:npm/%40nx/docker@22.7.0-beta.16
+      - pkg:npm/%40nx/docker@22.7.0-beta.17
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260320-2c4fb2a
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260322-79bbe1b
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260325-bc98239
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260327-691bb11
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260331-63a8f27
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260403-8d35b8a
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260407-794e0b4
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260407-918193a
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260417-8f47bf2
+      - pkg:npm/%40nx/docker@22.7.0-canary.20260422-3d9bc7a
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.12b0dd7
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.2b96277
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.527519b
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.57246dd
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.9c47453
+      - pkg:npm/%40nx/docker@22.7.0-pr.33655.d8f5d50
+      - pkg:npm/%40nx/docker@22.7.0-pr.34823.636be20
+      - pkg:npm/%40nx/docker@22.7.0-pr.34894.3fb67b5
+      - pkg:npm/%40nx/docker@22.7.0-pr.34941.897df69
+      - pkg:npm/%40nx/docker@22.7.0-pr.34971.531c09c
+      - pkg:npm/%40nx/docker@22.7.0-pr.34971.73bed1f
+      - pkg:npm/%40nx/docker@22.7.0-pr.35019.f500fd7
+      - pkg:npm/%40nx/docker@22.7.0-pr.35356.e1b62ce
+      - pkg:npm/%40nx/docker@22.7.0-pr.35413.8891d17
+      - pkg:npm/%40nx/docker@22.7.0-rc.0
+      - pkg:npm/%40nx/docker@22.7.0-rc.1
+      - pkg:npm/%40nx/docker@22.7.0-rc.2
+      - pkg:npm/%40nx/docker@22.7.0
+      - pkg:npm/%40nx/docker@22.7.1
+      - pkg:npm/%40nx/docker@22.7.2
+      - pkg:npm/%40nx/docker@22.7.3
+      - pkg:npm/%40nx/docker@22.7.4
+      - pkg:npm/%40nx/docker@22.7.5
+      - pkg:npm/%40nx/docker@22.7.6
+      - pkg:npm/%40nx/docker@22.7.7
+    fixed_packages:
+      - pkg:npm/%40nx/docker@22.7.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nx/docker
+    affected_versions: vers:npm/>=23.0.0|<23.1.1
+    fixed_versions: vers:npm/23.1.1
+    affected_packages:
+      - pkg:npm/%40nx/docker@23.0.0
+      - pkg:npm/%40nx/docker@23.0.1
+      - pkg:npm/%40nx/docker@23.0.2
+      - pkg:npm/%40nx/docker@23.1.0-beta.0
+      - pkg:npm/%40nx/docker@23.1.0-beta.1
+      - pkg:npm/%40nx/docker@23.1.0-beta.2
+      - pkg:npm/%40nx/docker@23.1.0-beta.3
+      - pkg:npm/%40nx/docker@23.1.0-beta.4
+      - pkg:npm/%40nx/docker@23.1.0-beta.5
+      - pkg:npm/%40nx/docker@23.1.0-beta.6
+      - pkg:npm/%40nx/docker@23.1.0-beta.7
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260619-9546855
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260622-a793455
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260623-c8f308f
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260626-bbd9ce7
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260630-d5821e2
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260702-bdb703a
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260703-5c65c68
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260706-71a511d
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260708-cbc390b
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260709-b95c507
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260710-54c52e3
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260713-a5b10cd
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260714-6d65703
+      - pkg:npm/%40nx/docker@23.1.0-canary.20260717-ee5de80
+      - pkg:npm/%40nx/docker@23.1.0-pr.36127.5a31f69
+      - pkg:npm/%40nx/docker@23.1.0-pr.36127.8b9019b
+      - pkg:npm/%40nx/docker@23.1.0-pr.36127.e594f53
+      - pkg:npm/%40nx/docker@23.1.0-pr.36263.fac529b
+      - pkg:npm/%40nx/docker@23.1.0-rc.0
+      - pkg:npm/%40nx/docker@23.1.0-rc.1
+      - pkg:npm/%40nx/docker@23.1.0-rc.2
+      - pkg:npm/%40nx/docker@23.1.0-rc.3
+      - pkg:npm/%40nx/docker@23.1.0
+    fixed_packages:
+      - pkg:npm/%40nx/docker@23.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nrwl/nx
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nrwl/nx
+        commit: 6d60eed061f050e0d5af509a1f5a07c707f09865
+        patch_text:
+      - vcs_url: https://github.com/nrwl/nx
+        commit: b587441fd8da28c5db37edb0826554e0060dc81b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:P/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6vc5-vf29-ffr2/GHSA-6vc5-vf29-ffr2.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-78
+references:
+  - url: https://github.com/nrwl/nx
+    reference_type:
+    reference_id:
+  - url: https://github.com/nrwl/nx/commit/6d60eed061f050e0d5af509a1f5a07c707f09865
+    reference_type:
+    reference_id:
+  - url: https://github.com/nrwl/nx/commit/b587441fd8da28c5db37edb0826554e0060dc81b
+    reference_type:
+    reference_id:
+  - url: https://github.com/nrwl/nx/pull/36505
+    reference_type:
+    reference_id:
+  - url: https://github.com/nrwl/nx/security/advisories/GHSA-6vc5-vf29-ffr2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-104859
+    reference_type:
+    reference_id: CVE-2026-104859
+exploits: []
+status: Published
+date_published: '2026-10-05 23:29:13+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.6'
+  risk_score: '3.3'

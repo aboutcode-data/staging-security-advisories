@@ -1,0 +1,128 @@
+advisory_id: GHSA-477h-4r7f-fvrx
+datasource_id: github_osv/GHSA-477h-4r7f-fvrx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-477h-4r7f-fvrx/GHSA-477h-4r7f-fvrx.json
+aliases:
+  - CVE-2026-102414
+summary: |
+  pbkdf2 rehashes long passwords on every iteration, enabling denial of service
+  ### Summary
+  This is the same bug as Django had (CVE-2013-1443).
+
+  ### Details
+  A long password can cause a DoS because it is not using cached HMAC, length limits, or pre-hashing passwords longer than the block size of the hash function as per HMAC spec. This line of code hashes the full password each iteration: https://github.com/browserify/pbkdf2/blob/1c3b1f526b052a29b3b42120c9821895772df7e8/lib/sync.js#L60
+
+  Also see https://github.com/browserify/pbkdf2/issues/82
+
+  ### PoC
+  The first key will take a lot longer to generate when not using the native code and uses code from `/lib/sync.js` (ie when this if statement is true):
+  https://github.com/browserify/pbkdf2/blob/1c3b1f526b052a29b3b42120c9821895772df7e8/index.js#L33-L37
+
+  ```js
+  var pbkdf2 = require('pbkdf2');
+  var createHash = require('create-hash');
+  var pw = ".".repeat(1048576); // 1 MiB
+
+  var t0 = performance.now();
+  var key1 = pbkdf2.pbkdf2Sync(pw, "salt", 1000, 32, "sha256");
+  var t1 = performance.now();
+  pw = createHash('sha256').update(pw).digest(); // HMAC specification for keys larger than block size
+  var key2 = pbkdf2.pbkdf2Sync(pw, "salt", 1000, 32, "sha256");
+  var t2 = performance.now();
+
+  console.log("First took:  " + (t1 - t0));
+  console.log("Second took: " + (t2 - t1));
+  console.log("Generated keys:");
+  console.log(key1);
+  console.log(key2);
+  ```
+
+  ### Impact
+  DoS
+impacted_packages:
+  - purl: pkg:npm/pbkdf2
+    affected_versions: vers:npm/<=3.1.6
+    fixed_versions: vers:npm/3.1.7
+    affected_packages:
+      - pkg:npm/pbkdf2@0.0.1
+      - pkg:npm/pbkdf2@0.0.2
+      - pkg:npm/pbkdf2@0.0.3
+      - pkg:npm/pbkdf2@0.0.4
+      - pkg:npm/pbkdf2@0.0.5
+      - pkg:npm/pbkdf2@3.0.3
+      - pkg:npm/pbkdf2@3.0.4
+      - pkg:npm/pbkdf2@3.0.5
+      - pkg:npm/pbkdf2@3.0.6
+      - pkg:npm/pbkdf2@3.0.7
+      - pkg:npm/pbkdf2@3.0.8
+      - pkg:npm/pbkdf2@3.0.9
+      - pkg:npm/pbkdf2@3.0.10
+      - pkg:npm/pbkdf2@3.0.11
+      - pkg:npm/pbkdf2@3.0.12
+      - pkg:npm/pbkdf2@3.0.13
+      - pkg:npm/pbkdf2@3.0.14
+      - pkg:npm/pbkdf2@3.0.16
+      - pkg:npm/pbkdf2@3.0.17
+      - pkg:npm/pbkdf2@3.1.0
+      - pkg:npm/pbkdf2@3.1.1
+      - pkg:npm/pbkdf2@3.1.2
+      - pkg:npm/pbkdf2@3.1.3
+      - pkg:npm/pbkdf2@3.1.4
+      - pkg:npm/pbkdf2@3.1.5
+      - pkg:npm/pbkdf2@3.1.6
+    fixed_packages:
+      - pkg:npm/pbkdf2@3.1.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/browserify/pbkdf2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/browserify/pbkdf2
+        commit: 493d8d8ff437f680338bf7397398fda884ad462e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-477h-4r7f-fvrx/GHSA-477h-4r7f-fvrx.json
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-477h-4r7f-fvrx/GHSA-477h-4r7f-fvrx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/browserify/pbkdf2
+    reference_type:
+    reference_id:
+  - url: https://github.com/browserify/pbkdf2/commit/493d8d8ff437f680338bf7397398fda884ad462e
+    reference_type:
+    reference_id:
+  - url: https://github.com/browserify/pbkdf2/issues/82
+    reference_type:
+    reference_id:
+  - url: https://github.com/browserify/pbkdf2/security/advisories/GHSA-477h-4r7f-fvrx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102414
+    reference_type:
+    reference_id: CVE-2026-102414
+exploits: []
+status: Published
+date_published: '2026-10-06 13:40:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

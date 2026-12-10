@@ -1,0 +1,324 @@
+advisory_id: GHSA-96h3-5x6v-m776
+datasource_id: github_osv/GHSA-96h3-5x6v-m776
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-96h3-5x6v-m776/GHSA-96h3-5x6v-m776.json
+aliases:
+  - CVE-2026-59944
+summary: |
+  Composer: GHSA-gjfg-22fp-rrxx fix bypass via symlinked package bin path
+  ## Summary
+
+  A malicious or compromised Composer package could, when installed as a dependency, cause Composer to change the permissions of a file outside that package's own directory and to register a runnable `vendor/bin` command that points at that outside file. This is a path traversal and link following issue. It is not remote code execution, the attacker gains no ability to read or receive your data directly. The risk is that a file which was readable only by its owner, but modifiable by Composer, can be made world readable and executable, which is enough to expose its contents on a shared or multi tenant host. The earlier hardening from GHSA-gjfg-22fp-rrxx can be bypassed, since it only rejected literal `..` path segments in a package's declared binaries, and was only applied in a single place during dependency resolution.
+
+  ## Am I affected?
+
+  You can be affected if a malicious or compromised package, including a transitive dependency, is installed in your project, and either of the following is true:
+
+  - The dependency package ships one of its declared binaries as a symbolic link that resolves to a location outside the package's own directory. Nothing beyond a normal install or update is required.
+  - Or, the recorded metadata of your installed dependencies (`vendor/composer/installed.json`) declares a binary path that escapes the package's directory. Composer regenerates missing binaries from that recorded metadata at the end of an install, and uses this metadata for reinstalls of the same package. In both of these cases the validation applied during dependency resolution is skipped. This situation is only reachable when your `vendor` directory is not populated from the same install run, which performs validation. For example a vendor directory restored from a shared or untrusted CI cache, copied in from an earlier container build stage, carried over from a Composer older than 2.10.2 or 2.2.29, or writable by a lower trust build step, could contain such malicious data.
+
+  The most realistic way to get hit is a `composer install` in a build or deploy step that reuses a `vendor` directory produced elsewhere, since the permission change is applied silently and with the privileges of the user running Composer.
+
+  ## Patched versions
+
+  Composer now verifies that each declared binary resolves to a path inside the installing package's own directory before it touches the file, and skips any binary that resolves outside it with a warning. Update to the patched releases (2.10.3 and 2.2.30).
+
+  ## Workarounds
+
+  Upgrading is the only complete fix.
+impacted_packages:
+  - purl: pkg:composer/composer/composer
+    affected_versions: vers:composer/>=2.3.0|<2.10.3
+    fixed_versions: vers:composer/2.10.3
+    affected_packages:
+      - pkg:composer/composer/composer@2.3.0
+      - pkg:composer/composer/composer@2.3.1
+      - pkg:composer/composer/composer@2.3.2
+      - pkg:composer/composer/composer@2.3.3
+      - pkg:composer/composer/composer@2.3.4
+      - pkg:composer/composer/composer@2.3.5
+      - pkg:composer/composer/composer@2.3.6
+      - pkg:composer/composer/composer@2.3.7
+      - pkg:composer/composer/composer@2.3.8
+      - pkg:composer/composer/composer@2.3.9
+      - pkg:composer/composer/composer@2.3.10
+      - pkg:composer/composer/composer@2.4.0-RC1
+      - pkg:composer/composer/composer@2.4.0
+      - pkg:composer/composer/composer@2.4.1
+      - pkg:composer/composer/composer@2.4.2
+      - pkg:composer/composer/composer@2.4.3
+      - pkg:composer/composer/composer@2.4.4
+      - pkg:composer/composer/composer@2.5.0
+      - pkg:composer/composer/composer@2.5.1
+      - pkg:composer/composer/composer@2.5.2
+      - pkg:composer/composer/composer@2.5.3
+      - pkg:composer/composer/composer@2.5.4
+      - pkg:composer/composer/composer@2.5.5
+      - pkg:composer/composer/composer@2.5.6
+      - pkg:composer/composer/composer@2.5.7
+      - pkg:composer/composer/composer@2.5.8
+      - pkg:composer/composer/composer@2.6.0
+      - pkg:composer/composer/composer@2.6.1
+      - pkg:composer/composer/composer@2.6.2
+      - pkg:composer/composer/composer@2.6.3
+      - pkg:composer/composer/composer@2.6.4
+      - pkg:composer/composer/composer@2.6.5
+      - pkg:composer/composer/composer@2.6.6
+      - pkg:composer/composer/composer@2.7.0
+      - pkg:composer/composer/composer@2.7.1
+      - pkg:composer/composer/composer@2.7.2
+      - pkg:composer/composer/composer@2.7.3
+      - pkg:composer/composer/composer@2.7.4
+      - pkg:composer/composer/composer@2.7.5
+      - pkg:composer/composer/composer@2.7.6
+      - pkg:composer/composer/composer@2.7.7
+      - pkg:composer/composer/composer@2.7.8
+      - pkg:composer/composer/composer@2.7.9
+      - pkg:composer/composer/composer@2.8.0
+      - pkg:composer/composer/composer@2.8.1
+      - pkg:composer/composer/composer@2.8.2
+      - pkg:composer/composer/composer@2.8.3
+      - pkg:composer/composer/composer@2.8.4
+      - pkg:composer/composer/composer@2.8.5
+      - pkg:composer/composer/composer@2.8.6
+      - pkg:composer/composer/composer@2.8.7
+      - pkg:composer/composer/composer@2.8.8
+      - pkg:composer/composer/composer@2.8.9
+      - pkg:composer/composer/composer@2.8.10
+      - pkg:composer/composer/composer@2.8.11
+      - pkg:composer/composer/composer@2.8.12
+      - pkg:composer/composer/composer@2.9.0-RC1
+      - pkg:composer/composer/composer@2.9.0
+      - pkg:composer/composer/composer@2.9.1
+      - pkg:composer/composer/composer@2.9.2
+      - pkg:composer/composer/composer@2.9.3
+      - pkg:composer/composer/composer@2.9.4
+      - pkg:composer/composer/composer@2.9.5
+      - pkg:composer/composer/composer@2.9.6
+      - pkg:composer/composer/composer@2.9.7
+      - pkg:composer/composer/composer@2.9.8
+      - pkg:composer/composer/composer@2.10.0-RC1
+      - pkg:composer/composer/composer@2.10.0-RC2
+      - pkg:composer/composer/composer@2.10.0
+      - pkg:composer/composer/composer@2.10.1
+      - pkg:composer/composer/composer@2.10.2
+    fixed_packages:
+      - pkg:composer/composer/composer@2.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/composer/composer
+    affected_versions: vers:composer/>=1.0.0|<2.2.30
+    fixed_versions: vers:composer/2.2.30
+    affected_packages:
+      - pkg:composer/composer/composer@1.0.0
+      - pkg:composer/composer/composer@1.0.1
+      - pkg:composer/composer/composer@1.0.2
+      - pkg:composer/composer/composer@1.0.3
+      - pkg:composer/composer/composer@1.1.0-RC
+      - pkg:composer/composer/composer@1.1.0
+      - pkg:composer/composer/composer@1.1.1
+      - pkg:composer/composer/composer@1.1.2
+      - pkg:composer/composer/composer@1.1.3
+      - pkg:composer/composer/composer@1.2.0-RC
+      - pkg:composer/composer/composer@1.2.0
+      - pkg:composer/composer/composer@1.2.1
+      - pkg:composer/composer/composer@1.2.2
+      - pkg:composer/composer/composer@1.2.3
+      - pkg:composer/composer/composer@1.2.4
+      - pkg:composer/composer/composer@1.3.0-RC
+      - pkg:composer/composer/composer@1.3.0
+      - pkg:composer/composer/composer@1.3.1
+      - pkg:composer/composer/composer@1.3.2
+      - pkg:composer/composer/composer@1.3.3
+      - pkg:composer/composer/composer@1.4.0
+      - pkg:composer/composer/composer@1.4.1
+      - pkg:composer/composer/composer@1.4.2
+      - pkg:composer/composer/composer@1.4.3
+      - pkg:composer/composer/composer@1.5.0
+      - pkg:composer/composer/composer@1.5.1
+      - pkg:composer/composer/composer@1.5.2
+      - pkg:composer/composer/composer@1.5.3
+      - pkg:composer/composer/composer@1.5.4
+      - pkg:composer/composer/composer@1.5.5
+      - pkg:composer/composer/composer@1.5.6
+      - pkg:composer/composer/composer@1.6.0-RC
+      - pkg:composer/composer/composer@1.6.0
+      - pkg:composer/composer/composer@1.6.1
+      - pkg:composer/composer/composer@1.6.2
+      - pkg:composer/composer/composer@1.6.3
+      - pkg:composer/composer/composer@1.6.4
+      - pkg:composer/composer/composer@1.6.5
+      - pkg:composer/composer/composer@1.7.0-RC
+      - pkg:composer/composer/composer@1.7.0
+      - pkg:composer/composer/composer@1.7.1
+      - pkg:composer/composer/composer@1.7.2
+      - pkg:composer/composer/composer@1.7.3
+      - pkg:composer/composer/composer@1.8.0
+      - pkg:composer/composer/composer@1.8.1
+      - pkg:composer/composer/composer@1.8.2
+      - pkg:composer/composer/composer@1.8.3
+      - pkg:composer/composer/composer@1.8.4
+      - pkg:composer/composer/composer@1.8.5
+      - pkg:composer/composer/composer@1.8.6
+      - pkg:composer/composer/composer@1.9.0
+      - pkg:composer/composer/composer@1.9.1
+      - pkg:composer/composer/composer@1.9.2
+      - pkg:composer/composer/composer@1.9.3
+      - pkg:composer/composer/composer@1.10.0-RC
+      - pkg:composer/composer/composer@1.10.0
+      - pkg:composer/composer/composer@1.10.1
+      - pkg:composer/composer/composer@1.10.2
+      - pkg:composer/composer/composer@1.10.3
+      - pkg:composer/composer/composer@1.10.4
+      - pkg:composer/composer/composer@1.10.5
+      - pkg:composer/composer/composer@1.10.6
+      - pkg:composer/composer/composer@1.10.7
+      - pkg:composer/composer/composer@1.10.8
+      - pkg:composer/composer/composer@1.10.9
+      - pkg:composer/composer/composer@1.10.10
+      - pkg:composer/composer/composer@1.10.11
+      - pkg:composer/composer/composer@1.10.12
+      - pkg:composer/composer/composer@1.10.13
+      - pkg:composer/composer/composer@1.10.14
+      - pkg:composer/composer/composer@1.10.15
+      - pkg:composer/composer/composer@1.10.16
+      - pkg:composer/composer/composer@1.10.17
+      - pkg:composer/composer/composer@1.10.18
+      - pkg:composer/composer/composer@1.10.19
+      - pkg:composer/composer/composer@1.10.20
+      - pkg:composer/composer/composer@1.10.21
+      - pkg:composer/composer/composer@1.10.22
+      - pkg:composer/composer/composer@1.10.23
+      - pkg:composer/composer/composer@1.10.24
+      - pkg:composer/composer/composer@1.10.25
+      - pkg:composer/composer/composer@1.10.26
+      - pkg:composer/composer/composer@1.10.27
+      - pkg:composer/composer/composer@1.10.28
+      - pkg:composer/composer/composer@2.0.0-RC1
+      - pkg:composer/composer/composer@2.0.0-RC2
+      - pkg:composer/composer/composer@2.0.0-alpha1
+      - pkg:composer/composer/composer@2.0.0-alpha2
+      - pkg:composer/composer/composer@2.0.0-alpha3
+      - pkg:composer/composer/composer@2.0.0
+      - pkg:composer/composer/composer@2.0.1
+      - pkg:composer/composer/composer@2.0.2
+      - pkg:composer/composer/composer@2.0.3
+      - pkg:composer/composer/composer@2.0.4
+      - pkg:composer/composer/composer@2.0.5
+      - pkg:composer/composer/composer@2.0.6
+      - pkg:composer/composer/composer@2.0.7
+      - pkg:composer/composer/composer@2.0.8
+      - pkg:composer/composer/composer@2.0.9
+      - pkg:composer/composer/composer@2.0.10
+      - pkg:composer/composer/composer@2.0.11
+      - pkg:composer/composer/composer@2.0.12
+      - pkg:composer/composer/composer@2.0.13
+      - pkg:composer/composer/composer@2.0.14
+      - pkg:composer/composer/composer@2.1.0-RC1
+      - pkg:composer/composer/composer@2.1.0
+      - pkg:composer/composer/composer@2.1.1
+      - pkg:composer/composer/composer@2.1.2
+      - pkg:composer/composer/composer@2.1.3
+      - pkg:composer/composer/composer@2.1.4
+      - pkg:composer/composer/composer@2.1.5
+      - pkg:composer/composer/composer@2.1.6
+      - pkg:composer/composer/composer@2.1.7
+      - pkg:composer/composer/composer@2.1.8
+      - pkg:composer/composer/composer@2.1.9
+      - pkg:composer/composer/composer@2.1.10
+      - pkg:composer/composer/composer@2.1.11
+      - pkg:composer/composer/composer@2.1.12
+      - pkg:composer/composer/composer@2.1.14
+      - pkg:composer/composer/composer@2.2.0-RC1
+      - pkg:composer/composer/composer@2.2.0
+      - pkg:composer/composer/composer@2.2.1
+      - pkg:composer/composer/composer@2.2.2
+      - pkg:composer/composer/composer@2.2.3
+      - pkg:composer/composer/composer@2.2.4
+      - pkg:composer/composer/composer@2.2.5
+      - pkg:composer/composer/composer@2.2.6
+      - pkg:composer/composer/composer@2.2.7
+      - pkg:composer/composer/composer@2.2.8
+      - pkg:composer/composer/composer@2.2.9
+      - pkg:composer/composer/composer@2.2.10
+      - pkg:composer/composer/composer@2.2.11
+      - pkg:composer/composer/composer@2.2.12
+      - pkg:composer/composer/composer@2.2.13
+      - pkg:composer/composer/composer@2.2.14
+      - pkg:composer/composer/composer@2.2.15
+      - pkg:composer/composer/composer@2.2.16
+      - pkg:composer/composer/composer@2.2.17
+      - pkg:composer/composer/composer@2.2.18
+      - pkg:composer/composer/composer@2.2.19
+      - pkg:composer/composer/composer@2.2.20
+      - pkg:composer/composer/composer@2.2.21
+      - pkg:composer/composer/composer@2.2.22
+      - pkg:composer/composer/composer@2.2.23
+      - pkg:composer/composer/composer@2.2.24
+      - pkg:composer/composer/composer@2.2.25
+      - pkg:composer/composer/composer@2.2.26
+      - pkg:composer/composer/composer@2.2.27
+      - pkg:composer/composer/composer@2.2.28
+      - pkg:composer/composer/composer@2.2.29
+    fixed_packages:
+      - pkg:composer/composer/composer@2.2.30
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/composer/composer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/composer/composer
+        commit: ad649fdfdf8ed826d4a34e0e5690c76a0b4833aa
+        patch_text:
+      - vcs_url: https://github.com/composer/composer
+        commit: 53b8bb4c24697b2f00a18cf1ef35a10392701b89
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-96h3-5x6v-m776/GHSA-96h3-5x6v-m776.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-59
+  - CWE-732
+references:
+  - url: https://github.com/composer/composer/releases/tag/2.10.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/composer/composer/releases/tag/2.2.30
+    reference_type:
+    reference_id:
+  - url: https://github.com/composer/composer/security/advisories/GHSA-96h3-5x6v-m776
+    reference_type:
+    reference_id:
+  - url: https://github.com/composer/composer/commit/53b8bb4c24697b2f00a18cf1ef35a10392701b89
+    reference_type: other
+    reference_id: 53b8bb4c24697b2f00a18cf1ef35a10392701b89
+  - url: https://github.com/composer/composer/commit/ad649fdfdf8ed826d4a34e0e5690c76a0b4833aa
+    reference_type: other
+    reference_id: ad649fdfdf8ed826d4a34e0e5690c76a0b4833aa
+  - url: https://github.com/composer/composer
+    reference_type: other
+    reference_id: composer
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59944
+    reference_type:
+    reference_id: CVE-2026-59944
+exploits: []
+status: Published
+date_published: '2026-10-02 19:14:34+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'

@@ -1,0 +1,1204 @@
+advisory_id: GHSA-rvm3-566m-v7fv
+datasource_id: github_osv/GHSA-rvm3-566m-v7fv
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rvm3-566m-v7fv/GHSA-rvm3-566m-v7fv.json
+aliases:
+  - CVE-2026-103922
+summary: |
+  Capacitor Android and iOS: remote content can be loaded at the app origin via the internal HTTP proxy path
+  ### Impact
+
+  Capacitor's WebView navigation guard validated only the **host and scheme** of a
+  target URL, not its **path**. Because the internal HTTP proxy path
+  (`/_capacitor_http_interceptor_`) is served at the application's own origin, a
+  frame navigation to it was always treated as in-app navigation and allowed.
+
+  Loading that path as a document caused the native layer to fetch an arbitrary,
+  caller-specified URL and return the response body to the WebView **at the app's
+  own origin**. Script in that response then ran with full same-origin trust:
+  access to `localStorage`, cookies, and every native capability the application
+  exposes through its registered Capacitor plugins.
+
+  The proxy handler was additionally served **regardless of whether the
+  `CapacitorHttp` plugin was enabled**, so applications that never enabled
+  `CapacitorHttp` were also affected.
+
+  Exploitation requires a victim to activate a link inside the application's
+  WebView. Any Capacitor application that renders user-controlled or unsanitized
+  links (chat messages, comments, rich-text content) is a viable delivery surface.
+
+  Both **Android and iOS** are affected.
+
+  ### Patches
+
+  Two changes on each platform:
+
+  1. The navigation guard now blocks frame navigations whose path is the internal
+     proxy path.
+  2. The proxy handler is served only when `CapacitorHttp` is enabled, and never
+     for a document (main frame) request.
+
+  Legitimate `CapacitorHttp` usage is unaffected. `fetch` and `XMLHttpRequest` are
+  subresource requests and do not pass through the navigation guard.
+
+  Upgrade to a patched version, then rebuild and redistribute your application.
+
+  ### Workarounds
+
+  If you cannot upgrade immediately, note first that **disabling `CapacitorHttp`
+  is not sufficient** on affected versions, because the proxy path is served
+  regardless of that setting.
+
+  Registered plugins are consulted before the navigation guard runs, so a small
+  plugin can block the path. On Android, override `shouldOverrideLoad(Uri url)` and
+  return `true` when `url.getPath()` starts with `/_capacitor_http_interceptor_`.
+  On iOS, implement `shouldOverrideLoad(_:)` and return `true` for the same path.
+  Returning `true` cancels the navigation; return `null`/`nil` for all other URLs
+  so normal navigation is unchanged.
+
+  Independently, sanitize user-controlled link targets before rendering them in the
+  WebView.
+impacted_packages:
+  - purl: pkg:npm/%40capacitor/android
+    affected_versions: vers:npm/>=6.0.0|<6.2.2
+    fixed_versions: vers:npm/6.2.2
+    affected_packages:
+      - pkg:npm/%40capacitor/android@6.0.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240416T150456.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240417T150447.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240418T150450.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240419T150447.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240422T150520.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240423T150453.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240424T150501.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240425T150448.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240426T150533.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240527T150508.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240528T150518.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240529T150514.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240530T150530.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240531T150455.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240603T150501.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240604T150518.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240605T150459.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240606T150510.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240607T150514.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240610T150502.0
+      - pkg:npm/%40capacitor/android@6.0.1-nightly-20240611T150521.0
+      - pkg:npm/%40capacitor/android@6.1.0
+      - pkg:npm/%40capacitor/android@6.1.1-dev-20240614T165743.0
+      - pkg:npm/%40capacitor/android@6.1.1-dev-20240614T170128.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240612T150501.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240613T150452.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240614T150525.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240617T150520.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240618T150451.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240619T150516.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240620T150530.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240621T150723.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240624T150506.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240625T150451.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240626T150544.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240627T150455.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240628T150456.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240701T150514.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240702T150506.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240703T150454.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240704T150446.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240705T150448.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240708T150518.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240709T150500.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240710T150540.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240711T150452.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240712T150450.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240715T150627.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240716T150438.0
+      - pkg:npm/%40capacitor/android@6.1.1-nightly-20240717T150542.0
+      - pkg:npm/%40capacitor/android@6.1.1
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240718T150536.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240719T150521.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240722T150500.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240723T150540.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240724T150547.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240725T150502.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240726T150510.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240729T150449.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240730T150447.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240731T150445.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240801T150545.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240802T150455.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240805T150452.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240806T150539.0
+      - pkg:npm/%40capacitor/android@6.1.2-nightly-20240807T150453.0
+      - pkg:npm/%40capacitor/android@6.1.2
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240808T150519.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240809T150524.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240812T150539.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240813T150525.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240814T150457.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240815T150458.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240816T150455.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240819T150452.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240820T150457.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240821T150452.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240822T150535.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240823T150500.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240826T150503.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240827T150502.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240828T150459.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240829T150540.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240830T150527.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240902T150511.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240903T150501.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240904T150526.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240905T150523.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240906T150457.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240909T150505.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240910T150449.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240911T150513.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240912T150502.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240913T150517.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240916T150534.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240917T150457.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240918T150532.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240919T150459.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240920T150454.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240923T150507.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240924T150514.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240925T150518.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240926T150512.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240927T150527.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20240930T150530.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241001T150511.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241002T150513.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241003T150526.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241004T150513.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241007T150517.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241008T150514.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241009T150521.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241010T150521.0
+      - pkg:npm/%40capacitor/android@6.1.3-nightly-20241011T150501.0
+      - pkg:npm/%40capacitor/android@6.2.0
+      - pkg:npm/%40capacitor/android@6.2.1
+    fixed_packages:
+      - pkg:npm/%40capacitor/android@6.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/android
+    affected_versions: vers:npm/>=7.0.0|<7.6.9
+    fixed_versions: vers:npm/7.6.9
+    affected_packages:
+      - pkg:npm/%40capacitor/android@7.0.0
+      - pkg:npm/%40capacitor/android@7.0.1-nightly-20250121T150525.0
+      - pkg:npm/%40capacitor/android@7.0.1
+      - pkg:npm/%40capacitor/android@7.0.2-dev-20250205T174104.0
+      - pkg:npm/%40capacitor/android@7.0.2-dev-20250212T193125.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250122T150516.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250123T150530.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250124T150514.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250127T150537.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250128T150527.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250129T150511.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250130T150523.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250131T150523.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250203T150529.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250204T150519.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250205T150521.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250206T150524.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250207T150528.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250210T150536.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250211T150541.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250212T150552.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250213T150557.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250214T150510.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250217T150515.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250218T150546.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250219T150546.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250220T150536.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250221T150513.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250224T150536.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250225T150541.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250226T150609.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250227T150554.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250228T150535.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250303T150554.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250304T150544.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250305T150544.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250306T150535.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250307T150527.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250310T150602.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250311T150559.0
+      - pkg:npm/%40capacitor/android@7.0.2-nightly-20250312T150554.0
+      - pkg:npm/%40capacitor/android@7.1.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250313T150640.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250314T150522.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250317T150551.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250318T150646.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250319T150609.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250320T150552.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250321T150524.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250324T150611.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250325T150610.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250326T150551.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250327T150535.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250328T150544.0
+      - pkg:npm/%40capacitor/android@7.1.1-nightly-20250331T150556.0
+      - pkg:npm/%40capacitor/android@7.2.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250401T150551.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250402T150538.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250403T150528.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250404T150555.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250407T150619.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250408T150547.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250409T150702.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250410T150557.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250411T150545.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250414T150612.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250415T150531.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250416T150546.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250417T150540.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250418T150544.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250421T150540.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250422T150557.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250423T150600.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250424T150602.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250425T150545.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250428T150622.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250429T150604.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250430T150625.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250501T150551.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250502T150527.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250505T150600.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250506T150644.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250507T150630.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250508T150604.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250509T150548.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250512T150621.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250513T150520.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250514T150615.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250515T150542.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250516T150549.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250519T150604.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250520T150610.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250521T150545.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250522T150611.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250523T150559.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250526T150622.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250527T150617.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250528T150531.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250529T150557.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250530T150617.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250602T150612.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250603T150615.0
+      - pkg:npm/%40capacitor/android@7.2.1-nightly-20250604T151701.0
+      - pkg:npm/%40capacitor/android@7.3.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250605T150640.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250606T150511.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250609T150619.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250610T150608.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250611T150622.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250612T150613.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250613T150602.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250616T150620.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250617T150631.0
+      - pkg:npm/%40capacitor/android@7.3.1-nightly-20250618T150603.0
+      - pkg:npm/%40capacitor/android@7.4.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250619T150613.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250620T150549.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250624T150619.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250625T150627.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250626T150558.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250627T150625.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250630T150641.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250701T150630.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250702T150604.0
+      - pkg:npm/%40capacitor/android@7.4.1-nightly-20250703T150632.0
+      - pkg:npm/%40capacitor/android@7.4.1
+      - pkg:npm/%40capacitor/android@7.4.2-nightly-20250704T150602.0
+      - pkg:npm/%40capacitor/android@7.4.2-nightly-20250707T150535.0
+      - pkg:npm/%40capacitor/android@7.4.2-nightly-20250708T150604.0
+      - pkg:npm/%40capacitor/android@7.4.2-nightly-20250709T150647.0
+      - pkg:npm/%40capacitor/android@7.4.2-nightly-20250710T150637.0
+      - pkg:npm/%40capacitor/android@7.4.2
+      - pkg:npm/%40capacitor/android@7.4.3-nightly-20250711T150618.0
+      - pkg:npm/%40capacitor/android@7.4.3-nightly-20250714T150649.0
+      - pkg:npm/%40capacitor/android@7.4.3-nightly-20250715T150600.0
+      - pkg:npm/%40capacitor/android@7.4.3
+      - pkg:npm/%40capacitor/android@7.4.4
+      - pkg:npm/%40capacitor/android@7.4.5
+      - pkg:npm/%40capacitor/android@7.5.0
+      - pkg:npm/%40capacitor/android@7.6.0
+      - pkg:npm/%40capacitor/android@7.6.1
+      - pkg:npm/%40capacitor/android@7.6.2
+      - pkg:npm/%40capacitor/android@7.6.3
+      - pkg:npm/%40capacitor/android@7.6.4
+      - pkg:npm/%40capacitor/android@7.6.5
+      - pkg:npm/%40capacitor/android@7.6.6
+      - pkg:npm/%40capacitor/android@7.6.7
+      - pkg:npm/%40capacitor/android@7.6.8
+    fixed_packages:
+      - pkg:npm/%40capacitor/android@7.6.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/ios
+    affected_versions: vers:npm/>=6.0.0|<6.2.2
+    fixed_versions: vers:npm/6.2.2
+    affected_packages:
+      - pkg:npm/%40capacitor/ios@6.0.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240416T150456.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240417T150447.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240418T150450.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240419T150447.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240422T150520.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240423T150453.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240424T150501.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240425T150448.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240426T150533.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240527T150508.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240528T150518.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240529T150514.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240530T150530.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240531T150455.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240603T150501.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240604T150518.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240605T150459.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240606T150510.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240607T150514.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240610T150502.0
+      - pkg:npm/%40capacitor/ios@6.0.1-nightly-20240611T150521.0
+      - pkg:npm/%40capacitor/ios@6.1.0
+      - pkg:npm/%40capacitor/ios@6.1.1-dev-20240614T165743.0
+      - pkg:npm/%40capacitor/ios@6.1.1-dev-20240614T170128.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240612T150501.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240613T150452.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240614T150525.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240617T150520.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240618T150451.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240619T150516.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240620T150530.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240621T150723.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240624T150506.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240625T150451.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240626T150544.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240627T150455.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240628T150456.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240701T150514.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240702T150506.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240703T150454.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240704T150446.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240705T150448.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240708T150518.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240709T150500.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240710T150540.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240711T150452.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240712T150450.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240715T150627.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240716T150438.0
+      - pkg:npm/%40capacitor/ios@6.1.1-nightly-20240717T150542.0
+      - pkg:npm/%40capacitor/ios@6.1.1
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240718T150536.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240719T150521.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240722T150500.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240723T150540.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240724T150547.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240725T150502.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240726T150510.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240729T150449.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240730T150447.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240731T150445.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240801T150545.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240802T150455.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240805T150452.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240806T150539.0
+      - pkg:npm/%40capacitor/ios@6.1.2-nightly-20240807T150453.0
+      - pkg:npm/%40capacitor/ios@6.1.2
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240808T150519.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240809T150524.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240812T150539.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240813T150525.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240814T150457.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240815T150458.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240816T150455.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240819T150452.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240820T150457.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240821T150452.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240822T150535.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240823T150500.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240826T150503.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240827T150502.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240828T150459.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240829T150540.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240830T150527.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240902T150511.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240903T150501.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240904T150526.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240905T150523.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240906T150457.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240909T150505.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240910T150449.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240911T150513.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240912T150502.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240913T150517.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240916T150534.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240917T150457.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240918T150532.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240919T150459.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240920T150454.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240923T150507.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240924T150514.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240925T150518.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240926T150512.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240927T150527.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20240930T150530.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241001T150511.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241002T150513.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241003T150526.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241004T150513.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241007T150517.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241008T150514.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241009T150521.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241010T150521.0
+      - pkg:npm/%40capacitor/ios@6.1.3-nightly-20241011T150501.0
+      - pkg:npm/%40capacitor/ios@6.2.0
+      - pkg:npm/%40capacitor/ios@6.2.1
+    fixed_packages:
+      - pkg:npm/%40capacitor/ios@6.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/ios
+    affected_versions: vers:npm/>=7.0.0|<7.6.9
+    fixed_versions: vers:npm/7.6.9
+    affected_packages:
+      - pkg:npm/%40capacitor/ios@7.0.0
+      - pkg:npm/%40capacitor/ios@7.0.1-nightly-20250121T150525.0
+      - pkg:npm/%40capacitor/ios@7.0.1
+      - pkg:npm/%40capacitor/ios@7.0.2-dev-20250205T174104.0
+      - pkg:npm/%40capacitor/ios@7.0.2-dev-20250212T193125.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250122T150516.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250123T150530.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250124T150514.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250127T150537.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250128T150527.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250129T150511.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250130T150523.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250131T150523.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250203T150529.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250204T150519.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250205T150521.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250206T150524.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250207T150528.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250210T150536.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250211T150541.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250212T150552.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250213T150557.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250214T150510.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250217T150515.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250218T150546.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250219T150546.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250220T150536.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250221T150513.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250224T150536.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250225T150541.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250226T150609.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250227T150554.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250228T150535.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250303T150554.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250304T150544.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250305T150544.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250306T150535.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250307T150527.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250310T150602.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250311T150559.0
+      - pkg:npm/%40capacitor/ios@7.0.2-nightly-20250312T150554.0
+      - pkg:npm/%40capacitor/ios@7.1.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250313T150640.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250314T150522.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250317T150551.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250318T150646.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250319T150609.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250320T150552.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250321T150524.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250324T150611.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250325T150610.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250326T150551.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250327T150535.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250328T150544.0
+      - pkg:npm/%40capacitor/ios@7.1.1-nightly-20250331T150556.0
+      - pkg:npm/%40capacitor/ios@7.2.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250401T150551.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250402T150538.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250403T150528.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250404T150555.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250407T150619.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250408T150547.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250409T150702.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250410T150557.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250411T150545.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250414T150612.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250415T150531.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250416T150546.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250417T150540.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250418T150544.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250421T150540.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250422T150557.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250423T150600.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250424T150602.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250425T150545.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250428T150622.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250429T150604.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250430T150625.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250501T150551.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250502T150527.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250505T150600.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250506T150644.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250507T150630.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250508T150604.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250509T150548.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250512T150621.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250513T150520.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250514T150615.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250515T150542.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250516T150549.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250519T150604.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250520T150610.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250521T150545.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250522T150611.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250523T150559.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250526T150622.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250527T150617.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250528T150531.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250529T150557.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250530T150617.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250602T150612.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250603T150615.0
+      - pkg:npm/%40capacitor/ios@7.2.1-nightly-20250604T151701.0
+      - pkg:npm/%40capacitor/ios@7.3.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250605T150640.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250606T150511.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250609T150619.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250610T150608.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250611T150622.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250612T150613.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250613T150602.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250616T150620.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250617T150631.0
+      - pkg:npm/%40capacitor/ios@7.3.1-nightly-20250618T150603.0
+      - pkg:npm/%40capacitor/ios@7.4.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250619T150613.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250620T150549.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250623T150621.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250624T150619.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250625T150627.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250626T150558.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250627T150625.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250630T150641.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250701T150630.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250702T150604.0
+      - pkg:npm/%40capacitor/ios@7.4.1-nightly-20250703T150632.0
+      - pkg:npm/%40capacitor/ios@7.4.1
+      - pkg:npm/%40capacitor/ios@7.4.2-nightly-20250704T150602.0
+      - pkg:npm/%40capacitor/ios@7.4.2-nightly-20250707T150535.0
+      - pkg:npm/%40capacitor/ios@7.4.2-nightly-20250708T150604.0
+      - pkg:npm/%40capacitor/ios@7.4.2-nightly-20250709T150647.0
+      - pkg:npm/%40capacitor/ios@7.4.2-nightly-20250710T150637.0
+      - pkg:npm/%40capacitor/ios@7.4.2
+      - pkg:npm/%40capacitor/ios@7.4.3-nightly-20250711T150618.0
+      - pkg:npm/%40capacitor/ios@7.4.3-nightly-20250714T150649.0
+      - pkg:npm/%40capacitor/ios@7.4.3-nightly-20250715T150600.0
+      - pkg:npm/%40capacitor/ios@7.4.3
+      - pkg:npm/%40capacitor/ios@7.4.4
+      - pkg:npm/%40capacitor/ios@7.4.5
+      - pkg:npm/%40capacitor/ios@7.5.0
+      - pkg:npm/%40capacitor/ios@7.6.0
+      - pkg:npm/%40capacitor/ios@7.6.1
+      - pkg:npm/%40capacitor/ios@7.6.2
+      - pkg:npm/%40capacitor/ios@7.6.3
+      - pkg:npm/%40capacitor/ios@7.6.4
+      - pkg:npm/%40capacitor/ios@7.6.5
+      - pkg:npm/%40capacitor/ios@7.6.6
+      - pkg:npm/%40capacitor/ios@7.6.7
+      - pkg:npm/%40capacitor/ios@7.6.8
+    fixed_packages:
+      - pkg:npm/%40capacitor/ios@7.6.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/com.capacitorjs/core
+    affected_versions: vers:maven/>=6.0.0|<6.2.2
+    fixed_versions: vers:maven/6.2.2
+    affected_packages:
+      - pkg:maven/com.capacitorjs/core@6.0.0
+      - pkg:maven/com.capacitorjs/core@6.1.0
+      - pkg:maven/com.capacitorjs/core@6.1.1
+      - pkg:maven/com.capacitorjs/core@6.1.2
+      - pkg:maven/com.capacitorjs/core@6.2.0
+      - pkg:maven/com.capacitorjs/core@6.2.1
+    fixed_packages:
+      - pkg:maven/com.capacitorjs/core@6.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/com.capacitorjs/core
+    affected_versions: vers:maven/>=7.0.0|<7.6.9
+    fixed_versions: vers:maven/7.6.9
+    affected_packages:
+      - pkg:maven/com.capacitorjs/core@7.0.0
+      - pkg:maven/com.capacitorjs/core@7.0.1
+      - pkg:maven/com.capacitorjs/core@7.1.0
+      - pkg:maven/com.capacitorjs/core@7.2.0
+      - pkg:maven/com.capacitorjs/core@7.3.0
+      - pkg:maven/com.capacitorjs/core@7.4.0
+      - pkg:maven/com.capacitorjs/core@7.4.2
+      - pkg:maven/com.capacitorjs/core@7.4.3
+      - pkg:maven/com.capacitorjs/core@7.4.4
+      - pkg:maven/com.capacitorjs/core@7.4.5
+      - pkg:maven/com.capacitorjs/core@7.5.0
+      - pkg:maven/com.capacitorjs/core@7.6.0
+      - pkg:maven/com.capacitorjs/core@7.6.1
+      - pkg:maven/com.capacitorjs/core@7.6.2
+      - pkg:maven/com.capacitorjs/core@7.6.3
+      - pkg:maven/com.capacitorjs/core@7.6.4
+      - pkg:maven/com.capacitorjs/core@7.6.5
+      - pkg:maven/com.capacitorjs/core@7.6.6
+      - pkg:maven/com.capacitorjs/core@7.6.7
+      - pkg:maven/com.capacitorjs/core@7.6.8
+    fixed_packages:
+      - pkg:maven/com.capacitorjs/core@7.6.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/android
+    affected_versions: vers:npm/>=8.5.0|<8.5.1
+    fixed_versions: vers:npm/8.5.1
+    affected_packages:
+      - pkg:npm/%40capacitor/android@8.5.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260803T155409.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260804T154925.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260805T154549.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260807T151951.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260810T152324.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260811T152248.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260812T152148.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260813T152258.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260814T151825.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260817T150758.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260818T151009.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260819T151032.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260820T151231.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260821T151115.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260824T151619.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260825T151818.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260826T154804.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260827T183600.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260828T190500.0
+      - pkg:npm/%40capacitor/android@8.5.1-nightly-20260831T151347.0
+    fixed_packages:
+      - pkg:npm/%40capacitor/android@8.5.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/ios
+    affected_versions: vers:npm/>=8.5.0|<8.5.1
+    fixed_versions: vers:npm/8.5.1
+    affected_packages:
+      - pkg:npm/%40capacitor/ios@8.5.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260803T155409.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260804T154925.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260805T154549.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260807T151951.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260810T152324.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260811T152248.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260812T152148.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260813T152258.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260814T151825.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260817T150758.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260818T151009.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260819T151032.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260820T151231.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260821T151115.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260824T151619.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260825T151818.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260826T154804.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260827T183600.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260828T190500.0
+      - pkg:npm/%40capacitor/ios@8.5.1-nightly-20260831T151347.0
+    fixed_packages:
+      - pkg:npm/%40capacitor/ios@8.5.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/com.capacitorjs/core
+    affected_versions: vers:maven/>=8.5.0|<8.5.1
+    fixed_versions: vers:maven/8.5.1
+    affected_packages:
+      - pkg:maven/com.capacitorjs/core@8.5.0
+    fixed_packages:
+      - pkg:maven/com.capacitorjs/core@8.5.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/com.capacitorjs/core
+    affected_versions: vers:maven/>=8.3.5|<8.4.3
+    fixed_versions: vers:maven/8.4.3
+    affected_packages:
+      - pkg:maven/com.capacitorjs/core@8.3.5
+      - pkg:maven/com.capacitorjs/core@8.4.0
+      - pkg:maven/com.capacitorjs/core@8.4.1
+      - pkg:maven/com.capacitorjs/core@8.4.2
+    fixed_packages:
+      - pkg:maven/com.capacitorjs/core@8.4.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/android
+    affected_versions: vers:npm/>=8.3.5|<8.4.3
+    fixed_versions: vers:npm/8.4.3
+    affected_packages:
+      - pkg:npm/%40capacitor/android@8.3.5
+      - pkg:npm/%40capacitor/android@8.3.6
+      - pkg:npm/%40capacitor/android@8.3.7
+      - pkg:npm/%40capacitor/android@8.3.8
+      - pkg:npm/%40capacitor/android@8.4.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260602T163257.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260603T163533.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260604T161019.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260605T160127.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260608T162550.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260609T160306.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260610T161818.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260611T162506.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260612T160527.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260615T164025.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260616T163441.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260617T161837.0
+      - pkg:npm/%40capacitor/android@8.4.1-nightly-20260618T161221.0
+      - pkg:npm/%40capacitor/android@8.4.1
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260619T160228.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260622T163543.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260623T160053.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260624T154801.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260625T155320.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260626T154859.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260629T162008.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260630T155427.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260701T155411.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260702T154900.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260703T154101.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260706T160851.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260707T155402.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260708T154753.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260709T160156.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260710T154906.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260713T155446.0
+      - pkg:npm/%40capacitor/android@8.4.2-nightly-20260714T153240.0
+      - pkg:npm/%40capacitor/android@8.4.2
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260715T153327.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260716T153400.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260717T153017.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260720T153808.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260721T153514.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260722T153349.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260723T154114.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260724T153205.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260727T155327.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260728T154847.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260729T153930.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260730T154011.0
+      - pkg:npm/%40capacitor/android@8.4.3-nightly-20260731T154447.0
+    fixed_packages:
+      - pkg:npm/%40capacitor/android@8.4.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/ios
+    affected_versions: vers:npm/>=8.3.5|<8.4.3
+    fixed_versions: vers:npm/8.4.3
+    affected_packages:
+      - pkg:npm/%40capacitor/ios@8.3.5
+      - pkg:npm/%40capacitor/ios@8.3.6
+      - pkg:npm/%40capacitor/ios@8.3.7
+      - pkg:npm/%40capacitor/ios@8.3.8
+      - pkg:npm/%40capacitor/ios@8.4.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260602T163257.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260603T163533.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260604T161019.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260605T160127.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260608T162550.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260609T160306.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260610T161818.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260611T162506.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260612T160527.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260615T164025.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260616T163441.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260617T161837.0
+      - pkg:npm/%40capacitor/ios@8.4.1-nightly-20260618T161221.0
+      - pkg:npm/%40capacitor/ios@8.4.1
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260619T160228.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260622T163543.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260623T160053.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260624T154801.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260625T155320.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260626T154859.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260629T162008.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260630T155427.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260701T155411.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260702T154900.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260703T154101.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260706T160851.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260707T155402.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260708T154753.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260709T160156.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260710T154906.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260713T155446.0
+      - pkg:npm/%40capacitor/ios@8.4.2-nightly-20260714T153240.0
+      - pkg:npm/%40capacitor/ios@8.4.2
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260715T153327.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260716T153400.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260717T153017.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260720T153808.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260721T153514.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260722T153349.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260723T154114.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260724T153205.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260727T155327.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260728T154847.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260729T153930.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260730T154011.0
+      - pkg:npm/%40capacitor/ios@8.4.3-nightly-20260731T154447.0
+    fixed_packages:
+      - pkg:npm/%40capacitor/ios@8.4.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/com.capacitorjs/core
+    affected_versions: vers:maven/>=8.0.0|<=8.3.4
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/com.capacitorjs/core@8.0.0
+      - pkg:maven/com.capacitorjs/core@8.0.1
+      - pkg:maven/com.capacitorjs/core@8.0.2
+      - pkg:maven/com.capacitorjs/core@8.1.0
+      - pkg:maven/com.capacitorjs/core@8.2.0
+      - pkg:maven/com.capacitorjs/core@8.3.0
+      - pkg:maven/com.capacitorjs/core@8.3.1
+      - pkg:maven/com.capacitorjs/core@8.3.2
+      - pkg:maven/com.capacitorjs/core@8.3.3
+      - pkg:maven/com.capacitorjs/core@8.3.4
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/android
+    affected_versions: vers:npm/>=8.0.0|<=8.3.4
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/%40capacitor/android@8.0.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251209T150649.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251210T150802.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251211T151002.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251212T150659.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251215T150839.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251216T150732.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251217T150711.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251218T150701.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251219T150658.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251222T150637.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251223T150646.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251224T150627.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251225T150617.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251226T150633.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251229T150657.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251230T150703.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20251231T150632.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260101T150633.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260102T150653.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260105T150805.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260106T150756.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260107T150801.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260108T150836.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260109T150730.0
+      - pkg:npm/%40capacitor/android@8.0.1-nightly-20260112T150842.0
+      - pkg:npm/%40capacitor/android@8.0.1
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260113T150826.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260114T150807.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260115T150810.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260116T150730.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260119T150908.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260120T151107.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260121T151058.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260122T151045.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260123T150824.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260126T150936.0
+      - pkg:npm/%40capacitor/android@8.0.2-nightly-20260127T151145.0
+      - pkg:npm/%40capacitor/android@8.0.2
+      - pkg:npm/%40capacitor/android@8.0.3-nightly-20260128T151121.0
+      - pkg:npm/%40capacitor/android@8.0.3-nightly-20260129T151450.0
+      - pkg:npm/%40capacitor/android@8.1.0
+      - pkg:npm/%40capacitor/android@8.1.1-dev-20260305T150856.0
+      - pkg:npm/%40capacitor/android@8.1.1-dev-20260305T152829.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260212T152105.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260213T151806.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260216T151713.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260217T152050.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260218T152053.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260219T151903.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260220T151718.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260223T152015.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260225T152348.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260226T152054.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260227T151709.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260302T151830.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260303T152007.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260304T151539.0
+      - pkg:npm/%40capacitor/android@8.1.1-nightly-20260305T152036.0
+      - pkg:npm/%40capacitor/android@8.2.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260306T151442.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260309T152318.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260310T152239.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260311T151904.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260312T152230.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260313T151837.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260316T152654.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260317T152700.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260318T153107.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260319T152246.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260320T151856.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260323T152534.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260324T152823.0
+      - pkg:npm/%40capacitor/android@8.2.1-nightly-20260325T152920.0
+      - pkg:npm/%40capacitor/android@8.3.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260326T153156.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260327T152022.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260330T153204.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260331T153029.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260401T153307.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260402T152601.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260403T151844.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260406T152007.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260407T153333.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260408T153407.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260409T153534.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260410T152101.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260413T153333.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260414T153008.0
+      - pkg:npm/%40capacitor/android@8.3.1-nightly-20260415T153120.0
+      - pkg:npm/%40capacitor/android@8.3.1
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260416T153624.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260417T152654.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260420T153331.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260421T153304.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260422T153119.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260423T153848.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260424T153016.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260427T153803.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260428T155134.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260429T154254.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260430T153825.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260501T152503.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260504T154413.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260505T154036.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260506T154822.0
+      - pkg:npm/%40capacitor/android@8.3.2-nightly-20260507T154821.0
+      - pkg:npm/%40capacitor/android@8.3.2
+      - pkg:npm/%40capacitor/android@8.3.3-nightly-20260508T153638.0
+      - pkg:npm/%40capacitor/android@8.3.3
+      - pkg:npm/%40capacitor/android@8.3.4-nightly-20260511T160140.0
+      - pkg:npm/%40capacitor/android@8.3.4-nightly-20260512T155200.0
+      - pkg:npm/%40capacitor/android@8.3.4
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40capacitor/ios
+    affected_versions: vers:npm/>=8.0.0|<=8.3.4
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/%40capacitor/ios@8.0.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251209T150649.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251210T150802.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251211T151002.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251212T150659.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251215T150839.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251216T150732.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251217T150711.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251218T150701.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251219T150658.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251222T150637.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251223T150646.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251224T150627.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251225T150617.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251226T150633.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251229T150657.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251230T150703.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20251231T150632.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260101T150633.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260102T150653.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260105T150805.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260106T150756.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260107T150801.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260108T150836.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260109T150730.0
+      - pkg:npm/%40capacitor/ios@8.0.1-nightly-20260112T150842.0
+      - pkg:npm/%40capacitor/ios@8.0.1
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260113T150826.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260114T150807.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260115T150810.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260116T150730.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260119T150908.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260120T151107.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260121T151058.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260122T151045.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260123T150824.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260126T150936.0
+      - pkg:npm/%40capacitor/ios@8.0.2-nightly-20260127T151145.0
+      - pkg:npm/%40capacitor/ios@8.0.2
+      - pkg:npm/%40capacitor/ios@8.0.3-nightly-20260128T151121.0
+      - pkg:npm/%40capacitor/ios@8.0.3-nightly-20260129T151450.0
+      - pkg:npm/%40capacitor/ios@8.1.0
+      - pkg:npm/%40capacitor/ios@8.1.1-dev-20260305T150856.0
+      - pkg:npm/%40capacitor/ios@8.1.1-dev-20260305T152829.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260212T152105.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260213T151806.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260216T151713.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260217T152050.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260218T152053.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260219T151903.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260220T151718.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260223T152015.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260225T152348.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260226T152054.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260227T151709.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260302T151830.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260303T152007.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260304T151539.0
+      - pkg:npm/%40capacitor/ios@8.1.1-nightly-20260305T152036.0
+      - pkg:npm/%40capacitor/ios@8.2.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260306T151442.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260309T152318.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260310T152239.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260311T151904.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260312T152230.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260313T151837.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260316T152654.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260317T152700.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260318T153107.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260319T152246.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260320T151856.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260323T152534.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260324T152823.0
+      - pkg:npm/%40capacitor/ios@8.2.1-nightly-20260325T152920.0
+      - pkg:npm/%40capacitor/ios@8.3.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260326T153156.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260327T152022.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260330T153204.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260331T153029.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260401T153307.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260402T152601.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260403T151844.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260406T152007.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260407T153333.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260408T153407.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260409T153534.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260410T152101.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260413T153333.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260414T153008.0
+      - pkg:npm/%40capacitor/ios@8.3.1-nightly-20260415T153120.0
+      - pkg:npm/%40capacitor/ios@8.3.1
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260416T153624.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260417T152654.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260420T153331.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260421T153304.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260422T153119.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260423T153848.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260424T153016.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260427T153803.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260428T155134.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260429T154254.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260430T153825.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260501T152503.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260504T154413.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260505T154036.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260506T154822.0
+      - pkg:npm/%40capacitor/ios@8.3.2-nightly-20260507T154821.0
+      - pkg:npm/%40capacitor/ios@8.3.2
+      - pkg:npm/%40capacitor/ios@8.3.3-nightly-20260508T153638.0
+      - pkg:npm/%40capacitor/ios@8.3.3
+      - pkg:npm/%40capacitor/ios@8.3.4-nightly-20260511T160140.0
+      - pkg:npm/%40capacitor/ios@8.3.4-nightly-20260512T155200.0
+      - pkg:npm/%40capacitor/ios@8.3.4
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ionic-team/capacitor
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: 745b5f805bf77bc6463977cc7d718cd9de44ccbc
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: af9a287fef45f0ac68ce640cb42fed2d06b0f1b4
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: 80b6c5e81d062e1e158914040f49e044d95b7ccb
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: ee586ae680887ba99d066616f976db149542d922
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: 85ccc44151fdd5ae5e0d806d875766ef4b84ad5d
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: 430356a91e1419fc66862dc09835081aa501677e
+        patch_text:
+      - vcs_url: https://github.com/ionic-team/capacitor
+        commit: d5e3170ba0ff155fc542b7e6d16cff5201406540
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rvm3-566m-v7fv/GHSA-rvm3-566m-v7fv.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-346
+  - CWE-441
+references:
+  - url: https://github.com/ionic-team/capacitor
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/430356a91e1419fc66862dc09835081aa501677e
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/745b5f805bf77bc6463977cc7d718cd9de44ccbc
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/80b6c5e81d062e1e158914040f49e044d95b7ccb
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/85ccc44151fdd5ae5e0d806d875766ef4b84ad5d
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/af9a287fef45f0ac68ce640cb42fed2d06b0f1b4
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/d5e3170ba0ff155fc542b7e6d16cff5201406540
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/commit/ee586ae680887ba99d066616f976db149542d922
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/releases/tag/8.5.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/ionic-team/capacitor/security/advisories/GHSA-rvm3-566m-v7fv
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-103922
+    reference_type:
+    reference_id: CVE-2026-103922
+exploits: []
+status: Published
+date_published: '2026-10-05 22:53:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.4'
+  risk_score: '4.2'

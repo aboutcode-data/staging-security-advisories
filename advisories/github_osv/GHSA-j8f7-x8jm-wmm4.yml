@@ -1,0 +1,703 @@
+advisory_id: GHSA-j8f7-x8jm-wmm4
+datasource_id: github_osv/GHSA-j8f7-x8jm-wmm4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j8f7-x8jm-wmm4/GHSA-j8f7-x8jm-wmm4.json
+aliases: []
+summary: |
+  Langflow: SSRF in URL-taking components (protection disabled by default / warn-only, not applied to RSS, SearXNG, Web Search, Home Assistant, Glean, Docling)
+  ### Summary
+
+  Before **Langflow 1.10.3**, several built-in components sent server-side HTTP requests to URLs the flow author controls, with no SSRF enforcement. An authenticated user who can build or run flows could make the Langflow server reach loopback, RFC 1918 / private networks, link-local addresses and cloud metadata endpoints (for example `http://169.254.169.254/latest/meta-data/`), and in many cases read the response back through the component output.
+
+  Two things combined to cause this:
+
+  1. **Protection disabled / warn-only.** The SSRF guard (`lfx/utils/ssrf_protection.py`, added in 1.7.0 by #10544) shipped with `ssrf_protection_enabled = False`, and its only caller, the **API Request** component, called `validate_url_for_ssrf(url, warn_only=True)`. So even with protection turned on, blocked URLs were only logged.
+  2. **Inconsistent coverage.** Other components that take a user-supplied URL or base URL did not call the guard at all: RSS Reader, SearXNG, Web Search (fetching result / RSS URLs), Home Assistant, Glean Search and Docling Serve (remote).
+
+  The problem was fixed across several PRs and is fully fixed in **Langflow 1.10.3** (and 1.11.0+). With the default settings, outbound requests from these components are now validated after DNS resolution, pinned to the validated IP (to prevent DNS rebinding) and **blocked** when they target private, loopback, link-local or metadata addresses, unless the operator allowlists the host.
+
+  ### Affected versions
+
+  | Package (PyPI) | Vulnerable | Patched |
+  |---|---|---|
+  | `langflow` | `< 1.10.3` | `1.10.3` |
+  | `langflow-base` | `< 0.10.3` | `0.10.3` |
+  | `lfx` | `< 1.10.3` | `1.10.3` |
+  | `lfx-docling` (Docling Serve component) | `< 0.1.2` | `0.1.2` |
+
+  How the fix rolled out:
+
+  | Release | Change |
+  |---|---|
+  | `< 1.7.0` | No SSRF guard. All URL-taking components make unrestricted requests. |
+  | `1.7.0` – `1.9.2` | Guard exists, but `ssrf_protection_enabled=False` by default and API Request uses `warn_only=True`. |
+  | `1.9.3` | #13016: protection **on by default**, API Request **blocks** (DNS pinning / anti-rebinding). Other components still unprotected. |
+  | `1.10.1` | #13395 (RSS Reader, SearXNG) and #13643 (Home Assistant, Glean, plus model-provider URL components) route requests through SSRF-safe helpers. |
+  | `1.10.3` | #14033 (Docling Serve) and #14071 (Web Search result/RSS fetching). **All components cited in this report are protected.** |
+
+  ### Details
+
+  Vulnerable pattern (for example `rss.py` before #13395):
+
+  ```python
+  response = requests.get(self.rss_url, timeout=self.timeout)
+  ```
+
+  API Request before #13016:
+
+  ```python
+  # TODO: In next major version (2.0), remove warn_only=True to enforce blocking
+  validate_url_for_ssrf(url, warn_only=True)
+  ```
+
+  with `ssrf_protection_enabled: bool = False` in the settings.
+
+  **Clarifications on the original report.** Some sinks in the report are not exploitable SSRF:
+
+  - `web_search.py`: the DuckDuckGo search request and the Google News RSS request, and `news_search.py:131`. The host is hard-coded (`html.duckduckgo.com` / `news.google.com`) and user input only goes into `quote_plus`-encoded path and query segments, so the destination cannot be redirected. The real Web Search sink was fetching the **result URLs**, which is fixed in #14071.
+  - `langflow/load/utils.py` `get_flow()`: this is a client-side SDK helper (`from langflow.load import get_flow`) that the caller runs against their own Langflow URL. No API route calls it, so it is not a backend SSRF endpoint.
+
+  ### PoC (vulnerable versions)
+
+  1. Log in as any user who can create flows.
+  2. Add an **RSS Reader** (or SearXNG / Home Assistant / Glean / Docling Serve) component and set its URL to `http://169.254.169.254/latest/meta-data/` (or an internal host such as `http://10.0.0.1/`).
+  3. Run the component. The Langflow server issues the request, and the response or error is shown in the component output.
+
+  On patched versions the same run fails with `SSRFProtectionError: Access to IP address 169.254.169.254 is blocked by SSRF protection`.
+
+  ### Impact
+
+  - Access to cloud instance metadata (IAM credentials / tokens) on AWS, GCP and Azure deployments.
+  - Probing and interaction with internal services and private networks reachable from the Langflow host.
+  - Requires an authenticated account with permission to build or run flows. Deployments where every user is already fully trusted are less affected.
+
+  ### Fix
+
+  - **#13016**: sets `ssrf_protection_enabled = True` by default, changes `warn_only` to default `False`, drops `warn_only=True` from API Request, and adds `validate_and_resolve_url()` plus `SSRFProtectedTransport` (DNS pinning).
+
+    ```diff
+    -    ssrf_protection_enabled: bool = False
+    +    ssrf_protection_enabled: bool = True
+    ```
+  - **#13395**: adds `lfx.utils.ssrf_requests.ssrf_safe_get` (per-hop validation and pinning for `requests`) and uses it in RSS Reader and SearXNG.
+
+    ```diff
+    -            response = requests.get(self.rss_url, timeout=self.timeout)
+    +            response = ssrf_safe_get(self.rss_url, timeout=self.timeout)
+    ```
+  - **#13643**: adds `lfx.utils.ssrf_httpx` (`ssrf_safe_httpx_get/post`, protected client kwargs) and applies it to Home Assistant, Glean and the model-provider base-URL components.
+  - **#14033**: Docling Serve builds its `httpx.Client` with `ssrf_protected_httpx_client_kwargs_for_url(base_url)`.
+  - **#14071** (release-1.10.3) / **#14073** (forward-port to 1.11.0): Web Search validates and pins each result URL before fetching it, with redirects disabled.
+
+  Note: connector-style components (for example Home Assistant, Ollama, LM Studio) keep a documented loopback exemption (#14146), so a self-hosted user can reach a local service on `localhost`. Private-network and metadata addresses stay blocked. Operators can tighten or relax this with `LANGFLOW_SSRF_ALLOWED_HOSTS` and `LANGFLOW_CONNECTOR_SSRF_VALIDATION_ENABLED`.
+
+  ### Remediation
+
+  - Upgrade to `langflow >= 1.10.3` (or `langflow-base >= 0.10.3` / `lfx >= 1.10.3` / `lfx-docling >= 0.1.2`).
+  - Do not set `LANGFLOW_SSRF_PROTECTION_ENABLED=false`. If you need to reach internal hosts on purpose, allowlist only those hosts with `LANGFLOW_SSRF_ALLOWED_HOSTS`.
+  - On versions that cannot be upgraded right away, restrict outbound network access from the Langflow host (for example, block `169.254.169.254` and use IMDSv2 on AWS).
+impacted_packages:
+  - purl: pkg:pypi/langflow
+    affected_versions: vers:pypi/<1.10.3
+    fixed_versions: vers:pypi/1.10.3
+    affected_packages:
+      - pkg:pypi/langflow@0.0.31
+      - pkg:pypi/langflow@0.0.32
+      - pkg:pypi/langflow@0.0.33
+      - pkg:pypi/langflow@0.0.40
+      - pkg:pypi/langflow@0.0.44
+      - pkg:pypi/langflow@0.0.45
+      - pkg:pypi/langflow@0.0.46
+      - pkg:pypi/langflow@0.0.52
+      - pkg:pypi/langflow@0.0.53
+      - pkg:pypi/langflow@0.0.54
+      - pkg:pypi/langflow@0.0.55
+      - pkg:pypi/langflow@0.0.56
+      - pkg:pypi/langflow@0.0.57
+      - pkg:pypi/langflow@0.0.58
+      - pkg:pypi/langflow@0.0.61
+      - pkg:pypi/langflow@0.0.62
+      - pkg:pypi/langflow@0.0.63
+      - pkg:pypi/langflow@0.0.64
+      - pkg:pypi/langflow@0.0.65
+      - pkg:pypi/langflow@0.0.66
+      - pkg:pypi/langflow@0.0.67
+      - pkg:pypi/langflow@0.0.68
+      - pkg:pypi/langflow@0.0.69
+      - pkg:pypi/langflow@0.0.70
+      - pkg:pypi/langflow@0.0.71
+      - pkg:pypi/langflow@0.0.72
+      - pkg:pypi/langflow@0.0.73
+      - pkg:pypi/langflow@0.0.74
+      - pkg:pypi/langflow@0.0.75
+      - pkg:pypi/langflow@0.0.76
+      - pkg:pypi/langflow@0.0.78
+      - pkg:pypi/langflow@0.0.79
+      - pkg:pypi/langflow@0.0.80
+      - pkg:pypi/langflow@0.0.81
+      - pkg:pypi/langflow@0.0.83
+      - pkg:pypi/langflow@0.0.84
+      - pkg:pypi/langflow@0.0.85
+      - pkg:pypi/langflow@0.0.86
+      - pkg:pypi/langflow@0.0.87
+      - pkg:pypi/langflow@0.0.88
+      - pkg:pypi/langflow@0.0.89
+      - pkg:pypi/langflow@0.1.0
+      - pkg:pypi/langflow@0.1.2
+      - pkg:pypi/langflow@0.1.3
+      - pkg:pypi/langflow@0.1.4
+      - pkg:pypi/langflow@0.1.5
+      - pkg:pypi/langflow@0.1.6
+      - pkg:pypi/langflow@0.1.7
+      - pkg:pypi/langflow@0.2.0
+      - pkg:pypi/langflow@0.2.1
+      - pkg:pypi/langflow@0.2.2
+      - pkg:pypi/langflow@0.2.3
+      - pkg:pypi/langflow@0.2.4
+      - pkg:pypi/langflow@0.2.5
+      - pkg:pypi/langflow@0.2.6
+      - pkg:pypi/langflow@0.2.7
+      - pkg:pypi/langflow@0.2.8
+      - pkg:pypi/langflow@0.2.9
+      - pkg:pypi/langflow@0.2.10
+      - pkg:pypi/langflow@0.2.11
+      - pkg:pypi/langflow@0.2.12
+      - pkg:pypi/langflow@0.2.13
+      - pkg:pypi/langflow@0.3.0
+      - pkg:pypi/langflow@0.3.1
+      - pkg:pypi/langflow@0.3.2
+      - pkg:pypi/langflow@0.3.3
+      - pkg:pypi/langflow@0.3.4
+      - pkg:pypi/langflow@0.4.0
+      - pkg:pypi/langflow@0.4.1
+      - pkg:pypi/langflow@0.4.2
+      - pkg:pypi/langflow@0.4.3
+      - pkg:pypi/langflow@0.4.4
+      - pkg:pypi/langflow@0.4.5
+      - pkg:pypi/langflow@0.4.6
+      - pkg:pypi/langflow@0.4.7
+      - pkg:pypi/langflow@0.4.8
+      - pkg:pypi/langflow@0.4.9
+      - pkg:pypi/langflow@0.4.10
+      - pkg:pypi/langflow@0.4.11
+      - pkg:pypi/langflow@0.4.12
+      - pkg:pypi/langflow@0.4.14
+      - pkg:pypi/langflow@0.4.15
+      - pkg:pypi/langflow@0.4.16
+      - pkg:pypi/langflow@0.4.17
+      - pkg:pypi/langflow@0.4.18
+      - pkg:pypi/langflow@0.4.19
+      - pkg:pypi/langflow@0.4.20
+      - pkg:pypi/langflow@0.4.21
+      - pkg:pypi/langflow@0.5.0a0
+      - pkg:pypi/langflow@0.5.0a1
+      - pkg:pypi/langflow@0.5.0a2
+      - pkg:pypi/langflow@0.5.0a3
+      - pkg:pypi/langflow@0.5.0a4
+      - pkg:pypi/langflow@0.5.0a5
+      - pkg:pypi/langflow@0.5.0a6
+      - pkg:pypi/langflow@0.5.0b0
+      - pkg:pypi/langflow@0.5.0b2
+      - pkg:pypi/langflow@0.5.0b3
+      - pkg:pypi/langflow@0.5.0b4
+      - pkg:pypi/langflow@0.5.0b5
+      - pkg:pypi/langflow@0.5.0b6
+      - pkg:pypi/langflow@0.5.0
+      - pkg:pypi/langflow@0.5.1
+      - pkg:pypi/langflow@0.5.2
+      - pkg:pypi/langflow@0.5.3
+      - pkg:pypi/langflow@0.5.4
+      - pkg:pypi/langflow@0.5.5
+      - pkg:pypi/langflow@0.5.6
+      - pkg:pypi/langflow@0.5.7
+      - pkg:pypi/langflow@0.5.8
+      - pkg:pypi/langflow@0.5.9
+      - pkg:pypi/langflow@0.5.10
+      - pkg:pypi/langflow@0.5.11
+      - pkg:pypi/langflow@0.5.12
+      - pkg:pypi/langflow@0.6.0rc1
+      - pkg:pypi/langflow@0.6.0
+      - pkg:pypi/langflow@0.6.1
+      - pkg:pypi/langflow@0.6.2
+      - pkg:pypi/langflow@0.6.3a0
+      - pkg:pypi/langflow@0.6.3a1
+      - pkg:pypi/langflow@0.6.3a2
+      - pkg:pypi/langflow@0.6.3a3
+      - pkg:pypi/langflow@0.6.3a4
+      - pkg:pypi/langflow@0.6.3a5
+      - pkg:pypi/langflow@0.6.3a6
+      - pkg:pypi/langflow@0.6.3a7
+      - pkg:pypi/langflow@0.6.3
+      - pkg:pypi/langflow@0.6.4a0
+      - pkg:pypi/langflow@0.6.4a1
+      - pkg:pypi/langflow@0.6.4
+      - pkg:pypi/langflow@0.6.5a0
+      - pkg:pypi/langflow@0.6.5a1
+      - pkg:pypi/langflow@0.6.5a2
+      - pkg:pypi/langflow@0.6.5a3
+      - pkg:pypi/langflow@0.6.5a4
+      - pkg:pypi/langflow@0.6.5a5
+      - pkg:pypi/langflow@0.6.5a6
+      - pkg:pypi/langflow@0.6.5a7
+      - pkg:pypi/langflow@0.6.5a8
+      - pkg:pypi/langflow@0.6.5a9
+      - pkg:pypi/langflow@0.6.5a10
+      - pkg:pypi/langflow@0.6.5a11
+      - pkg:pypi/langflow@0.6.5a12
+      - pkg:pypi/langflow@0.6.5a13
+      - pkg:pypi/langflow@0.6.5
+      - pkg:pypi/langflow@0.6.6
+      - pkg:pypi/langflow@0.6.7a1
+      - pkg:pypi/langflow@0.6.7a2
+      - pkg:pypi/langflow@0.6.7a3
+      - pkg:pypi/langflow@0.6.7a5
+      - pkg:pypi/langflow@0.6.7
+      - pkg:pypi/langflow@0.6.8
+      - pkg:pypi/langflow@0.6.9
+      - pkg:pypi/langflow@0.6.10
+      - pkg:pypi/langflow@0.6.11
+      - pkg:pypi/langflow@0.6.12
+      - pkg:pypi/langflow@0.6.14
+      - pkg:pypi/langflow@0.6.15
+      - pkg:pypi/langflow@0.6.16
+      - pkg:pypi/langflow@0.6.17
+      - pkg:pypi/langflow@0.6.18
+      - pkg:pypi/langflow@0.6.19
+      - pkg:pypi/langflow@1.0.0a0
+      - pkg:pypi/langflow@1.0.0a1
+      - pkg:pypi/langflow@1.0.0a2
+      - pkg:pypi/langflow@1.0.0a3
+      - pkg:pypi/langflow@1.0.0a4
+      - pkg:pypi/langflow@1.0.0a5
+      - pkg:pypi/langflow@1.0.0a6
+      - pkg:pypi/langflow@1.0.0a7
+      - pkg:pypi/langflow@1.0.0a8
+      - pkg:pypi/langflow@1.0.0a9
+      - pkg:pypi/langflow@1.0.0a10
+      - pkg:pypi/langflow@1.0.0a11
+      - pkg:pypi/langflow@1.0.0a12
+      - pkg:pypi/langflow@1.0.0a13
+      - pkg:pypi/langflow@1.0.0a14
+      - pkg:pypi/langflow@1.0.0a15
+      - pkg:pypi/langflow@1.0.0a17
+      - pkg:pypi/langflow@1.0.0a18
+      - pkg:pypi/langflow@1.0.0a19
+      - pkg:pypi/langflow@1.0.0a20
+      - pkg:pypi/langflow@1.0.0a21
+      - pkg:pypi/langflow@1.0.0a22
+      - pkg:pypi/langflow@1.0.0a23
+      - pkg:pypi/langflow@1.0.0a24
+      - pkg:pypi/langflow@1.0.0a25
+      - pkg:pypi/langflow@1.0.0a26
+      - pkg:pypi/langflow@1.0.0a27
+      - pkg:pypi/langflow@1.0.0a28
+      - pkg:pypi/langflow@1.0.0a29
+      - pkg:pypi/langflow@1.0.0a30
+      - pkg:pypi/langflow@1.0.0a31
+      - pkg:pypi/langflow@1.0.0a32
+      - pkg:pypi/langflow@1.0.0a33
+      - pkg:pypi/langflow@1.0.0a34
+      - pkg:pypi/langflow@1.0.0a35
+      - pkg:pypi/langflow@1.0.0a36
+      - pkg:pypi/langflow@1.0.0a37
+      - pkg:pypi/langflow@1.0.0a38
+      - pkg:pypi/langflow@1.0.0a39
+      - pkg:pypi/langflow@1.0.0a40
+      - pkg:pypi/langflow@1.0.0a41
+      - pkg:pypi/langflow@1.0.0a42
+      - pkg:pypi/langflow@1.0.0a43
+      - pkg:pypi/langflow@1.0.0a44
+      - pkg:pypi/langflow@1.0.0a45
+      - pkg:pypi/langflow@1.0.0a46
+      - pkg:pypi/langflow@1.0.0a47
+      - pkg:pypi/langflow@1.0.0a48
+      - pkg:pypi/langflow@1.0.0a49
+      - pkg:pypi/langflow@1.0.0a50
+      - pkg:pypi/langflow@1.0.0a51
+      - pkg:pypi/langflow@1.0.0a52
+      - pkg:pypi/langflow@1.0.0a53
+      - pkg:pypi/langflow@1.0.0a55
+      - pkg:pypi/langflow@1.0.0a56
+      - pkg:pypi/langflow@1.0.0a57
+      - pkg:pypi/langflow@1.0.0a58
+      - pkg:pypi/langflow@1.0.0a59
+      - pkg:pypi/langflow@1.0.0a60
+      - pkg:pypi/langflow@1.0.0a61
+      - pkg:pypi/langflow@1.0.0rc0
+      - pkg:pypi/langflow@1.0.0rc1
+      - pkg:pypi/langflow@1.0.0
+      - pkg:pypi/langflow@1.0.1
+      - pkg:pypi/langflow@1.0.2
+      - pkg:pypi/langflow@1.0.3
+      - pkg:pypi/langflow@1.0.4
+      - pkg:pypi/langflow@1.0.5
+      - pkg:pypi/langflow@1.0.6
+      - pkg:pypi/langflow@1.0.7
+      - pkg:pypi/langflow@1.0.8
+      - pkg:pypi/langflow@1.0.9
+      - pkg:pypi/langflow@1.0.10
+      - pkg:pypi/langflow@1.0.11
+      - pkg:pypi/langflow@1.0.12
+      - pkg:pypi/langflow@1.0.13
+      - pkg:pypi/langflow@1.0.14
+      - pkg:pypi/langflow@1.0.15
+      - pkg:pypi/langflow@1.0.16
+      - pkg:pypi/langflow@1.0.17
+      - pkg:pypi/langflow@1.0.18
+      - pkg:pypi/langflow@1.0.19
+      - pkg:pypi/langflow@1.0.19.post1
+      - pkg:pypi/langflow@1.0.19.post2
+      - pkg:pypi/langflow@1.1.0
+      - pkg:pypi/langflow@1.1.1
+      - pkg:pypi/langflow@1.1.2
+      - pkg:pypi/langflow@1.1.3
+      - pkg:pypi/langflow@1.1.4
+      - pkg:pypi/langflow@1.1.4.post1
+      - pkg:pypi/langflow@1.2.0
+      - pkg:pypi/langflow@1.3.0
+      - pkg:pypi/langflow@1.3.1
+      - pkg:pypi/langflow@1.3.2
+      - pkg:pypi/langflow@1.3.3
+      - pkg:pypi/langflow@1.3.4
+      - pkg:pypi/langflow@1.4.0
+      - pkg:pypi/langflow@1.4.1
+      - pkg:pypi/langflow@1.4.2
+      - pkg:pypi/langflow@1.4.3
+      - pkg:pypi/langflow@1.5.0
+      - pkg:pypi/langflow@1.5.0.post1
+      - pkg:pypi/langflow@1.5.0.post2
+      - pkg:pypi/langflow@1.5.1
+      - pkg:pypi/langflow@1.6.0
+      - pkg:pypi/langflow@1.6.1
+      - pkg:pypi/langflow@1.6.2
+      - pkg:pypi/langflow@1.6.3
+      - pkg:pypi/langflow@1.6.4
+      - pkg:pypi/langflow@1.6.5
+      - pkg:pypi/langflow@1.6.6
+      - pkg:pypi/langflow@1.6.7
+      - pkg:pypi/langflow@1.6.8
+      - pkg:pypi/langflow@1.6.9
+      - pkg:pypi/langflow@1.7.0
+      - pkg:pypi/langflow@1.7.1
+      - pkg:pypi/langflow@1.7.2
+      - pkg:pypi/langflow@1.7.3
+      - pkg:pypi/langflow@1.8.0rc0
+      - pkg:pypi/langflow@1.8.0rc1
+      - pkg:pypi/langflow@1.8.0rc2
+      - pkg:pypi/langflow@1.8.0rc3
+      - pkg:pypi/langflow@1.8.0rc4
+      - pkg:pypi/langflow@1.8.0rc5
+      - pkg:pypi/langflow@1.8.0rc6
+      - pkg:pypi/langflow@1.8.0
+      - pkg:pypi/langflow@1.8.1
+      - pkg:pypi/langflow@1.8.2
+      - pkg:pypi/langflow@1.8.3rc0
+      - pkg:pypi/langflow@1.8.3
+      - pkg:pypi/langflow@1.8.4
+      - pkg:pypi/langflow@1.9.0
+      - pkg:pypi/langflow@1.9.1
+      - pkg:pypi/langflow@1.9.2
+      - pkg:pypi/langflow@1.9.3rc0
+      - pkg:pypi/langflow@1.9.3
+      - pkg:pypi/langflow@1.9.4
+      - pkg:pypi/langflow@1.9.5
+      - pkg:pypi/langflow@1.9.6rc0
+      - pkg:pypi/langflow@1.9.6
+      - pkg:pypi/langflow@1.10.0rc0
+      - pkg:pypi/langflow@1.10.0
+      - pkg:pypi/langflow@1.10.1rc0
+      - pkg:pypi/langflow@1.10.1rc3
+      - pkg:pypi/langflow@1.10.1
+      - pkg:pypi/langflow@1.10.2rc4
+      - pkg:pypi/langflow@1.10.2
+      - pkg:pypi/langflow@1.10.3rc0
+    fixed_packages:
+      - pkg:pypi/langflow@1.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/langflow-base
+    affected_versions: vers:pypi/<0.10.3
+    fixed_versions: vers:pypi/0.10.3
+    affected_packages:
+      - pkg:pypi/langflow-base@0.0.13
+      - pkg:pypi/langflow-base@0.0.14
+      - pkg:pypi/langflow-base@0.0.15
+      - pkg:pypi/langflow-base@0.0.16
+      - pkg:pypi/langflow-base@0.0.17
+      - pkg:pypi/langflow-base@0.0.18
+      - pkg:pypi/langflow-base@0.0.19
+      - pkg:pypi/langflow-base@0.0.20
+      - pkg:pypi/langflow-base@0.0.21
+      - pkg:pypi/langflow-base@0.0.22
+      - pkg:pypi/langflow-base@0.0.23
+      - pkg:pypi/langflow-base@0.0.24
+      - pkg:pypi/langflow-base@0.0.25
+      - pkg:pypi/langflow-base@0.0.26
+      - pkg:pypi/langflow-base@0.0.27
+      - pkg:pypi/langflow-base@0.0.28
+      - pkg:pypi/langflow-base@0.0.29
+      - pkg:pypi/langflow-base@0.0.30
+      - pkg:pypi/langflow-base@0.0.31
+      - pkg:pypi/langflow-base@0.0.32
+      - pkg:pypi/langflow-base@0.0.33
+      - pkg:pypi/langflow-base@0.0.34
+      - pkg:pypi/langflow-base@0.0.35
+      - pkg:pypi/langflow-base@0.0.36
+      - pkg:pypi/langflow-base@0.0.37
+      - pkg:pypi/langflow-base@0.0.38
+      - pkg:pypi/langflow-base@0.0.39
+      - pkg:pypi/langflow-base@0.0.40
+      - pkg:pypi/langflow-base@0.0.41
+      - pkg:pypi/langflow-base@0.0.42
+      - pkg:pypi/langflow-base@0.0.43
+      - pkg:pypi/langflow-base@0.0.44
+      - pkg:pypi/langflow-base@0.0.45
+      - pkg:pypi/langflow-base@0.0.46
+      - pkg:pypi/langflow-base@0.0.47
+      - pkg:pypi/langflow-base@0.0.48
+      - pkg:pypi/langflow-base@0.0.49
+      - pkg:pypi/langflow-base@0.0.50
+      - pkg:pypi/langflow-base@0.0.51
+      - pkg:pypi/langflow-base@0.0.52
+      - pkg:pypi/langflow-base@0.0.53
+      - pkg:pypi/langflow-base@0.0.54
+      - pkg:pypi/langflow-base@0.0.55
+      - pkg:pypi/langflow-base@0.0.56
+      - pkg:pypi/langflow-base@0.0.57
+      - pkg:pypi/langflow-base@0.0.58
+      - pkg:pypi/langflow-base@0.0.59
+      - pkg:pypi/langflow-base@0.0.60
+      - pkg:pypi/langflow-base@0.0.61
+      - pkg:pypi/langflow-base@0.0.62
+      - pkg:pypi/langflow-base@0.0.63
+      - pkg:pypi/langflow-base@0.0.64
+      - pkg:pypi/langflow-base@0.0.66
+      - pkg:pypi/langflow-base@0.0.67
+      - pkg:pypi/langflow-base@0.0.68
+      - pkg:pypi/langflow-base@0.0.69
+      - pkg:pypi/langflow-base@0.0.70
+      - pkg:pypi/langflow-base@0.0.71
+      - pkg:pypi/langflow-base@0.0.72
+      - pkg:pypi/langflow-base@0.0.73
+      - pkg:pypi/langflow-base@0.0.74
+      - pkg:pypi/langflow-base@0.0.75
+      - pkg:pypi/langflow-base@0.0.76
+      - pkg:pypi/langflow-base@0.0.77
+      - pkg:pypi/langflow-base@0.0.78
+      - pkg:pypi/langflow-base@0.0.79
+      - pkg:pypi/langflow-base@0.0.80
+      - pkg:pypi/langflow-base@0.0.81
+      - pkg:pypi/langflow-base@0.0.82
+      - pkg:pypi/langflow-base@0.0.83
+      - pkg:pypi/langflow-base@0.0.84
+      - pkg:pypi/langflow-base@0.0.85
+      - pkg:pypi/langflow-base@0.0.86
+      - pkg:pypi/langflow-base@0.0.87
+      - pkg:pypi/langflow-base@0.0.88
+      - pkg:pypi/langflow-base@0.0.89
+      - pkg:pypi/langflow-base@0.0.90
+      - pkg:pypi/langflow-base@0.0.91
+      - pkg:pypi/langflow-base@0.0.92
+      - pkg:pypi/langflow-base@0.0.93
+      - pkg:pypi/langflow-base@0.0.94
+      - pkg:pypi/langflow-base@0.0.95
+      - pkg:pypi/langflow-base@0.0.96
+      - pkg:pypi/langflow-base@0.0.97
+      - pkg:pypi/langflow-base@0.0.98
+      - pkg:pypi/langflow-base@0.0.99
+      - pkg:pypi/langflow-base@0.1.0
+      - pkg:pypi/langflow-base@0.1.1
+      - pkg:pypi/langflow-base@0.1.2
+      - pkg:pypi/langflow-base@0.1.3
+      - pkg:pypi/langflow-base@0.1.4
+      - pkg:pypi/langflow-base@0.1.4.post1
+      - pkg:pypi/langflow-base@0.2.0
+      - pkg:pypi/langflow-base@0.3.0
+      - pkg:pypi/langflow-base@0.3.1
+      - pkg:pypi/langflow-base@0.3.2
+      - pkg:pypi/langflow-base@0.3.3
+      - pkg:pypi/langflow-base@0.3.4
+      - pkg:pypi/langflow-base@0.4.0
+      - pkg:pypi/langflow-base@0.4.1
+      - pkg:pypi/langflow-base@0.4.2
+      - pkg:pypi/langflow-base@0.4.3
+      - pkg:pypi/langflow-base@0.5.0
+      - pkg:pypi/langflow-base@0.5.0.post1
+      - pkg:pypi/langflow-base@0.5.0.post2
+      - pkg:pypi/langflow-base@0.5.1
+      - pkg:pypi/langflow-base@0.6.0
+      - pkg:pypi/langflow-base@0.6.1
+      - pkg:pypi/langflow-base@0.6.2
+      - pkg:pypi/langflow-base@0.6.3
+      - pkg:pypi/langflow-base@0.6.4
+      - pkg:pypi/langflow-base@0.6.5
+      - pkg:pypi/langflow-base@0.6.6
+      - pkg:pypi/langflow-base@0.6.7
+      - pkg:pypi/langflow-base@0.6.8
+      - pkg:pypi/langflow-base@0.6.9
+      - pkg:pypi/langflow-base@0.7.0
+      - pkg:pypi/langflow-base@0.7.1
+      - pkg:pypi/langflow-base@0.7.2
+      - pkg:pypi/langflow-base@0.7.3
+      - pkg:pypi/langflow-base@0.8.0rc0
+      - pkg:pypi/langflow-base@0.8.0rc1
+      - pkg:pypi/langflow-base@0.8.0rc2
+      - pkg:pypi/langflow-base@0.8.0rc3
+      - pkg:pypi/langflow-base@0.8.0rc4
+      - pkg:pypi/langflow-base@0.8.0rc5
+      - pkg:pypi/langflow-base@0.8.0rc6
+      - pkg:pypi/langflow-base@0.8.0
+      - pkg:pypi/langflow-base@0.8.1
+      - pkg:pypi/langflow-base@0.8.2
+      - pkg:pypi/langflow-base@0.8.3rc0
+      - pkg:pypi/langflow-base@0.8.3
+      - pkg:pypi/langflow-base@0.8.4
+      - pkg:pypi/langflow-base@0.9.0
+      - pkg:pypi/langflow-base@0.9.1
+      - pkg:pypi/langflow-base@0.9.2
+      - pkg:pypi/langflow-base@0.9.3rc0
+      - pkg:pypi/langflow-base@0.9.3
+      - pkg:pypi/langflow-base@0.9.4
+      - pkg:pypi/langflow-base@0.9.5
+      - pkg:pypi/langflow-base@0.9.6rc0
+      - pkg:pypi/langflow-base@0.9.6
+      - pkg:pypi/langflow-base@0.10.0rc0
+      - pkg:pypi/langflow-base@0.10.0
+      - pkg:pypi/langflow-base@0.10.1rc0
+      - pkg:pypi/langflow-base@0.10.1rc3
+      - pkg:pypi/langflow-base@0.10.1
+      - pkg:pypi/langflow-base@0.10.2rc4
+      - pkg:pypi/langflow-base@0.10.2
+      - pkg:pypi/langflow-base@0.10.3rc0
+    fixed_packages:
+      - pkg:pypi/langflow-base@0.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/lfx
+    affected_versions: vers:pypi/<1.10.3
+    fixed_versions: vers:pypi/1.10.3
+    affected_packages:
+      - pkg:pypi/lfx@0.1.0
+      - pkg:pypi/lfx@0.1.1
+      - pkg:pypi/lfx@0.1.2
+      - pkg:pypi/lfx@0.1.3
+      - pkg:pypi/lfx@0.1.4
+      - pkg:pypi/lfx@0.1.5
+      - pkg:pypi/lfx@0.1.6
+      - pkg:pypi/lfx@0.1.7
+      - pkg:pypi/lfx@0.1.8
+      - pkg:pypi/lfx@0.1.9
+      - pkg:pypi/lfx@0.1.10
+      - pkg:pypi/lfx@0.1.11
+      - pkg:pypi/lfx@0.1.13
+      - pkg:pypi/lfx@0.2.0
+      - pkg:pypi/lfx@0.2.1
+      - pkg:pypi/lfx@0.2.2
+      - pkg:pypi/lfx@0.3.0rc0
+      - pkg:pypi/lfx@0.3.0rc1
+      - pkg:pypi/lfx@0.3.0rc2
+      - pkg:pypi/lfx@0.3.0rc3
+      - pkg:pypi/lfx@0.3.0rc4
+      - pkg:pypi/lfx@0.3.0rc5
+      - pkg:pypi/lfx@0.3.0rc6
+      - pkg:pypi/lfx@0.3.0
+      - pkg:pypi/lfx@0.3.1
+      - pkg:pypi/lfx@0.3.2
+      - pkg:pypi/lfx@0.3.3rc0
+      - pkg:pypi/lfx@0.3.3
+      - pkg:pypi/lfx@0.3.4
+      - pkg:pypi/lfx@0.4.0
+      - pkg:pypi/lfx@0.4.1
+      - pkg:pypi/lfx@0.4.2
+      - pkg:pypi/lfx@0.4.3rc0
+      - pkg:pypi/lfx@0.4.3
+      - pkg:pypi/lfx@0.4.4
+      - pkg:pypi/lfx@0.4.5
+      - pkg:pypi/lfx@0.4.6rc0
+      - pkg:pypi/lfx@0.4.6
+      - pkg:pypi/lfx@1.10.0rc0
+      - pkg:pypi/lfx@1.10.0
+      - pkg:pypi/lfx@1.10.1rc0
+      - pkg:pypi/lfx@1.10.1rc3
+      - pkg:pypi/lfx@1.10.1
+      - pkg:pypi/lfx@1.10.2rc4
+      - pkg:pypi/lfx@1.10.2
+      - pkg:pypi/lfx@1.10.3rc0
+    fixed_packages:
+      - pkg:pypi/lfx@1.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/lfx-docling
+    affected_versions: vers:pypi/<0.1.2
+    fixed_versions: vers:pypi/0.1.2
+    affected_packages:
+      - pkg:pypi/lfx-docling@0.1.0
+      - pkg:pypi/lfx-docling@0.1.1rc0
+      - pkg:pypi/lfx-docling@0.1.1rc3
+      - pkg:pypi/lfx-docling@0.1.1rc4
+      - pkg:pypi/lfx-docling@0.1.1
+      - pkg:pypi/lfx-docling@0.1.2rc0
+      - pkg:pypi/lfx-docling@0.1.2rc1
+    fixed_packages:
+      - pkg:pypi/lfx-docling@0.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/langflow-ai/langflow
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/langflow-ai/langflow
+        commit: 94859df33acd70b2a1f816e26d68f5e89a7e5639
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:N/SC:H/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j8f7-x8jm-wmm4/GHSA-j8f7-x8jm-wmm4.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/langflow-ai/langflow
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/commit/94859df33acd70b2a1f816e26d68f5e89a7e5639
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13016
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13395
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/13643
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/14033
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/14071
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/releases/tag/v1.10.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/security/advisories/GHSA-j8f7-x8jm-wmm4
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-06 13:39:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

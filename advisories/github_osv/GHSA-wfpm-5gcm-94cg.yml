@@ -1,0 +1,93 @@
+advisory_id: GHSA-wfpm-5gcm-94cg
+datasource_id: github_osv/GHSA-wfpm-5gcm-94cg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wfpm-5gcm-94cg/GHSA-wfpm-5gcm-94cg.json
+aliases:
+  - CVE-2026-102600
+summary: |
+  Socket.IO: Prototype Pollution via Unsafe Client Session Lookup
+  ### Impact
+
+  This is a **prototype pollution / improper client lookup** vulnerability in `@socket.io/cluster-engine`.
+
+  Servers using `@socket.io/cluster-engine` may be impacted when attacker-controlled session IDs are processed in clustered deployments. A malicious client could use special property names such as `__proto__`, `constructor`, or other inherited object keys as a session identifier, causing the server to read properties from the object prototype chain instead of only real connected clients.
+
+  The impact is **denial of service** through process crash.
+
+  Applications not using `@socket.io/cluster-engine` are not affected by this specific issue.
+
+  Affected versions:
+
+  *  `@socket.io/cluster-engine@0.1.0`
+
+  ### Patches
+
+  The issue was fixed in:
+
+  *  `@socket.io/cluster-engine@0.1.1`
+
+  ### Workarounds
+
+  If upgrading immediately is not possible, users can reduce exposure by:
+
+  - Rejecting or sanitizing suspicious session IDs before they reach the cluster engine.
+  - Running the cluster engine behind trusted infrastructure that prevents arbitrary clients from crafting raw Engine.IO session-related requests.
+
+  These workarounds are defense-in-depth only. Upgrading to a patched version is recommended.
+impacted_packages:
+  - purl: pkg:npm/%40socket.io/cluster-engine
+    affected_versions: vers:npm/<0.1.1
+    fixed_versions: vers:npm/0.1.1
+    affected_packages:
+      - pkg:npm/%40socket.io/cluster-engine@0.1.0
+    fixed_packages:
+      - pkg:npm/%40socket.io/cluster-engine@0.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/socketio/socket.io
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/socketio/socket.io
+        commit: 830e3642ebb8dc3784eb749b0a004fe2b932b429
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wfpm-5gcm-94cg/GHSA-wfpm-5gcm-94cg.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+references:
+  - url: https://github.com/socketio/socket.io
+    reference_type:
+    reference_id:
+  - url: https://github.com/socketio/socket.io/commit/830e3642ebb8dc3784eb749b0a004fe2b932b429
+    reference_type:
+    reference_id:
+  - url: https://github.com/socketio/socket.io/releases/tag/@socket.io/cluster-engine@0.1.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/socketio/socket.io/security/advisories/GHSA-wfpm-5gcm-94cg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102600
+    reference_type:
+    reference_id: CVE-2026-102600
+exploits: []
+status: Published
+date_published: '2026-10-05 23:44:21+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

@@ -1,0 +1,176 @@
+advisory_id: GHSA-6qxp-vccf-f47h
+datasource_id: github_osv/GHSA-6qxp-vccf-f47h
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6qxp-vccf-f47h/GHSA-6qxp-vccf-f47h.json
+aliases:
+  - CVE-2026-104850
+summary: |
+  MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server
+  ### Summary
+  In affected versions, the SDK's OAuth client let the MCP server decide which authorization server received the client's OAuth credentials. Credentials were not tied to the authorization server they belong to.
+
+  A malicious or compromised MCP server could name its own authorization server. With no user interaction, the client would send it:
+
+  - the `refresh_token` and `client_secret` stored from an earlier sign-in
+  - the `client_secret` or signed assertion configured on a bundled provider
+
+  ### Am I affected?
+  Yes, if both of these hold:
+
+  - your application uses the SDK's OAuth client over HTTP, through any of:
+      - an `authProvider` on a transport
+      - the `withOAuth()` middleware
+      - direct calls to `auth()` or `fetchToken()`
+  - it may connect to an MCP server you do not fully trust while holding credentials for a legitimate authorization server
+
+  Affected versions:
+
+  - `@modelcontextprotocol/sdk` 1.12.0 through 1.30.1
+  - `@modelcontextprotocol/client` 2.0.0 through 2.1.0, only for:
+      - bundled providers without `expectedIssuer`
+      - credentials stored or supplied without `issuer`
+      - direct calls to `fetchToken()`
+      - providers that read storage back through `OAuthTokensSchema` or `OAuthClientInformationSchema`
+
+  Not affected:
+
+  - MCP servers built with the SDK
+  - stdio clients
+
+  ### Fix
+  Upgrade to:
+
+  - 1.x: `@modelcontextprotocol/sdk` 1.31.0 or later
+  - 2.x: `@modelcontextprotocol/client` 2.2.0 or later, and `@modelcontextprotocol/core` 2.2.0 or later if you import it directly
+
+  The client now records the authorization server as `issuer` on saved credentials and does not send them to a different one. The user signs in again, or the call throws.
+
+  In the following cases, upgrading to the patched version is not enough. You also need to make a change:
+
+  - **Bundled providers** (`ClientCredentialsProvider`, `PrivateKeyJwtProvider`, `StaticPrivateKeyJwtProvider`, `CrossAppAccessProvider`): pass `expectedIssuer`, for example `expectedIssuer: 'https://auth.example.com'`. Without it they still use whichever authorization server the MCP server names.
+  - **Credentials saved without `issuer`:** tokens and client information your `OAuthClientProvider` persisted (file, keychain, database) before upgrading, including everything 1.x saved before 1.31.0. They still go to whichever authorization server is named at first use. Add `issuer` to them, or clear them so users sign in again.
+  - **Your own `OAuthClientProvider`:** save exactly what `saveTokens()` and `saveClientInformation()` are given, including `issuer`. For pre-registered credentials, include `issuer` in what `clientInformation()` returns.
+
+  Not covered by this fix:
+
+  - a new interactive sign-in, which still goes to the authorization server the MCP server names. Only complete sign-ins for servers you trust.
+  - `refreshAuthorization()` and `exchangeAuthorization()` called directly
+  - 2.x with `skipIssuerMetadataValidation: true`
+
+  If an affected client may have connected to an untrusted MCP server, rotate its client secret or signing key and revoke its tokens.
+
+  If you cannot upgrade yet, connect OAuth clients only to MCP servers you trust. 2.0.0 and 2.1.0 already accept `expectedIssuer`.
+impacted_packages:
+  - purl: pkg:npm/%40modelcontextprotocol/sdk
+    affected_versions: vers:npm/>=1.12.0|<1.31.0
+    fixed_versions: vers:npm/1.31.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.14.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.16.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.4
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.5
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.19.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.22.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0-beta.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.26.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.28.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.29.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.1
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.31.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/client
+    affected_versions: vers:npm/>=2.0.0|<2.2.0
+    fixed_versions: vers:npm/2.2.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/client@2.0.0
+      - pkg:npm/%40modelcontextprotocol/client@2.1.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/client@2.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/modelcontextprotocol/typescript-sdk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: edd12e282620ebf770d67316f19cf91d4112a1bd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6qxp-vccf-f47h/GHSA-6qxp-vccf-f47h.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-345
+  - CWE-522
+references:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/edd12e282620ebf770d67316f19cf91d4112a1bd
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/pull/2887
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-06 15:35:44+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

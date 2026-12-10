@@ -1,0 +1,502 @@
+advisory_id: GHSA-7g7c-h8rr-7p6q
+datasource_id: github_osv/GHSA-7g7c-h8rr-7p6q
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-7g7c-h8rr-7p6q/GHSA-7g7c-h8rr-7p6q.json
+aliases:
+  - CVE-2026-104871
+summary: |
+  Angular SSR: Path Traversal to Sibling Directories in CommonEngine on Windows
+  A Path Traversal vulnerability exists in the prerendered (SSG) page retrieval logic of `CommonEngine` in `@angular/ssr/node` (and `@angular/ssr` in earlier versions). When deployed on Windows, an attacker can craft a request path with backslash directory traversal sequences that causes `CommonEngine` to serve prerendered pages from sibling output directories.
+
+  The vulnerability occurs due to how relative URLs and Windows file paths are resolved and validated:
+
+  1. A request URL containing a backslash parent traversal segment (e.g., `/..\app-admin`) is passed to `CommonEngine.render({ url })`.
+  2. The engine parses the URL using `new URL(url, 'resolve://')`. Because `resolve://` is a non-special scheme under the WHATWG URL standard, backslashes are not normalized to forward slashes, leaving the `pathname` unnormalized as `/..\app-admin`.
+  3. The engine constructs the candidate file path using `join(publicPath, pathname, 'index.html')`. On Windows, `path.join` treats `\` as a path delimiter, resolving the parent segment (`..\`) out of `publicPath` (e.g., `dist\app`) into a sibling directory (e.g., `dist\app-admin\index.html`).
+  4. The containment check (`pagePath.startsWith(normalize(publicPath))`) performs a prefix match without a trailing path delimiter. Because the sibling folder name starts with the configured public folder name (e.g., `dist\app-admin` starts with `dist\app`), the check erroneously succeeds.
+  5. If the target file exists and contains the Angular SSG marker (`ng-server-context="...ssg..."`), `CommonEngine` reads and serves the sibling page instead of rendering the requested route.
+
+  ### Impact
+
+  This vulnerability allows unauthorized access to prerendered static pages from adjacent applications or build outputs:
+
+  - **Information Disclosure:** Prerendered HTML pages located in sibling directories sharing the same name prefix as the public directory (e.g., an internal administration app `app-admin` adjacent to `app`) can be accessed by unauthorized users.
+  - **Limited Scope:** Only HTML files matching the Angular SSG marker regex are served. Arbitrary non-Angular files, secrets, or configuration files without the SSG context attribute cannot be read through this mechanism.
+
+  ### Attack Preconditions
+
+  - The application must use `CommonEngine` from `@angular/ssr/node` (or `@angular/ssr` in v17–v18).
+  - The application must be hosted on Windows (where Node's `path.join` resolves `\` as a path separator).
+  - The application passes a relative request URL (such as `req.url` or `req.originalUrl` without origin) into `CommonEngine.render({ url })`.
+  - A sibling directory exists whose name starts with the same prefix as the configured `publicPath` directory (e.g., `dist\app-admin` alongside `dist\app`).
+  - The targeted sibling directory contains prerendered HTML output containing the Angular SSG marker.
+
+  ### Affected Versions
+
+  - `>= 22.0.0, < 22.1.7`
+  - `>= 21.0.0, < 21.2.23`
+  - `>= 20.0.0, < 20.3.36`
+  - `<= 19.2.27`
+
+  ### Patches
+
+  - `22.1.7`
+  - `21.2.23`
+  - `20.3.36`
+
+  > Versions `<= 19.2.27` have reached End of Support / LTS expiration and will not be patched.
+
+  ### Workarounds
+
+  Until a patch is applied, developers using `CommonEngine` on Windows can sanitize request URLs in `server.ts` before passing them to `CommonEngine.render`, ensuring backslashes are replaced or that an absolute HTTP URL is constructed:
+
+  ```ts
+  server.use((req, res, next) => {
+    const { protocol, originalUrl, headers } = req;
+
+    // Normalize backslashes or construct a full HTTP URL (which forces WHATWG URL normalization)
+    const sanitizedUrl = `${protocol}://${headers.host}${originalUrl.replace(/\\/g, '/')}`;
+
+    commonEngine
+      .render({
+        bootstrap,
+        documentFilePath: indexHtml,
+        url: sanitizedUrl,
+        publicPath: distFolder,
+      })
+      .then((html) => res.send(html))
+      .catch((err) => next(err));
+  });
+  ```
+
+  Alternatively, migrate from the deprecated `CommonEngine` to `AngularNodeAppEngine`, which relies on manifest-based route matching rather than direct filesystem path resolution.
+impacted_packages:
+  - purl: pkg:npm/%40angular/ssr
+    affected_versions: vers:npm/>=22.0.0|<22.1.7
+    fixed_versions: vers:npm/22.1.7
+    affected_packages:
+      - pkg:npm/%40angular/ssr@22.0.0
+      - pkg:npm/%40angular/ssr@22.0.1
+      - pkg:npm/%40angular/ssr@22.0.2
+      - pkg:npm/%40angular/ssr@22.0.3
+      - pkg:npm/%40angular/ssr@22.0.4
+      - pkg:npm/%40angular/ssr@22.0.5
+      - pkg:npm/%40angular/ssr@22.0.6
+      - pkg:npm/%40angular/ssr@22.0.7
+      - pkg:npm/%40angular/ssr@22.0.8
+      - pkg:npm/%40angular/ssr@22.0.9
+      - pkg:npm/%40angular/ssr@22.1.0-next.0
+      - pkg:npm/%40angular/ssr@22.1.0-next.1
+      - pkg:npm/%40angular/ssr@22.1.0-next.2
+      - pkg:npm/%40angular/ssr@22.1.0-next.3
+      - pkg:npm/%40angular/ssr@22.1.0-next.4
+      - pkg:npm/%40angular/ssr@22.1.0-rc.0
+      - pkg:npm/%40angular/ssr@22.1.0
+      - pkg:npm/%40angular/ssr@22.1.1
+      - pkg:npm/%40angular/ssr@22.1.2
+      - pkg:npm/%40angular/ssr@22.1.3
+      - pkg:npm/%40angular/ssr@22.1.4
+      - pkg:npm/%40angular/ssr@22.1.5
+      - pkg:npm/%40angular/ssr@22.1.6
+    fixed_packages:
+      - pkg:npm/%40angular/ssr@22.1.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40angular/ssr
+    affected_versions: vers:npm/>=21.0.0|<21.2.23
+    fixed_versions: vers:npm/21.2.23
+    affected_packages:
+      - pkg:npm/%40angular/ssr@21.0.0
+      - pkg:npm/%40angular/ssr@21.0.1
+      - pkg:npm/%40angular/ssr@21.0.2
+      - pkg:npm/%40angular/ssr@21.0.3
+      - pkg:npm/%40angular/ssr@21.0.4
+      - pkg:npm/%40angular/ssr@21.0.5
+      - pkg:npm/%40angular/ssr@21.0.6
+      - pkg:npm/%40angular/ssr@21.1.0-next.0
+      - pkg:npm/%40angular/ssr@21.1.0-next.1
+      - pkg:npm/%40angular/ssr@21.1.0-next.2
+      - pkg:npm/%40angular/ssr@21.1.0-next.3
+      - pkg:npm/%40angular/ssr@21.1.0-rc.0
+      - pkg:npm/%40angular/ssr@21.1.0
+      - pkg:npm/%40angular/ssr@21.1.1
+      - pkg:npm/%40angular/ssr@21.1.2
+      - pkg:npm/%40angular/ssr@21.1.3
+      - pkg:npm/%40angular/ssr@21.1.4
+      - pkg:npm/%40angular/ssr@21.1.5
+      - pkg:npm/%40angular/ssr@21.2.0-next.0
+      - pkg:npm/%40angular/ssr@21.2.0-next.1
+      - pkg:npm/%40angular/ssr@21.2.0-next.2
+      - pkg:npm/%40angular/ssr@21.2.0-rc.0
+      - pkg:npm/%40angular/ssr@21.2.0-rc.1
+      - pkg:npm/%40angular/ssr@21.2.0-rc.2
+      - pkg:npm/%40angular/ssr@21.2.0
+      - pkg:npm/%40angular/ssr@21.2.1
+      - pkg:npm/%40angular/ssr@21.2.2
+      - pkg:npm/%40angular/ssr@21.2.3
+      - pkg:npm/%40angular/ssr@21.2.4
+      - pkg:npm/%40angular/ssr@21.2.5
+      - pkg:npm/%40angular/ssr@21.2.6
+      - pkg:npm/%40angular/ssr@21.2.7
+      - pkg:npm/%40angular/ssr@21.2.8
+      - pkg:npm/%40angular/ssr@21.2.9
+      - pkg:npm/%40angular/ssr@21.2.10
+      - pkg:npm/%40angular/ssr@21.2.11
+      - pkg:npm/%40angular/ssr@21.2.12
+      - pkg:npm/%40angular/ssr@21.2.13
+      - pkg:npm/%40angular/ssr@21.2.14
+      - pkg:npm/%40angular/ssr@21.2.15
+      - pkg:npm/%40angular/ssr@21.2.16
+      - pkg:npm/%40angular/ssr@21.2.17
+      - pkg:npm/%40angular/ssr@21.2.18
+      - pkg:npm/%40angular/ssr@21.2.19
+      - pkg:npm/%40angular/ssr@21.2.20
+      - pkg:npm/%40angular/ssr@21.2.21
+      - pkg:npm/%40angular/ssr@21.2.22
+    fixed_packages:
+      - pkg:npm/%40angular/ssr@21.2.23
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40angular/ssr
+    affected_versions: vers:npm/>=20.0.0|<20.3.36
+    fixed_versions: vers:npm/20.3.36
+    affected_packages:
+      - pkg:npm/%40angular/ssr@20.0.0
+      - pkg:npm/%40angular/ssr@20.0.1
+      - pkg:npm/%40angular/ssr@20.0.2
+      - pkg:npm/%40angular/ssr@20.0.3
+      - pkg:npm/%40angular/ssr@20.0.4
+      - pkg:npm/%40angular/ssr@20.0.5
+      - pkg:npm/%40angular/ssr@20.0.6
+      - pkg:npm/%40angular/ssr@20.1.0-next.0
+      - pkg:npm/%40angular/ssr@20.1.0-next.1
+      - pkg:npm/%40angular/ssr@20.1.0-next.2
+      - pkg:npm/%40angular/ssr@20.1.0-next.3
+      - pkg:npm/%40angular/ssr@20.1.0-rc.0
+      - pkg:npm/%40angular/ssr@20.1.0
+      - pkg:npm/%40angular/ssr@20.1.1
+      - pkg:npm/%40angular/ssr@20.1.2
+      - pkg:npm/%40angular/ssr@20.1.3
+      - pkg:npm/%40angular/ssr@20.1.4
+      - pkg:npm/%40angular/ssr@20.1.5
+      - pkg:npm/%40angular/ssr@20.1.6
+      - pkg:npm/%40angular/ssr@20.2.0-next.0
+      - pkg:npm/%40angular/ssr@20.2.0-next.1
+      - pkg:npm/%40angular/ssr@20.2.0-next.2
+      - pkg:npm/%40angular/ssr@20.2.0-next.3
+      - pkg:npm/%40angular/ssr@20.2.0-rc.0
+      - pkg:npm/%40angular/ssr@20.2.0-rc.1
+      - pkg:npm/%40angular/ssr@20.2.0
+      - pkg:npm/%40angular/ssr@20.2.1
+      - pkg:npm/%40angular/ssr@20.2.2
+      - pkg:npm/%40angular/ssr@20.3.0-rc.0
+      - pkg:npm/%40angular/ssr@20.3.0
+      - pkg:npm/%40angular/ssr@20.3.1
+      - pkg:npm/%40angular/ssr@20.3.2
+      - pkg:npm/%40angular/ssr@20.3.3
+      - pkg:npm/%40angular/ssr@20.3.4
+      - pkg:npm/%40angular/ssr@20.3.5
+      - pkg:npm/%40angular/ssr@20.3.6
+      - pkg:npm/%40angular/ssr@20.3.7
+      - pkg:npm/%40angular/ssr@20.3.8
+      - pkg:npm/%40angular/ssr@20.3.9
+      - pkg:npm/%40angular/ssr@20.3.10
+      - pkg:npm/%40angular/ssr@20.3.11
+      - pkg:npm/%40angular/ssr@20.3.12
+      - pkg:npm/%40angular/ssr@20.3.13
+      - pkg:npm/%40angular/ssr@20.3.14
+      - pkg:npm/%40angular/ssr@20.3.15
+      - pkg:npm/%40angular/ssr@20.3.16
+      - pkg:npm/%40angular/ssr@20.3.17
+      - pkg:npm/%40angular/ssr@20.3.18
+      - pkg:npm/%40angular/ssr@20.3.19
+      - pkg:npm/%40angular/ssr@20.3.20
+      - pkg:npm/%40angular/ssr@20.3.21
+      - pkg:npm/%40angular/ssr@20.3.22
+      - pkg:npm/%40angular/ssr@20.3.23
+      - pkg:npm/%40angular/ssr@20.3.24
+      - pkg:npm/%40angular/ssr@20.3.25
+      - pkg:npm/%40angular/ssr@20.3.26
+      - pkg:npm/%40angular/ssr@20.3.27
+      - pkg:npm/%40angular/ssr@20.3.28
+      - pkg:npm/%40angular/ssr@20.3.29
+      - pkg:npm/%40angular/ssr@20.3.30
+      - pkg:npm/%40angular/ssr@20.3.31
+      - pkg:npm/%40angular/ssr@20.3.32
+      - pkg:npm/%40angular/ssr@20.3.33
+      - pkg:npm/%40angular/ssr@20.3.34
+      - pkg:npm/%40angular/ssr@20.3.35
+    fixed_packages:
+      - pkg:npm/%40angular/ssr@20.3.36
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40angular/ssr
+    affected_versions: vers:npm/<=19.2.27
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/%40angular/ssr@0.0.0-PLACEHOLDER
+      - pkg:npm/%40angular/ssr@17.0.0-next.0
+      - pkg:npm/%40angular/ssr@17.0.0-next.1
+      - pkg:npm/%40angular/ssr@17.0.0-next.3
+      - pkg:npm/%40angular/ssr@17.0.0-next.4
+      - pkg:npm/%40angular/ssr@17.0.0-next.5
+      - pkg:npm/%40angular/ssr@17.0.0-next.6
+      - pkg:npm/%40angular/ssr@17.0.0-next.7
+      - pkg:npm/%40angular/ssr@17.0.0-next.8
+      - pkg:npm/%40angular/ssr@17.0.0-next.9
+      - pkg:npm/%40angular/ssr@17.0.0-rc.0
+      - pkg:npm/%40angular/ssr@17.0.0-rc.1
+      - pkg:npm/%40angular/ssr@17.0.0-rc.2
+      - pkg:npm/%40angular/ssr@17.0.0-rc.3
+      - pkg:npm/%40angular/ssr@17.0.0-rc.4
+      - pkg:npm/%40angular/ssr@17.0.0-rc.5
+      - pkg:npm/%40angular/ssr@17.0.0
+      - pkg:npm/%40angular/ssr@17.0.1
+      - pkg:npm/%40angular/ssr@17.0.2
+      - pkg:npm/%40angular/ssr@17.0.3
+      - pkg:npm/%40angular/ssr@17.0.4
+      - pkg:npm/%40angular/ssr@17.0.5
+      - pkg:npm/%40angular/ssr@17.0.6
+      - pkg:npm/%40angular/ssr@17.0.7
+      - pkg:npm/%40angular/ssr@17.0.8
+      - pkg:npm/%40angular/ssr@17.0.9
+      - pkg:npm/%40angular/ssr@17.0.10
+      - pkg:npm/%40angular/ssr@17.1.0-next.0
+      - pkg:npm/%40angular/ssr@17.1.0-next.1
+      - pkg:npm/%40angular/ssr@17.1.0-next.2
+      - pkg:npm/%40angular/ssr@17.1.0-next.3
+      - pkg:npm/%40angular/ssr@17.1.0-rc.0
+      - pkg:npm/%40angular/ssr@17.1.0-rc.1
+      - pkg:npm/%40angular/ssr@17.1.0
+      - pkg:npm/%40angular/ssr@17.1.1
+      - pkg:npm/%40angular/ssr@17.1.2
+      - pkg:npm/%40angular/ssr@17.1.3
+      - pkg:npm/%40angular/ssr@17.1.4
+      - pkg:npm/%40angular/ssr@17.2.0-next.0
+      - pkg:npm/%40angular/ssr@17.2.0-next.1
+      - pkg:npm/%40angular/ssr@17.2.0-rc.0
+      - pkg:npm/%40angular/ssr@17.2.0
+      - pkg:npm/%40angular/ssr@17.2.1
+      - pkg:npm/%40angular/ssr@17.2.2
+      - pkg:npm/%40angular/ssr@17.2.3
+      - pkg:npm/%40angular/ssr@17.3.0-rc.0
+      - pkg:npm/%40angular/ssr@17.3.0
+      - pkg:npm/%40angular/ssr@17.3.1
+      - pkg:npm/%40angular/ssr@17.3.2
+      - pkg:npm/%40angular/ssr@17.3.3
+      - pkg:npm/%40angular/ssr@17.3.4
+      - pkg:npm/%40angular/ssr@17.3.5
+      - pkg:npm/%40angular/ssr@17.3.6
+      - pkg:npm/%40angular/ssr@17.3.7
+      - pkg:npm/%40angular/ssr@17.3.8
+      - pkg:npm/%40angular/ssr@17.3.9
+      - pkg:npm/%40angular/ssr@17.3.10
+      - pkg:npm/%40angular/ssr@17.3.11
+      - pkg:npm/%40angular/ssr@17.3.12
+      - pkg:npm/%40angular/ssr@17.3.13
+      - pkg:npm/%40angular/ssr@17.3.14
+      - pkg:npm/%40angular/ssr@17.3.15
+      - pkg:npm/%40angular/ssr@17.3.16
+      - pkg:npm/%40angular/ssr@17.3.17
+      - pkg:npm/%40angular/ssr@18.0.0-next.0
+      - pkg:npm/%40angular/ssr@18.0.0-next.1
+      - pkg:npm/%40angular/ssr@18.0.0-next.2
+      - pkg:npm/%40angular/ssr@18.0.0-next.3
+      - pkg:npm/%40angular/ssr@18.0.0-next.4
+      - pkg:npm/%40angular/ssr@18.0.0-next.5
+      - pkg:npm/%40angular/ssr@18.0.0-rc.0
+      - pkg:npm/%40angular/ssr@18.0.0-rc.1
+      - pkg:npm/%40angular/ssr@18.0.0-rc.2
+      - pkg:npm/%40angular/ssr@18.0.0-rc.3
+      - pkg:npm/%40angular/ssr@18.0.0
+      - pkg:npm/%40angular/ssr@18.0.1
+      - pkg:npm/%40angular/ssr@18.0.2
+      - pkg:npm/%40angular/ssr@18.0.3
+      - pkg:npm/%40angular/ssr@18.0.4
+      - pkg:npm/%40angular/ssr@18.0.5
+      - pkg:npm/%40angular/ssr@18.0.6
+      - pkg:npm/%40angular/ssr@18.0.7
+      - pkg:npm/%40angular/ssr@18.1.0-next.0
+      - pkg:npm/%40angular/ssr@18.1.0-next.1
+      - pkg:npm/%40angular/ssr@18.1.0-next.2
+      - pkg:npm/%40angular/ssr@18.1.0-next.3
+      - pkg:npm/%40angular/ssr@18.1.0-rc.0
+      - pkg:npm/%40angular/ssr@18.1.0-rc.1
+      - pkg:npm/%40angular/ssr@18.1.0
+      - pkg:npm/%40angular/ssr@18.1.1
+      - pkg:npm/%40angular/ssr@18.1.2
+      - pkg:npm/%40angular/ssr@18.1.3
+      - pkg:npm/%40angular/ssr@18.1.4
+      - pkg:npm/%40angular/ssr@18.2.0-next.0
+      - pkg:npm/%40angular/ssr@18.2.0-next.1
+      - pkg:npm/%40angular/ssr@18.2.0-next.2
+      - pkg:npm/%40angular/ssr@18.2.0-next.3
+      - pkg:npm/%40angular/ssr@18.2.0-rc.0
+      - pkg:npm/%40angular/ssr@18.2.0
+      - pkg:npm/%40angular/ssr@18.2.1
+      - pkg:npm/%40angular/ssr@18.2.2
+      - pkg:npm/%40angular/ssr@18.2.3
+      - pkg:npm/%40angular/ssr@18.2.4
+      - pkg:npm/%40angular/ssr@18.2.5
+      - pkg:npm/%40angular/ssr@18.2.6
+      - pkg:npm/%40angular/ssr@18.2.7
+      - pkg:npm/%40angular/ssr@18.2.8
+      - pkg:npm/%40angular/ssr@18.2.9
+      - pkg:npm/%40angular/ssr@18.2.10
+      - pkg:npm/%40angular/ssr@18.2.11
+      - pkg:npm/%40angular/ssr@18.2.12
+      - pkg:npm/%40angular/ssr@18.2.13
+      - pkg:npm/%40angular/ssr@18.2.14
+      - pkg:npm/%40angular/ssr@18.2.15
+      - pkg:npm/%40angular/ssr@18.2.16
+      - pkg:npm/%40angular/ssr@18.2.17
+      - pkg:npm/%40angular/ssr@18.2.18
+      - pkg:npm/%40angular/ssr@18.2.19
+      - pkg:npm/%40angular/ssr@18.2.20
+      - pkg:npm/%40angular/ssr@18.2.21
+      - pkg:npm/%40angular/ssr@19.0.0-next.0
+      - pkg:npm/%40angular/ssr@19.0.0-next.1
+      - pkg:npm/%40angular/ssr@19.0.0-next.2
+      - pkg:npm/%40angular/ssr@19.0.0-next.3
+      - pkg:npm/%40angular/ssr@19.0.0-next.4
+      - pkg:npm/%40angular/ssr@19.0.0-next.5
+      - pkg:npm/%40angular/ssr@19.0.0-next.6
+      - pkg:npm/%40angular/ssr@19.0.0-next.7
+      - pkg:npm/%40angular/ssr@19.0.0-next.8
+      - pkg:npm/%40angular/ssr@19.0.0-next.9
+      - pkg:npm/%40angular/ssr@19.0.0-next.10
+      - pkg:npm/%40angular/ssr@19.0.0-next.11
+      - pkg:npm/%40angular/ssr@19.0.0-next.12
+      - pkg:npm/%40angular/ssr@19.0.0-next.13
+      - pkg:npm/%40angular/ssr@19.0.0-rc.0
+      - pkg:npm/%40angular/ssr@19.0.0-rc.1
+      - pkg:npm/%40angular/ssr@19.0.0-rc.2
+      - pkg:npm/%40angular/ssr@19.0.0-rc.3
+      - pkg:npm/%40angular/ssr@19.0.0
+      - pkg:npm/%40angular/ssr@19.0.1
+      - pkg:npm/%40angular/ssr@19.0.2
+      - pkg:npm/%40angular/ssr@19.0.3
+      - pkg:npm/%40angular/ssr@19.0.4
+      - pkg:npm/%40angular/ssr@19.0.5
+      - pkg:npm/%40angular/ssr@19.0.6
+      - pkg:npm/%40angular/ssr@19.0.7
+      - pkg:npm/%40angular/ssr@19.1.0-next.0
+      - pkg:npm/%40angular/ssr@19.1.0-next.1
+      - pkg:npm/%40angular/ssr@19.1.0-next.2
+      - pkg:npm/%40angular/ssr@19.1.0-rc.0
+      - pkg:npm/%40angular/ssr@19.1.0
+      - pkg:npm/%40angular/ssr@19.1.1
+      - pkg:npm/%40angular/ssr@19.1.2
+      - pkg:npm/%40angular/ssr@19.1.3
+      - pkg:npm/%40angular/ssr@19.1.4
+      - pkg:npm/%40angular/ssr@19.1.5
+      - pkg:npm/%40angular/ssr@19.1.6
+      - pkg:npm/%40angular/ssr@19.1.7
+      - pkg:npm/%40angular/ssr@19.1.8
+      - pkg:npm/%40angular/ssr@19.1.9
+      - pkg:npm/%40angular/ssr@19.2.0-next.0
+      - pkg:npm/%40angular/ssr@19.2.0-next.1
+      - pkg:npm/%40angular/ssr@19.2.0-next.2
+      - pkg:npm/%40angular/ssr@19.2.0-rc.0
+      - pkg:npm/%40angular/ssr@19.2.0
+      - pkg:npm/%40angular/ssr@19.2.1
+      - pkg:npm/%40angular/ssr@19.2.2
+      - pkg:npm/%40angular/ssr@19.2.3
+      - pkg:npm/%40angular/ssr@19.2.4
+      - pkg:npm/%40angular/ssr@19.2.5
+      - pkg:npm/%40angular/ssr@19.2.6
+      - pkg:npm/%40angular/ssr@19.2.7
+      - pkg:npm/%40angular/ssr@19.2.8
+      - pkg:npm/%40angular/ssr@19.2.9
+      - pkg:npm/%40angular/ssr@19.2.10
+      - pkg:npm/%40angular/ssr@19.2.11
+      - pkg:npm/%40angular/ssr@19.2.12
+      - pkg:npm/%40angular/ssr@19.2.13
+      - pkg:npm/%40angular/ssr@19.2.14
+      - pkg:npm/%40angular/ssr@19.2.15
+      - pkg:npm/%40angular/ssr@19.2.16
+      - pkg:npm/%40angular/ssr@19.2.17
+      - pkg:npm/%40angular/ssr@19.2.18
+      - pkg:npm/%40angular/ssr@19.2.19
+      - pkg:npm/%40angular/ssr@19.2.20
+      - pkg:npm/%40angular/ssr@19.2.21
+      - pkg:npm/%40angular/ssr@19.2.22
+      - pkg:npm/%40angular/ssr@19.2.23
+      - pkg:npm/%40angular/ssr@19.2.24
+      - pkg:npm/%40angular/ssr@19.2.25
+      - pkg:npm/%40angular/ssr@19.2.26
+      - pkg:npm/%40angular/ssr@19.2.27
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/angular/angular-cli
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/angular/angular-cli
+        commit: bb72145f9ab45aee29f523236b3a25cd0813a841
+        patch_text:
+      - vcs_url: https://github.com/angular/angular-cli
+        commit: 645e41a47d21b7651837a4250de99af0509626e2
+        patch_text:
+      - vcs_url: https://github.com/angular/angular-cli
+        commit: 70748ca8e76fe4b42798719410336119d943e755
+        patch_text:
+      - vcs_url: https://github.com/angular/angular-cli
+        commit: c3e5982e49705f0f6a913cb94622b4c555d2d914
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-7g7c-h8rr-7p6q/GHSA-7g7c-h8rr-7p6q.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/angular/angular-cli
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/commit/645e41a47d21b7651837a4250de99af0509626e2
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/commit/70748ca8e76fe4b42798719410336119d943e755
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/commit/bb72145f9ab45aee29f523236b3a25cd0813a841
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/commit/c3e5982e49705f0f6a913cb94622b4c555d2d914
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/releases/tag/v20.3.36
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/releases/tag/v21.2.23
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/releases/tag/v22.1.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/angular/angular-cli/security/advisories/GHSA-7g7c-h8rr-7p6q
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-104871
+    reference_type:
+    reference_id: CVE-2026-104871
+exploits: []
+status: Published
+date_published: '2026-10-05 22:53:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

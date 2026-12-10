@@ -1,0 +1,121 @@
+advisory_id: GHSA-vg88-3v92-rjx2
+datasource_id: github_osv/GHSA-vg88-3v92-rjx2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vg88-3v92-rjx2/GHSA-vg88-3v92-rjx2.json
+aliases: []
+summary: |
+  Vyper: Return inside for loop more than 1 level deep
+  # VVE-2020-0002
+  Earlier today, we received a responsible disclosure of a potential issue from @michwill (developer of @curvefi) for Vyper users who use return statements inside for loops of nested internal calls. Returning inside a for loop causes an invalid jump dest, reverting the transaction unnecessarily.
+
+  MWE:
+  ```python
+  @internal
+  def _baz():
+      for i in range(1):
+          return  # Stack underflow happens here
+
+  @internal
+  def _bar():
+      self._baz()
+
+  @external
+  def foo():
+      self._bar()
+  ```
+
+  ### Impact
+  Impact is minor, it is unlikely a user would encounter this problem unless they were working with nested calls, and return statements inside calls. Even in that scenario, you would encounter a revert which should be noticeable with adequate testing. In limited circumstances, this could cause a DoS attack for public contracts under certain conditions.
+
+  ### Patches
+  Fixed in https://github.com/vyperlang/vyper/pull/2110. Please upgrade to [Vyper 0.2.3](https://pypi.org/project/vyper/)
+
+  ### Workarounds
+  Not returning inside a for loop nested 2+ internal calls deep works as is:
+  ```python
+  @internal
+  def _baz():
+      for i in range(1):
+          pass
+      return  # This works fine
+
+  @internal
+  def _bar():
+      self._baz()
+
+  @external
+  def foo():
+      self._bar()
+  ```
+
+  ### For more information
+  If you have any questions or comments about this advisory:
+  * Chat with us in [our gitter ](https://gitter.im/vyperlang/community)
+  * Open an issue in [https://github.com/vyperlang/vyper](https://github.com/vyperlang/vyper)
+  * Email us at [security@vyperlang.org](mailto:security@vyperlang.org)
+impacted_packages:
+  - purl: pkg:pypi/vyper
+    affected_versions: vers:pypi/>=0.1.0b10|<0.2.3
+    fixed_versions: vers:pypi/0.2.3
+    affected_packages:
+      - pkg:pypi/vyper@0.1.0b10
+      - pkg:pypi/vyper@0.1.0b11
+      - pkg:pypi/vyper@0.1.0b12
+      - pkg:pypi/vyper@0.1.0b13
+      - pkg:pypi/vyper@0.1.0b14
+      - pkg:pypi/vyper@0.1.0b15
+      - pkg:pypi/vyper@0.1.0b16
+      - pkg:pypi/vyper@0.1.0b17
+      - pkg:pypi/vyper@0.2.1
+      - pkg:pypi/vyper@0.2.2
+    fixed_packages:
+      - pkg:pypi/vyper@0.2.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/vyperlang/vyper
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vyperlang/vyper
+        commit: a1d92e5eb968a34a23850359656aee23334adb90
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vg88-3v92-rjx2/GHSA-vg88-3v92-rjx2.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-691
+references:
+  - url: https://github.com/vyperlang/vyper
+    reference_type:
+    reference_id:
+  - url: https://github.com/vyperlang/vyper/commit/a1d92e5eb968a34a23850359656aee23334adb90
+    reference_type:
+    reference_id:
+  - url: https://github.com/vyperlang/vyper/pull/2110
+    reference_type:
+    reference_id:
+  - url: https://github.com/vyperlang/vyper/releases/tag/v0.2.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/vyperlang/vyper/security/advisories/GHSA-vg88-3v92-rjx2
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-06 15:20:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

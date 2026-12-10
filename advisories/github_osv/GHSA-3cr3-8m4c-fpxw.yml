@@ -1,0 +1,249 @@
+advisory_id: GHSA-3cr3-8m4c-fpxw
+datasource_id: github_osv/GHSA-3cr3-8m4c-fpxw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3cr3-8m4c-fpxw/GHSA-3cr3-8m4c-fpxw.json
+aliases:
+  - CVE-2026-105747
+summary: |
+  Docling: METS-GBS archive member limit enforced after full member enumeration (memory exhaustion during format detection)
+  ### Summary
+
+  When docling detects the input format of a gzip-compressed tar archive (METS-GBS), and later when the METS-GBS backend opens it, it calls `tarfile.TarFile.getmembers()`. That builds the full member list in memory before the `max_member_count` limit is checked. A small archive with a very large number of empty members therefore makes docling allocate memory in proportion to the member count, and the limit has no effect.
+
+  ### Details
+
+  `docling/datamodel/document.py` (format detection) and `docling/backend/mets_gbs_backend.py` both iterate `tar.getmembers()` and count members inside the loop. `getmembers()` reads every header up front.
+
+  Measured on Python 3.12: an archive of 1,000,000 empty members compresses to about 6.2 MB and makes `getmembers()` hold about 408 MB (about 66 times the input size). Format detection runs for any `application/gzip` input before `allowed_formats` is applied, so the allocation happens even when METS-GBS is not an allowed format.
+
+  This check was introduced by the fix for CVE-2026-44018 (GHSA-r3xg-rg9j-67fv) in 2.91.0. The eager enumeration it relies on has been there since METS-GBS detection was added in 2.45.0.
+
+  ### Impact
+
+  Memory exhaustion of the converting process, proportional to the size of the input archive. Confidentiality and integrity are not affected.
+
+  ### Patches
+
+  Fixed in docling 2.131.0 by [#4412](https://github.com/docling-project/docling/pull/4412). Format detection and the METS-GBS backend now read archive members one at a time and stop as soon as `max_member_count` is exceeded, including when looking up page files.
+
+  ### Workarounds
+
+  Upgrade to 2.131.0. For older versions:
+
+  Reject gzip or tar inputs before they reach docling when METS-GBS support is not needed, and run conversions of untrusted input with memory limits.
+impacted_packages:
+  - purl: pkg:pypi/docling
+    affected_versions: vers:pypi/>=2.45.0|<2.131.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling@2.45.0
+      - pkg:pypi/docling@2.46.0
+      - pkg:pypi/docling@2.47.0
+      - pkg:pypi/docling@2.47.1
+      - pkg:pypi/docling@2.48.0
+      - pkg:pypi/docling@2.49.0
+      - pkg:pypi/docling@2.50.0
+      - pkg:pypi/docling@2.51.0
+      - pkg:pypi/docling@2.52.0
+      - pkg:pypi/docling@2.53.0
+      - pkg:pypi/docling@2.54.0
+      - pkg:pypi/docling@2.55.0
+      - pkg:pypi/docling@2.55.1
+      - pkg:pypi/docling@2.56.0
+      - pkg:pypi/docling@2.56.1
+      - pkg:pypi/docling@2.57.0
+      - pkg:pypi/docling@2.58.0
+      - pkg:pypi/docling@2.59.0
+      - pkg:pypi/docling@2.60.0
+      - pkg:pypi/docling@2.60.1
+      - pkg:pypi/docling@2.61.0
+      - pkg:pypi/docling@2.61.1
+      - pkg:pypi/docling@2.61.2
+      - pkg:pypi/docling@2.62.0
+      - pkg:pypi/docling@2.63.0
+      - pkg:pypi/docling@2.64.0
+      - pkg:pypi/docling@2.64.1
+      - pkg:pypi/docling@2.65.0
+      - pkg:pypi/docling@2.66.0
+      - pkg:pypi/docling@2.67.0
+      - pkg:pypi/docling@2.68.0
+      - pkg:pypi/docling@2.69.0
+      - pkg:pypi/docling@2.69.1
+      - pkg:pypi/docling@2.70.0
+      - pkg:pypi/docling@2.71.0
+      - pkg:pypi/docling@2.72.0
+      - pkg:pypi/docling@2.73.0
+      - pkg:pypi/docling@2.73.1
+      - pkg:pypi/docling@2.74.0
+      - pkg:pypi/docling@2.75.0
+      - pkg:pypi/docling@2.76.0
+      - pkg:pypi/docling@2.77.0
+      - pkg:pypi/docling@2.78.0
+      - pkg:pypi/docling@2.79.0
+      - pkg:pypi/docling@2.80.0
+      - pkg:pypi/docling@2.81.0
+      - pkg:pypi/docling@2.82.0
+      - pkg:pypi/docling@2.83.0
+      - pkg:pypi/docling@2.84.0
+      - pkg:pypi/docling@2.85.0
+      - pkg:pypi/docling@2.86.0
+      - pkg:pypi/docling@2.87.0
+      - pkg:pypi/docling@2.88.0
+      - pkg:pypi/docling@2.89.0
+      - pkg:pypi/docling@2.90.0
+      - pkg:pypi/docling@2.91.0
+      - pkg:pypi/docling@2.92.0
+      - pkg:pypi/docling@2.93.0
+      - pkg:pypi/docling@2.94.0
+      - pkg:pypi/docling@2.95.0
+      - pkg:pypi/docling@2.96.0
+      - pkg:pypi/docling@2.96.1
+      - pkg:pypi/docling@2.97.0
+      - pkg:pypi/docling@2.98.0
+      - pkg:pypi/docling@2.99.0
+      - pkg:pypi/docling@2.100.0
+      - pkg:pypi/docling@2.101.0
+      - pkg:pypi/docling@2.102.0
+      - pkg:pypi/docling@2.102.1
+      - pkg:pypi/docling@2.102.2
+      - pkg:pypi/docling@2.103.0
+      - pkg:pypi/docling@2.104.0
+      - pkg:pypi/docling@2.105.0
+      - pkg:pypi/docling@2.106.0
+      - pkg:pypi/docling@2.107.0
+      - pkg:pypi/docling@2.108.0
+      - pkg:pypi/docling@2.109.0
+      - pkg:pypi/docling@2.110.0
+      - pkg:pypi/docling@2.111.0
+      - pkg:pypi/docling@2.112.0
+      - pkg:pypi/docling@2.113.0
+      - pkg:pypi/docling@2.114.0
+      - pkg:pypi/docling@2.115.0
+      - pkg:pypi/docling@2.116.0
+      - pkg:pypi/docling@2.117.0
+      - pkg:pypi/docling@2.118.0
+      - pkg:pypi/docling@2.118.1
+      - pkg:pypi/docling@2.119.0
+      - pkg:pypi/docling@2.120.1
+      - pkg:pypi/docling@2.120.2
+      - pkg:pypi/docling@2.120.3
+      - pkg:pypi/docling@2.121.0
+      - pkg:pypi/docling@2.122.0
+      - pkg:pypi/docling@2.123.0
+      - pkg:pypi/docling@2.123.1
+      - pkg:pypi/docling@2.124.0
+      - pkg:pypi/docling@2.125.0
+      - pkg:pypi/docling@2.126.0
+      - pkg:pypi/docling@2.127.0
+      - pkg:pypi/docling@2.128.0
+      - pkg:pypi/docling@2.129.0
+      - pkg:pypi/docling@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/docling-slim
+    affected_versions: vers:pypi/>=2.92.0|<2.131.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling-slim@2.92.0
+      - pkg:pypi/docling-slim@2.93.0
+      - pkg:pypi/docling-slim@2.94.0
+      - pkg:pypi/docling-slim@2.95.0
+      - pkg:pypi/docling-slim@2.96.0
+      - pkg:pypi/docling-slim@2.96.1
+      - pkg:pypi/docling-slim@2.97.0
+      - pkg:pypi/docling-slim@2.98.0
+      - pkg:pypi/docling-slim@2.99.0
+      - pkg:pypi/docling-slim@2.100.0
+      - pkg:pypi/docling-slim@2.101.0
+      - pkg:pypi/docling-slim@2.102.0
+      - pkg:pypi/docling-slim@2.102.1
+      - pkg:pypi/docling-slim@2.102.2
+      - pkg:pypi/docling-slim@2.103.0
+      - pkg:pypi/docling-slim@2.104.0
+      - pkg:pypi/docling-slim@2.105.0
+      - pkg:pypi/docling-slim@2.106.0
+      - pkg:pypi/docling-slim@2.107.0
+      - pkg:pypi/docling-slim@2.108.0
+      - pkg:pypi/docling-slim@2.109.0
+      - pkg:pypi/docling-slim@2.110.0
+      - pkg:pypi/docling-slim@2.111.0
+      - pkg:pypi/docling-slim@2.112.0
+      - pkg:pypi/docling-slim@2.113.0
+      - pkg:pypi/docling-slim@2.114.0
+      - pkg:pypi/docling-slim@2.115.0
+      - pkg:pypi/docling-slim@2.116.0
+      - pkg:pypi/docling-slim@2.117.0
+      - pkg:pypi/docling-slim@2.118.0
+      - pkg:pypi/docling-slim@2.118.1
+      - pkg:pypi/docling-slim@2.119.0
+      - pkg:pypi/docling-slim@2.120.1
+      - pkg:pypi/docling-slim@2.120.2
+      - pkg:pypi/docling-slim@2.120.3
+      - pkg:pypi/docling-slim@2.121.0
+      - pkg:pypi/docling-slim@2.122.0
+      - pkg:pypi/docling-slim@2.123.0
+      - pkg:pypi/docling-slim@2.123.1
+      - pkg:pypi/docling-slim@2.124.0
+      - pkg:pypi/docling-slim@2.125.0
+      - pkg:pypi/docling-slim@2.126.0
+      - pkg:pypi/docling-slim@2.127.0
+      - pkg:pypi/docling-slim@2.128.0
+      - pkg:pypi/docling-slim@2.129.0
+      - pkg:pypi/docling-slim@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling-slim@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/docling-project/docling
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/docling-project/docling
+        commit: ebae65cd71c37c88b36185b406a449b92d8f7ffa
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3cr3-8m4c-fpxw/GHSA-3cr3-8m4c-fpxw.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-409
+  - CWE-770
+references:
+  - url: https://github.com/docling-project/docling/commit/ebae65cd71c37c88b36185b406a449b92d8f7ffa
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/pull/4412
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/releases/tag/v2.131.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/security/advisories/GHSA-3cr3-8m4c-fpxw
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-105747
+    reference_type:
+    reference_id: CVE-2026-105747
+  - url: https://github.com/docling-project/docling
+    reference_type: other
+    reference_id: docling
+exploits: []
+status: Published
+date_published: '2026-10-06 13:41:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.9'
+  risk_score: '1.9'

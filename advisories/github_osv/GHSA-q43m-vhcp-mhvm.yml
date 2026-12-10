@@ -1,0 +1,183 @@
+advisory_id: GHSA-q43m-vhcp-mhvm
+datasource_id: github_osv/GHSA-q43m-vhcp-mhvm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q43m-vhcp-mhvm/GHSA-q43m-vhcp-mhvm.json
+aliases:
+  - CVE-2026-105750
+summary: |
+  Docling: `enable_local_fetch` is not enforced in HTML browser-rendering mode
+  ### Summary
+
+  When the HTML backend renders pages in a headless browser (`HTMLBackendOptions(render_page=True)`), the `enable_local_fetch` option is not enforced. A crafted HTML file can embed an arbitrary local file (for example with `<iframe src="file:///...">`), and that file's contents appear in the page image attached to the returned `DoclingDocument`.
+
+  ### Details
+
+  In render mode, Playwright requests are filtered by `HTMLDocumentBackend._get_browser_request_block_reason`. In affected versions, this check allowed `file:` URLs unconditionally, before reading any option. As a result:
+
+  - `enable_local_fetch=False` did not block local file access, and
+  - even with `enable_local_fetch=True`, file access was not limited to the source document's directory, unlike the non-render path (`ImageResourceLoader`), which rejects absolute paths and path traversal.
+
+  Versions 2.82.0–2.90.x did no request filtering in render mode at all.
+
+  The browser runs with JavaScript disabled (from 2.91.0), so disclosure is passive: only what Chromium renders visibly inside the page viewport ends up in the page image.
+
+  Only `Path` inputs are affected. They are loaded through a `file://` URL. Stream inputs are loaded with `page.set_content()` into an opaque origin, from which Chromium does not load `file://` subresources.
+
+  ### Impact
+
+  An attacker who can submit HTML for conversion can read any text file the conversion process can read (for example `.env` files, credential files, or other users' documents on a shared host) by having it rendered into the page image.
+
+  Only applications that meet **all** of these conditions are affected:
+
+  - they set `HTMLBackendOptions(render_page=True)` in Python,
+  - they have the optional `playwright` dependency installed, and
+  - they pass untrusted HTML as a filesystem `Path`.
+
+  The following are **not** affected: the default configuration (`render_page=False`), the `docling` CLI, `docling-serve`, and the EPUB, Markdown, XBRL and email backends.
+
+  ### Patches
+
+  Fixed in **2.118.1** (#3948). In render mode, `file:` requests are now blocked unless `enable_local_fetch=True`, and allowed requests are limited to the source document's directory.
+
+  ### Workarounds
+
+  If you can't upgrade, don't use `render_page=True` on untrusted HTML, or pass the input as a stream instead of a `Path`.
+
+  ### Credits
+
+  Reported by @priyankn.
+impacted_packages:
+  - purl: pkg:pypi/docling
+    affected_versions: vers:pypi/>=2.82.0|<2.118.1
+    fixed_versions: vers:pypi/2.118.1
+    affected_packages:
+      - pkg:pypi/docling@2.82.0
+      - pkg:pypi/docling@2.83.0
+      - pkg:pypi/docling@2.84.0
+      - pkg:pypi/docling@2.85.0
+      - pkg:pypi/docling@2.86.0
+      - pkg:pypi/docling@2.87.0
+      - pkg:pypi/docling@2.88.0
+      - pkg:pypi/docling@2.89.0
+      - pkg:pypi/docling@2.90.0
+      - pkg:pypi/docling@2.91.0
+      - pkg:pypi/docling@2.92.0
+      - pkg:pypi/docling@2.93.0
+      - pkg:pypi/docling@2.94.0
+      - pkg:pypi/docling@2.95.0
+      - pkg:pypi/docling@2.96.0
+      - pkg:pypi/docling@2.96.1
+      - pkg:pypi/docling@2.97.0
+      - pkg:pypi/docling@2.98.0
+      - pkg:pypi/docling@2.99.0
+      - pkg:pypi/docling@2.100.0
+      - pkg:pypi/docling@2.101.0
+      - pkg:pypi/docling@2.102.0
+      - pkg:pypi/docling@2.102.1
+      - pkg:pypi/docling@2.102.2
+      - pkg:pypi/docling@2.103.0
+      - pkg:pypi/docling@2.104.0
+      - pkg:pypi/docling@2.105.0
+      - pkg:pypi/docling@2.106.0
+      - pkg:pypi/docling@2.107.0
+      - pkg:pypi/docling@2.108.0
+      - pkg:pypi/docling@2.109.0
+      - pkg:pypi/docling@2.110.0
+      - pkg:pypi/docling@2.111.0
+      - pkg:pypi/docling@2.112.0
+      - pkg:pypi/docling@2.113.0
+      - pkg:pypi/docling@2.114.0
+      - pkg:pypi/docling@2.115.0
+      - pkg:pypi/docling@2.116.0
+      - pkg:pypi/docling@2.117.0
+      - pkg:pypi/docling@2.118.0
+    fixed_packages:
+      - pkg:pypi/docling@2.118.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/docling-slim
+    affected_versions: vers:pypi/>=2.92.0|<2.118.1
+    fixed_versions: vers:pypi/2.118.1
+    affected_packages:
+      - pkg:pypi/docling-slim@2.92.0
+      - pkg:pypi/docling-slim@2.93.0
+      - pkg:pypi/docling-slim@2.94.0
+      - pkg:pypi/docling-slim@2.95.0
+      - pkg:pypi/docling-slim@2.96.0
+      - pkg:pypi/docling-slim@2.96.1
+      - pkg:pypi/docling-slim@2.97.0
+      - pkg:pypi/docling-slim@2.98.0
+      - pkg:pypi/docling-slim@2.99.0
+      - pkg:pypi/docling-slim@2.100.0
+      - pkg:pypi/docling-slim@2.101.0
+      - pkg:pypi/docling-slim@2.102.0
+      - pkg:pypi/docling-slim@2.102.1
+      - pkg:pypi/docling-slim@2.102.2
+      - pkg:pypi/docling-slim@2.103.0
+      - pkg:pypi/docling-slim@2.104.0
+      - pkg:pypi/docling-slim@2.105.0
+      - pkg:pypi/docling-slim@2.106.0
+      - pkg:pypi/docling-slim@2.107.0
+      - pkg:pypi/docling-slim@2.108.0
+      - pkg:pypi/docling-slim@2.109.0
+      - pkg:pypi/docling-slim@2.110.0
+      - pkg:pypi/docling-slim@2.111.0
+      - pkg:pypi/docling-slim@2.112.0
+      - pkg:pypi/docling-slim@2.113.0
+      - pkg:pypi/docling-slim@2.114.0
+      - pkg:pypi/docling-slim@2.115.0
+      - pkg:pypi/docling-slim@2.116.0
+      - pkg:pypi/docling-slim@2.117.0
+      - pkg:pypi/docling-slim@2.118.0
+    fixed_packages:
+      - pkg:pypi/docling-slim@2.118.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/docling-project/docling
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/docling-project/docling
+        commit: 1612b8875b0937447ce3122536fb5360a7102a0a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q43m-vhcp-mhvm/GHSA-q43m-vhcp-mhvm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-552
+references:
+  - url: https://github.com/docling-project/docling/commit/1612b8875b0937447ce3122536fb5360a7102a0a
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/pull/3948
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/releases/tag/v2.118.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/security/advisories/GHSA-q43m-vhcp-mhvm
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling
+    reference_type: other
+    reference_id: docling
+exploits: []
+status: Published
+date_published: '2026-10-06 00:02:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

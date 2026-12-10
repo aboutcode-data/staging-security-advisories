@@ -1,0 +1,122 @@
+advisory_id: GHSA-cm62-gvxx-vmxx
+datasource_id: github_osv/GHSA-cm62-gvxx-vmxx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cm62-gvxx-vmxx/GHSA-cm62-gvxx-vmxx.json
+aliases: []
+summary: |
+  Dulwich: Symlink directory traversal in stash pop allows arbitrary file write via intermediate directory symlinks
+  ## Summary
+
+  Dulwich's `stash.py:pop()` function is vulnerable to symlink directory traversal, allowing an attacker to write arbitrary files outside the repository worktree when a victim pops a stash in a malicious repository.
+
+  ## Root Cause
+
+  The `pop()` function at `dulwich/stash.py:236` uses `os.path.exists(parent_dir)` to check if a parent directory exists before writing stashed files. `os.path.exists()` follows symlinks, so when an intermediate directory in the path is a symlink pointing outside the worktree (e.g., `link → ../../.git/hooks`), the check passes and subsequent file writes resolve through the symlink.
+
+  The `validate_path()` function (line 228) only validates path component names against `INVALID_DOTNAMES` — it performs zero filesystem symlink detection. On dulwich 1.2.7 (latest release), `build_file_from_blob()` has no symlink protection whatsoever.
+
+  ## Impact
+
+  An attacker can craft a malicious repository that, when a victim clones it and performs a stash pop operation, writes attacker-controlled content to arbitrary filesystem locations. Writing to `.git/hooks/post-checkout` achieves Remote Code Execution on the victim's machine on the next git checkout operation.
+
+  ## Attack Scenario
+
+  1. Attacker creates a repository with branch `main` containing `link` (symlink → `../../.git/hooks`) and branch `feature` containing `link/post-checkout` (executable payload)
+  2. Victim clones the repository (landing on `main` — symlink `link` exists in worktree)
+  3. Victim checks out `feature`, makes changes, runs `stash.push()`
+  4. Victim checks out `main` (restoring the `link` symlink)
+  5. Victim runs `stash.pop(0)` — stash contains `link/post-checkout`
+  6. `os.path.exists("link")` returns True (symlink to existing directory), `os.makedirs` skipped
+  7. `build_file_from_blob(blob, mode, "link/post-checkout")` → `open("link/post-checkout", "wb")` follows the intermediate symlink → payload written to `.git/hooks/post-checkout`
+  8. Next checkout operation triggers the hook → RCE
+
+  ## Suggested Fix
+
+  Before writing any file, verify that no component of the target path resolves through a symlink outside the worktree. Use `os.path.realpath(parent_dir)` and confirm it stays within the repository root. Alternatively, use `os.open()` with `O_NOFOLLOW` on each path component.
+
+  Reported by **zx (Jace)**
+impacted_packages:
+  - purl: pkg:pypi/dulwich
+    affected_versions: vers:pypi/>=0.22.5|<=1.2.7
+    fixed_versions: vers:pypi/1.2.8
+    affected_packages:
+      - pkg:pypi/dulwich@0.22.5
+      - pkg:pypi/dulwich@0.22.6
+      - pkg:pypi/dulwich@0.22.7
+      - pkg:pypi/dulwich@0.22.8
+      - pkg:pypi/dulwich@0.23.0
+      - pkg:pypi/dulwich@0.23.1
+      - pkg:pypi/dulwich@0.23.2
+      - pkg:pypi/dulwich@0.24.0
+      - pkg:pypi/dulwich@0.24.1
+      - pkg:pypi/dulwich@0.24.2
+      - pkg:pypi/dulwich@0.24.3
+      - pkg:pypi/dulwich@0.24.4
+      - pkg:pypi/dulwich@0.24.5
+      - pkg:pypi/dulwich@0.24.6
+      - pkg:pypi/dulwich@0.24.7
+      - pkg:pypi/dulwich@0.24.8
+      - pkg:pypi/dulwich@0.24.9
+      - pkg:pypi/dulwich@0.24.10
+      - pkg:pypi/dulwich@0.25.0
+      - pkg:pypi/dulwich@0.25.1
+      - pkg:pypi/dulwich@0.25.2
+      - pkg:pypi/dulwich@1.0.0
+      - pkg:pypi/dulwich@1.1.0
+      - pkg:pypi/dulwich@1.2.0
+      - pkg:pypi/dulwich@1.2.1
+      - pkg:pypi/dulwich@1.2.2
+      - pkg:pypi/dulwich@1.2.3
+      - pkg:pypi/dulwich@1.2.4
+      - pkg:pypi/dulwich@1.2.5
+      - pkg:pypi/dulwich@1.2.6
+      - pkg:pypi/dulwich@1.2.7
+    fixed_packages:
+      - pkg:pypi/dulwich@1.2.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jelmer/dulwich
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jelmer/dulwich
+        commit: 40a542cb02f9ac39a9eeac1193472903098698f9
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cm62-gvxx-vmxx/GHSA-cm62-gvxx-vmxx.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-59
+references:
+  - url: https://github.com/jelmer/dulwich
+    reference_type:
+    reference_id:
+  - url: https://github.com/jelmer/dulwich/commit/40a542cb02f9ac39a9eeac1193472903098698f9
+    reference_type:
+    reference_id:
+  - url: https://github.com/jelmer/dulwich/releases/tag/dulwich-1.2.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/jelmer/dulwich/security/advisories/GHSA-cm62-gvxx-vmxx
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-02 18:52:53+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

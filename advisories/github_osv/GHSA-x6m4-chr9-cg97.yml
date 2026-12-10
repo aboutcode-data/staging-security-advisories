@@ -1,0 +1,112 @@
+advisory_id: GHSA-x6m4-chr9-cg97
+datasource_id: github_osv/GHSA-x6m4-chr9-cg97
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x6m4-chr9-cg97/GHSA-x6m4-chr9-cg97.json
+aliases:
+  - CVE-2026-92936
+summary: |
+  vm2 leaks absolute host filesystem paths to sandbox code via error stack formatting
+  ## Summary
+
+  Attacker-controlled code can trigger a host-realm syntax error and read its stack through the vm2 bridge. Host-realm stack formatting bypasses the sandbox-side redaction, so the returned value exposes absolute paths from vm2, Node.js internals, and the embedding application. Default VM and NodeVM configurations are affected without requiring special options.
+
+  ## PoC
+
+  A default-configured `VM` runs attacker-supplied code. Calling `eval` with deliberately malformed source makes the host-side source transformer throw a `SyntaxError`; reading `.stack` on the caught error exposes the host call stack to the sandbox.
+
+  ```js
+  const { VM } = require("vm2");
+  console.log(new VM().run(`
+    var s; try { eval("@@@ catch") } catch (e) { s = e.stack }
+    s;
+  `));
+  ```
+
+  ### Observed output
+
+  ```text
+  SyntaxError: Unexpected character '@'
+      at makeNiceSyntaxError (.../lib/transformer.js:41:16)
+      at transformer (.../lib/transformer.js:116:8)
+      at Object.transformAndCheck (.../lib/vm.js:76:14)
+      at Object.apply (.../lib/setup-sandbox.js:2585:16)
+      at VM.run (.../lib/vm.js:529:16)
+  ```
+
+  The stack string returned to the sandbox contains absolute host paths for `lib/transformer.js`, `lib/vm.js`, `lib/setup-sandbox.js`, Node internals, and the embedding application's own source file.
+
+  ## Impact
+
+  Sandboxed code running under the default `new VM()` or `new NodeVM()` configuration can read absolute filesystem paths of the embedding application's source tree plus host function names, bypassing the host-path redaction added for GHSA-v27g-jcqj-v8rw. On a multi-tenant code-runner this discloses deployment layout such as `/home/app/...` or `/var/task/...`, useful for fingerprinting and for chaining into further attacks. The bridge forwards `.stack` reads to the host-realm formatter (`lib/bridge.js:1482`), so the sandbox-side stack redaction never runs; the leak does not require special configuration and persists when string eval is disabled, because the host-side transformer throws before eval is handled. Information disclosure only, no code execution.
+impacted_packages:
+  - purl: pkg:npm/vm2
+    affected_versions: vers:npm/>=3.11.0|<=3.11.6
+    fixed_versions: vers:npm/3.11.7
+    affected_packages:
+      - pkg:npm/vm2@3.11.0
+      - pkg:npm/vm2@3.11.1
+      - pkg:npm/vm2@3.11.2
+      - pkg:npm/vm2@3.11.3
+      - pkg:npm/vm2@3.11.4
+      - pkg:npm/vm2@3.11.5
+      - pkg:npm/vm2@3.11.6
+    fixed_packages:
+      - pkg:npm/vm2@3.11.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/patriksimek/vm2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/patriksimek/vm2
+        commit: 5d5ba5343af571c688a3a81cefad2de25b94180a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x6m4-chr9-cg97/GHSA-x6m4-chr9-cg97.json
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:L/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x6m4-chr9-cg97/GHSA-x6m4-chr9-cg97.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+  - CWE-497
+references:
+  - url: https://github.com/patriksimek/vm2
+    reference_type:
+    reference_id:
+  - url: https://github.com/patriksimek/vm2/commit/5d5ba5343af571c688a3a81cefad2de25b94180a
+    reference_type:
+    reference_id:
+  - url: https://github.com/patriksimek/vm2/releases/tag/v3.11.7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-92936
+    reference_type:
+    reference_id: CVE-2026-92936
+  - url: https://github.com/patriksimek/vm2/security/advisories/GHSA-x6m4-chr9-cg97
+    reference_type: advisory
+    reference_id: GHSA-x6m4-chr9-cg97
+  - url: https://www.vulncheck.com/advisories/vm2-3.11.0-before-3.11.7-information-disclosure-via-error-stack
+    reference_type: advisory
+    reference_id: vm2-3.11.0-before-3.11.7-information-disclosure-via-error-stack
+exploits: []
+status: Published
+date_published: '2026-10-05 22:35:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'
