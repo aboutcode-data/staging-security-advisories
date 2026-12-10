@@ -1,0 +1,168 @@
+advisory_id: GHSA-j63v-mwhm-56jx
+datasource_id: github_osv/GHSA-j63v-mwhm-56jx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j63v-mwhm-56jx/GHSA-j63v-mwhm-56jx.json
+aliases:
+  - CVE-2026-118763
+summary: |
+  ### Summary
+
+  @sigstore/oci sends the registry Authorization header to a cross-host blob-upload Location
+
+  ## Affected versions and vulnerable location
+
+  - Confirmed on sigstore-js at `3a83271` (current HEAD).
+  - File: `packages/oci/src/registry.ts`.
+    - `signIn()` installs the credential as a DEFAULT header on the shared client: `this.#fetch = this.#fetch.defaults({ headers: { [HEADER_AUTHORIZATION]: 'Basic ' + basicAuth } })` (`:126-128`) or `... 'Bearer ' + token` (`:145-147`), plus `creds.headers` from the Docker config (`:104`).
+    - `uploadBlob()` reads the `Location` response header (`:184`), builds `uploadLocation = new URL(location.startsWith('/') ? this.#baseURL + location : location)` (`:190-192`), and PUTs the blob to it through the same client: `await this.#fetch(uploadLocation.href, { method: 'PUT', body: blob, headers: { [HEADER_CONTENT_TYPE]: ... } })` (`:198`).
+  - There is no check that `uploadLocation`'s host (or scheme) equals the registry host before the PUT is sent.
+
+  ## Root cause
+
+  Because `signIn()` sets `Authorization` via `.defaults()`, it is attached to every request the client issues, including requests to a host the client read out of a server response. When a POST to `.../blobs/uploads/` returns an absolute `Location` pointing to a different host, `uploadBlob()` PUTs the blob there with the registry `Authorization` header still attached. If the challenge scheme was `basic`, that header carries the raw registry `username:password`; if bearer, it carries the access token; `creds.headers` custom auth headers ride along too.
+
+  The library's HTTP layer (`make-fetch-happen` / `minipass-fetch`) strips `Authorization` on cross-host redirects it follows internally, which protects the `HEAD ... { redirect: 'follow' }` at `:167`. It does not help here, because the PUT to the upload `Location` is a fresh, explicit `this.#fetch()` call, not a followed redirect, so the default header is applied unconditionally.
+
+  This is a residual of GHSA-pf56-329r-95rw / CVE-2026-59891 (credential confusion in `@sigstore/oci`). The fix for that advisory (commit `85c5838`) changed only `credentials.ts`, replacing a `key.includes(registry)` substring match with an exact host match when SELECTING which Docker credential to load. It never touched `registry.ts`, which controls WHERE the loaded credential is sent. The cross-host send remains.
+
+  ## Attacker model
+
+  A user pushing a signed artifact/attestation to an OCI registry via `attachArtifactToImage()`. The credential leaks to any host the registry names in the blob-upload `Location`. This is reachable when the registry is malicious or compromised, or when a registry that legitimately redirects blob uploads to third-party storage is impersonated. The OCI distribution spec permits absolute upload `Location` values (registries commonly redirect blob storage to a separate host), so a compliant-but-hostile registry can steer the PUT to an attacker host and capture the credential. This is the same "attacker-controlled registry" threat model accepted for GHSA-pf56.
+
+  ## Reachability trace
+
+  `index.ts:43 attachArtifactToImage()` -> `new OCIImage(...).addArtifact()` -> `image.ts:67 this.#client.signIn(credentials)` (installs the default Authorization header) -> `image.ts:76/79 this.#client.uploadBlob(...)` -> `registry.ts:198` PUT to the response-supplied `Location` with the default Authorization header attached. Same `RegistryClient` instance throughout, so the default persists.
+
+  ## Reproduction
+
+  Source-verified. No live push against a hostile registry was executed in this pass. Confirmed:
+
+  ```bash
+  rg -n "defaults\(|HEADER_AUTHORIZATION|Location|new URL\(|this.#fetch\(uploadLocation" packages/oci/src/registry.ts
+  git log --oneline -3 -- packages/oci/src/credentials.ts packages/oci/src/registry.ts
+  ```
+
+  `signIn()` sets `Authorization` via `.defaults()`; `uploadBlob()` PUTs to `uploadLocation.href` (which may be an absolute cross-host URL) with no host check; the GHSA-pf56 fix commit is the latest change to `credentials.ts`, while `registry.ts` has only dependency bumps since.
+
+  ## Suggested fix
+
+  Do not send the registry `Authorization` (or `creds.headers`) to an upload `Location` on a different host. Compare `uploadLocation.host` (and require `https`) against the registry host before the PUT; if it differs, issue the PUT without the credential (matching how registries that redirect to pre-signed storage URLs expect the upload to be unauthenticated), or explicitly re-authenticate for that host. More generally, avoid attaching the credential via a client-wide `.defaults()` and instead attach it per-request only to the registry host.
+
+  ## How it was found and a note on tooling
+
+  Every place `@sigstore/oci` was traced to attach a credential to an outbound request and checked whether the request host can be steered by a server response. The blob-upload `Location` path attaches the client-default `Authorization` to a PUT whose host comes from the registry response, with no host-equality check, and the GHSA-pf56 fix touched only the credential-selection code, not this send path. I used AI assistance for the trace and drafting and manually verified the cited lines and the fix scope at HEAD `3a83271`. Verification is source-only; I did not execute a push against a hostile registry.
+
+  ## Independent re-verification at HEAD (2026-07-31)
+
+  Re-read at HEAD `3a83271`. Unchanged, and the two halves sit in the same file:
+
+  ```
+  126-127: this.#fetch = this.#fetch.defaults({ headers: { [HEADER_AUTHORIZATION]: `Basic ${basicAuth}` } })
+  145-146: this.#fetch = this.#fetch.defaults({ headers: { [HEADER_AUTHORIZATION]: `Bearer ${token}` } })
+  104:     this.#fetch = this.#fetch.defaults({ headers: creds.headers })
+  ```
+
+  and in `uploadBlob()`:
+
+  ```ts
+  const uploadLocation = new URL(
+    location.startsWith('/') ? `${this.#baseURL}${location}` : location
+  );
+  ...
+  await this.#fetch(uploadLocation.href, { method: 'PUT', ... });
+  ```
+
+  The ternary is the whole issue. A relative `Location` is anchored to `#baseURL`, but an absolute one is
+  passed to `new URL()` verbatim, so its host is whatever the registry response said. There is no comparison
+  against the registry host or scheme before the PUT, and because the credential was installed with
+  `.defaults()` rather than passed per-request, it is attached automatically.
+
+  Worth separating from the redirect case: the `HEAD` at the top of `uploadBlob()` uses
+  `redirect: 'follow'`, and the fetch layer does strip `Authorization` across hosts on redirects it follows
+  itself. That protection does not apply here, because the PUT is a fresh explicit call the library makes to
+  a URL it parsed out of a response body header, not a redirect being followed.
+
+  This has not been executed against a hostile registry, so the leak is traced from the source rather than
+  observed on the wire. The control flow above is unambiguous, but it is better to state the limit than imply
+  a packet capture that has not been created.
+impacted_packages:
+  - purl: pkg:npm/%40sigstore/oci
+    affected_versions: vers:npm/<=0.7.1
+    fixed_versions: vers:npm/0.7.2
+    affected_packages:
+      - pkg:npm/%40sigstore/oci@0.1.0
+      - pkg:npm/%40sigstore/oci@0.2.0
+      - pkg:npm/%40sigstore/oci@0.3.0
+      - pkg:npm/%40sigstore/oci@0.3.1
+      - pkg:npm/%40sigstore/oci@0.3.2
+      - pkg:npm/%40sigstore/oci@0.3.3
+      - pkg:npm/%40sigstore/oci@0.3.4
+      - pkg:npm/%40sigstore/oci@0.3.5
+      - pkg:npm/%40sigstore/oci@0.3.6
+      - pkg:npm/%40sigstore/oci@0.3.7
+      - pkg:npm/%40sigstore/oci@0.4.0
+      - pkg:npm/%40sigstore/oci@0.5.0
+      - pkg:npm/%40sigstore/oci@0.6.0
+      - pkg:npm/%40sigstore/oci@0.6.1
+      - pkg:npm/%40sigstore/oci@0.7.0
+      - pkg:npm/%40sigstore/oci@0.7.1
+    fixed_packages:
+      - pkg:npm/%40sigstore/oci@0.7.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sigstore/sigstore-js
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sigstore/sigstore-js
+        commit: b855f46cfe81f26481c6d3f4b333dfd00f2fd1b1
+        patch_text:
+      - vcs_url: https://github.com/sigstore/sigstore-js
+        commit: e4ca65c3ab3c675456ab9b0bd04217ceccad3558
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j63v-mwhm-56jx/GHSA-j63v-mwhm-56jx.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-522
+references:
+  - url: https://github.com/sigstore/sigstore-js
+    reference_type:
+    reference_id:
+  - url: https://github.com/sigstore/sigstore-js/commit/b855f46cfe81f26481c6d3f4b333dfd00f2fd1b1
+    reference_type:
+    reference_id:
+  - url: https://github.com/sigstore/sigstore-js/commit/e4ca65c3ab3c675456ab9b0bd04217ceccad3558
+    reference_type:
+    reference_id:
+  - url: https://github.com/sigstore/sigstore-js/pull/1762
+    reference_type:
+    reference_id:
+  - url: https://github.com/sigstore/sigstore-js/releases/tag/@sigstore/oci@0.7.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/sigstore/sigstore-js/security/advisories/GHSA-j63v-mwhm-56jx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118763
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:00:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.7'
+  risk_score: '3.4'

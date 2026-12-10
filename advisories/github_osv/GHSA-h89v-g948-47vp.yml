@@ -1,0 +1,222 @@
+advisory_id: GHSA-h89v-g948-47vp
+datasource_id: github_osv/GHSA-h89v-g948-47vp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-h89v-g948-47vp/GHSA-h89v-g948-47vp.json
+aliases:
+  - CVE-2026-97705
+summary: |
+  Moleculer: Unauthenticated Denial of Service via negative length field in the TCP transporter packet parser
+  ### Summary
+
+  The TCP transporter's packet parser (`src/transporters/tcp/parser.js`) reads the packet length field with `Buffer.prototype.readInt32BE`, a signed read. A crafted packet whose length field has the sign bit set yields a negative `length`. The parser then advances past the parsed message with `packet = packet.slice(length)`, but `Buffer.prototype.slice` clamps an out-of-range negative start index to `0`, so the buffer is returned unchanged. The `while (packet.length > 0)` loop condition therefore never becomes false, producing an infinite synchronous loop that blocks the Node.js event loop indefinitely.
+
+  ### Impact
+
+  Any Moleculer node using the TCP transporter can be rendered completely unresponsive by an unauthenticated remote peer sending a single ~10-byte crafted TCP packet, before any protocol handshake or authentication takes place. `TcpReader.onTcpClientConnected` pipes each accepted socket's bytes straight into a fresh `Parser` instance (`socket.pipe(parser)`) with no handshake, so the code path is reachable by any peer able to reach the transporter's listening port. Because Node.js is single-threaded, the hang blocks the entire event loop of the process, taking down every service hosted in it until it is forcibly restarted. TCP transporter endpoints are frequently auto-discovered via UDP broadcast, so any host on the same network segment can reach the port.
+
+  Neither the CRC check nor `maxPacketSize` mitigate the issue: the CRC bytes are fully attacker-computable, and `maxPacketSize` bounds the received buffer size, not the value of the length field.
+
+  ### Affected component
+
+  `Parser._write` in `src/transporters/tcp/parser.js`.
+
+  ### Patch
+
+  The fix validates that the decoded length is at least the 6-byte header size before processing, rejecting negative and undersized values (which would otherwise fail to shrink the buffer) with an error on the write callback instead of looping.
+
+  ### Credit
+
+  Reported by xor4xor via the Tidelift security program.
+impacted_packages:
+  - purl: pkg:npm/moleculer
+    affected_versions: vers:npm/>=0.15.0-beta1|<0.15.2
+    fixed_versions: vers:npm/0.15.2
+    affected_packages:
+      - pkg:npm/moleculer@0.15.0-beta1
+      - pkg:npm/moleculer@0.15.0-beta2
+      - pkg:npm/moleculer@0.15.0
+      - pkg:npm/moleculer@0.15.1
+    fixed_packages:
+      - pkg:npm/moleculer@0.15.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/moleculer
+    affected_versions: vers:npm/<0.14.36
+    fixed_versions: vers:npm/0.14.36
+    affected_packages:
+      - pkg:npm/moleculer@0.4.0
+      - pkg:npm/moleculer@0.5.0
+      - pkg:npm/moleculer@0.6.0
+      - pkg:npm/moleculer@0.6.2
+      - pkg:npm/moleculer@0.7.0
+      - pkg:npm/moleculer@0.7.1
+      - pkg:npm/moleculer@0.7.2
+      - pkg:npm/moleculer@0.7.3
+      - pkg:npm/moleculer@0.7.4
+      - pkg:npm/moleculer@0.7.5
+      - pkg:npm/moleculer@0.7.6
+      - pkg:npm/moleculer@0.7.7
+      - pkg:npm/moleculer@0.7.8
+      - pkg:npm/moleculer@0.7.9
+      - pkg:npm/moleculer@0.8.0
+      - pkg:npm/moleculer@0.8.1
+      - pkg:npm/moleculer@0.8.2
+      - pkg:npm/moleculer@0.8.3
+      - pkg:npm/moleculer@0.8.4
+      - pkg:npm/moleculer@0.8.5
+      - pkg:npm/moleculer@0.9.0
+      - pkg:npm/moleculer@0.9.1
+      - pkg:npm/moleculer@0.10.0
+      - pkg:npm/moleculer@0.11.0-beta1
+      - pkg:npm/moleculer@0.11.0-beta2
+      - pkg:npm/moleculer@0.11.0-beta3
+      - pkg:npm/moleculer@0.11.0-beta4
+      - pkg:npm/moleculer@0.11.0
+      - pkg:npm/moleculer@0.11.1
+      - pkg:npm/moleculer@0.11.2
+      - pkg:npm/moleculer@0.11.3
+      - pkg:npm/moleculer@0.11.4
+      - pkg:npm/moleculer@0.11.5
+      - pkg:npm/moleculer@0.11.6
+      - pkg:npm/moleculer@0.11.7
+      - pkg:npm/moleculer@0.11.8
+      - pkg:npm/moleculer@0.11.9
+      - pkg:npm/moleculer@0.11.10
+      - pkg:npm/moleculer@0.12.0-beta1
+      - pkg:npm/moleculer@0.12.0-beta2
+      - pkg:npm/moleculer@0.12.0-beta3
+      - pkg:npm/moleculer@0.12.0-rc1
+      - pkg:npm/moleculer@0.12.0
+      - pkg:npm/moleculer@0.12.1
+      - pkg:npm/moleculer@0.12.2
+      - pkg:npm/moleculer@0.12.3
+      - pkg:npm/moleculer@0.12.4
+      - pkg:npm/moleculer@0.12.5
+      - pkg:npm/moleculer@0.12.6
+      - pkg:npm/moleculer@0.12.7
+      - pkg:npm/moleculer@0.12.8
+      - pkg:npm/moleculer@0.13.0-beta1
+      - pkg:npm/moleculer@0.13.0-beta2
+      - pkg:npm/moleculer@0.13.0-beta4
+      - pkg:npm/moleculer@0.13.0-beta5
+      - pkg:npm/moleculer@0.13.0-beta6
+      - pkg:npm/moleculer@0.13.0-rc1
+      - pkg:npm/moleculer@0.13.0
+      - pkg:npm/moleculer@0.13.1
+      - pkg:npm/moleculer@0.13.2
+      - pkg:npm/moleculer@0.13.3
+      - pkg:npm/moleculer@0.13.4
+      - pkg:npm/moleculer@0.13.5
+      - pkg:npm/moleculer@0.13.6
+      - pkg:npm/moleculer@0.13.7
+      - pkg:npm/moleculer@0.13.8
+      - pkg:npm/moleculer@0.13.9
+      - pkg:npm/moleculer@0.13.10
+      - pkg:npm/moleculer@0.13.11
+      - pkg:npm/moleculer@0.13.12
+      - pkg:npm/moleculer@0.13.13
+      - pkg:npm/moleculer@0.14.0-beta1
+      - pkg:npm/moleculer@0.14.0-beta2
+      - pkg:npm/moleculer@0.14.0-beta3
+      - pkg:npm/moleculer@0.14.0-beta4
+      - pkg:npm/moleculer@0.14.0-beta5
+      - pkg:npm/moleculer@0.14.0-beta6
+      - pkg:npm/moleculer@0.14.0-beta7
+      - pkg:npm/moleculer@0.14.0-rc1
+      - pkg:npm/moleculer@0.14.0-rc2
+      - pkg:npm/moleculer@0.14.0
+      - pkg:npm/moleculer@0.14.1
+      - pkg:npm/moleculer@0.14.2
+      - pkg:npm/moleculer@0.14.3
+      - pkg:npm/moleculer@0.14.4
+      - pkg:npm/moleculer@0.14.5
+      - pkg:npm/moleculer@0.14.6
+      - pkg:npm/moleculer@0.14.7
+      - pkg:npm/moleculer@0.14.8
+      - pkg:npm/moleculer@0.14.9
+      - pkg:npm/moleculer@0.14.10
+      - pkg:npm/moleculer@0.14.11
+      - pkg:npm/moleculer@0.14.12
+      - pkg:npm/moleculer@0.14.13
+      - pkg:npm/moleculer@0.14.14
+      - pkg:npm/moleculer@0.14.15
+      - pkg:npm/moleculer@0.14.16
+      - pkg:npm/moleculer@0.14.17
+      - pkg:npm/moleculer@0.14.18
+      - pkg:npm/moleculer@0.14.19
+      - pkg:npm/moleculer@0.14.20
+      - pkg:npm/moleculer@0.14.21
+      - pkg:npm/moleculer@0.14.22
+      - pkg:npm/moleculer@0.14.23
+      - pkg:npm/moleculer@0.14.24
+      - pkg:npm/moleculer@0.14.25
+      - pkg:npm/moleculer@0.14.26
+      - pkg:npm/moleculer@0.14.27
+      - pkg:npm/moleculer@0.14.28
+      - pkg:npm/moleculer@0.14.29
+      - pkg:npm/moleculer@0.14.30
+      - pkg:npm/moleculer@0.14.31
+      - pkg:npm/moleculer@0.14.32
+      - pkg:npm/moleculer@0.14.33
+      - pkg:npm/moleculer@0.14.34
+      - pkg:npm/moleculer@0.14.35
+    fixed_packages:
+      - pkg:npm/moleculer@0.14.36
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/moleculerjs/moleculer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/moleculerjs/moleculer
+        commit: 168ecbdc245c9a9d1dc4ef9b8a81dbae38ee3063
+        patch_text:
+      - vcs_url: https://github.com/moleculerjs/moleculer
+        commit: 914074e502ae403a0338ad168b45b16d6bcc3e44
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-h89v-g948-47vp/GHSA-h89v-g948-47vp.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-835
+references:
+  - url: https://github.com/moleculerjs/moleculer
+    reference_type:
+    reference_id:
+  - url: https://github.com/moleculerjs/moleculer/commit/168ecbdc245c9a9d1dc4ef9b8a81dbae38ee3063
+    reference_type:
+    reference_id:
+  - url: https://github.com/moleculerjs/moleculer/commit/914074e502ae403a0338ad168b45b16d6bcc3e44
+    reference_type:
+    reference_id:
+  - url: https://github.com/moleculerjs/moleculer/releases/tag/v0.14.36
+    reference_type:
+    reference_id:
+  - url: https://github.com/moleculerjs/moleculer/releases/tag/v0.15.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/moleculerjs/moleculer/security/advisories/GHSA-h89v-g948-47vp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-97705
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 22:31:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

@@ -1,0 +1,453 @@
+advisory_id: GHSA-5324-3w58-qpp2
+datasource_id: github_osv/GHSA-5324-3w58-qpp2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5324-3w58-qpp2/GHSA-5324-3w58-qpp2.json
+aliases:
+  - CVE-2026-116575
+summary: |
+  Mem0: Cross-tenant conversation leak via unescaped delimiter collision in session-scope key (_build_session_scope)
+  Summary
+
+  _build_session_scope() in mem0/memory/main.py builds the conversation-history scope key used to fetch/store the last N raw messages by naively joining caller-supplied user_id/agent_id/run_id values with unescaped & and = delimiters:
+
+  def _build_session_scope(filters):
+      parts = []
+      for key in sorted(["user_id", "agent_id", "run_id"]):
+          val = filters.get(key)
+          if val:
+              parts.append(f"{key}={val}")
+      return "&".join(parts)
+
+  _validate_and_trim_entity_id() (the only validation applied to these values) rejects only empty/whitespace-only strings — it never forbids & or =. This scope string is then used as an exact-match key against a SQLite column (storage.py: WHERE session_scope = ?) to fetch the last 10 raw messages for a given scope (main.py, Phase 0 of _add_to_vector_store, both sync and async).
+
+  Impact
+
+  Any caller who controls only their own run_id (or agent_id) — a very common integration shape, since apps frequently pass a client-/session-supplied identifier straight through as run_id without namespacing — can craft a value containing &user_id=<victim> (or &agent_id=<victim>) that produces a scope string byte-for-byte identical to a different tenant's real scope string.
+
+  Concretely: Tenant A calls add(msgs, user_id="alice", run_id="proj-x") → scope "run_id=proj-x&user_id=alice". An attacker who can only set run_id calls add(msgs, run_id="proj-x&user_id=alice") → identical scope string. The attacker's next add() call:
+
+  1. Reads Tenant A's raw prior conversation via get_last_messages(session_scope) and splices it verbatim into the attacker's own LLM fact-extraction prompt — a direct cross-tenant confidentiality leak (conversation content, potentially including PII, credentials, etc.).
+  2. Writes into the same colliding row-set via save_messages(), whose eviction logic (DELETE FROM messages WHERE session_scope = ? AND id NOT IN (...)) can evict/interleave Tenant A's history — permanent cross-tenant data corruption, not just a read.
+
+  Reachable via the public Memory.add() / AsyncMemory.add() API, and by extension the REST server's POST /memories endpoint (which takes run_id/agent_id straight from the request body).
+
+  Reproduction
+
+  from mem0.memory.main import _build_session_scope
+
+  # Tenant A: real user_id + run_id
+  scope_a = _build_session_scope({"user_id": "alice", "run_id": "proj-x"})
+  print(scope_a)  # "run_id=proj-x&user_id=alice"
+
+  # Attacker: controls only run_id, embeds a fake user_id inside it
+  scope_c = _build_session_scope({"run_id": "proj-x&user_id=alice"})
+  print(scope_c)  # "run_id=proj-x&user_id=alice"
+
+  assert scope_a == scope_c  # byte-for-byte collision
+
+  A full end-to-end proof (actual add() calls, no mocking of the vulnerable functions) confirms the attacker's subsequent add() call receives the victim's raw prior message content via get_last_messages.
+
+  Suggested Fix
+
+  Reject & and = in _validate_and_trim_entity_id(), alongside the existing whitespace check — this is the single validation chokepoint already used by every entry point (add, search, get_all, delete_all), so the fix is centralized. Alternatively/additionally, encode each component unambiguously (percent-encode each id, or use a length-prefixed/JSON-encoded scope key) so no valid-character combination in one field can ever collide with a different partition.
+
+  Also affected: TypeScript SDK (npm mem0ai)
+
+  The same flaw exists in mem0-ts/src/oss/src/memory/index.ts,
+  Memory.buildSessionScope(), which joins agent_id/run_id/user_id into the same
+  `key=value&key=value` string with the delimiters unescaped:
+
+    private buildSessionScope(filters: SearchFilters): string {
+      const parts: string[] = [];
+      for (const key of ["agent_id", "run_id", "user_id"].sort()) {
+        const val = (filters as any)[key];
+        if (val) parts.push(`${key}=${val}`);
+      }
+      return parts.join("&");
+    }
+
+  The scope string is used the same way, as an exact-match key into the messages
+  table via SQLiteManager.getLastMessages() and saveMessages(), so the identical
+  forge, cross-tenant read and eviction all apply.
+
+  Verified against the current releases as of 2026-07-26: pip mem0ai v2.0.14 and
+  npm mem0ai ts-v3.1.2 both still contain the unescaped join.
+
+  Reporter: Abhinav Singh (GitHub: OfficialAbhinavSingh)
+impacted_packages:
+  - purl: pkg:pypi/mem0ai
+    affected_versions: vers:pypi/<2.0.18
+    fixed_versions: vers:pypi/2.0.18
+    affected_packages:
+      - pkg:pypi/mem0ai@0.0.1
+      - pkg:pypi/mem0ai@0.0.2
+      - pkg:pypi/mem0ai@0.0.3
+      - pkg:pypi/mem0ai@0.0.4
+      - pkg:pypi/mem0ai@0.0.5
+      - pkg:pypi/mem0ai@0.0.6
+      - pkg:pypi/mem0ai@0.0.7
+      - pkg:pypi/mem0ai@0.0.8
+      - pkg:pypi/mem0ai@0.0.9
+      - pkg:pypi/mem0ai@0.0.10
+      - pkg:pypi/mem0ai@0.0.11
+      - pkg:pypi/mem0ai@0.0.12
+      - pkg:pypi/mem0ai@0.0.13
+      - pkg:pypi/mem0ai@0.0.14
+      - pkg:pypi/mem0ai@0.0.15
+      - pkg:pypi/mem0ai@0.0.16
+      - pkg:pypi/mem0ai@0.0.17
+      - pkg:pypi/mem0ai@0.0.18
+      - pkg:pypi/mem0ai@0.0.19
+      - pkg:pypi/mem0ai@0.0.20rc1
+      - pkg:pypi/mem0ai@0.0.20
+      - pkg:pypi/mem0ai@0.0.21
+      - pkg:pypi/mem0ai@0.1.0
+      - pkg:pypi/mem0ai@0.1.1
+      - pkg:pypi/mem0ai@0.1.2
+      - pkg:pypi/mem0ai@0.1.3
+      - pkg:pypi/mem0ai@0.1.4
+      - pkg:pypi/mem0ai@0.1.5
+      - pkg:pypi/mem0ai@0.1.6
+      - pkg:pypi/mem0ai@0.1.7
+      - pkg:pypi/mem0ai@0.1.8
+      - pkg:pypi/mem0ai@0.1.9
+      - pkg:pypi/mem0ai@0.1.10
+      - pkg:pypi/mem0ai@0.1.11
+      - pkg:pypi/mem0ai@0.1.12
+      - pkg:pypi/mem0ai@0.1.13
+      - pkg:pypi/mem0ai@0.1.14
+      - pkg:pypi/mem0ai@0.1.15
+      - pkg:pypi/mem0ai@0.1.16
+      - pkg:pypi/mem0ai@0.1.17
+      - pkg:pypi/mem0ai@0.1.18
+      - pkg:pypi/mem0ai@0.1.19
+      - pkg:pypi/mem0ai@0.1.20a0
+      - pkg:pypi/mem0ai@0.1.20
+      - pkg:pypi/mem0ai@0.1.21
+      - pkg:pypi/mem0ai@0.1.22
+      - pkg:pypi/mem0ai@0.1.23
+      - pkg:pypi/mem0ai@0.1.24
+      - pkg:pypi/mem0ai@0.1.25
+      - pkg:pypi/mem0ai@0.1.26
+      - pkg:pypi/mem0ai@0.1.27
+      - pkg:pypi/mem0ai@0.1.28
+      - pkg:pypi/mem0ai@0.1.29
+      - pkg:pypi/mem0ai@0.1.30
+      - pkg:pypi/mem0ai@0.1.31
+      - pkg:pypi/mem0ai@0.1.32
+      - pkg:pypi/mem0ai@0.1.33
+      - pkg:pypi/mem0ai@0.1.34
+      - pkg:pypi/mem0ai@0.1.35
+      - pkg:pypi/mem0ai@0.1.36
+      - pkg:pypi/mem0ai@0.1.37
+      - pkg:pypi/mem0ai@0.1.38
+      - pkg:pypi/mem0ai@0.1.39
+      - pkg:pypi/mem0ai@0.1.40
+      - pkg:pypi/mem0ai@0.1.41
+      - pkg:pypi/mem0ai@0.1.42
+      - pkg:pypi/mem0ai@0.1.43
+      - pkg:pypi/mem0ai@0.1.44
+      - pkg:pypi/mem0ai@0.1.45rc1
+      - pkg:pypi/mem0ai@0.1.45
+      - pkg:pypi/mem0ai@0.1.46
+      - pkg:pypi/mem0ai@0.1.47
+      - pkg:pypi/mem0ai@0.1.48
+      - pkg:pypi/mem0ai@0.1.49
+      - pkg:pypi/mem0ai@0.1.50
+      - pkg:pypi/mem0ai@0.1.52
+      - pkg:pypi/mem0ai@0.1.53
+      - pkg:pypi/mem0ai@0.1.54
+      - pkg:pypi/mem0ai@0.1.55
+      - pkg:pypi/mem0ai@0.1.56
+      - pkg:pypi/mem0ai@0.1.57
+      - pkg:pypi/mem0ai@0.1.58
+      - pkg:pypi/mem0ai@0.1.59
+      - pkg:pypi/mem0ai@0.1.60
+      - pkg:pypi/mem0ai@0.1.61
+      - pkg:pypi/mem0ai@0.1.62
+      - pkg:pypi/mem0ai@0.1.63
+      - pkg:pypi/mem0ai@0.1.65
+      - pkg:pypi/mem0ai@0.1.66
+      - pkg:pypi/mem0ai@0.1.67
+      - pkg:pypi/mem0ai@0.1.69
+      - pkg:pypi/mem0ai@0.1.70
+      - pkg:pypi/mem0ai@0.1.71
+      - pkg:pypi/mem0ai@0.1.72
+      - pkg:pypi/mem0ai@0.1.73
+      - pkg:pypi/mem0ai@0.1.74
+      - pkg:pypi/mem0ai@0.1.75
+      - pkg:pypi/mem0ai@0.1.76
+      - pkg:pypi/mem0ai@0.1.77
+      - pkg:pypi/mem0ai@0.1.78a0
+      - pkg:pypi/mem0ai@0.1.78a1
+      - pkg:pypi/mem0ai@0.1.78a2
+      - pkg:pypi/mem0ai@0.1.78
+      - pkg:pypi/mem0ai@0.1.79
+      - pkg:pypi/mem0ai@0.1.80
+      - pkg:pypi/mem0ai@0.1.81a0
+      - pkg:pypi/mem0ai@0.1.81a1
+      - pkg:pypi/mem0ai@0.1.81a2
+      - pkg:pypi/mem0ai@0.1.81
+      - pkg:pypi/mem0ai@0.1.82
+      - pkg:pypi/mem0ai@0.1.83
+      - pkg:pypi/mem0ai@0.1.84a1
+      - pkg:pypi/mem0ai@0.1.84
+      - pkg:pypi/mem0ai@0.1.85
+      - pkg:pypi/mem0ai@0.1.86
+      - pkg:pypi/mem0ai@0.1.87
+      - pkg:pypi/mem0ai@0.1.88
+      - pkg:pypi/mem0ai@0.1.89
+      - pkg:pypi/mem0ai@0.1.90
+      - pkg:pypi/mem0ai@0.1.91
+      - pkg:pypi/mem0ai@0.1.92
+      - pkg:pypi/mem0ai@0.1.93
+      - pkg:pypi/mem0ai@0.1.94
+      - pkg:pypi/mem0ai@0.1.95
+      - pkg:pypi/mem0ai@0.1.96rc1
+      - pkg:pypi/mem0ai@0.1.96
+      - pkg:pypi/mem0ai@0.1.97
+      - pkg:pypi/mem0ai@0.1.98
+      - pkg:pypi/mem0ai@0.1.99a0
+      - pkg:pypi/mem0ai@0.1.99a1
+      - pkg:pypi/mem0ai@0.1.99a2
+      - pkg:pypi/mem0ai@0.1.99a3
+      - pkg:pypi/mem0ai@0.1.99
+      - pkg:pypi/mem0ai@0.1.100
+      - pkg:pypi/mem0ai@0.1.101
+      - pkg:pypi/mem0ai@0.1.102
+      - pkg:pypi/mem0ai@0.1.103
+      - pkg:pypi/mem0ai@0.1.104
+      - pkg:pypi/mem0ai@0.1.106
+      - pkg:pypi/mem0ai@0.1.107rc1
+      - pkg:pypi/mem0ai@0.1.107rc2
+      - pkg:pypi/mem0ai@0.1.107
+      - pkg:pypi/mem0ai@0.1.108
+      - pkg:pypi/mem0ai@0.1.109
+      - pkg:pypi/mem0ai@0.1.110
+      - pkg:pypi/mem0ai@0.1.111
+      - pkg:pypi/mem0ai@0.1.112
+      - pkg:pypi/mem0ai@0.1.113
+      - pkg:pypi/mem0ai@0.1.114
+      - pkg:pypi/mem0ai@0.1.115
+      - pkg:pypi/mem0ai@0.1.116
+      - pkg:pypi/mem0ai@0.1.117
+      - pkg:pypi/mem0ai@0.1.118
+      - pkg:pypi/mem0ai@1.0.0b0
+      - pkg:pypi/mem0ai@1.0.0
+      - pkg:pypi/mem0ai@1.0.1
+      - pkg:pypi/mem0ai@1.0.2
+      - pkg:pypi/mem0ai@1.0.3
+      - pkg:pypi/mem0ai@1.0.4
+      - pkg:pypi/mem0ai@1.0.5
+      - pkg:pypi/mem0ai@1.0.6
+      - pkg:pypi/mem0ai@1.0.7
+      - pkg:pypi/mem0ai@1.0.8
+      - pkg:pypi/mem0ai@1.0.9
+      - pkg:pypi/mem0ai@1.0.10
+      - pkg:pypi/mem0ai@1.0.11
+      - pkg:pypi/mem0ai@2.0.0b0
+      - pkg:pypi/mem0ai@2.0.0b1
+      - pkg:pypi/mem0ai@2.0.0b2
+      - pkg:pypi/mem0ai@2.0.0
+      - pkg:pypi/mem0ai@2.0.1
+      - pkg:pypi/mem0ai@2.0.2
+      - pkg:pypi/mem0ai@2.0.3
+      - pkg:pypi/mem0ai@2.0.4
+      - pkg:pypi/mem0ai@2.0.5
+      - pkg:pypi/mem0ai@2.0.6
+      - pkg:pypi/mem0ai@2.0.7
+      - pkg:pypi/mem0ai@2.0.8
+      - pkg:pypi/mem0ai@2.0.10
+      - pkg:pypi/mem0ai@2.0.11
+      - pkg:pypi/mem0ai@2.0.12
+      - pkg:pypi/mem0ai@2.0.13
+      - pkg:pypi/mem0ai@2.0.14
+      - pkg:pypi/mem0ai@2.0.15
+      - pkg:pypi/mem0ai@2.0.16
+      - pkg:pypi/mem0ai@2.0.17
+    fixed_packages:
+      - pkg:pypi/mem0ai@2.0.18
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mem0ai
+    affected_versions: vers:npm/<3.1.6
+    fixed_versions: vers:npm/3.1.6
+    affected_packages:
+      - pkg:npm/mem0ai@1.0.0
+      - pkg:npm/mem0ai@1.0.1
+      - pkg:npm/mem0ai@1.0.2-beta
+      - pkg:npm/mem0ai@1.0.2
+      - pkg:npm/mem0ai@1.0.3
+      - pkg:npm/mem0ai@1.0.4-beta
+      - pkg:npm/mem0ai@1.0.4-beta.0
+      - pkg:npm/mem0ai@1.0.4
+      - pkg:npm/mem0ai@1.0.5-rc1
+      - pkg:npm/mem0ai@1.0.5
+      - pkg:npm/mem0ai@1.0.6
+      - pkg:npm/mem0ai@1.0.8
+      - pkg:npm/mem0ai@1.0.9
+      - pkg:npm/mem0ai@1.0.10
+      - pkg:npm/mem0ai@1.0.11
+      - pkg:npm/mem0ai@1.0.12
+      - pkg:npm/mem0ai@1.0.13
+      - pkg:npm/mem0ai@1.0.14-rc1
+      - pkg:npm/mem0ai@1.0.14
+      - pkg:npm/mem0ai@1.0.15
+      - pkg:npm/mem0ai@1.0.16
+      - pkg:npm/mem0ai@1.0.17
+      - pkg:npm/mem0ai@1.0.18
+      - pkg:npm/mem0ai@1.0.19
+      - pkg:npm/mem0ai@1.0.20
+      - pkg:npm/mem0ai@1.0.21
+      - pkg:npm/mem0ai@1.0.24
+      - pkg:npm/mem0ai@1.0.25
+      - pkg:npm/mem0ai@1.0.26
+      - pkg:npm/mem0ai@1.0.28
+      - pkg:npm/mem0ai@1.0.29
+      - pkg:npm/mem0ai@1.0.30
+      - pkg:npm/mem0ai@1.0.31
+      - pkg:npm/mem0ai@1.0.32
+      - pkg:npm/mem0ai@1.0.33
+      - pkg:npm/mem0ai@1.0.34
+      - pkg:npm/mem0ai@1.0.35
+      - pkg:npm/mem0ai@1.0.36
+      - pkg:npm/mem0ai@1.0.37
+      - pkg:npm/mem0ai@1.0.38
+      - pkg:npm/mem0ai@1.0.39
+      - pkg:npm/mem0ai@2.0.0
+      - pkg:npm/mem0ai@2.0.1
+      - pkg:npm/mem0ai@2.0.2
+      - pkg:npm/mem0ai@2.1.0
+      - pkg:npm/mem0ai@2.1.1
+      - pkg:npm/mem0ai@2.1.2
+      - pkg:npm/mem0ai@2.1.3
+      - pkg:npm/mem0ai@2.1.4
+      - pkg:npm/mem0ai@2.1.5
+      - pkg:npm/mem0ai@2.1.6
+      - pkg:npm/mem0ai@2.1.7
+      - pkg:npm/mem0ai@2.1.8
+      - pkg:npm/mem0ai@2.1.9
+      - pkg:npm/mem0ai@2.1.10
+      - pkg:npm/mem0ai@2.1.11
+      - pkg:npm/mem0ai@2.1.12
+      - pkg:npm/mem0ai@2.1.13
+      - pkg:npm/mem0ai@2.1.14
+      - pkg:npm/mem0ai@2.1.15
+      - pkg:npm/mem0ai@2.1.16-patch.1
+      - pkg:npm/mem0ai@2.1.16
+      - pkg:npm/mem0ai@2.1.17-beta.1
+      - pkg:npm/mem0ai@2.1.17-beta.2
+      - pkg:npm/mem0ai@2.1.17
+      - pkg:npm/mem0ai@2.1.18
+      - pkg:npm/mem0ai@2.1.20
+      - pkg:npm/mem0ai@2.1.21
+      - pkg:npm/mem0ai@2.1.22
+      - pkg:npm/mem0ai@2.1.23
+      - pkg:npm/mem0ai@2.1.24
+      - pkg:npm/mem0ai@2.1.25
+      - pkg:npm/mem0ai@2.1.26
+      - pkg:npm/mem0ai@2.1.27
+      - pkg:npm/mem0ai@2.1.28
+      - pkg:npm/mem0ai@2.1.29
+      - pkg:npm/mem0ai@2.1.30
+      - pkg:npm/mem0ai@2.1.31
+      - pkg:npm/mem0ai@2.1.32
+      - pkg:npm/mem0ai@2.1.33
+      - pkg:npm/mem0ai@2.1.34
+      - pkg:npm/mem0ai@2.1.35
+      - pkg:npm/mem0ai@2.1.36
+      - pkg:npm/mem0ai@2.1.37
+      - pkg:npm/mem0ai@2.1.38
+      - pkg:npm/mem0ai@2.2.0
+      - pkg:npm/mem0ai@2.2.1
+      - pkg:npm/mem0ai@2.2.2
+      - pkg:npm/mem0ai@2.2.3
+      - pkg:npm/mem0ai@2.2.4
+      - pkg:npm/mem0ai@2.3.0
+      - pkg:npm/mem0ai@2.4.0
+      - pkg:npm/mem0ai@2.4.1
+      - pkg:npm/mem0ai@2.4.2
+      - pkg:npm/mem0ai@2.4.3
+      - pkg:npm/mem0ai@2.4.4
+      - pkg:npm/mem0ai@2.4.5
+      - pkg:npm/mem0ai@2.4.6
+      - pkg:npm/mem0ai@3.0.0-beta.0
+      - pkg:npm/mem0ai@3.0.0-beta.1
+      - pkg:npm/mem0ai@3.0.0-beta.2
+      - pkg:npm/mem0ai@3.0.0
+      - pkg:npm/mem0ai@3.0.1
+      - pkg:npm/mem0ai@3.0.2
+      - pkg:npm/mem0ai@3.0.3
+      - pkg:npm/mem0ai@3.0.4
+      - pkg:npm/mem0ai@3.0.5
+      - pkg:npm/mem0ai@3.0.6
+      - pkg:npm/mem0ai@3.0.7
+      - pkg:npm/mem0ai@3.0.8
+      - pkg:npm/mem0ai@3.0.9
+      - pkg:npm/mem0ai@3.0.10
+      - pkg:npm/mem0ai@3.0.12
+      - pkg:npm/mem0ai@3.0.13
+      - pkg:npm/mem0ai@3.1.0
+      - pkg:npm/mem0ai@3.1.1
+      - pkg:npm/mem0ai@3.1.2
+      - pkg:npm/mem0ai@3.1.3
+      - pkg:npm/mem0ai@3.1.4
+      - pkg:npm/mem0ai@3.1.5
+    fixed_packages:
+      - pkg:npm/mem0ai@3.1.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/mem0ai/mem0
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mem0ai/mem0
+        commit: 71f2ebefa3494da21550fb525216818776cde67f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5324-3w58-qpp2/GHSA-5324-3w58-qpp2.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-863
+references:
+  - url: https://github.com/mem0ai/mem0/commit/71f2ebefa3494da21550fb525216818776cde67f
+    reference_type:
+    reference_id:
+  - url: https://github.com/mem0ai/mem0/pull/6892
+    reference_type:
+    reference_id:
+  - url: https://github.com/mem0ai/mem0/releases/tag/ts-v3.1.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/mem0ai/mem0/releases/tag/v2.0.18
+    reference_type:
+    reference_id:
+  - url: https://github.com/mem0ai/mem0/security/advisories/GHSA-5324-3w58-qpp2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116575
+    reference_type:
+    reference_id:
+  - url: https://github.com/mem0ai/mem0
+    reference_type: other
+    reference_id: mem0
+exploits: []
+status: Published
+date_published: '2026-10-28 21:17:08+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

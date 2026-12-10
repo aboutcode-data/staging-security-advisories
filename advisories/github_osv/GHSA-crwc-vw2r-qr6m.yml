@@ -1,0 +1,215 @@
+advisory_id: GHSA-crwc-vw2r-qr6m
+datasource_id: github_osv/GHSA-crwc-vw2r-qr6m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-crwc-vw2r-qr6m/GHSA-crwc-vw2r-qr6m.json
+aliases:
+  - CVE-2026-113730
+summary: |
+  OGNL stricter-invocation block list bypass via java.lang.reflect reflection proxies
+  ### Summary
+
+  OGNL's optional *stricter invocation* mode maintains a block list that prevents expressions from directly calling methods on dangerous classes such as `Runtime`, `ProcessBuilder`, and `ClassLoader`. The block list filters on the **declaring class of the method OGNL invokes**. Because `java.lang.reflect.Method` (and `Constructor`/`Field`) are not on the list, an expression can use reflection as a proxy — `someMethod.invoke(target, args)` — to reach a blocked method. The real call (e.g. `ProcessBuilder.start()`) then executes inside the JDK reflection machinery and never passes back through OGNL's `invokeMethod`, so the block list never sees it.
+
+  ### Proof of concept
+
+  Under the default OGNL context (public-only access, stricter invocation enabled), the following expression creates a file even though a direct `new ProcessBuilder(...).start()` is blocked:
+
+  ```
+  (#pb=new java.lang.ProcessBuilder({"/usr/bin/touch","rce-proof.txt"}),
+   #methods=@java.lang.ProcessBuilder@class.getMethods(),
+   #names=#methods.{ #this.getName() },
+   #startIdx=#names.indexOf("start"),
+   #methods[#startIdx].invoke(#pb, null))
+  ```
+
+  ### Impact and scope — please read carefully
+
+  **This is hardening of a defense-in-depth secondary layer, not a break of OGNL's primary security boundary.**
+
+  In OGNL the stricter-invocation block list is a *secondary* mitigation. The **primary** access-control gate is the `MemberAccess` implementation supplied by the integrating framework or application, which OGNL consults on every constructor and method call. Frameworks that evaluate untrusted expressions are expected to install a restrictive `MemberAccess` — for example, Apache Struts' `SecurityMemberAccess`, which excludes dangerous classes and the `java.lang.reflect` package. Against such a `MemberAccess` this PoC is blocked at the very first step (the `new ProcessBuilder(...)` constructor), before reflection is ever reachable.
+
+  The default context that ships with OGNL intentionally allows all public members and is **not** designed to sandbox untrusted input. An application that evaluates attacker-controlled expressions with that permissive default already has many paths to code execution, and this technique is not required to achieve it.
+
+  **You are affected only if all of the following hold:** (1) your application evaluates untrusted/attacker-controlled OGNL expressions, (2) it uses OGNL's default permissive `MemberAccess` (or an equivalently permissive one that allows `java.lang.reflect`), and (3) it relies on the stricter-invocation block list as its sandbox. **Properly configured consumers — including Apache Struts with its `SecurityMemberAccess` — are not affected.** The actual protection for untrusted-expression scenarios remains a correctly configured `MemberAccess`; the block list should not be treated as a sandbox.
+
+  ### Fix
+
+  `java.lang.reflect.Method`, `java.lang.reflect.Constructor`, and `java.lang.reflect.Field` are added to the stricter-invocation block list, so reflection objects can no longer be used as invocation proxies in stricter mode. The `java.lang.invoke.MethodHandle` path was verified not to be exploitable (its signature-polymorphic `invoke`/`invokeExact` fail through OGNL's reflection-based invocation), so no additional classes are required.
+
+  ### Credit
+
+  Reported responsibly through Tidelift by 毛锐 (youyi.mr@alibaba-inc.com).
+impacted_packages:
+  - purl: pkg:maven/ognl/ognl
+    affected_versions: vers:maven/<=3.4.12
+    fixed_versions: vers:maven/3.4.13
+    affected_packages:
+      - pkg:maven/ognl/ognl@2.1.4
+      - pkg:maven/ognl/ognl@2.2.2
+      - pkg:maven/ognl/ognl@2.3.2
+      - pkg:maven/ognl/ognl@2.4.1
+      - pkg:maven/ognl/ognl@2.5.1
+      - pkg:maven/ognl/ognl@2.6.3
+      - pkg:maven/ognl/ognl@2.6.5
+      - pkg:maven/ognl/ognl@2.6.7
+      - pkg:maven/ognl/ognl@2.6.9
+      - pkg:maven/ognl/ognl@2.7
+      - pkg:maven/ognl/ognl@2.7.1
+      - pkg:maven/ognl/ognl@2.7.2
+      - pkg:maven/ognl/ognl@2.7.3
+      - pkg:maven/ognl/ognl@3.0
+      - pkg:maven/ognl/ognl@3.0.1
+      - pkg:maven/ognl/ognl@3.0.2
+      - pkg:maven/ognl/ognl@3.0.3
+      - pkg:maven/ognl/ognl@3.0.4
+      - pkg:maven/ognl/ognl@3.0.5
+      - pkg:maven/ognl/ognl@3.0.6
+      - pkg:maven/ognl/ognl@3.0.6.1
+      - pkg:maven/ognl/ognl@3.0.6.2
+      - pkg:maven/ognl/ognl@3.0.7
+      - pkg:maven/ognl/ognl@3.0.8
+      - pkg:maven/ognl/ognl@3.0.9
+      - pkg:maven/ognl/ognl@3.0.10
+      - pkg:maven/ognl/ognl@3.0.11
+      - pkg:maven/ognl/ognl@3.0.12
+      - pkg:maven/ognl/ognl@3.0.13
+      - pkg:maven/ognl/ognl@3.0.14
+      - pkg:maven/ognl/ognl@3.0.15
+      - pkg:maven/ognl/ognl@3.0.16
+      - pkg:maven/ognl/ognl@3.0.17
+      - pkg:maven/ognl/ognl@3.0.18
+      - pkg:maven/ognl/ognl@3.0.19
+      - pkg:maven/ognl/ognl@3.0.20
+      - pkg:maven/ognl/ognl@3.0.21
+      - pkg:maven/ognl/ognl@3.1
+      - pkg:maven/ognl/ognl@3.1.1
+      - pkg:maven/ognl/ognl@3.1.2
+      - pkg:maven/ognl/ognl@3.1.3
+      - pkg:maven/ognl/ognl@3.1.4
+      - pkg:maven/ognl/ognl@3.1.5
+      - pkg:maven/ognl/ognl@3.1.6
+      - pkg:maven/ognl/ognl@3.1.7
+      - pkg:maven/ognl/ognl@3.1.8
+      - pkg:maven/ognl/ognl@3.1.9
+      - pkg:maven/ognl/ognl@3.1.10
+      - pkg:maven/ognl/ognl@3.1.11
+      - pkg:maven/ognl/ognl@3.1.12
+      - pkg:maven/ognl/ognl@3.1.14
+      - pkg:maven/ognl/ognl@3.1.15
+      - pkg:maven/ognl/ognl@3.1.16
+      - pkg:maven/ognl/ognl@3.1.17
+      - pkg:maven/ognl/ognl@3.1.18
+      - pkg:maven/ognl/ognl@3.1.19
+      - pkg:maven/ognl/ognl@3.1.20
+      - pkg:maven/ognl/ognl@3.1.21
+      - pkg:maven/ognl/ognl@3.1.22
+      - pkg:maven/ognl/ognl@3.1.23
+      - pkg:maven/ognl/ognl@3.1.24
+      - pkg:maven/ognl/ognl@3.1.25
+      - pkg:maven/ognl/ognl@3.1.26
+      - pkg:maven/ognl/ognl@3.1.27
+      - pkg:maven/ognl/ognl@3.1.28
+      - pkg:maven/ognl/ognl@3.1.29
+      - pkg:maven/ognl/ognl@3.2
+      - pkg:maven/ognl/ognl@3.2.1
+      - pkg:maven/ognl/ognl@3.2.2
+      - pkg:maven/ognl/ognl@3.2.3
+      - pkg:maven/ognl/ognl@3.2.4
+      - pkg:maven/ognl/ognl@3.2.5
+      - pkg:maven/ognl/ognl@3.2.6
+      - pkg:maven/ognl/ognl@3.2.7
+      - pkg:maven/ognl/ognl@3.2.8
+      - pkg:maven/ognl/ognl@3.2.9
+      - pkg:maven/ognl/ognl@3.2.10
+      - pkg:maven/ognl/ognl@3.2.11
+      - pkg:maven/ognl/ognl@3.2.12
+      - pkg:maven/ognl/ognl@3.2.13
+      - pkg:maven/ognl/ognl@3.2.14
+      - pkg:maven/ognl/ognl@3.2.15
+      - pkg:maven/ognl/ognl@3.2.16
+      - pkg:maven/ognl/ognl@3.2.17
+      - pkg:maven/ognl/ognl@3.2.18
+      - pkg:maven/ognl/ognl@3.2.19
+      - pkg:maven/ognl/ognl@3.2.20
+      - pkg:maven/ognl/ognl@3.2.21
+      - pkg:maven/ognl/ognl@3.3.0
+      - pkg:maven/ognl/ognl@3.3.1
+      - pkg:maven/ognl/ognl@3.3.2
+      - pkg:maven/ognl/ognl@3.3.3
+      - pkg:maven/ognl/ognl@3.3.4
+      - pkg:maven/ognl/ognl@3.3.5
+      - pkg:maven/ognl/ognl@3.4.0
+      - pkg:maven/ognl/ognl@3.4.1
+      - pkg:maven/ognl/ognl@3.4.2
+      - pkg:maven/ognl/ognl@3.4.3
+      - pkg:maven/ognl/ognl@3.4.4
+      - pkg:maven/ognl/ognl@3.4.5
+      - pkg:maven/ognl/ognl@3.4.6
+      - pkg:maven/ognl/ognl@3.4.7
+      - pkg:maven/ognl/ognl@3.4.8
+      - pkg:maven/ognl/ognl@3.4.9
+      - pkg:maven/ognl/ognl@3.4.10
+      - pkg:maven/ognl/ognl@3.4.11
+      - pkg:maven/ognl/ognl@3.4.12
+    fixed_packages:
+      - pkg:maven/ognl/ognl@3.4.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/orphan-oss/ognl
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/orphan-oss/ognl
+        commit: 16396fa4b560221294c2ab9ca04b76b161115e7d
+        patch_text:
+      - vcs_url: https://github.com/orphan-oss/ognl
+        commit: f4c17f794754d516ea799c36ed8524d1b7fb98e2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-crwc-vw2r-qr6m/GHSA-crwc-vw2r-qr6m.json
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-crwc-vw2r-qr6m/GHSA-crwc-vw2r-qr6m.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-693
+references:
+  - url: https://github.com/orphan-oss/ognl
+    reference_type:
+    reference_id:
+  - url: https://github.com/orphan-oss/ognl/commit/16396fa4b560221294c2ab9ca04b76b161115e7d
+    reference_type:
+    reference_id:
+  - url: https://github.com/orphan-oss/ognl/commit/f4c17f794754d516ea799c36ed8524d1b7fb98e2
+    reference_type:
+    reference_id:
+  - url: https://github.com/orphan-oss/ognl/releases/tag/OGNL_3_4_13
+    reference_type:
+    reference_id:
+  - url: https://github.com/orphan-oss/ognl/security/advisories/GHSA-crwc-vw2r-qr6m
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-113730
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-21 16:31:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

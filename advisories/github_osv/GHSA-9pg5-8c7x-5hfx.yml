@@ -1,0 +1,161 @@
+advisory_id: GHSA-9pg5-8c7x-5hfx
+datasource_id: github_osv/GHSA-9pg5-8c7x-5hfx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9pg5-8c7x-5hfx/GHSA-9pg5-8c7x-5hfx.json
+aliases:
+  - CVE-2026-119284
+summary: |
+  joserfc: Compact JWS size guard allocates attacker-controlled segments before rejection
+  ## Summary
+
+  joserfc 1.7.4 defines compact-JWS header, payload, and signature limits, but
+  calls `value.split(b".")` before validating them. Python `bytes.split()` copies
+  the attacker-controlled segments, so the current guard allocates roughly one
+  complete payload before rejecting it.
+
+  ## Reproduction
+
+  ```bash
+  .venv-research/bin/python 06-practical-testing/preauth-memory-profile.py
+  ```
+
+  The input is resident before a fork-isolated verifier runs, and every signature
+  is invalid.
+
+  | Input | Peak RSS delta | Amplification | Result |
+  |---:|---:|---:|---|
+  | 1 MiB | 1.11 MiB | 1.11× | size rejected |
+  | 4 MiB | 4.04 MiB | 1.01× | size rejected |
+  | 8 MiB | 8.04 MiB | 1.01× | size rejected |
+  | 16 MiB | 16.04 MiB | 1.00× | size rejected |
+  | 32 MiB | 31.74 MiB | 0.99× | size rejected |
+  | 64 MiB | 63.80 MiB | 1.00× | size rejected |
+
+  The unconstrained profile is the primary evidence: joserfc allocates an
+  additional attacker-sized object before producing its intended
+  `ExceededSizeError`. A separate baseline-plus-headroom stress test raises
+  `MemoryError` when that copy cannot fit, but this report does not characterize
+  an absolute `RLIMIT_AS` value as a realistic worker memory budget.
+
+  ## Security Argument
+
+  The issue is not that joserfc can prevent the transport layer from receiving a
+  large header. The issue is narrower: once bytes reach `deserialize_compact()`,
+  the library's existing size guard cannot fulfill its allocation-limiting purpose
+  because attacker-controlled segment copies are created first.
+
+  This differs from
+  [GHSA-frfh-8v73-gjg4](https://github.com/authlib/joserfc/security/advisories/GHSA-frfh-8v73-gjg4),
+  which concerned embedding already-loaded oversized segments in exception and log
+  messages. Here, the current implementation itself creates an additional
+  payload-sized allocation before its fixed size exception.
+
+  ## Recommended Fix
+
+  Check `len(value)` against a maximum compact-serialization size before
+  `split()`. If per-segment diagnostics are needed, locate delimiters with bounded
+  `find()` operations or memory views, validate offsets and lengths, and only then
+  materialize acceptable segments.
+impacted_packages:
+  - purl: pkg:pypi/joserfc
+    affected_versions: vers:pypi/<1.7.6
+    fixed_versions: vers:pypi/1.7.6
+    affected_packages:
+      - pkg:pypi/joserfc@0.1.0
+      - pkg:pypi/joserfc@0.2.0
+      - pkg:pypi/joserfc@0.3.0
+      - pkg:pypi/joserfc@0.4.0
+      - pkg:pypi/joserfc@0.5.0
+      - pkg:pypi/joserfc@0.6.0
+      - pkg:pypi/joserfc@0.7.0
+      - pkg:pypi/joserfc@0.8.0
+      - pkg:pypi/joserfc@0.9.0
+      - pkg:pypi/joserfc@0.10.0
+      - pkg:pypi/joserfc@0.11.0
+      - pkg:pypi/joserfc@0.11.1
+      - pkg:pypi/joserfc@0.12.0
+      - pkg:pypi/joserfc@1.0.0
+      - pkg:pypi/joserfc@1.0.1
+      - pkg:pypi/joserfc@1.0.2
+      - pkg:pypi/joserfc@1.0.3
+      - pkg:pypi/joserfc@1.0.4
+      - pkg:pypi/joserfc@1.1.0
+      - pkg:pypi/joserfc@1.2.0
+      - pkg:pypi/joserfc@1.2.1
+      - pkg:pypi/joserfc@1.2.2
+      - pkg:pypi/joserfc@1.3.0
+      - pkg:pypi/joserfc@1.3.1
+      - pkg:pypi/joserfc@1.3.2
+      - pkg:pypi/joserfc@1.3.3
+      - pkg:pypi/joserfc@1.3.4
+      - pkg:pypi/joserfc@1.3.5
+      - pkg:pypi/joserfc@1.4.0
+      - pkg:pypi/joserfc@1.4.1
+      - pkg:pypi/joserfc@1.4.2
+      - pkg:pypi/joserfc@1.4.3
+      - pkg:pypi/joserfc@1.5.0
+      - pkg:pypi/joserfc@1.6.0
+      - pkg:pypi/joserfc@1.6.1
+      - pkg:pypi/joserfc@1.6.2
+      - pkg:pypi/joserfc@1.6.3
+      - pkg:pypi/joserfc@1.6.4
+      - pkg:pypi/joserfc@1.6.5
+      - pkg:pypi/joserfc@1.6.7
+      - pkg:pypi/joserfc@1.6.8
+      - pkg:pypi/joserfc@1.7.0
+      - pkg:pypi/joserfc@1.7.1
+      - pkg:pypi/joserfc@1.7.2
+      - pkg:pypi/joserfc@1.7.3
+      - pkg:pypi/joserfc@1.7.4
+      - pkg:pypi/joserfc@1.7.5
+    fixed_packages:
+      - pkg:pypi/joserfc@1.7.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/authlib/joserfc
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/authlib/joserfc
+        commit: 397e04f4bbce0b94d86e31c1c003f4640af8fb39
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9pg5-8c7x-5hfx/GHSA-9pg5-8c7x-5hfx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/authlib/joserfc
+    reference_type:
+    reference_id:
+  - url: https://github.com/authlib/joserfc/commit/397e04f4bbce0b94d86e31c1c003f4640af8fb39
+    reference_type:
+    reference_id:
+  - url: https://github.com/authlib/joserfc/releases/tag/1.7.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/authlib/joserfc/security/advisories/GHSA-9pg5-8c7x-5hfx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119284
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 14:54:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

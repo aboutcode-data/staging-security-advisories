@@ -1,0 +1,157 @@
+advisory_id: GHSA-r3g7-r4hr-m258
+datasource_id: github_osv/GHSA-r3g7-r4hr-m258
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r3g7-r4hr-m258/GHSA-r3g7-r4hr-m258.json
+aliases:
+  - CVE-2026-115478
+summary: |
+  obsidian-tc: Memory-lifecycle tools overwrite unowned notes or partially commit lifecycle changes
+  ### Summary
+  `create_entity`, `link_entities`, `rename_entity`, `unlink_entities` and `delete_entity` regenerate a memory note's body from SQLite at the computed `memory/<type>/<name>.md` path. When a note already existed at that path and was not owned by the entity being written (a hand-authored note, or an orphan left by a different entity whose name sanitized to the same path), its entire body was overwritten on the next write naming that `(type, name)`, keeping only its frontmatter. Separately, several of these tools inserted or removed their SQLite row before the fallible filesystem step, so a refused note write could leave a relation gone, a retired status committed, or the wrong entity deleted.
+
+  ### Details
+  - `create_entity` and `link_entities` inserted the SQL row or relation before materialization.
+  - `rename_entity` seeded the destination path with a direct atomic write that bypassed the ownership check, and for a status-only rename could commit a retired status with the note write refused.
+  - `unlink_entities` removed the relation row before discovering the source note's rematerialization would be refused.
+  - `delete_entity`'s cascade could delete the target and its relations before a neighbour's note was found to be foreign.
+
+  The overwrite exists in every released version since `materializeEntity` shipped (`git show v1.0.1:packages/server/src/memory/materialize.ts`).
+
+  ### Impact
+  An authorized caller with memory-write scope (any agent using the M5 memory tools) can, without intending to, destroy the body of a vault note outside the entity it is writing, and can leave the memory graph inconsistent with the notes on disk. Snapshots-before-write (`restore_note`) mitigate the overwrite only where snapshots are enabled and the note had been written through obsidian-tc before.
+
+  ### Patches
+  Fixed in 1.31.4 at the shared primitive: `materializeEntity` refuses to write over a note whose `obsidian_tc_id` is missing or belongs to another entity; a new `assertNoteOwnership` pre-check runs before any SQLite mutation in the three lifecycle tools, so a refusal is a no-op; `create_entity` and `link_entities` roll back the row they had inserted. Verified by `test/m5-memory-ownership.test.ts`, which covers all five call sites and the rollback.
+
+  ### Workarounds
+  None that preserve the tools. Disabling the `write:memory` scope for callers prevents the write path entirely.
+
+  ### Credit
+  Found by the maintainer while building `obsidian-tc memory import` (PR #978); the vulnerability class was independently confirmed by a cross-vendor adversarial review.
+
+  ### References
+  - PR #978 (fix and test), CHANGELOG `## [1.31.4] ### Security`
+  - `packages/server/src/memory/materialize.ts`, `packages/server/src/tools/m5/memory-lifecycle-tools.ts`
+
+  ---
+impacted_packages:
+  - purl: pkg:npm/obsidian-tc
+    affected_versions: vers:npm/>=1.0.1|<=1.31.3
+    fixed_versions: vers:npm/1.31.4
+    affected_packages:
+      - pkg:npm/obsidian-tc@1.0.1
+      - pkg:npm/obsidian-tc@1.0.2
+      - pkg:npm/obsidian-tc@1.2.1
+      - pkg:npm/obsidian-tc@1.3.1
+      - pkg:npm/obsidian-tc@1.3.2
+      - pkg:npm/obsidian-tc@1.3.3
+      - pkg:npm/obsidian-tc@1.3.4
+      - pkg:npm/obsidian-tc@1.3.5
+      - pkg:npm/obsidian-tc@1.3.6
+      - pkg:npm/obsidian-tc@1.4.0
+      - pkg:npm/obsidian-tc@1.5.0
+      - pkg:npm/obsidian-tc@1.6.0
+      - pkg:npm/obsidian-tc@1.7.0
+      - pkg:npm/obsidian-tc@1.8.0
+      - pkg:npm/obsidian-tc@1.8.1
+      - pkg:npm/obsidian-tc@1.9.0
+      - pkg:npm/obsidian-tc@1.9.1
+      - pkg:npm/obsidian-tc@1.10.0
+      - pkg:npm/obsidian-tc@1.11.0
+      - pkg:npm/obsidian-tc@1.12.1
+      - pkg:npm/obsidian-tc@1.13.0
+      - pkg:npm/obsidian-tc@1.13.1
+      - pkg:npm/obsidian-tc@1.14.0
+      - pkg:npm/obsidian-tc@1.14.1
+      - pkg:npm/obsidian-tc@1.14.2
+      - pkg:npm/obsidian-tc@1.14.3
+      - pkg:npm/obsidian-tc@1.15.0
+      - pkg:npm/obsidian-tc@1.16.0
+      - pkg:npm/obsidian-tc@1.17.0
+      - pkg:npm/obsidian-tc@1.17.1
+      - pkg:npm/obsidian-tc@1.18.0
+      - pkg:npm/obsidian-tc@1.19.0
+      - pkg:npm/obsidian-tc@1.20.0
+      - pkg:npm/obsidian-tc@1.21.0
+      - pkg:npm/obsidian-tc@1.22.0
+      - pkg:npm/obsidian-tc@1.23.0
+      - pkg:npm/obsidian-tc@1.23.1
+      - pkg:npm/obsidian-tc@1.23.2
+      - pkg:npm/obsidian-tc@1.23.3
+      - pkg:npm/obsidian-tc@1.23.4
+      - pkg:npm/obsidian-tc@1.23.5
+      - pkg:npm/obsidian-tc@1.23.6
+      - pkg:npm/obsidian-tc@1.24.0
+      - pkg:npm/obsidian-tc@1.25.0
+      - pkg:npm/obsidian-tc@1.26.0
+      - pkg:npm/obsidian-tc@1.27.0
+      - pkg:npm/obsidian-tc@1.28.0
+      - pkg:npm/obsidian-tc@1.28.1
+      - pkg:npm/obsidian-tc@1.28.2
+      - pkg:npm/obsidian-tc@1.28.3
+      - pkg:npm/obsidian-tc@1.28.4
+      - pkg:npm/obsidian-tc@1.29.0
+      - pkg:npm/obsidian-tc@1.30.0
+      - pkg:npm/obsidian-tc@1.30.1
+      - pkg:npm/obsidian-tc@1.31.0
+      - pkg:npm/obsidian-tc@1.31.1
+      - pkg:npm/obsidian-tc@1.31.2
+      - pkg:npm/obsidian-tc@1.31.3
+    fixed_packages:
+      - pkg:npm/obsidian-tc@1.31.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/the-40-thieves/obsidian-tc
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/the-40-thieves/obsidian-tc
+        commit: 99f7914ca0fbeed92e7c4d39cc8c3e5830dab133
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:H/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r3g7-r4hr-m258/GHSA-r3g7-r4hr-m258.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-459
+references:
+  - url: https://github.com/The-40-Thieves/obsidian-tc
+    reference_type:
+    reference_id:
+  - url: https://github.com/The-40-Thieves/obsidian-tc/blob/v1.31.4/CHANGELOG.md
+    reference_type:
+    reference_id:
+  - url: https://github.com/The-40-Thieves/obsidian-tc/commit/99f7914ca0fbeed92e7c4d39cc8c3e5830dab133
+    reference_type:
+    reference_id:
+  - url: https://github.com/The-40-Thieves/obsidian-tc/pull/978
+    reference_type:
+    reference_id:
+  - url: https://github.com/The-40-Thieves/obsidian-tc/releases/tag/v1.31.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/The-40-Thieves/obsidian-tc/security/advisories/GHSA-r3g7-r4hr-m258
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115478
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 18:47:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.4'
+  risk_score: '3.2'

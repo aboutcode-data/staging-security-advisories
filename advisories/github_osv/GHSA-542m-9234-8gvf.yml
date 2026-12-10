@@ -1,0 +1,99 @@
+advisory_id: GHSA-542m-9234-8gvf
+datasource_id: github_osv/GHSA-542m-9234-8gvf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-542m-9234-8gvf/GHSA-542m-9234-8gvf.json
+aliases:
+  - CVE-2026-115911
+summary: |
+  vLLM: DoS via unbounded chat_template Jinja2 rendering exhausts the renderer thread pool
+  ### Summary
+  vLLM renders chat templates by passing the resolved Jinja2 source to `tokenizer.apply_chat_template()`, which compiles and `.render()`s it in an `ImmutableSandboxedEnvironment`. The sandbox prevents code-execution escapes but imposes **no wall-clock timeout, no output-size cap, and no nested-loop or binop limit**. The render runs in a `ThreadPoolExecutor` whose `max_workers` defaults to **1**, and CPython worker threads cannot be interrupted. An authenticated API client (or a malicious model repo loaded with `trust_remote_code=False`) can therefore submit a single short template and permanently wedge **all** chat-style endpoints (`/v1/chat/completions`, `/v1/responses`, `/tokenize`, `/pooling`-chat, `/invocations`-chat) for every tenant until the process is restarted. A string-multiplication variant instead OOM-kills the API-server process. Because of a separately-reported (GHSA-jmjw-q4x3-hmc2) gate omission on `/v1/responses`, the remote authenticated attacker vector works in **default `vllm serve` configuration** with no operator opt-in.
+
+  ### Impact
+  A single authenticated request of <100 bytes permanently denies all chat-style inference (`/v1/chat/completions`, `/v1/responses`, `/tokenize`, `/pooling`-chat, `/invocations`-chat) to **every tenant** of the API-server replica until the operator restarts the process. The string-multiplication variant OOM-kills the process. In a multi-tenant deployment this is a cross-tenant denial-of-service from any one tenant. From the malicious-model angle, a model repo whose `tokenizer_config.json` carries the hostile template wedges every replica that loads it on the first legitimate chat request, with `trust_remote_code=False`.
+
+  **Preconditions:** any non-harmony model (`model_type != gpt_oss`); `renderer_num_workers` at its default of 1; for the default-config authenticated API attacker vector, `--chat-template` must be unset (the default because most HF models ship their own).
+  **Blast radius:** API-server process, per replica. Engine/worker processes unaffected by the CPU variant (event loop survives); affected by the memory variant (process OOM).
+  **Persistence:** until process restart. Survives client disconnect.
+
+  This advisory was fixed in [MR50300](https://github.com/vllm-project/vllm/pull/50300).
+impacted_packages:
+  - purl: pkg:pypi/vllm
+    affected_versions: vers:pypi/>=0.19.0|<0.32.0
+    fixed_versions: vers:pypi/0.32.0
+    affected_packages:
+      - pkg:pypi/vllm@0.19.0
+      - pkg:pypi/vllm@0.19.1
+      - pkg:pypi/vllm@0.20.0
+      - pkg:pypi/vllm@0.20.1
+      - pkg:pypi/vllm@0.20.2
+      - pkg:pypi/vllm@0.21.0
+      - pkg:pypi/vllm@0.22.0
+      - pkg:pypi/vllm@0.22.1
+      - pkg:pypi/vllm@0.23.0
+      - pkg:pypi/vllm@0.24.0
+      - pkg:pypi/vllm@0.25.0
+      - pkg:pypi/vllm@0.25.1
+      - pkg:pypi/vllm@0.26.0
+      - pkg:pypi/vllm@0.27.0
+      - pkg:pypi/vllm@0.27.1
+      - pkg:pypi/vllm@0.28.0
+      - pkg:pypi/vllm@0.29.0
+      - pkg:pypi/vllm@0.30.0
+      - pkg:pypi/vllm@0.31.0
+    fixed_packages:
+      - pkg:pypi/vllm@0.32.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/vllm-project/vllm
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vllm-project/vllm
+        commit: cff08b461e086523cee8bba5bd3c66d302625134
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-542m-9234-8gvf/GHSA-542m-9234-8gvf.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-834
+  - CWE-400
+  - CWE-770
+references:
+  - url: https://github.com/vllm-project/vllm
+    reference_type:
+    reference_id:
+  - url: https://github.com/vllm-project/vllm/commit/cff08b461e086523cee8bba5bd3c66d302625134
+    reference_type:
+    reference_id:
+  - url: https://github.com/vllm-project/vllm/pull/50300
+    reference_type:
+    reference_id:
+  - url: https://github.com/vllm-project/vllm/releases/tag/v0.32.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/vllm-project/vllm/security/advisories/GHSA-542m-9234-8gvf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115911
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:14:52+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

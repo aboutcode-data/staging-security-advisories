@@ -1,0 +1,132 @@
+advisory_id: GHSA-539f-xcgw-2gjg
+datasource_id: github_osv/GHSA-539f-xcgw-2gjg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-539f-xcgw-2gjg/GHSA-539f-xcgw-2gjg.json
+aliases:
+  - CVE-2026-126349
+summary: |
+  Addressable display_uri can show misleading hosts containing bidi and invisible characters
+  ### Impact
+
+  `Addressable::IDNA.to_unicode` decodes Punycode labels (labels beginning with `xn--`) that contain characters which change how text is displayed without being visible themselves. These include bidirectional controls such as U+202E RIGHT-TO-LEFT OVERRIDE and U+2066–U+2069, zero-width characters, and other invisible format characters. `Addressable::URI#display_uri` uses `to_unicode`, so it can display a host whose characters appear reordered or which looks identical to a different host. For example, the host of `http://xn--abcmoc-dm0c.com/` is displayed as `abc`, U+202E, `moc.com`, and the override makes everything after `abc` render right to left.
+
+  Parsing, `host`, `normalized_host` and any connection made from the URI are not affected. Only the displayed form is. Applications that show `display_uri` to users (link previews, chat and email clients, admin interfaces) can be used to make a malicious domain look like a trusted one.
+
+  - In the pure-Ruby IDNA implementation, all such characters are decoded, including those that IDNA's nameprep profile prohibits.
+  - In the native IDNA implementation, used when libidn and the `idn-ruby` gem are installed, libidn rejects most of them, but not characters added to Unicode after version 3.2, such as U+061C and U+2066–U+2069.
+
+  ### Affected Versions
+
+  The pure-Ruby IDNA implementation is affected in Addressable >= 2.0.0. The native IDNA implementation is affected in Addressable >= 2.5.2, when `to_unicode` began accepting characters unassigned in Unicode 3.2. It is fixed in 2.9.1 for both implementations, where such labels are returned unchanged.
+
+  ### Workarounds
+
+  - Install libidn and the `idn-ruby` gem, so that Addressable uses the native IDNA implementation. This reduces the affected characters to those added since Unicode 3.2.
+  - Check displayed hosts for bidirectional and invisible characters (e.g., `/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/`) and fall back to `normalized_host` when one is present.
+
+  ### Credits
+
+  Reported by @andrewstellman.
+
+  ### For more information
+
+  If there are any questions or comments about this advisory:
+  * [Open an issue](https://github.com/sporkmonger/addressable/issues)
+impacted_packages:
+  - purl: pkg:gem/addressable
+    affected_versions: vers:gem/>=2.0.0|<2.9.1
+    fixed_versions: vers:gem/2.9.1
+    affected_packages:
+      - pkg:gem/addressable@2.0.0
+      - pkg:gem/addressable@2.0.1
+      - pkg:gem/addressable@2.0.2
+      - pkg:gem/addressable@2.1.0
+      - pkg:gem/addressable@2.1.1
+      - pkg:gem/addressable@2.1.2
+      - pkg:gem/addressable@2.2.0
+      - pkg:gem/addressable@2.2.1
+      - pkg:gem/addressable@2.2.2
+      - pkg:gem/addressable@2.2.3
+      - pkg:gem/addressable@2.2.4
+      - pkg:gem/addressable@2.2.5
+      - pkg:gem/addressable@2.2.6
+      - pkg:gem/addressable@2.2.7
+      - pkg:gem/addressable@2.2.8
+      - pkg:gem/addressable@2.3.2
+      - pkg:gem/addressable@2.3.3
+      - pkg:gem/addressable@2.3.4
+      - pkg:gem/addressable@2.3.5
+      - pkg:gem/addressable@2.3.6
+      - pkg:gem/addressable@2.3.7
+      - pkg:gem/addressable@2.3.8
+      - pkg:gem/addressable@2.4.0
+      - pkg:gem/addressable@2.5.0
+      - pkg:gem/addressable@2.5.1
+      - pkg:gem/addressable@2.5.2
+      - pkg:gem/addressable@2.6.0
+      - pkg:gem/addressable@2.7.0
+      - pkg:gem/addressable@2.8.0
+      - pkg:gem/addressable@2.8.1
+      - pkg:gem/addressable@2.8.2
+      - pkg:gem/addressable@2.8.3
+      - pkg:gem/addressable@2.8.4
+      - pkg:gem/addressable@2.8.5
+      - pkg:gem/addressable@2.8.6
+      - pkg:gem/addressable@2.8.7
+      - pkg:gem/addressable@2.8.8
+      - pkg:gem/addressable@2.8.9
+      - pkg:gem/addressable@2.8.10
+      - pkg:gem/addressable@2.9.0
+    fixed_packages:
+      - pkg:gem/addressable@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sporkmonger/addressable
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sporkmonger/addressable
+        commit: 60455d32bb59fda2585a0e1865a9fcb21e8e55b1
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-539f-xcgw-2gjg/GHSA-539f-xcgw-2gjg.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-451
+  - CWE-1007
+  - CWE-176
+references:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/addressable/GHSA-539f-xcgw-2gjg.yml
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/commit/60455d32bb59fda2585a0e1865a9fcb21e8e55b1
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/releases/tag/addressable-2.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/security/advisories/GHSA-539f-xcgw-2gjg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 22:44:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.8'
+  risk_score: '1.4'

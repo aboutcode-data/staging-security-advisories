@@ -1,0 +1,157 @@
+advisory_id: GHSA-4p39-36wj-23h4
+datasource_id: github_osv/GHSA-4p39-36wj-23h4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4p39-36wj-23h4/GHSA-4p39-36wj-23h4.json
+aliases:
+  - CVE-2026-126063
+summary: |
+  Nokogiri: Mutation XSS through `noscript` content in Nokogiri's HTML5 serializer
+  ### Summary
+
+  Nokogiri's HTML5 serializer did not escape text inside `noscript` elements, or `<` and `>` inside attribute values. When a document parsed with the default options is serialized, a browser with scripting enabled can parse the output into markup that Nokogiri's parser never produced. This is a mutation XSS for applications that sanitize untrusted HTML with `Nokogiri::HTML5`, allow `noscript` elements, and send the serialized output to browsers.
+
+  Nokogiri 1.19.5 escapes both, as the HTML standard's serialization algorithm requires. Text inside `noscript` is still emitted unescaped for documents parsed with `parse_noscript_content_as_text: true`.
+
+  Only the C extension (CRuby and TruffleRuby) is affected. JRuby does not implement `Nokogiri::HTML5`.
+
+  ### Severity
+
+  The Nokogiri maintainers have evaluated this as low severity (CVSS 2.3, `CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N`). Exploitation requires an application that allows `noscript` in sanitized HTML. Loofah and rails-html-sanitizer do not allow it by default, and Sanitize always removes it.
+
+  ### Mitigation
+
+  Upgrade to Nokogiri 1.19.5 or later.
+
+  Applications that sanitize HTML and allow `noscript` should parse with `parse_noscript_content_as_text: true` (available since Nokogiri 1.17.0), or remove `noscript` elements. This is the workaround for earlier versions, and it is recommended on every version: some content inside `noscript` is serialized unchanged, as the standard requires.
+
+  ### Credit
+
+  This issue was responsibly reported by @a-zara-n.
+impacted_packages:
+  - purl: pkg:gem/nokogiri
+    affected_versions: vers:gem/>=1.12.0|<1.19.5
+    fixed_versions: vers:gem/1.19.5
+    affected_packages:
+      - pkg:gem/nokogiri@1.12.0
+      - pkg:gem/nokogiri@1.12.1
+      - pkg:gem/nokogiri@1.12.2
+      - pkg:gem/nokogiri@1.12.3
+      - pkg:gem/nokogiri@1.12.4
+      - pkg:gem/nokogiri@1.12.5
+      - pkg:gem/nokogiri@1.13.0
+      - pkg:gem/nokogiri@1.13.1
+      - pkg:gem/nokogiri@1.13.2
+      - pkg:gem/nokogiri@1.13.3
+      - pkg:gem/nokogiri@1.13.4
+      - pkg:gem/nokogiri@1.13.5
+      - pkg:gem/nokogiri@1.13.6
+      - pkg:gem/nokogiri@1.13.7
+      - pkg:gem/nokogiri@1.13.8
+      - pkg:gem/nokogiri@1.13.9
+      - pkg:gem/nokogiri@1.13.10
+      - pkg:gem/nokogiri@1.14.0.rc1
+      - pkg:gem/nokogiri@1.14.0
+      - pkg:gem/nokogiri@1.14.1
+      - pkg:gem/nokogiri@1.14.2
+      - pkg:gem/nokogiri@1.14.3
+      - pkg:gem/nokogiri@1.14.4
+      - pkg:gem/nokogiri@1.14.5
+      - pkg:gem/nokogiri@1.15.0
+      - pkg:gem/nokogiri@1.15.1
+      - pkg:gem/nokogiri@1.15.2
+      - pkg:gem/nokogiri@1.15.3
+      - pkg:gem/nokogiri@1.15.4
+      - pkg:gem/nokogiri@1.15.5
+      - pkg:gem/nokogiri@1.15.6
+      - pkg:gem/nokogiri@1.15.7
+      - pkg:gem/nokogiri@1.16.0.rc1
+      - pkg:gem/nokogiri@1.16.0
+      - pkg:gem/nokogiri@1.16.1
+      - pkg:gem/nokogiri@1.16.2
+      - pkg:gem/nokogiri@1.16.3
+      - pkg:gem/nokogiri@1.16.4
+      - pkg:gem/nokogiri@1.16.5
+      - pkg:gem/nokogiri@1.16.6
+      - pkg:gem/nokogiri@1.16.7
+      - pkg:gem/nokogiri@1.16.8
+      - pkg:gem/nokogiri@1.17.0
+      - pkg:gem/nokogiri@1.17.1
+      - pkg:gem/nokogiri@1.17.2
+      - pkg:gem/nokogiri@1.18.0.rc1
+      - pkg:gem/nokogiri@1.18.0
+      - pkg:gem/nokogiri@1.18.1
+      - pkg:gem/nokogiri@1.18.2
+      - pkg:gem/nokogiri@1.18.3
+      - pkg:gem/nokogiri@1.18.4
+      - pkg:gem/nokogiri@1.18.5
+      - pkg:gem/nokogiri@1.18.6
+      - pkg:gem/nokogiri@1.18.7
+      - pkg:gem/nokogiri@1.18.8
+      - pkg:gem/nokogiri@1.18.9
+      - pkg:gem/nokogiri@1.18.10
+      - pkg:gem/nokogiri@1.19.0
+      - pkg:gem/nokogiri@1.19.1
+      - pkg:gem/nokogiri@1.19.2
+      - pkg:gem/nokogiri@1.19.3
+      - pkg:gem/nokogiri@1.19.4
+    fixed_packages:
+      - pkg:gem/nokogiri@1.19.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sparklemotion/nokogiri
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sparklemotion/nokogiri
+        commit: 3e84df6ff7ab4d78f446e3a415430bd69a055d32
+        patch_text:
+      - vcs_url: https://github.com/sparklemotion/nokogiri
+        commit: c6c0bffbdcd194694995acafeeed27326b0805f8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '2.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4p39-36wj-23h4/GHSA-4p39-36wj-23h4.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+  - CWE-79
+references:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/nokogiri/GHSA-4p39-36wj-23h4.yml
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri/commit/3e84df6ff7ab4d78f446e3a415430bd69a055d32
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri/commit/c6c0bffbdcd194694995acafeeed27326b0805f8
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri/pull/3752
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri/releases/tag/v1.19.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-4p39-36wj-23h4
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 20:47:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.1'
+  risk_score: '1.1'

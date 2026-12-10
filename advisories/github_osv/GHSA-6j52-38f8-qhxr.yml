@@ -1,0 +1,98 @@
+advisory_id: GHSA-6j52-38f8-qhxr
+datasource_id: github_osv/GHSA-6j52-38f8-qhxr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6j52-38f8-qhxr/GHSA-6j52-38f8-qhxr.json
+aliases:
+  - CVE-2026-63414
+summary: |
+  Shopify App: Token exchange shop context confusion may allow cross-shop authorization bypass in affected apps
+  In token-exchange authenticated controllers, `shopify_app` exposes shop context through helpers such as `current_shopify_domain`. Prior to the fix, `current_shopify_domain` could resolve to the sanitized `shop` query parameter instead of the shop identity derived from the verified Shopify ID token or active Shopify session.
+
+  As a result, a request authenticated for one shop could include a different `shop` query parameter, causing application code to treat the requested shop as the current shop.
+
+  Applications that used `current_shopify_domain`, or the request `shop` parameter, for authorization decisions, tenant lookup, stored access-token selection, or shop-scoped data access may have been vulnerable to cross-shop context confusion.
+
+  The patched version hardens token-exchange handling so that:
+     - `current_shopify_domain` resolves to the authenticated shop from the verified token or session.
+     - `authenticated_shopify_domain` exposes the trusted authenticated shop.
+     - `requested_shopify_domain` exposes the sanitized requested `shop` parameter for bootstrap or routing use cases only.
+     - Token-exchange requests are rejected with `401 Unauthorized` when the requested shop does not match the authenticated shop.
+
+  ## Impact
+
+  In affected applications, an attacker with a valid Shopify session token for one shop could send an authenticated request that also supplied a different `shop` query parameter. If the application relied on `current_shopify_domain` or `params[:shop]` for security-sensitive shop scoping, application code could operate in the context of the requested shop rather than the authenticated shop.
+
+  Affected applications are those that:
+
+     1. Use `shopify_app` token-exchange authentication;
+     2. Accept authenticated controller requests where a `shop` query parameter may be present; and
+     3. Use `current_shopify_domain` or the request `shop` parameter for authorization, tenant lookup, stored access-token selection, or shop-scoped resource access.
+
+  Depending on the application’s authorization model, this could result in unauthorized access to another shop’s application data or unauthorized shop-scoped actions.
+
+  ## Remediation
+  Upgrade to `shopify_app` version `23.0.3`
+
+  ## Workarounds
+  Applications that cannot upgrade immediately should apply equivalent validation in token-exchange authenticated controllers:
+
+  - Do not use `params[:shop]` for authorization, tenant lookup, access-token selection, or data scoping.
+  - On vulnerable versions, avoid relying on `current_shopify_domain` for security-sensitive shop scoping if a `shop` query parameter may be present.
+  - Use the authenticated shop from the verified ID token or active Shopify session instead, such as `current_shopify_session.shop` or the verified JWT `dest` value.
+     - If a sanitized `params[:shop]` value is present, reject the request with `401 Unauthorized` when it does not match the authenticated shop.
+
+  ## Credit
+
+  This issue was responsibly reported by Hackerone researcher [leqtuer](https://hackerone.com/leqtuer?type=user).
+impacted_packages:
+  - purl: pkg:gem/shopify_app
+    affected_versions: vers:gem/>=22.1.0|<23.0.3
+    fixed_versions: vers:gem/23.0.3
+    affected_packages:
+      - pkg:gem/shopify_app@22.1.0
+      - pkg:gem/shopify_app@22.2.0
+      - pkg:gem/shopify_app@22.2.1
+      - pkg:gem/shopify_app@22.3.0
+      - pkg:gem/shopify_app@22.3.1
+      - pkg:gem/shopify_app@22.4.0
+      - pkg:gem/shopify_app@22.5.0
+      - pkg:gem/shopify_app@22.5.1
+      - pkg:gem/shopify_app@22.5.2
+      - pkg:gem/shopify_app@23.0.0
+      - pkg:gem/shopify_app@23.0.1
+      - pkg:gem/shopify_app@23.0.2
+    fixed_packages:
+      - pkg:gem/shopify_app@23.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.6'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6j52-38f8-qhxr/GHSA-6j52-38f8-qhxr.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+references:
+  - url: https://github.com/Shopify/shopify_app
+    reference_type:
+    reference_id:
+  - url: https://github.com/Shopify/shopify_app/releases/tag/v23.0.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/Shopify/shopify_app/security/advisories/GHSA-6j52-38f8-qhxr
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-29 16:39:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

@@ -1,0 +1,156 @@
+advisory_id: GHSA-m4pr-6v3c-6fgr
+datasource_id: github_osv/GHSA-m4pr-6v3c-6fgr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-m4pr-6v3c-6fgr/GHSA-m4pr-6v3c-6fgr.json
+aliases:
+  - CVE-2026-115921
+summary: |
+  ONNX: Null Pointer Dereference in ScanInferenceFunction Due to Missing Required Attribute
+  ## Summary
+
+  ONNX shape inference did not safely validate the required Scan `num_scan_inputs` attribute. Two malformed values could terminate or disrupt the process:
+
+  1. If the attribute was missing, `ctx.getAttribute("num_scan_inputs")` returned null and was dereferenced.
+  2. If the attribute was negative, conversion to `size_t` produced a very large value that reached a vector allocation and raised `std::length_error`.
+
+  The negative-value variant passed `onnx.checker.check_model()` before reaching shape inference.
+
+  ## Technical details
+
+  The vulnerable Scan inference implementations used the following pattern:
+
+  ```cpp
+  auto num_scan_inputs =
+      narrow_cast<size_t>(ctx.getAttribute("num_scan_inputs")->i());
+  ```
+
+  This code neither checked the returned pointer nor rejected a negative signed value before converting it to an unsigned size. The pattern was present in the current Scan inference function and the older opset 8 and 9 paths.
+
+  The fix uses the required-attribute helper and checked narrowing:
+
+  ```cpp
+  auto num_scan_inputs =
+      narrow<size_t>(getRequiredAttributeInt(ctx, "num_scan_inputs"));
+  ```
+
+  ## Impact
+
+  An application that performs shape inference on an untrusted model can be terminated or forced into an exceptional allocation path, causing denial of service. No confidentiality or integrity impact was demonstrated.
+
+  ## Affected versions
+
+  - Affected: ONNX 1.4.0 through 1.21.0
+  - Patched: ONNX 1.22.0
+
+  ONNX 1.4.0 is the first release containing the vulnerable Scan shape-inference implementation.
+
+  ## Remediation
+
+  Upgrade to ONNX 1.22.0 or later.
+
+  - Fix: [onnx/onnx#7916](https://github.com/onnx/onnx/pull/7916)
+  - Commit: [`dd6bc92ea`](https://github.com/onnx/onnx/commit/dd6bc92ea39fd2274fd671f0734b0b8b558356f5)
+
+  Both reported models were re-tested against the published ONNX 1.23.2 wheel and correctly raise `InferenceError`.
+
+  ## Severity
+
+  The vulnerable ONNX component processes the malicious model through a local library API or file boundary and is not itself bound to a network stack. Applications that expose ONNX model processing over a network should calculate an Environmental score with Modified Attack Vector set to Network.
+
+  The two triggers remain in one advisory because they affect the same required attribute, share the same unsafe conversion path and remediation, and were fixed in the same release.
+impacted_packages:
+  - purl: pkg:pypi/onnx
+    affected_versions: vers:pypi/>=1.4.0|<=1.21.0
+    fixed_versions: vers:pypi/1.22.0
+    affected_packages:
+      - pkg:pypi/onnx@1.4.0
+      - pkg:pypi/onnx@1.4.1
+      - pkg:pypi/onnx@1.5.0
+      - pkg:pypi/onnx@1.6.0
+      - pkg:pypi/onnx@1.7.0
+      - pkg:pypi/onnx@1.8.0
+      - pkg:pypi/onnx@1.8.1
+      - pkg:pypi/onnx@1.9.0
+      - pkg:pypi/onnx@1.10.0
+      - pkg:pypi/onnx@1.10.1
+      - pkg:pypi/onnx@1.10.2
+      - pkg:pypi/onnx@1.11.0
+      - pkg:pypi/onnx@1.12.0
+      - pkg:pypi/onnx@1.13.0
+      - pkg:pypi/onnx@1.13.1
+      - pkg:pypi/onnx@1.14.0
+      - pkg:pypi/onnx@1.14.1
+      - pkg:pypi/onnx@1.15.0
+      - pkg:pypi/onnx@1.16.0
+      - pkg:pypi/onnx@1.16.1
+      - pkg:pypi/onnx@1.16.2
+      - pkg:pypi/onnx@1.17.0
+      - pkg:pypi/onnx@1.18.0
+      - pkg:pypi/onnx@1.19.0
+      - pkg:pypi/onnx@1.19.1rc1
+      - pkg:pypi/onnx@1.19.1
+      - pkg:pypi/onnx@1.20.0rc1
+      - pkg:pypi/onnx@1.20.0rc2
+      - pkg:pypi/onnx@1.20.0
+      - pkg:pypi/onnx@1.20.1rc1
+      - pkg:pypi/onnx@1.20.1
+      - pkg:pypi/onnx@1.21.0rc1
+      - pkg:pypi/onnx@1.21.0rc2
+      - pkg:pypi/onnx@1.21.0rc3
+      - pkg:pypi/onnx@1.21.0rc4
+      - pkg:pypi/onnx@1.21.0
+    fixed_packages:
+      - pkg:pypi/onnx@1.22.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/onnx/onnx
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/onnx/onnx
+        commit: dd6bc92ea39fd2274fd671f0734b0b8b558356f5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-m4pr-6v3c-6fgr/GHSA-m4pr-6v3c-6fgr.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-195
+  - CWE-476
+references:
+  - url: https://github.com/onnx/onnx
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/commit/dd6bc92ea39fd2274fd671f0734b0b8b558356f5
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/pull/7916
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/releases/tag/v1.22.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/security/advisories/GHSA-m4pr-6v3c-6fgr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115921
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:16:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.6'
+  risk_score: '2.8'

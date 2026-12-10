@@ -1,0 +1,145 @@
+advisory_id: GHSA-58g7-7f52-h92c
+datasource_id: github_osv/GHSA-58g7-7f52-h92c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-58g7-7f52-h92c/GHSA-58g7-7f52-h92c.json
+aliases:
+  - CVE-2026-118253
+summary: |
+  Highcharts Dashboards parses fullscreen labels as HTML
+  ### Impact
+  The edit mode fullscreen labels are parsed as HTML when the corresponding control is rendered. An attacker who controls the Dashboards language options can supply markup carrying event handlers, which then execute in the origin of the page hosting the dashboard. Exploitation requires that untrusted data reach the Dashboards language configuration and that the affected control be rendered. Script running this way has the same access to page data, storage and session state as the hosting application.
+
+  ### Workarounds
+
+  Until you can upgrade, replace `Fullscreen.prototype.setButtonText` atapplication startup. The replacement is the original method with `textContent` in place of `innerHTML`.
+
+  #### If you install Dashboards from npm
+
+  Import the module once, before any board is created.
+
+  ```js
+  import Fullscreen from '@highcharts/dashboards/es-modules/Dashboards/EditMode/Fullscreen.js';
+
+  Fullscreen.prototype.setButtonText = function () {
+      const editMode = this.board.editMode,
+          button = editMode?.tools.contextMenu?.items.viewFullscreen;
+
+      if (button?.innerElement) {
+          const lang = editMode.lang;
+
+          button.innerElement.textContent =
+              (this.isOpen ? lang.exitFullscreen : lang.viewFullscreen) || '';
+      }
+  };
+  ```
+
+  #### If you load Dashboards from a `<script>` tag
+
+  The same replacement, taking `Fullscreen` from the global namespace. It must run after `modules/layout` and before any board is created.
+
+  ```html
+  <script src="https://code.highcharts.com/dashboards/dashboards.js"></script>
+  <script src="https://code.highcharts.com/dashboards/modules/layout.js"></script>
+  <script>
+  {
+      const Fullscreen = window.Dashboards?.Fullscreen;
+
+      Fullscreen.prototype.setButtonText = function () {
+          const editMode = this.board.editMode,
+              button = editMode?.tools.contextMenu?.items.viewFullscreen;
+
+          if (button?.innerElement) {
+              const lang = editMode.lang;
+
+              button.innerElement.textContent =
+                  (this.isOpen ? lang.exitFullscreen : lang.viewFullscreen) || '';
+          }
+      };
+  }
+  </script>
+  ```
+
+  If your application does not need Edit Mode, leaving it disabled (`editMode.enabled: false`) removes the exposure as well. The same applies to the context menu — the label is only reachable when `viewFullscreen` is among `editMode.contextMenu.items`.
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install @highcharts/dashboards@4.2.3`. If you load Highcharts Dashboards from a CDN, use a versioned URL, for example `https://code.highcharts.com/dashboards/4.2.3/dashboards.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/dashboards/installation).
+impacted_packages:
+  - purl: pkg:npm/%40highcharts/dashboards
+    affected_versions: vers:npm/>=1.0.0|<4.2.3
+    fixed_versions: vers:npm/4.2.3
+    affected_packages:
+      - pkg:npm/%40highcharts/dashboards@1.0.0
+      - pkg:npm/%40highcharts/dashboards@1.0.1
+      - pkg:npm/%40highcharts/dashboards@1.0.2
+      - pkg:npm/%40highcharts/dashboards@1.1.0
+      - pkg:npm/%40highcharts/dashboards@1.1.1
+      - pkg:npm/%40highcharts/dashboards@1.1.2
+      - pkg:npm/%40highcharts/dashboards@1.1.3
+      - pkg:npm/%40highcharts/dashboards@1.2.0
+      - pkg:npm/%40highcharts/dashboards@1.2.1
+      - pkg:npm/%40highcharts/dashboards@1.3.0
+      - pkg:npm/%40highcharts/dashboards@1.3.1
+      - pkg:npm/%40highcharts/dashboards@2.0.0
+      - pkg:npm/%40highcharts/dashboards@2.1.0
+      - pkg:npm/%40highcharts/dashboards@2.2.0
+      - pkg:npm/%40highcharts/dashboards@2.3.0
+      - pkg:npm/%40highcharts/dashboards@3.0.0
+      - pkg:npm/%40highcharts/dashboards@3.1.0
+      - pkg:npm/%40highcharts/dashboards@3.2.0
+      - pkg:npm/%40highcharts/dashboards@3.3.0
+      - pkg:npm/%40highcharts/dashboards@3.4.0
+      - pkg:npm/%40highcharts/dashboards@3.5.0
+      - pkg:npm/%40highcharts/dashboards@3.6.0
+      - pkg:npm/%40highcharts/dashboards@4.0.0
+      - pkg:npm/%40highcharts/dashboards@4.1.0
+      - pkg:npm/%40highcharts/dashboards@4.2.0
+      - pkg:npm/%40highcharts/dashboards@4.2.1
+      - pkg:npm/%40highcharts/dashboards@4.2.2
+    fixed_packages:
+      - pkg:npm/%40highcharts/dashboards@4.2.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: f97213bab745e40f628720c21f4e8b31ee3e768b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:H/VI:H/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-58g7-7f52-h92c/GHSA-58g7-7f52-h92c.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/f97213bab745e40f628720c21f4e8b31ee3e768b
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/dashboards-v4.2.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-58g7-7f52-h92c
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:57:19+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

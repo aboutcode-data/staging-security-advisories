@@ -1,0 +1,103 @@
+advisory_id: GHSA-wp97-x4hv-qvhp
+datasource_id: github_osv/GHSA-wp97-x4hv-qvhp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wp97-x4hv-qvhp/GHSA-wp97-x4hv-qvhp.json
+aliases:
+  - CVE-2026-116584
+summary: |
+  Seroval `fromJSON`/`fromCrossJSON` denial of service via unvalidated array node length
+  ### Summary
+
+  `fromJSON` and `fromCrossJSON` did not check that an array node's element list is an array. A small crafted payload could set the length the decoder used. That length controlled how much memory was allocated and how many times the decoder looped, and it did not depend on the size of the payload.
+
+  ### Impact
+
+  A service that passes untrusted input to `fromJSON` or `fromCrossJSON` can be made unavailable by an unauthenticated request.
+
+  - A small payload can allocate enough memory to end the process.
+  - A small payload can block the thread for seconds, or without end.
+
+  This affects any framework that decodes request bodies with these functions before its own validation runs.
+
+  This issue is a bypass of the fix for GHSA-66fc-rw6m-c2q6 in 1.4.1.
+
+  ### Patches
+
+  Fixed in `seroval@1.6.8`. The deserializer now rejects any node whose element list is not an array, and throws `SerovalMalformedNodeError`.
+
+  ### Workarounds
+
+  None. Upgrade to 1.6.8.
+impacted_packages:
+  - purl: pkg:npm/seroval
+    affected_versions: vers:npm/>=1.4.1|<=1.6.7
+    fixed_versions: vers:npm/1.6.8
+    affected_packages:
+      - pkg:npm/seroval@1.4.1
+      - pkg:npm/seroval@1.4.2
+      - pkg:npm/seroval@1.5.0
+      - pkg:npm/seroval@1.5.1
+      - pkg:npm/seroval@1.5.2
+      - pkg:npm/seroval@1.5.3
+      - pkg:npm/seroval@1.5.4
+      - pkg:npm/seroval@1.5.5
+      - pkg:npm/seroval@1.5.6
+      - pkg:npm/seroval@1.6.0
+      - pkg:npm/seroval@1.6.1
+      - pkg:npm/seroval@1.6.2
+      - pkg:npm/seroval@1.6.3
+      - pkg:npm/seroval@1.6.4
+      - pkg:npm/seroval@1.6.5
+      - pkg:npm/seroval@1.6.6
+      - pkg:npm/seroval@1.6.7
+    fixed_packages:
+      - pkg:npm/seroval@1.6.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/lxsmnsyc/seroval
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lxsmnsyc/seroval
+        commit: cdcee3e3bc384ee844360844f8ea98fd2b275d69
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wp97-x4hv-qvhp/GHSA-wp97-x4hv-qvhp.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-770
+references:
+  - url: https://github.com/lxsmnsyc/seroval
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/commit/cdcee3e3bc384ee844360844f8ea98fd2b275d69
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/releases/tag/seroval@1.6.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/security/advisories/GHSA-wp97-x4hv-qvhp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116584
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:17:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

@@ -1,0 +1,380 @@
+advisory_id: GHSA-c4qx-w738-7hr3
+datasource_id: github_osv/GHSA-c4qx-w738-7hr3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-c4qx-w738-7hr3/GHSA-c4qx-w738-7hr3.json
+aliases:
+  - CVE-2026-114604
+summary: |
+  GraphQL Tools: Prototype pollution in mergeIncrementalResult via non-primitive path segments
+  ## Report metadata
+
+  | Field | Value |
+  | --- | --- |
+  | Package | `@graphql-tools/utils` (npm, `pkg:github/ardatan/graphql-tools`) |
+  | Repository | https://github.com/ardatan/graphql-tools |
+  | Component | `mergeIncrementalResult` / `setObjectKeyPath` (`packages/utils/src/mergeIncrementalResult.ts`) |
+  | Vulnerability class | Prototype pollution (via unvalidated object path traversal) |
+  | Verified against | Source read at `134d67ae36a559651f43ec7fe4a9da76f4a00c2b`; `master` HEAD `ccca0ff0dc8ea20726fd116b2f19a38709c30e62`; published npm builds 10.10.0, 10.10.1, 11.0.0, 12.0.0, 12.0.1 |
+  | Affected versions | `@graphql-tools/utils` >= 10.10.1 through the scanned 12.0.0 source; introduced by `fbb58b51c4993ba9680ce6c2ef7203ab3a142713` ("remove dset dependency"). 12.0.1 also reproduces. 10.10.0 does not. |
+  | API surface | Public, documented export (`packages/utils/src/index.ts:55`) |
+  | Affected in default configuration | Yes — no options are involved; the forbidden-key check in `setObjectKeyPath` is the only defense and it is on by default |
+
+  ## Summary
+
+  `mergeIncrementalResult` merges an incremental GraphQL response part into an accumulated execution result by walking `['data', ...incrementalResult.path]` and assigning at the resolved location. `setObjectKeyPath` tries to reject dangerous segments with strict string equality against `'__proto__'`, `'constructor'` and `'prototype'` (lines 50-52 and 60-62), but it never validates that a path segment is a primitive string or number. A JSON path segment such as `["__proto__"]` is an array object, so `["__proto__"] !== '__proto__'` and the guard passes; the very next statement does `current[key]`, whose `ToPropertyKey` coercion turns that array into the string key `"__proto__"` and resolves `Object.prototype`. The following, innocuous-looking segment is then assigned directly onto `Object.prototype`.
+
+  In a consuming app, `incrementalResult` is the response part being merged — data parsed from an upstream `@defer`/`@stream` multipart or incremental-delivery response from another GraphQL server or transport. The `ExecutionResult` TypeScript annotation is not a runtime check, so a malicious, compromised, or MITM'd upstream can choose the `path` value and therefore choose global prototype keys and values in the gateway or client process.
+
+  Comparable paths through the same helper, for contrast:
+
+  - Plain string segment `"__proto__"` -> blocked by strict equality, lines 50-52 (confirmed by a control case in testing)
+  - Array segment `["__proto__"]` -> **unsafe: passes the guard at lines 50-52, then coerced to the `__proto__` key at lines 53-57**
+  - Same operation in 10.10.0 and earlier, which used `dset` -> not exploitable (0/5 attack payloads succeeded)
+
+  ## Impact
+
+  A malicious incremental GraphQL response can add arbitrary properties with attacker-chosen values to `Object.prototype` in the consuming Node.js process. Because every plain object inherits from it, this can change authorization and configuration checks and the behavior of unrelated code elsewhere in the process — a networked PoC set `Object.prototype.isAdmin = true` and `Object.prototype.ownerEmail`, after which a consumer-style check `opts.isAdmin === true` on a freshly created `{}` returned `true`.
+
+  The delta over the safe behaviour: without this traversal flaw, a hostile upstream response can only influence the GraphQL data returned to the caller — a bounded, in-band effect. With `path: [["__proto__"], "isAdmin"]`, the write lands on `Object.prototype`, escaping the response object entirely and affecting objects created later and code that never touches the response.
+
+  Scoring note: **this report deliberately carries no CVSS vector.** No score was produced for it, and exploitability depends on the consuming application's data flow — specifically whether it merges incremental results from an upstream it does not control, and how much it relies on inherited defaults. Consumers who are **not** affected: anything on `@graphql-tools/utils` 10.10.0 or earlier (the `dset`-based implementation blocked all tested payloads); processes that freeze `Object.prototype`; and consumers that runtime-validate incremental `path` segments to primitives before calling the helper. Note also that `graphql-tools`' own production code does not call `mergeIncrementalResult` directly — it is exported for consumers assembling incremental transport results.
+
+  ## Preconditions
+
+  1. The consumer calls the public `mergeIncrementalResult` helper on incremental payloads received from another GraphQL server or other untrusted transport. No special options are needed.
+  2. The incremental payload is not runtime-validated to contain only primitive string/number `path` segments before the call. This is the default: `packages/utils/src/index.ts:55` exports the helper directly, with no runtime validation and no documented warning, and the behaviour is not documented as a caller responsibility.
+  3. The attacker can return a malformed incremental `path` value — i.e. controls, has compromised, or can MITM the upstream subgraph/transport.
+  4. The process has not frozen `Object.prototype`.
+
+  This requires **no** non-standard usage, monkey-patching, or unusual configuration: the documented happy path of the exported helper is affected. The only defense present in the code is the strict-equality forbidden-key check added at lines 50 and 60, which itself shows the author treats these path segments as untrusted input. No documentation warning about the trust requirement was found (documentation review is limited to the exported symbol at `packages/utils/src/index.ts:55`; a broader docs audit is **not verified**).
+
+  ## Data flow
+
+  1. **Source** — the attacker-controlled `incrementalResult.path`, taken from the object passed to the public merge helper, is spread into the key path: `const path = ['data', ...(incrementalResult.path ?? [])];` ([`packages/utils/src/mergeIncrementalResult.ts:12`](https://github.com/ardatan/graphql-tools/blob/134d67ae36a559651f43ec7fe4a9da76f4a00c2b/packages/utils/src/mergeIncrementalResult.ts#L12)).
+  2. **Propagation** — `setObjectKeyPath` compares the unvalidated segment against the forbidden strings with `===` only; a non-primitive segment is never equal to any of them, so it passes unchanged ([`packages/utils/src/mergeIncrementalResult.ts:48-52`](https://github.com/ardatan/graphql-tools/blob/134d67ae36a559651f43ec7fe4a9da76f4a00c2b/packages/utils/src/mergeIncrementalResult.ts#L48-L52)).
+  3. **Sink** — `current[key]` performs `ToPropertyKey` coercion, turning the array segment `["__proto__"]` into the key `"__proto__"` and resolving `Object.prototype`; the following segment is then assigned on that resolved object: `current[finalKey] = existingValue != null ? mergeDeep([existingValue, value]) : value` ([`packages/utils/src/mergeIncrementalResult.ts:53-57`](https://github.com/ardatan/graphql-tools/blob/134d67ae36a559651f43ec7fe4a9da76f4a00c2b/packages/utils/src/mergeIncrementalResult.ts#L53-L57), sink at [`:59-64`](https://github.com/ardatan/graphql-tools/blob/134d67ae36a559651f43ec7fe4a9da76f4a00c2b/packages/utils/src/mergeIncrementalResult.ts#L59-L64)).
+  4. **Reachability** — the entry point is the public API `mergeIncrementalResult({ incrementalResult, executionResult })`, exported directly at [`packages/utils/src/index.ts:55`](https://github.com/ardatan/graphql-tools/blob/134d67ae36a559651f43ec7fe4a9da76f4a00c2b/packages/utils/src/index.ts#L55) for consumers that assemble incremental transport results. Testing confirmed the `data`, `items` (`@stream`) and recursive `incremental[]` branches are all affected.
+
+  ## Vulnerable code
+
+  `packages/utils/src/mergeIncrementalResult.ts`, lines 12-64 at `134d67ae36a559651f43ec7fe4a9da76f4a00c2b` (extract; the `...` markers are elisions of intervening lines, not source text):
+
+  ```ts
+  const path = ['data', ...(incrementalResult.path ?? [])];
+  ...
+  const key = keyPath[i];
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+  if (current[key] == null) current[key] = ...;
+  current = current[key];
+  ...
+  current[finalKey] = existingValue != null ? mergeDeep([existingValue, value]) : value;
+  ```
+
+  - The guard line (`key === '__proto__' || ...`, lines 50-52) is the intended defense; it is safe only for primitive string segments.
+  - `current = current[key]` (lines 53-57) is where a non-primitive segment is coerced into a forbidden key — this is the traversal that escapes the response object.
+  - `current[finalKey] = ...` (lines 59-64) is the sink: the write that lands on `Object.prototype`.
+  - The final-segment check at lines 60-62 repeats the same strict-equality pattern and has the same weakness.
+
+  ## Reproduction
+
+  **Verified — reproduced dynamically, not only by inspection.** Three independent reproductions were run:
+
+  1. **Source level.** `packages/utils/src/{mergeIncrementalResult,mergeDeep,helpers}.ts` were copied from `master` unchanged except for retargeting relative `.js` import specifiers to `.ts`, then run under `node --experimental-strip-types --test`. 5/5 tests pass, including a control proving that the plain-string `"__proto__"` segment **is** blocked, while the payload `{"path":[["__proto__"],"polluted"],"data":{"pwned":true}}` sets `Object.prototype.polluted = {pwned: true}` and leaves the `executionResult` as `{"data":{}}`. The `data`, `items` (`@stream`) and recursive `incremental[]` branches are all affected.
+  2. **Published artifacts.** The same attacks were run against the real npm dist builds: 10.10.0 = 0/5 attacks succeed (still uses `dset`, which blocks it); 10.10.1, 11.0.0, 12.0.0 and 12.0.1 = 5/5 attacks succeed. This differential confirms the affected range and that `fbb58b51c4993ba9680ce6c2ef7203ab3a142713` introduced the issue; that commit is still the last one touching the file on `master`, so HEAD (`ccca0ff0dc8ea20726fd116b2f19a38709c30e62`) is unfixed.
+  3. **Real call site over the network.** A local HTTP server returned a spec-shaped `multipart/mixed` `@defer` response whose deferred patches carry `path: [["__proto__"],"isAdmin"]`. The client only `JSON.parse()`d the chunks and called the public `mergeIncrementalResult()`. Afterwards `Object.getOwnPropertyNames(Object.prototype)` contains `isAdmin` and `ownerEmail`, `({}).isAdmin === true`, and a consumer-style check `opts.isAdmin === true` on a fresh `{}` returns `true`.
+
+  Minimal standalone reproduction:
+
+  ```ts
+  import { mergeIncrementalResult } from '@graphql-tools/utils';
+
+  const executionResult = { data: {} };
+  const incrementalResult = JSON.parse('{"path":[["__proto__"],"polluted"],"data":"yes"}');
+  mergeIncrementalResult({ incrementalResult, executionResult });
+  console.log(({} as any).polluted); // expected vulnerable output: yes
+  delete (Object.prototype as any).polluted;
+  ```
+
+  Steps: run the above under Node against the built `@graphql-tools/utils` package, then inspect a freshly created object after the merge.
+
+  - **Expected:** the helper rejects the malformed path; `({} as any).polluted` remains `undefined` and no property is added to `Object.prototype`.
+  - **Actual:** the write lands on `Object.prototype`; `({} as any).polluted` is `"yes"` on a fresh object, while `executionResult` is left as `{"data":{}}`.
+
+  ## Suggested remediation
+
+  Validate the type of every path segment before it is used for property access, so that only primitive string/number keys ever reach bracket access — and compare against the forbidden names only after that validation.
+
+  ```ts
+  function isSafeKey(key: unknown): key is string | number {
+    if (typeof key !== 'string' && typeof key !== 'number') return false;
+    return key !== '__proto__' && key !== 'constructor' && key !== 'prototype';
+  }
+
+  // walking segment
+  const key = keyPath[i];
+  if (!isSafeKey(key)) return;
+  if (!Object.prototype.hasOwnProperty.call(current, key) || current[key] == null) {
+    current[key] = ...;
+  }
+  current = current[key];
+
+  // final segment
+  if (!isSafeKey(finalKey)) return;
+  current[finalKey] = existingValue != null ? mergeDeep([existingValue, value]) : value;
+  ```
+
+  A stronger variant, if it fits the project's style: build intermediate containers with `Object.create(null)` and use own-property access (`Object.prototype.hasOwnProperty.call`) throughout the walk, so an inherited property can never be resolved or written even if a future guard is missed.
+
+  Notes:
+
+  - The final-segment check (lines 60-62) needs the same treatment as the walking check (lines 50-52); patching only one leaves the other reachable.
+  - All three branches that reach this sink — `data`, `items` (`@stream`) and the recursive `incremental[]` handling — are affected by the same helper and are fixed together by validating in `setObjectKeyPath`.
+  - Nothing outside this helper appears to need changing: 10.10.0 and earlier, which delegated to `dset`, were not exploitable by any of the tested payloads, so the regression is confined to the hand-rolled traversal added in `fbb58b51c4993ba9680ce6c2ef7203ab3a142713`.
+  - Whether a released fix or backport policy is wanted for the 10.x and 11.x lines is the maintainers' call; no fix, advisory, or upstream issue currently exists for this.
+
+  Suggested regression test alongside the existing tests for `mergeIncrementalResult` (exact spec file path: **unknown** — not identified in this review): assert that merging `{"path":[["__proto__"],"polluted"],"data":"yes"}` leaves `({} as any).polluted` `undefined` and `Object.getOwnPropertyNames(Object.prototype)` unchanged, with a paired control asserting the plain-string `"__proto__"` segment is still rejected, and equivalents for an object-valued segment (e.g. `{"toString":() => "__proto__"}`-style coercion) and for the `items`/`incremental[]` branches.
+
+  ## Resolution
+
+  Fixed in `@graphql-tools/utils@12.0.2`, which is published on npm. `setObjectKeyPath` rejects a path unless every segment is a primitive string or number, and still blocks `__proto__`, `constructor`, and `prototype`. Upgrade to `>=12.0.2`.
+impacted_packages:
+  - purl: pkg:npm/%40graphql-tools/utils
+    affected_versions: vers:npm/>=10.10.1|<=12.0.1
+    fixed_versions: vers:npm/12.0.2
+    affected_packages:
+      - pkg:npm/%40graphql-tools/utils@10.10.1
+      - pkg:npm/%40graphql-tools/utils@10.10.2-alpha-20251111213942-9ac3293e7ae48505cbdeea7fb5e7ceaeb76a64ae
+      - pkg:npm/%40graphql-tools/utils@10.10.2-alpha-20251111214440-172f3d37505505e4741addee477719910c9d5b7e
+      - pkg:npm/%40graphql-tools/utils@10.10.2
+      - pkg:npm/%40graphql-tools/utils@10.10.3-alpha-20251112095908-9cd34f349661549ef3c7c0e534eaba93497fcefd
+      - pkg:npm/%40graphql-tools/utils@10.10.3
+      - pkg:npm/%40graphql-tools/utils@10.10.4-alpha-20251122015643-c52cd467005d194b074d929c833325b0222b2fdc
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251110164254-8e0d1d1788c04c5a5183d93cfd465379d26a6765
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251110221147-3e773b194d7b3e752eb121d0bec4e49919d9f1f9
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251110221631-660bf6ce9a0d6dd7507be7dea89d47674489320f
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251113153404-aa3328c5a0bf7ec4395c788dde43fda08409300c
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251113162628-fc5dd9a67f15da93da0f992ac3e357a9431c42bc
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251114103641-9f5dd54441b8068214cc1ae9afe2803485cf9d9d
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251114105714-c5bd44786c50cec5e1821325d34636a58c0d5abb
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251114142557-eae3c3166430d65945da6837f875fc7800cc1a26
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251114143353-d10ee4a6b33b726bd26c2e4f5d3d5d3924440c76
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251114153833-2b67fa69527eca2c25a79f3cf204b3badffa843b
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251120140725-8862f451c64494345f6ede9182204356f3629020
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251120140925-6fcd4c6ff2d2eb40d5890db29418a15cc4cc3956
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251128085841-ee00f115cda6d022a8b990c29090f455e6965217
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251128091700-c97b0e70e3d9b1d62ab07bb12bd0252d00da43ef
+      - pkg:npm/%40graphql-tools/utils@10.11.0-alpha-20251128094426-88a777b54195533c90a874e35012219c1305b82e
+      - pkg:npm/%40graphql-tools/utils@10.11.0
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20250924153515-3751f8516e3574cdd5775626a4f44e799a9c60bc
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20250924154028-1622fafe0f672d0c41ae751327b4f849bfff0d9f
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20251112101412-7b3e869e04dc287cf268a3275335f28e3490d10a
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20251224084859-76041a3e34f4ada36bb2f3f1ab3bcd0956d5873f
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20251229014157-928e05f9827dbdc5395dc916e1de9139463aa56f
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20251229180724-e06569843a3ed56730fe9becb9b59b200d7a6b00
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20251229211242-6adee19cf6792ba48a5a78a085107e525d6efbfd
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20260102011354-43ad61ca6060d09ad2eb217cde38280605f1d1d6
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20260105004135-010096da2f79be5e76eee3f5ed6e4ecde0489adb
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20260105183115-5ee253d1f753e60dc1fab0743d62b4e24319726a
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20260105211408-872daacadecd6986d97263c8fb9311135b31fe66
+      - pkg:npm/%40graphql-tools/utils@11.0.0-alpha-20260106211342-7606c55c4a1166a91167584a14c77fe7a5ab871a
+      - pkg:npm/%40graphql-tools/utils@11.0.0
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402121448-89e09fc96a2ecb23a27efe3b915fda4ee1605473
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402123214-89e09fc96a2ecb23a27efe3b915fda4ee1605473
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402124024-0f177687f3b0ba50d9d96700e2197994bd749702
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402124612-24ec6cc4124f3837bc98c4c819b029a308021814
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402125327-33b32dd3a513f3d1bfa796b64450952c19c66a68
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402125447-88f7b5532d1c8a6693f7ddb456649bd6dcfa46e8
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260402213231-c5a33f09f46931cc6e0fc969fd41d0abca331476
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260403104244-04c5cf56aba6702e37b7efb722f6b5158f5a9de2
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260403111302-50a96a0125ffbd59a8721d964bde8e6e6666d992
+      - pkg:npm/%40graphql-tools/utils@11.0.1-alpha-20260403111900-cd7dd2dd80675577901a5c76cf24de1a53626010
+      - pkg:npm/%40graphql-tools/utils@11.0.1
+      - pkg:npm/%40graphql-tools/utils@11.1.0-alpha-20260423101403-11c837430a94d82bf678d1053278f660bef4a2ba
+      - pkg:npm/%40graphql-tools/utils@11.1.0
+      - pkg:npm/%40graphql-tools/utils@11.1.1
+      - pkg:npm/%40graphql-tools/utils@11.2.0-alpha-20260623121950-9791cce120fe931141445a7135bb46cf4212582e
+      - pkg:npm/%40graphql-tools/utils@11.2.0-alpha-20260703111402-7a572dde607c52f382c3b0a7b9c1a518c343972c
+      - pkg:npm/%40graphql-tools/utils@11.2.0-alpha-20260703111423-8738d6603554ec27a35d5185c6174acbaee23220
+      - pkg:npm/%40graphql-tools/utils@11.2.0-alpha-20260703124920-fdb482c26420c504fc69a209f8b695e305ff97ee
+      - pkg:npm/%40graphql-tools/utils@11.2.0-rc-20260703111316-6d117ceb02d4f6851c3929ab27f73e0fd8df235c
+      - pkg:npm/%40graphql-tools/utils@11.2.0
+      - pkg:npm/%40graphql-tools/utils@11.2.1-alpha-20260713174222-beb17ae5b7b9e7cfbdc284cb730ae4f6b4d185f3
+      - pkg:npm/%40graphql-tools/utils@11.2.1-rc-20260717092129-624f1b3f2a1bf4721edde659d2d0a914a68e20c8
+      - pkg:npm/%40graphql-tools/utils@11.2.1
+      - pkg:npm/%40graphql-tools/utils@11.2.2-alpha-20260717213109-cbffb5737225a0d98e718d4baf475d9a494e96ac
+      - pkg:npm/%40graphql-tools/utils@11.2.2
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805103004-f90911a22939ddd31ab8e80440113b988da78f11
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805104220-afd9ce934fb96bca17c99dca2e98db84c0b782c1
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805105220-271ae08e45d20d8b315de3acc3ebbe3081ca9e20
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805110845-e86aff2b6056a8d238cd4da4537a38d4c84bc34f
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805111245-217604c2e6faf2db31971455df3fbebe75087c0e
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805114903-fde89afc61763740cdbd763691817c0013c047af
+      - pkg:npm/%40graphql-tools/utils@11.2.3-alpha-20260805115241-dfd4aceb988c4c8d6c59f0d2ff21768e561a481d
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805121238-f73ffd0c8126377e841d94b8bb2db97f34af4c41
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805121905-4946c8548a61c40ccb85b0d1f2edd8348d9aab3b
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805123303-d2a5ef7fb7191c6d1211c4414a009931595301d5
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805132738-4f8a3e42a18192147eba835e1b84050ae4315f32
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805133151-4b5e51923d17dd477b8798c0928cea002669e244
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260805135823-2b605a13cbe8d17f20f5375db421c5b4e56a2f6c
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807124755-9390cf3f59a0fd25c1ff9ae6c91f4c672c03901d
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807125822-b245c553f4da095050273ea1e79f9d4071543a0a
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807131022-9a7dc314e19ef048ed5430ad84ca766f5c517494
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807131141-0deef0fdb5e97ab7136a2d75c8351c9b0bf34418
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807131718-eac69e9a805071b34d049bc9effe51674ffc09f4
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807213106-3793f6ad452a9aa70cce924b047cb2670d1c5635
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260807213207-1349a5bdc8c0b1c386745abb593d26a6f40ad434
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810180845-b5cce64c97d24aa0cd45494576d470d73f82999b
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810213243-fb3b6cef09ffd2f7496fa480b62ce8436265ee78
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810215340-274e6308d0f26ce224713603320b8342c0d329e9
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810222551-f830809a978bcaf10402731c4942f3d3c5e1fccb
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810222803-49eceeabaccc0b9056af59a196068056769174fd
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810222836-77d9128c0b9f75c5513ad7fe3e6d293e9d672bfe
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260810223641-8dda2e579b4b1db53e5cd8f8949bf17f56e73c1d
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260811213234-6cc2657e408640862f2de0e03c234fa548832cf3
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260811213320-7aa4a12155be29bdb242dcb24065c48af2066551
+      - pkg:npm/%40graphql-tools/utils@12.0.0-alpha-20260811213401-1eff5799faeb287f78dcafd6415e2afe144cee07
+      - pkg:npm/%40graphql-tools/utils@12.0.0
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813104856-71d4837360e9f2e86023f10a3fb727ade1a8c53f
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813105356-ad63d6ae26548d4cae9fa3cc74d15d92a633f15e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813110053-70e27525d8695e2029e9bc28f95a423a41dee3a6
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813110327-70e27525d8695e2029e9bc28f95a423a41dee3a6
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813110927-781ec3cd020a5d3e30d153389ff4fe86acd8ee32
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813112824-a30a91da3bf4f141b96ab83e8157e89736e9d7cb
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813113032-88568c312d30b095b66cee1a26a52ef3271c842a
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813113041-6470ee9044989c9e36f0d42746ecc573faec94ba
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813115315-b70a0a3685dc86f1c4a9f6b18622ae088dd5169b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813115511-66cd0ef7f4ba1da8ec83fb0e06f0ec9b535535ae
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813120842-91832e63eebb65cc5f07587f0cc34e92dd2d2e77
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813131319-839263998306479917f6d4b29710978ab7689c6b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813133336-fa8f2d2c090a73752e34f2230ca9404f286cf372
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813134501-18932fe931e87663f494524ba07e74873ddef0bd
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813142833-6802cc273ae5287d75050052cc054da9c4614027
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260813213101-4f13fa01af94b002b383f030ad4d69df270cf0c5
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260814043202-8d31d48f652843173e95a90c82e02180f05cb36b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260814135611-c3ac90dc104a79cedebcb51b22959b28639f3672
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260814213214-84849e3e747d4c7475622b3f312b45b2e2af3f00
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260814213401-5698e3b2b508abb626b9c262a7968b655aae45fa
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260814215541-d52518782c9b20b9423d350854673384f81e57c2
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260817015616-fa9a8fe4311b3823d7119a60195c84dd62705b96
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260817213329-1499ead34e1a4b4aeb76dd66bb4497a1eed6ec47
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260818213050-b6edb826e82dda534d9e6e4eaae868a9d7ab08a4
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819134650-34d0f0f3849b33bccb85ae788ce60bb65aeaa86c
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819135256-429ee02a2e4ac03163c0a57336a259430e4c0418
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819135957-086742bc420c9c7578be81e25f0a7a187edb17da
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819140809-17b59a005f2cc5df3bc6366049a964d5730d328b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819141201-44e05a2c63dff8723c461909093c39856fbf2c4a
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819141716-31d9cce2838b6930dbbf3c06783dd377d3a7a2ab
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819142015-a5bfd401e334c68e4e41979d4af1c10516d7708e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819142815-747b8cafa0f960aadbafd21924e981eb129b9d21
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260819213043-0c7122a0b575a0eff6e22e0e42c733785f08dd15
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260820102802-d7e856c4f1500ddb00ce004b02670dc0ca0d71ee
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260820213000-f06b97289d2e4448f6b194f43492fb11ba53b4e9
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260821103206-3f8c4f9767b7006dd61de3fc04a208f97259997e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260821160125-53bae99622a384dbf5ba03b52d54542ded1f508b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260821213100-4c5ff52e3cdf426caae7a852b510198bb8c422b5
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260824011656-2120726f26949c36e3cc6d47c5a90a9d4863346b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260824212732-b315bbc3855a8d1c07bf9f6915806d174d47a620
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260824212922-66a582377ec028715e25401d8c715c1f99f16310
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260824213217-ea78c358c4c871b951ecc4f8de0ea236f92c562e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260825172510-2e57b8abc9b13b71623d30d734ca29dd9685a320
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260825173640-d845eeb55d125c7b9c769c6d252b17e2cc0aba8e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260825213027-f913a0be2ceb3af3cdf5cab34f0097269c6291e4
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260826170420-03b13c001af0191773cb78ead3987912eee9f169
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260827213028-ad9f445a192ee7a8f6ed16d4d400f1d0aea77b30
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260828213044-5a92df989a07aa35add166b7ef130f1860f3e19e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260831185313-143b7ba16f79a40b2d7750922d00660fb6107197
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260831212653-360031cd55857507e45fc8c2b5dd30cad6eac9e0
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260831213021-dbb3086cb4ce1056772f87fecff48e42245d5d34
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901104115-5558bd44fa4090a1b688a2f47e432c015d053ef6
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901104841-47ed2de7853d87c86419d3fa77728f0b8a4f98b1
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901105453-ffd6ae53ddd1d08617a200a3a28b2b1bf5b236f8
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901142249-89082cb6a0806e4dd2c280e24d51c681013166b2
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901144739-c4822551784ca2ce782617f27862a8f406bf5908
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901145449-6836c370fe14942a3bb821620148a1f7afad435b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901145652-23159bbb822ce9fad3d65c6da813e297a1063d44
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901212452-6fdeaa3115f7aa42d297f3079c5d7a8b8e683e19
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260901212913-3fde0313b6550770e23932c0d075057353112ddd
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260902154349-86e850181cc5be2022388739270a01af7adbf3fa
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260902213125-e6251c07c5fd03fbb12a20243530f77b9b0a1a7a
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904102356-d9db07aacd5bc2342469ab2ee433f477a3b72bcc
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904102811-69196e6018601ddeec9a5ec58bb9cc61a2558994
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904104010-0fdeef3aa78186fe76034ada2eb9725df50696c8
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904111319-7697185b4b9389ebfb816a304ba25a8803cd1acf
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904112429-c4b12d447f87190a9f2b649e65071ef363eee49d
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904113442-6f661157eb5839e61d296260895e9cf451a677ac
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904124323-796c87b7de962c4beb53ccc137a0867ee268a850
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904213238-65e6b2154314dc6759ca04960446f628cb108b4b
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260904213423-7fc13a7a48d9ed7ca513ebc32d4fd5772b0ec256
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260905180310-63006c2ab354e4e76b9b5a602d6376ae9b0d561a
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907015238-9ebe5a42014dfa0b23381e932c70f68985f9cf60
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907121647-5cfb2ae48eb48e97a9ab71450cd44ae52f71f342
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907121829-a83ee80d70869afc901c89720c750aaaabae7a7e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907122329-b6c58cd28d24d206e02cecdc28db1c6c2063d6d0
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907122548-6acc8a0e4697da092d5632e22db2c794fa7a6d62
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907122737-b1d6651183ddba10b8e9273f8a954e04e9e7c60e
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907123755-1197358972f8c350e3f88b359cff7d05b98cba70
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907123756-5ba4f97292a9c4bb81838696a2c41c5e68d242a9
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907124139-5ba4f97292a9c4bb81838696a2c41c5e68d242a9
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907125251-688d2698f7b2dc5e416809134e029131bdc4ae18
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260907152509-b7cc349bd7a5caa3d87fc65e40a8263f158fccb5
+      - pkg:npm/%40graphql-tools/utils@12.0.1-alpha-20260908131015-b2dfc3e4ee71c6ef42759b0256a502f523eabc05
+      - pkg:npm/%40graphql-tools/utils@12.0.1-rc-20260906080057-0c56431a8869215e2b0f271defcf32e6004f422d
+      - pkg:npm/%40graphql-tools/utils@12.0.1-rc-20260907155438-70f93ec122ac510059d67d2c95fa983767d228e4
+      - pkg:npm/%40graphql-tools/utils@12.0.1
+    fixed_packages:
+      - pkg:npm/%40graphql-tools/utils@12.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ardatan/graphql-tools
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ardatan/graphql-tools
+        commit: 19f5b3373fd7ace0688d19950fc529ce8347952a
+        patch_text:
+      - vcs_url: https://github.com/ardatan/graphql-tools
+        commit: 20d36a5c6eb8fd5524420988e01a48618c450d70
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-c4qx-w738-7hr3/GHSA-c4qx-w738-7hr3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+references:
+  - url: https://github.com/ardatan/graphql-tools
+    reference_type:
+    reference_id:
+  - url: https://github.com/ardatan/graphql-tools/commit/19f5b3373fd7ace0688d19950fc529ce8347952a
+    reference_type:
+    reference_id:
+  - url: https://github.com/ardatan/graphql-tools/commit/20d36a5c6eb8fd5524420988e01a48618c450d70
+    reference_type:
+    reference_id:
+  - url: https://github.com/ardatan/graphql-tools/pull/8467
+    reference_type:
+    reference_id:
+  - url: https://github.com/ardatan/graphql-tools/releases/tag/@graphql-tools/utils@12.0.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/ardatan/graphql-tools/security/advisories/GHSA-c4qx-w738-7hr3
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-22 16:28:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

@@ -1,0 +1,343 @@
+advisory_id: GHSA-vjh5-4x84-xrqp
+datasource_id: github_osv/GHSA-vjh5-4x84-xrqp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vjh5-4x84-xrqp/GHSA-vjh5-4x84-xrqp.json
+aliases:
+  - CVE-2026-114132
+summary: |
+  Nuxt: Server-side route rules (`redirect`, `headers`, `proxy`, `ssr`) are skipped for case-variant paths when routing is case-insensitive
+  ## Impact
+
+  With the default `router.options.sensitive: false`, Nuxt's page router resolves routes case-insensitively, so `/Admin` renders the same page as `/admin`. On the server, however, route rules were resolved with Nitro's route-rule matcher, which matches keys case-sensitively. A request whose path differs from a rule key only in letter case therefore rendered the page with none of that rule applied.
+
+  Earlier fixes ([GHSA-mm7m-92g8-7m47](https://github.com/nuxt/nuxt/security/advisories/GHSA-mm7m-92g8-7m47), [GHSA-hxvh-4h3w-prp9](https://github.com/nuxt/nuxt/security/advisories/GHSA-hxvh-4h3w-prp9)) case-folded the route rules that the Nuxt app itself reads, such as `appMiddleware`. This advisory covers the rules applied on the server:
+
+  - `redirect`: a rule used to send visitors away from a page, such as `'/admin/**': { redirect: '/login' }`, was skipped, and the page and its server-fetched data were rendered instead.
+  - `headers`: per-route response headers, including security headers such as `Content-Security-Policy` or `X-Frame-Options`, were not sent.
+  - `proxy`: the request was not proxied.
+  - `ssr: false` and `noScripts`: the page was server-rendered, or shipped scripts, despite the rule.
+  - `getRouteRules(event)` (auto-imported, or from `nuxt/server`) and `matchRouteRules` from `nuxt/server` returned no rules for the case variant.
+
+  ```ts
+  export default defineNuxtConfig({
+    routeRules: {
+      '/admin/**': { redirect: '/login' },
+    },
+  })
+  ```
+
+  With this configuration, `/admin/secret` redirects to `/login`, but `/Admin/secret` rendered `app/pages/admin/secret.vue`.
+
+  ## Mitigating factors
+
+  - Applications that set `router.options.sensitive: true` in `nuxt.config` are not affected, because their pages are only served for the exact case of the route.
+  - Access checks performed in server middleware, route middleware attached with `definePageMeta`, or in the page's data fetching are not affected. The issue only affects protections that rely on a server-side route rule matching the request path.
+
+  ## Affected versions
+
+  `nuxt` `<4.6.2`, including all Nuxt 3 releases, and `@nuxt/nitro-server` `<4.6.2`.
+
+  ## Patches
+
+  Fixed in `nuxt@4.6.2`. Nuxt 3 reached end of life on 31 July 2026 and will not receive a fix.
+
+  Nuxt now resolves server-side route rules itself, decoding and case-folding both the rule keys and the request path unless `router.options.sensitive` is set, and applies the result to Nitro's `redirect`, `headers` and `proxy` handling, the renderer, and the `getRouteRules` / `matchRouteRules` helpers.
+
+  When routing is case-insensitive, patched releases change some behaviour:
+
+  - Route rules also apply to case variants of server API routes. For example, `/API/x` now matches a `/api/**` `proxy` or `headers` rule.
+  - Rule keys that differ only in letter case now resolve to the same path on the server, and the later key takes precedence.
+
+  The following are not changed by this fix:
+
+  - `cache` and `swr` response caching is attached to server routes by Nitro's router, which matches case-sensitively. A case variant is still rendered with its route rules applied, but its response is not cached.
+  - Rules that a deployment preset compiles into platform configuration (for example Vercel's `config.json` or Netlify's `_redirects` and `_headers`) are matched by the platform. Once a request reaches the Nuxt server, the rules are applied as described above.
+  - If `sensitive` is set only in `app/router.options.ts`, the server follows the `nuxt.config` value. In that configuration route rules can only apply to more paths, never fewer.
+
+  ## Workarounds
+
+  Upgrade to `nuxt@4.6.2`. If you cannot upgrade, including on Nuxt 3:
+
+  1. Set `router: { options: { sensitive: true } }` in `nuxt.config`, so pages are only served for the exact case of their route.
+  2. Alternatively, enforce access control in server middleware or route middleware rather than relying on a `redirect` route rule, and set security headers for every response rather than per route.
+impacted_packages:
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=4.0.0|<4.6.2
+    fixed_versions: vers:npm/4.6.2
+    affected_packages:
+      - pkg:npm/nuxt@4.0.0
+      - pkg:npm/nuxt@4.0.1
+      - pkg:npm/nuxt@4.0.2
+      - pkg:npm/nuxt@4.0.3
+      - pkg:npm/nuxt@4.1.0
+      - pkg:npm/nuxt@4.1.1
+      - pkg:npm/nuxt@4.1.2
+      - pkg:npm/nuxt@4.1.3
+      - pkg:npm/nuxt@4.2.0
+      - pkg:npm/nuxt@4.2.1
+      - pkg:npm/nuxt@4.2.2
+      - pkg:npm/nuxt@4.3.0
+      - pkg:npm/nuxt@4.3.1
+      - pkg:npm/nuxt@4.4.2
+      - pkg:npm/nuxt@4.4.4
+      - pkg:npm/nuxt@4.4.5
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+    fixed_packages:
+      - pkg:npm/nuxt@4.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=3.0.0
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/nuxt@3.0.0
+      - pkg:npm/nuxt@3.1.0
+      - pkg:npm/nuxt@3.1.1
+      - pkg:npm/nuxt@3.1.2
+      - pkg:npm/nuxt@3.2.0
+      - pkg:npm/nuxt@3.2.1
+      - pkg:npm/nuxt@3.2.2
+      - pkg:npm/nuxt@3.2.3
+      - pkg:npm/nuxt@3.3.0
+      - pkg:npm/nuxt@3.3.1
+      - pkg:npm/nuxt@3.3.2
+      - pkg:npm/nuxt@3.3.3
+      - pkg:npm/nuxt@3.4.0
+      - pkg:npm/nuxt@3.4.1
+      - pkg:npm/nuxt@3.4.2
+      - pkg:npm/nuxt@3.4.3
+      - pkg:npm/nuxt@3.5.0
+      - pkg:npm/nuxt@3.5.1
+      - pkg:npm/nuxt@3.5.2
+      - pkg:npm/nuxt@3.5.3
+      - pkg:npm/nuxt@3.6.0
+      - pkg:npm/nuxt@3.6.1
+      - pkg:npm/nuxt@3.6.2
+      - pkg:npm/nuxt@3.6.3
+      - pkg:npm/nuxt@3.6.4
+      - pkg:npm/nuxt@3.6.5
+      - pkg:npm/nuxt@3.7.0
+      - pkg:npm/nuxt@3.7.1
+      - pkg:npm/nuxt@3.7.2
+      - pkg:npm/nuxt@3.7.3
+      - pkg:npm/nuxt@3.7.4
+      - pkg:npm/nuxt@3.8.0
+      - pkg:npm/nuxt@3.8.1
+      - pkg:npm/nuxt@3.8.2
+      - pkg:npm/nuxt@3.9.0
+      - pkg:npm/nuxt@3.9.1
+      - pkg:npm/nuxt@3.9.2
+      - pkg:npm/nuxt@3.9.3
+      - pkg:npm/nuxt@3.10.0
+      - pkg:npm/nuxt@3.10.1
+      - pkg:npm/nuxt@3.10.2
+      - pkg:npm/nuxt@3.10.3
+      - pkg:npm/nuxt@3.11.0
+      - pkg:npm/nuxt@3.11.1
+      - pkg:npm/nuxt@3.11.2
+      - pkg:npm/nuxt@3.12.0
+      - pkg:npm/nuxt@3.12.1
+      - pkg:npm/nuxt@3.12.2
+      - pkg:npm/nuxt@3.12.3
+      - pkg:npm/nuxt@3.12.4
+      - pkg:npm/nuxt@3.13.0
+      - pkg:npm/nuxt@3.13.1
+      - pkg:npm/nuxt@3.13.2
+      - pkg:npm/nuxt@3.14.0
+      - pkg:npm/nuxt@3.14.159
+      - pkg:npm/nuxt@3.14.1592
+      - pkg:npm/nuxt@3.15.0
+      - pkg:npm/nuxt@3.15.1
+      - pkg:npm/nuxt@3.15.2
+      - pkg:npm/nuxt@3.15.3
+      - pkg:npm/nuxt@3.15.4
+      - pkg:npm/nuxt@3.16.0
+      - pkg:npm/nuxt@3.16.1
+      - pkg:npm/nuxt@3.16.2
+      - pkg:npm/nuxt@3.17.0
+      - pkg:npm/nuxt@3.17.1
+      - pkg:npm/nuxt@3.17.2
+      - pkg:npm/nuxt@3.17.3
+      - pkg:npm/nuxt@3.17.4
+      - pkg:npm/nuxt@3.17.5
+      - pkg:npm/nuxt@3.17.6
+      - pkg:npm/nuxt@3.17.7
+      - pkg:npm/nuxt@3.18.0
+      - pkg:npm/nuxt@3.18.1
+      - pkg:npm/nuxt@3.19.0
+      - pkg:npm/nuxt@3.19.1
+      - pkg:npm/nuxt@3.19.2
+      - pkg:npm/nuxt@3.19.3
+      - pkg:npm/nuxt@3.20.0
+      - pkg:npm/nuxt@3.20.1
+      - pkg:npm/nuxt@3.20.2
+      - pkg:npm/nuxt@3.21.0
+      - pkg:npm/nuxt@3.21.1
+      - pkg:npm/nuxt@3.21.2
+      - pkg:npm/nuxt@3.21.4
+      - pkg:npm/nuxt@3.21.5
+      - pkg:npm/nuxt@3.21.6
+      - pkg:npm/nuxt@3.21.7
+      - pkg:npm/nuxt@3.21.8
+      - pkg:npm/nuxt@3.21.9
+      - pkg:npm/nuxt@3.21.10
+      - pkg:npm/nuxt@3.21.11
+      - pkg:npm/nuxt@4.0.0-0
+      - pkg:npm/nuxt@4.0.0-alpha.1
+      - pkg:npm/nuxt@4.0.0-alpha.2
+      - pkg:npm/nuxt@4.0.0-alpha.3
+      - pkg:npm/nuxt@4.0.0-alpha.4
+      - pkg:npm/nuxt@4.0.0-rc.0
+      - pkg:npm/nuxt@4.0.0
+      - pkg:npm/nuxt@4.0.1
+      - pkg:npm/nuxt@4.0.2
+      - pkg:npm/nuxt@4.0.3
+      - pkg:npm/nuxt@4.1.0
+      - pkg:npm/nuxt@4.1.1
+      - pkg:npm/nuxt@4.1.2
+      - pkg:npm/nuxt@4.1.3
+      - pkg:npm/nuxt@4.2.0
+      - pkg:npm/nuxt@4.2.1
+      - pkg:npm/nuxt@4.2.2
+      - pkg:npm/nuxt@4.3.0
+      - pkg:npm/nuxt@4.3.1
+      - pkg:npm/nuxt@4.4.2
+      - pkg:npm/nuxt@4.4.4
+      - pkg:npm/nuxt@4.4.5
+      - pkg:npm/nuxt@4.4.6
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+      - pkg:npm/nuxt@4.5.1
+      - pkg:npm/nuxt@4.5.2
+      - pkg:npm/nuxt@4.6.0
+      - pkg:npm/nuxt@4.6.1
+      - pkg:npm/nuxt@4.6.2
+      - pkg:npm/nuxt@4.6.3
+      - pkg:npm/nuxt@4.6.4
+      - pkg:npm/nuxt@4.7.0
+      - pkg:npm/nuxt@4.7.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nuxt/nitro-server
+    affected_versions: vers:npm/>=4.2.0|<4.6.2
+    fixed_versions: vers:npm/4.6.2
+    affected_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.2.0
+      - pkg:npm/%40nuxt/nitro-server@4.2.1
+      - pkg:npm/%40nuxt/nitro-server@4.2.2
+      - pkg:npm/%40nuxt/nitro-server@4.3.0
+      - pkg:npm/%40nuxt/nitro-server@4.3.1
+      - pkg:npm/%40nuxt/nitro-server@4.4.2
+      - pkg:npm/%40nuxt/nitro-server@4.4.4
+      - pkg:npm/%40nuxt/nitro-server@4.4.5
+      - pkg:npm/%40nuxt/nitro-server@4.4.6
+      - pkg:npm/%40nuxt/nitro-server@4.4.7
+      - pkg:npm/%40nuxt/nitro-server@4.4.8
+      - pkg:npm/%40nuxt/nitro-server@4.5.0
+      - pkg:npm/%40nuxt/nitro-server@4.5.1
+      - pkg:npm/%40nuxt/nitro-server@4.5.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.0
+      - pkg:npm/%40nuxt/nitro-server@4.6.1
+    fixed_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nuxt/nitro-server
+    affected_versions: vers:npm/>=3.20.0
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/%40nuxt/nitro-server@3.20.0
+      - pkg:npm/%40nuxt/nitro-server@3.20.1
+      - pkg:npm/%40nuxt/nitro-server@3.20.2
+      - pkg:npm/%40nuxt/nitro-server@3.21.0
+      - pkg:npm/%40nuxt/nitro-server@3.21.1
+      - pkg:npm/%40nuxt/nitro-server@3.21.2
+      - pkg:npm/%40nuxt/nitro-server@3.21.4
+      - pkg:npm/%40nuxt/nitro-server@3.21.5
+      - pkg:npm/%40nuxt/nitro-server@3.21.6
+      - pkg:npm/%40nuxt/nitro-server@3.21.7
+      - pkg:npm/%40nuxt/nitro-server@3.21.8
+      - pkg:npm/%40nuxt/nitro-server@3.21.9
+      - pkg:npm/%40nuxt/nitro-server@3.21.10
+      - pkg:npm/%40nuxt/nitro-server@3.21.11
+      - pkg:npm/%40nuxt/nitro-server@4.2.0
+      - pkg:npm/%40nuxt/nitro-server@4.2.1
+      - pkg:npm/%40nuxt/nitro-server@4.2.2
+      - pkg:npm/%40nuxt/nitro-server@4.3.0
+      - pkg:npm/%40nuxt/nitro-server@4.3.1
+      - pkg:npm/%40nuxt/nitro-server@4.4.2
+      - pkg:npm/%40nuxt/nitro-server@4.4.4
+      - pkg:npm/%40nuxt/nitro-server@4.4.5
+      - pkg:npm/%40nuxt/nitro-server@4.4.6
+      - pkg:npm/%40nuxt/nitro-server@4.4.7
+      - pkg:npm/%40nuxt/nitro-server@4.4.8
+      - pkg:npm/%40nuxt/nitro-server@4.5.0
+      - pkg:npm/%40nuxt/nitro-server@4.5.1
+      - pkg:npm/%40nuxt/nitro-server@4.5.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.0
+      - pkg:npm/%40nuxt/nitro-server@4.6.1
+      - pkg:npm/%40nuxt/nitro-server@4.6.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.3
+      - pkg:npm/%40nuxt/nitro-server@4.6.4
+      - pkg:npm/%40nuxt/nitro-server@4.7.0
+      - pkg:npm/%40nuxt/nitro-server@4.7.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: f6cfee52cf9576ddc4f4ee83b486969328b358f8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vjh5-4x84-xrqp/GHSA-vjh5-4x84-xrqp.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-178
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/f6cfee52cf9576ddc4f4ee83b486969328b358f8
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-vjh5-4x84-xrqp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-114132
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-22 16:59:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

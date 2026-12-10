@@ -1,0 +1,179 @@
+advisory_id: GHSA-9wx9-5pv9-3349
+datasource_id: github_osv/GHSA-9wx9-5pv9-3349
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9wx9-5pv9-3349/GHSA-9wx9-5pv9-3349.json
+aliases:
+  - CVE-2026-116582
+summary: |
+  Seroval: Script injection through RegExp sources in serialized output
+  ### Summary
+
+  seroval writes a `RegExp` as a regular expression literal. In affected versions, the `<` character in a `RegExp` source is written without escaping. A source built from untrusted input can then end the HTML `<script>` element that the serialized output is placed in, and run script in the page.
+
+  ### Details
+
+  seroval escapes `<` in strings, so string values cannot end a `<script>` element. `RegExp` sources did not get the same escaping:
+
+  - Versions before 1.0.0 wrote the source as is.
+  - Version 1.5.5 stopped escaping `<` in `RegExp` sources, so that named groups and lookbehinds keep working. This removed the escaping for every `<` in a source.
+
+  These functions are affected:
+
+  - `serialize`, `serializeAsync`
+  - `crossSerialize`, `crossSerializeAsync`, `crossSerializeStream`
+  - the `Serializer` class
+  - `compileJSON`
+
+  `toJSON`, `fromJSON`, `toCrossJSON` and `fromCrossJSON` are not affected, because they never produce JavaScript.
+
+  ### Impact
+
+  An application is affected when all of these are true:
+
+  1. It builds a `RegExp` from untrusted input that is used as regular expression syntax. Input passed through an escaping helper (such as an `escapeRegExp` function) is not enough to exploit this.
+  2. It serializes that `RegExp` with one of the functions above.
+  3. It places the output inside an HTML `<script>` element, as server rendering usually does.
+
+  In that case an attacker can run script in the page of any user who receives that output.
+
+  ### Patches
+
+  Fixed in 1.6.10. A `RegExp` whose source contains `<` is now written with the `RegExp` constructor and an escaped string source. Named groups and lookbehinds keep working.
+
+  ### Workarounds
+
+  If you cannot upgrade:
+
+  - Do not serialize a `RegExp` built from untrusted pattern syntax. Send its source and flags as strings, and build the `RegExp` on the client.
+  - Or reject patterns that contain `<` before they reach the serializer.
+impacted_packages:
+  - purl: pkg:npm/seroval
+    affected_versions: vers:npm/>=1.5.5|<1.6.10
+    fixed_versions: vers:npm/1.6.10
+    affected_packages:
+      - pkg:npm/seroval@1.5.5
+      - pkg:npm/seroval@1.5.6
+      - pkg:npm/seroval@1.6.0
+      - pkg:npm/seroval@1.6.1
+      - pkg:npm/seroval@1.6.2
+      - pkg:npm/seroval@1.6.3
+      - pkg:npm/seroval@1.6.4
+      - pkg:npm/seroval@1.6.5
+      - pkg:npm/seroval@1.6.6
+      - pkg:npm/seroval@1.6.7
+      - pkg:npm/seroval@1.6.8
+      - pkg:npm/seroval@1.6.9
+    fixed_packages:
+      - pkg:npm/seroval@1.6.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/seroval
+    affected_versions: vers:npm/<1.0.0
+    fixed_versions: vers:npm/1.0.0
+    affected_packages:
+      - pkg:npm/seroval@0.1.0
+      - pkg:npm/seroval@0.2.0
+      - pkg:npm/seroval@0.2.1
+      - pkg:npm/seroval@0.3.0
+      - pkg:npm/seroval@0.4.0-alpha.0
+      - pkg:npm/seroval@0.4.0-alpha.1
+      - pkg:npm/seroval@0.4.0-alpha.2
+      - pkg:npm/seroval@0.4.0-alpha.3
+      - pkg:npm/seroval@0.4.0-alpha.4
+      - pkg:npm/seroval@0.4.0-alpha.5
+      - pkg:npm/seroval@0.4.0-alpha.6
+      - pkg:npm/seroval@0.4.0-alpha.7
+      - pkg:npm/seroval@0.4.0-alpha.8
+      - pkg:npm/seroval@0.4.0-alpha.9
+      - pkg:npm/seroval@0.4.0-alpha.10
+      - pkg:npm/seroval@0.4.0-alpha.11
+      - pkg:npm/seroval@0.4.0-alpha.12
+      - pkg:npm/seroval@0.4.0-alpha.13
+      - pkg:npm/seroval@0.4.0-alpha.14
+      - pkg:npm/seroval@0.4.0-alpha.15
+      - pkg:npm/seroval@0.4.0-alpha.16
+      - pkg:npm/seroval@0.4.0-alpha.17
+      - pkg:npm/seroval@0.4.0-alpha.18
+      - pkg:npm/seroval@0.4.0
+      - pkg:npm/seroval@0.4.1
+      - pkg:npm/seroval@0.5.0
+      - pkg:npm/seroval@0.5.1
+      - pkg:npm/seroval@0.6.0
+      - pkg:npm/seroval@0.7.0
+      - pkg:npm/seroval@0.8.0
+      - pkg:npm/seroval@0.9.0
+      - pkg:npm/seroval@0.10.1
+      - pkg:npm/seroval@0.10.2
+      - pkg:npm/seroval@0.10.3
+      - pkg:npm/seroval@0.10.4
+      - pkg:npm/seroval@0.11.0
+      - pkg:npm/seroval@0.11.1
+      - pkg:npm/seroval@0.11.2
+      - pkg:npm/seroval@0.11.3
+      - pkg:npm/seroval@0.11.4
+      - pkg:npm/seroval@0.11.5
+      - pkg:npm/seroval@0.11.6
+      - pkg:npm/seroval@0.12.0
+      - pkg:npm/seroval@0.12.1
+      - pkg:npm/seroval@0.12.2
+      - pkg:npm/seroval@0.12.3
+      - pkg:npm/seroval@0.12.4
+      - pkg:npm/seroval@0.13.0
+      - pkg:npm/seroval@0.13.1
+      - pkg:npm/seroval@0.13.2
+      - pkg:npm/seroval@0.14.0
+      - pkg:npm/seroval@0.14.1
+      - pkg:npm/seroval@0.15.0
+      - pkg:npm/seroval@0.15.1
+    fixed_packages:
+      - pkg:npm/seroval@1.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/lxsmnsyc/seroval
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lxsmnsyc/seroval
+        commit: f94ee0b63936dae954ff50d5b5e8ea7cb9b284e6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9wx9-5pv9-3349/GHSA-9wx9-5pv9-3349.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+  - CWE-79
+references:
+  - url: https://github.com/lxsmnsyc/seroval
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/commit/f94ee0b63936dae954ff50d5b5e8ea7cb9b284e6
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/releases/tag/seroval@1.6.10
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/security/advisories/GHSA-9wx9-5pv9-3349
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116582
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:17:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.2'
+  risk_score: '2.1'

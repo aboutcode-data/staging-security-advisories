@@ -1,0 +1,122 @@
+advisory_id: GHSA-6hgp-fmhr-mrg4
+datasource_id: github_osv/GHSA-6hgp-fmhr-mrg4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6hgp-fmhr-mrg4/GHSA-6hgp-fmhr-mrg4.json
+aliases:
+  - CVE-2026-118255
+summary: |
+  Highcharts Grid: `javascript:` URL in credits.href runs script on click
+  ### Impact
+  An attacker who controls the Grid configuration can set `credits.href` to a `javascript:` URL. The value is not validated against an allowed-scheme list before it is applied to the credits link, so activating that link runs attacker-supplied script in the origin of the page hosting the Grid. Exploitation requires that untrusted data reach the Grid configuration and that a user activate the credits link. Script running this way has the same access to page data, storage and session state as the hosting application.
+
+  ### Workarounds
+  Paste in after the Grid Pro module is imported, before a Grid is created.
+
+  ```javascript
+  const { AST } = Grid;
+
+  function sanitize(options) {
+      const credits = options && options.credits;
+
+      if (credits && typeof credits.href === 'string') {
+          const filtered = AST.filterUserAttributes({ href: credits.href });
+
+          if (!filtered.href) {
+              delete credits.href;
+          }
+      }
+
+      return options;
+  }
+
+  // Both Grid.grid() and grid.update() funnel through loadUserOptions, so one
+  // hook covers both entry points.
+  const { prototype } = Grid.Grid;
+  const loadUserOptions = prototype.loadUserOptions;
+
+  prototype.loadUserOptions = function (options, ...rest) {
+      sanitize(options);
+      return loadUserOptions.call(this, options, ...rest);
+  };
+  ```
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install @highcharts/grid-lite@3.2.0`. If you load Highcharts Grid from a CDN, use a versioned URL, for example `https://cdn.jsdelivr.net/npm/@highcharts/grid-lite@3.2.0/grid-lite.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/grid/installation).
+impacted_packages:
+  - purl: pkg:npm/%40highcharts/dashboards
+    affected_versions: vers:npm/>=3.2.0|<=3.6.0
+    fixed_versions: vers:npm/4.0.0
+    affected_packages:
+      - pkg:npm/%40highcharts/dashboards@3.2.0
+      - pkg:npm/%40highcharts/dashboards@3.3.0
+      - pkg:npm/%40highcharts/dashboards@3.4.0
+      - pkg:npm/%40highcharts/dashboards@3.5.0
+      - pkg:npm/%40highcharts/dashboards@3.6.0
+    fixed_packages:
+      - pkg:npm/%40highcharts/dashboards@4.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40highcharts/grid-pro
+    affected_versions: vers:npm/>=2.0.0|<=3.1.0
+    fixed_versions: vers:npm/3.2.0
+    affected_packages:
+      - pkg:npm/%40highcharts/grid-pro@2.0.0
+      - pkg:npm/%40highcharts/grid-pro@2.0.1
+      - pkg:npm/%40highcharts/grid-pro@2.1.0
+      - pkg:npm/%40highcharts/grid-pro@2.1.1
+      - pkg:npm/%40highcharts/grid-pro@2.2.0
+      - pkg:npm/%40highcharts/grid-pro@2.3.0
+      - pkg:npm/%40highcharts/grid-pro@2.3.1
+      - pkg:npm/%40highcharts/grid-pro@3.0.0
+      - pkg:npm/%40highcharts/grid-pro@3.1.0
+    fixed_packages:
+      - pkg:npm/%40highcharts/grid-pro@3.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: 45b74403acafbe9f621c4a343506721d9129e991
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:H/VI:H/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6hgp-fmhr-mrg4/GHSA-6hgp-fmhr-mrg4.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/45b74403acafbe9f621c4a343506721d9129e991
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/pull/25351
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/grid-v3.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-6hgp-fmhr-mrg4
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:57:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

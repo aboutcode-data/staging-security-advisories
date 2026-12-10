@@ -1,0 +1,194 @@
+advisory_id: GHSA-gj9m-f8ph-pmhr
+datasource_id: github_osv/GHSA-gj9m-f8ph-pmhr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gj9m-f8ph-pmhr/GHSA-gj9m-f8ph-pmhr.json
+aliases:
+  - CVE-2026-102895
+summary: |
+  GPUStack: Authentication bypass via trusted loopback source (reverse-proxy TCP peer or X-GPUStack-Real-IP header) grants unauthenticated admin
+  ### Impact
+
+  In GPUStack before v2.2.0, `get_current_user` (in `gpustack/api/auth.py`) promotes any request whose source is considered loopback to the built-in administrator account when `force_auth_localhost` is `False` (the default). The "source" is derived by `client_ip_getter`, which can be made to report `127.0.0.1` without any credentials in two ways:
+
+  1. **Same-host reverse proxy (TCP peer).** In the canonical self-hosted shape —
+     GPUStack behind a same-host reverse proxy with `proxy_pass
+     http://127.0.0.1:<port>` — every remote request arrives at GPUStack with TCP
+     peer `127.0.0.1`, so the loopback auto-admin branch fires. No header or
+     credential is required. Verified end-to-end against HEAD `6bee5883`.
+  2. **`X-GPUStack-Real-IP` header.** A forged `X-GPUStack-Real-IP: 127.0.0.1`
+     header can cause the request source to be treated as loopback.
+
+  Either path yields **full, unauthenticated administrative access** over the network: enumerate and modify users, models, workers, and configuration; mint persistent admin API keys (scope `["*"]`, valid from any source IP thereafter); read worker credentials and cloud/provider secrets. Combined with admin-only functionality such as `POST /v2/inference-backends/from yaml`, this leads to code execution on worker hosts.
+
+  This vulnerability has been observed exploited in the wild against a v2.1.1 deployment (attacker-created custom backends running reverse shells).
+
+  ### Root cause
+
+  Trusting the network source of a request (socket peer, or a client-controllable header) as an authentication signal. When GPUStack is fronted by a same-host reverse proxy, the socket peer is always loopback, so the "localhost is trusted" assumption no longer holds.
+
+  ### Patches
+
+  Fixed in `gpustack` `2.2.0`: the loopback auto-admin path was removed and client-IP / forwarding-header handling was hardened. Upgrade to `2.2.0` or later.
+
+  ### Workarounds
+
+  - Set `force_auth_localhost=true` to require authentication even for loopback
+    requests.
+  - Ensure the reverse proxy / gateway cannot cause GPUStack to treat external
+    traffic as loopback, and strip any client-supplied `X-GPUStack-Real-IP`
+    header at the edge.
+  - Keep the API off untrusted networks (VPN / edge authentication).
+
+  ### Remediation (in the fix)
+
+  Do not derive authentication from the request's network source. Remove implicit loopback-based admin, and only accept a real client-IP header from an authenticated/trusted gateway (never from arbitrary clients).
+
+  ### Credit
+
+  Independently reported by Nikko Enggaliano; Wei Yunzhou; and Rui Yang & Haoyu Wang (Johns Hopkins University). Active in the-wild exploitation was reported by Javier Sixto (ulex.fr).
+impacted_packages:
+  - purl: pkg:pypi/gpustack
+    affected_versions: vers:pypi/<2.2.0
+    fixed_versions: vers:pypi/2.2.0
+    affected_packages:
+      - pkg:pypi/gpustack@0.0.0
+      - pkg:pypi/gpustack@0.1.0rc1
+      - pkg:pypi/gpustack@0.1.0rc2
+      - pkg:pypi/gpustack@0.1.0
+      - pkg:pypi/gpustack@0.1.1rc1
+      - pkg:pypi/gpustack@0.1.1
+      - pkg:pypi/gpustack@0.1.2
+      - pkg:pypi/gpustack@0.2.0
+      - pkg:pypi/gpustack@0.2.1
+      - pkg:pypi/gpustack@0.3.0
+      - pkg:pypi/gpustack@0.3.1
+      - pkg:pypi/gpustack@0.3.2rc1
+      - pkg:pypi/gpustack@0.3.2
+      - pkg:pypi/gpustack@0.4.0rc2
+      - pkg:pypi/gpustack@0.4.0
+      - pkg:pypi/gpustack@0.4.1rc1
+      - pkg:pypi/gpustack@0.4.1
+      - pkg:pypi/gpustack@0.5.0rc1
+      - pkg:pypi/gpustack@0.5.0rc2
+      - pkg:pypi/gpustack@0.5.0
+      - pkg:pypi/gpustack@0.5.1rc1
+      - pkg:pypi/gpustack@0.5.1
+      - pkg:pypi/gpustack@0.6.0rc1
+      - pkg:pypi/gpustack@0.6.0rc2
+      - pkg:pypi/gpustack@0.6.0
+      - pkg:pypi/gpustack@0.6.1rc1
+      - pkg:pypi/gpustack@0.6.1
+      - pkg:pypi/gpustack@0.6.2rc1
+      - pkg:pypi/gpustack@0.6.2rc2
+      - pkg:pypi/gpustack@0.6.2
+      - pkg:pypi/gpustack@0.7.0rc1
+      - pkg:pypi/gpustack@0.7.0rc2
+      - pkg:pypi/gpustack@0.7.0
+      - pkg:pypi/gpustack@0.7.1rc1
+      - pkg:pypi/gpustack@0.7.1rc2
+      - pkg:pypi/gpustack@0.7.1
+      - pkg:pypi/gpustack@2.0.0rc1
+      - pkg:pypi/gpustack@2.0.0rc2
+      - pkg:pypi/gpustack@2.0.0
+      - pkg:pypi/gpustack@2.0.1rc2
+      - pkg:pypi/gpustack@2.0.1
+      - pkg:pypi/gpustack@2.0.2rc1
+      - pkg:pypi/gpustack@2.0.2rc2
+      - pkg:pypi/gpustack@2.0.2
+      - pkg:pypi/gpustack@2.0.3rc1
+      - pkg:pypi/gpustack@2.0.3
+      - pkg:pypi/gpustack@2.1.0rc1
+      - pkg:pypi/gpustack@2.1.0rc2
+      - pkg:pypi/gpustack@2.1.0
+      - pkg:pypi/gpustack@2.1.1rc1
+      - pkg:pypi/gpustack@2.1.1
+      - pkg:pypi/gpustack@2.1.2rc2
+      - pkg:pypi/gpustack@2.1.2
+      - pkg:pypi/gpustack@2.2.0rc1
+      - pkg:pypi/gpustack@2.2.0rc2
+      - pkg:pypi/gpustack@2.2.0rc3
+      - pkg:pypi/gpustack@2.2.0rc4
+    fixed_packages:
+      - pkg:pypi/gpustack@2.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/gpustack/gpustack
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/gpustack/gpustack
+        commit: 53f42a6a553542974396d16a4ff6b12bcbedb48d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gj9m-f8ph-pmhr/GHSA-gj9m-f8ph-pmhr.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-287
+  - CWE-346
+  - CWE-290
+references:
+  - url: https://github.com/gpustack/gpustack
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/commit/53f42a6a553542974396d16a4ff6b12bcbedb48d
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/pull/5346
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/releases/tag/v2.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/security/advisories/GHSA-gj9m-f8ph-pmhr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102895
+    reference_type:
+    reference_id:
+  - url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-102895
+    reference_type:
+    reference_id:
+exploits:
+  - description: GPUStack contains an improper authentication vulnerability which could allow
+      unauthenticated administrative access, including user and model changes, persistent administrator
+      API-key creation, disclosure of worker and cloud-provider secrets, and code execution
+      through POST /v2/inference-backends/from-yaml.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-11-12'
+    notes: 'This vulnerability affects an open-source component, third-party library, protocol,
+      or proprietary implementation that could be used by different products. For more information,
+      please see: ; https://github.com/gpustack/gpustack/security/advisories/GHSA-gj9m-f8ph-pmhr
+      ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2026-102895'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2026-102895
+status: Published
+date_published: '2026-11-09 22:15:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '2.0'
+  weighted_severity: '8.8'
+  risk_score: '10.0'

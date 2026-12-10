@@ -1,0 +1,151 @@
+advisory_id: GHSA-w4fh-qvv9-3v23
+datasource_id: github_osv/GHSA-w4fh-qvv9-3v23
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-w4fh-qvv9-3v23/GHSA-w4fh-qvv9-3v23.json
+aliases:
+  - CVE-2026-116684
+summary: |
+  Model Context Protocol Python SDK: Server bearer-token authentication accepts tokens issued for a different resource server
+  ### Summary
+  In affected versions, the SDK's server-side bearer authentication had no way to check that a token was issued for your server (its audience). Where one authorization server issues tokens for several services, a valid token for another service was also accepted by your MCP server.
+
+  ### Am I affected?
+  Yes, if your HTTP server uses the SDK's bearer authentication (`auth=AuthSettings(...)` with `token_verifier=`), its authorization server also issues tokens for other services, and your `TokenVerifier` does not check the token's audience (`aud`) itself.
+
+  Affected versions:
+
+  - `mcp` 1.10.0 through 1.29.1
+  - `mcp` 2.0.0 through 2.1.1
+
+  ### Fix
+  Upgrade to:
+
+  - 1.x: `mcp` 1.30.0 or later
+  - 2.x: `mcp` 2.2.0 or later
+
+  **Upgrading alone changes nothing.** The patched versions add a `validate_token_resource` setting that is off unless you set it. To turn the check on, make both of these changes together:
+
+  1. Set `validate_token_resource=True` in `AuthSettings`, with `resource_server_url` set to the audience your authorization server puts in tokens for your server.
+  2. Return the token's audience from `verify_token()` as `AccessToken.resource`.
+
+  A token for another service then gets `401`. With only the first change, every request gets `401`.
+
+  If your `TokenVerifier` already checks the audience, set `validate_token_resource=False` to silence the deprecation warning. The setting will default to `True` in 3.0.
+
+  If you cannot upgrade yet, reject any token whose `aud` does not include your server inside `verify_token()`. That closes the issue on every version.
+impacted_packages:
+  - purl: pkg:pypi/mcp
+    affected_versions: vers:pypi/>=2.0.0|<2.2.0
+    fixed_versions: vers:pypi/2.2.0
+    affected_packages:
+      - pkg:pypi/mcp@2.0.0
+      - pkg:pypi/mcp@2.0.1
+      - pkg:pypi/mcp@2.1.0
+      - pkg:pypi/mcp@2.1.1
+    fixed_packages:
+      - pkg:pypi/mcp@2.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/mcp
+    affected_versions: vers:pypi/>=1.10.0|<1.30.0
+    fixed_versions: vers:pypi/1.30.0
+    affected_packages:
+      - pkg:pypi/mcp@1.10.0
+      - pkg:pypi/mcp@1.10.1
+      - pkg:pypi/mcp@1.11.0
+      - pkg:pypi/mcp@1.12.0
+      - pkg:pypi/mcp@1.12.1
+      - pkg:pypi/mcp@1.12.2
+      - pkg:pypi/mcp@1.12.3
+      - pkg:pypi/mcp@1.12.4
+      - pkg:pypi/mcp@1.13.0
+      - pkg:pypi/mcp@1.13.1
+      - pkg:pypi/mcp@1.14.0
+      - pkg:pypi/mcp@1.14.1
+      - pkg:pypi/mcp@1.15.0
+      - pkg:pypi/mcp@1.16.0
+      - pkg:pypi/mcp@1.17.0
+      - pkg:pypi/mcp@1.18.0
+      - pkg:pypi/mcp@1.19.0
+      - pkg:pypi/mcp@1.20.0
+      - pkg:pypi/mcp@1.21.0
+      - pkg:pypi/mcp@1.21.1
+      - pkg:pypi/mcp@1.21.2
+      - pkg:pypi/mcp@1.22.0
+      - pkg:pypi/mcp@1.23.0
+      - pkg:pypi/mcp@1.23.1
+      - pkg:pypi/mcp@1.23.2
+      - pkg:pypi/mcp@1.23.3
+      - pkg:pypi/mcp@1.24.0
+      - pkg:pypi/mcp@1.25.0
+      - pkg:pypi/mcp@1.26.0
+      - pkg:pypi/mcp@1.27.0
+      - pkg:pypi/mcp@1.27.1
+      - pkg:pypi/mcp@1.27.2
+      - pkg:pypi/mcp@1.28.0
+      - pkg:pypi/mcp@1.28.1
+      - pkg:pypi/mcp@1.29.0
+      - pkg:pypi/mcp@1.29.1
+    fixed_packages:
+      - pkg:pypi/mcp@1.30.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/modelcontextprotocol/python-sdk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/modelcontextprotocol/python-sdk
+        commit: 0c9136841ff092987a20700ff9c2c9789bda2f40
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/python-sdk
+        commit: 8c2fa6eabacde869d75568e33b9d466b58c2f512
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-w4fh-qvv9-3v23/GHSA-w4fh-qvv9-3v23.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+references:
+  - url: https://github.com/modelcontextprotocol/python-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/commit/0c9136841ff092987a20700ff9c2c9789bda2f40
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/commit/8c2fa6eabacde869d75568e33b9d466b58c2f512
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/pull/3447
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/pull/3451
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/releases/tag/v1.30.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/releases/tag/v2.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-w4fh-qvv9-3v23
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 21:06:59+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

@@ -1,0 +1,240 @@
+advisory_id: GHSA-44jh-23m7-hpcf
+datasource_id: github_osv/GHSA-44jh-23m7-hpcf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-44jh-23m7-hpcf/GHSA-44jh-23m7-hpcf.json
+aliases: []
+summary: |
+  @better-auth/drizzle-adapter: Concurrent requests can exceed rate limits on PostgreSQL
+  ## Am I affected?
+
+  You are affected if you use `@better-auth/drizzle-adapter` from 1.6.17 through versions before 1.7.7 (including the 1.7.0 prereleases from beta.6 through rc.6) or `@better-auth/kysely-adapter` 1.6.17 through 1.6.31, and keep rate-limit records in a PostgreSQL database.
+
+  All of these must be true:
+
+  - Rate limiting is enabled.
+  - Rate-limit records are stored in the database.
+  - The database is PostgreSQL, used through one of the adapter versions above.
+
+  You are not affected if you store rate-limit records in memory (the default) or in secondary storage.
+
+  ## Summary
+
+  Database-backed rate limiting on PostgreSQL can let a burst of concurrent requests go over the configured maximum. When many requests arrive at the same time, several of them can pass the limit check together. This weakens the rate limit on password sign-in, two-factor verification, one-time codes, password resets, and other rate-limited endpoints.
+
+  ## Impact
+
+  An attacker who sends many requests at once can make more attempts than the application allows.
+
+  The issue does not bypass password or one-time-code validation. It does not directly compromise an account. The number of extra attempts is limited by the number of concurrent database connections, the number of application instances, and the rate-limit window.
+
+  ## Patches
+
+  `@better-auth/kysely-adapter` is fixed in 1.7.0. Upgrade to 1.7.0 or later.
+
+  The Drizzle fix is merged for the planned `@better-auth/drizzle-adapter` 1.7.7 release. That package is not available yet. Upgrade `better-auth` and the installed Drizzle adapter together when 1.7.7 is available. No database schema or public API migration is required.
+
+  ## Workarounds
+
+  - Store rate-limit records in secondary storage.
+  - Use a custom rate-limit storage that checks and increments the counter in one atomic step. An atomic step cannot be interrupted by another request.
+  - Enforce the intended limit at an upstream layer, such as a reverse proxy or gateway.
+
+  In-memory storage also avoids this issue. However, each application instance keeps its own counter, so it may not enforce one shared limit in multi-instance or serverless deployments.
+impacted_packages:
+  - purl: pkg:npm/%40better-auth/drizzle-adapter
+    affected_versions: vers:npm/>=1.6.17|<1.7.7
+    fixed_versions: vers:npm/1.7.7
+    affected_packages:
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.17
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.18
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.19
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.20
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.21
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.22
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.23
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.24
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.25
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.26
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.27
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.28
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.29
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.30
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.31
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.32
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.33
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.34
+      - pkg:npm/%40better-auth/drizzle-adapter@1.6.35
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.0
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.1
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.2
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.3
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.4
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.5
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.6
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.7
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.8
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.9
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-beta.10
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.0
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.1
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.2
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.3
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.4
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.5
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0-rc.6
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.0
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.1
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.2
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.3
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.4
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.5
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.6
+    fixed_packages:
+      - pkg:npm/%40better-auth/drizzle-adapter@1.7.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40better-auth/kysely-adapter
+    affected_versions: vers:npm/>=1.6.17|<1.7.0
+    fixed_versions: vers:npm/1.7.0
+    affected_packages:
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.17
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.18
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.19
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.20
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.21
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.22
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.23
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.24
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.25
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.26
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.27
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.28
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.29
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.30
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.31
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.32
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.33
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.34
+      - pkg:npm/%40better-auth/kysely-adapter@1.6.35
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.0
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.1
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.2
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.3
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.4
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.5
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.6
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.7
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.8
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.9
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-beta.10
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.0
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.1
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.2
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.3
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.4
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.5
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0-rc.6
+    fixed_packages:
+      - pkg:npm/%40better-auth/kysely-adapter@1.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/better-auth
+    affected_versions: vers:npm/>=1.6.17|<1.7.7
+    fixed_versions: vers:npm/1.7.7
+    affected_packages:
+      - pkg:npm/better-auth@1.6.17
+      - pkg:npm/better-auth@1.6.18
+      - pkg:npm/better-auth@1.6.19
+      - pkg:npm/better-auth@1.6.20
+      - pkg:npm/better-auth@1.6.21
+      - pkg:npm/better-auth@1.6.22
+      - pkg:npm/better-auth@1.6.23
+      - pkg:npm/better-auth@1.6.24
+      - pkg:npm/better-auth@1.6.25
+      - pkg:npm/better-auth@1.6.26
+      - pkg:npm/better-auth@1.6.27
+      - pkg:npm/better-auth@1.6.28
+      - pkg:npm/better-auth@1.6.29
+      - pkg:npm/better-auth@1.6.30
+      - pkg:npm/better-auth@1.6.31
+      - pkg:npm/better-auth@1.6.32
+      - pkg:npm/better-auth@1.6.33
+      - pkg:npm/better-auth@1.6.34
+      - pkg:npm/better-auth@1.6.35
+      - pkg:npm/better-auth@1.7.0-beta.0
+      - pkg:npm/better-auth@1.7.0-beta.1
+      - pkg:npm/better-auth@1.7.0-beta.2
+      - pkg:npm/better-auth@1.7.0-beta.3
+      - pkg:npm/better-auth@1.7.0-beta.4
+      - pkg:npm/better-auth@1.7.0-beta.5
+      - pkg:npm/better-auth@1.7.0-beta.6
+      - pkg:npm/better-auth@1.7.0-beta.7
+      - pkg:npm/better-auth@1.7.0-beta.8
+      - pkg:npm/better-auth@1.7.0-beta.9
+      - pkg:npm/better-auth@1.7.0-beta.10
+      - pkg:npm/better-auth@1.7.0-rc.0
+      - pkg:npm/better-auth@1.7.0-rc.1
+      - pkg:npm/better-auth@1.7.0-rc.2
+      - pkg:npm/better-auth@1.7.0-rc.3
+      - pkg:npm/better-auth@1.7.0-rc.4
+      - pkg:npm/better-auth@1.7.0-rc.5
+      - pkg:npm/better-auth@1.7.0-rc.6
+      - pkg:npm/better-auth@1.7.0
+      - pkg:npm/better-auth@1.7.1
+      - pkg:npm/better-auth@1.7.2
+      - pkg:npm/better-auth@1.7.3
+      - pkg:npm/better-auth@1.7.4
+      - pkg:npm/better-auth@1.7.5
+      - pkg:npm/better-auth@1.7.6
+    fixed_packages:
+      - pkg:npm/better-auth@1.7.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/better-auth/better-auth
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/better-auth/better-auth
+        commit: 35d7cd389220f99cfc98ac699e6a42b48313a740
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-44jh-23m7-hpcf/GHSA-44jh-23m7-hpcf.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-362
+  - CWE-307
+references:
+  - url: https://github.com/better-auth/better-auth
+    reference_type:
+    reference_id:
+  - url: https://github.com/better-auth/better-auth/commit/35d7cd389220f99cfc98ac699e6a42b48313a740
+    reference_type:
+    reference_id:
+  - url: https://github.com/better-auth/better-auth/pull/11331
+    reference_type:
+    reference_id:
+  - url: https://github.com/better-auth/better-auth/releases/tag/v1.7.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/better-auth/better-auth/security/advisories/GHSA-44jh-23m7-hpcf
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 15:32:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

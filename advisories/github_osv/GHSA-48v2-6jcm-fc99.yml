@@ -1,0 +1,91 @@
+advisory_id: GHSA-48v2-6jcm-fc99
+datasource_id: github_osv/GHSA-48v2-6jcm-fc99
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-48v2-6jcm-fc99/GHSA-48v2-6jcm-fc99.json
+aliases:
+  - CVE-2026-62331
+summary: |
+  praktor: Path traversal in Telegram file uploads allows writing outside the agent workspace uploads/ directory (stored instruction injection)
+  ### Impact
+
+  A remote Telegram user can write files to arbitrary paths inside an agent's persistent workspace volume (`praktor-wk-<workspace>`, mounted at `/workspace/agent`), escaping the documented `uploads/` directory.
+
+  The attacker controls the Telegram document filename, which was concatenated into the destination path without sanitization (`internal/telegram/bot.go`, at both upload sites) and resolved with `path.Join`, which collapses `../` sequences. A filename like `../../../CLAUDE.md` resolved to the root of the agent workspace volume, outside `uploads/`.
+
+  Because the agent workspace is the persistent working directory the Claude agent reads from and operates on across runs, writing outside `uploads/` lets an attacker plant or overwrite files the agent later consumes — e.g. `CLAUDE.md`, agent instruction/skill/hook files, or other config under `/workspace/agent`. This turns a file upload into a stored injection into the agent's instruction/execution surface (CWE-22 path traversal escalating to stored instruction injection).
+
+  ### Reachability
+
+  By default the bot has no user allowlist (`allow_from: []` means "allow all"), so the only precondition is that a user can message the bot. No authentication or prior privilege is required.
+
+  ### Affected versions
+
+  Through `v0.9.0` (and HEAD `3902d29`).
+
+  ### Patched versions
+
+  `v0.9.1`, containing PR #228.
+
+  ### Workarounds
+
+  Restrict `telegram.allow_from` to trusted user IDs to limit who can send uploads to the bot. Upgrading to `v0.9.1` is the recommended fix.
+
+  ### Fix (defense in depth)
+
+  - `internal/telegram/bot.go`: apply `path.Base()` to the attacker-controlled filename at both upload sites, stripping directory components and `..`.
+  - `internal/container/manager.go`: `WriteVolumeBytes` now rejects any path that escapes `/vol` after `path.Join`, protecting future callers.
+
+  ### Credit
+
+  Reported privately by [tonghuaroot](https://github.com/tonghuaroot), who provided a detailed root-cause analysis, a deployed end-to-end proof of concept against the real `container.Manager`, and fix verification.
+impacted_packages:
+  - purl: pkg:github/mtzanidakis/praktor
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mtzanidakis/praktor
+        commit: c3731eeda01c0b3ec1dbd13cccd5a147c3182141
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-48v2-6jcm-fc99/GHSA-48v2-6jcm-fc99.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/mtzanidakis/praktor
+    reference_type:
+    reference_id:
+  - url: https://github.com/mtzanidakis/praktor/commit/c3731eeda01c0b3ec1dbd13cccd5a147c3182141
+    reference_type:
+    reference_id:
+  - url: https://github.com/mtzanidakis/praktor/pull/228
+    reference_type:
+    reference_id:
+  - url: https://github.com/mtzanidakis/praktor/releases/tag/v0.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/mtzanidakis/praktor/security/advisories/GHSA-48v2-6jcm-fc99
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62331
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-03 17:27:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

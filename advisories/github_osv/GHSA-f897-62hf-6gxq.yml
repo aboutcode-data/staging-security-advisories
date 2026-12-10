@@ -1,0 +1,185 @@
+advisory_id: GHSA-f897-62hf-6gxq
+datasource_id: github_osv/GHSA-f897-62hf-6gxq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f897-62hf-6gxq/GHSA-f897-62hf-6gxq.json
+aliases: []
+summary: |
+  MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length
+  ### Summary
+  In affected versions, MCP servers reachable over HTTP put no limit on the size of a POST body or on the number of messages in a JSON-RPC batch. Large requests could exhaust the server's memory, and one long batch could block it from serving anyone else. No credentials were needed, unless your application authenticates requests before they reach the SDK.
+
+  ### Am I affected?
+  Yes, if clients you do not fully trust can reach your server over Streamable HTTP. A body parser such as `express.json()` does not protect you, because it does not limit batch length. Servers that only use stdio are not affected.
+
+  Affected versions:
+
+  - `@modelcontextprotocol/sdk` 1.10.0 through 1.30.0
+  - `@modelcontextprotocol/server` 2.0.0
+  - `@modelcontextprotocol/node` 2.0.0
+  - `@modelcontextprotocol/hono` 2.0.0
+
+  ### Fix
+  Upgrade to:
+
+  - 1.x: `@modelcontextprotocol/sdk` 1.30.1 or later
+  - 2.x: `@modelcontextprotocol/server` 2.1.0, `@modelcontextprotocol/node` 2.1.0 and `@modelcontextprotocol/hono` 2.0.1 or later. Upgrade every one you have installed.
+
+  Bodies over 4 MiB now get `413`, and batches over 100 messages get `400`. If your clients send larger bodies, raise the new `maxRequestBodySize` option.
+
+  If you cannot upgrade yet, cap request body size in a reverse proxy.
+impacted_packages:
+  - purl: pkg:npm/%40modelcontextprotocol/sdk
+    affected_versions: vers:npm/>=1.10.0|<1.30.1
+    fixed_versions: vers:npm/1.30.1
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.4
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.5
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.14.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.16.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.4
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.5
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.19.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.22.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0-beta.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.26.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.28.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.29.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/server
+    affected_versions: vers:npm/>=2.0.0|<2.1.0
+    fixed_versions: vers:npm/2.1.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/server@2.0.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/server@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/node
+    affected_versions: vers:npm/>=2.0.0|<2.1.0
+    fixed_versions: vers:npm/2.1.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/node@2.0.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/node@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/hono
+    affected_versions: vers:npm/>=2.0.0|<2.0.1
+    fixed_versions: vers:npm/2.0.1
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/hono@2.0.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/hono@2.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/modelcontextprotocol/typescript-sdk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: a9f6eb709b85459d01e8f2a9e881fef2621756c1
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: 7b781ed4e25355a25d15974f3c76de81299694ed
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f897-62hf-6gxq/GHSA-f897-62hf-6gxq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-770
+references:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/7b781ed4e25355a25d15974f3c76de81299694ed
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/a9f6eb709b85459d01e8f2a9e881fef2621756c1
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/pull/2698
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/pull/2717
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/1.30.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/@modelcontextprotocol/hono@2.0.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/@modelcontextprotocol/node@2.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/@modelcontextprotocol/server@2.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 19:02:00+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

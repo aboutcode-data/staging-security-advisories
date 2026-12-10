@@ -1,0 +1,536 @@
+advisory_id: GHSA-5j9r-fx4x-rpvg
+datasource_id: github_osv/GHSA-5j9r-fx4x-rpvg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5j9r-fx4x-rpvg/GHSA-5j9r-fx4x-rpvg.json
+aliases:
+  - CVE-2026-58273
+summary: |
+  rucio has an Authorization Bypass on REST API endpoint for signing URLs
+  ## Summary
+  The `/credentials/signurl` endpoint decides authorization from the client-supplied `X-Rucio-Account` HTTP header instead of the authenticated token's account. Any client holding **any** valid auth token (even a low-privilege account they legitimately own) can send `X-Rucio-Account: root` to pass the root-only permission check and have the Rucio server mint a presigned **read / write / delete** URL for an **arbitrary** object, signed with the RSE's stored S3 / GCS / Swift credentials.
+
+  ## Details
+  `SignURL.get()` takes the authorization principal from a request header and
+  never uses the token-authenticated identity:
+
+  ```python
+  # lib/rucio/web/rest/flaskapi/v1/credentials.py
+  account = request.headers.get('X-Rucio-Account', default=None)     # L165  (attacker-controlled)
+  ...
+  result = get_signed_url(account, rse=rse, service=service,         # L194
+                          operation=operation, url=url, lifetime=lifetime, vo=vo)
+  ```
+
+  The gateway then uses that header value as the `issuer` for the permission check:
+
+  ```python
+  # lib/rucio/gateway/credential.py
+  auth_result = permission.has_permission(issuer=account, vo=vo,     # L57
+                                          action='get_signed_url', kwargs=kwargs, ...)
+  ```
+
+  and the permission function is root-only:
+
+  ```python
+  # lib/rucio/core/permission/generic.py
+  def perm_get_signed_url(issuer, kwargs, session):
+      return _is_root(issuer)        # _is_root(x) -> x.external == 'root'
+  ```
+
+  `InternalAccount('root', vo).external == 'root'` unconditionally, so the gate passes whenever the header is `root`. The endpoint is on `AuthenticatedBlueprint`, whose `before_request` hook validates the token and sets `request.environ['issuer']` **from the token** — but nothing ever compares `X-Rucio-Account` to it:
+
+  ```python
+  # lib/rucio/web/rest/flaskapi/v1/common.py  (request_auth_env)
+  flask.request.environ['issuer'] = auth.get('account')             # L168  (the real account; unused by SignURL)
+  ```
+
+  This is anomalous: every other authenticated handler derives the account from `request.environ['issuer']`; `credentials.py` is the only one that trusts the header. Additionally, `core.credential.get_signed_url` never checks that the supplied `url`'s host/bucket belongs to the target RSE, so even a legitimate `root` caller gets an arbitrary-object signing oracle. In multi-VO the VO is also read from the `X-Rucio-VO` header, allowing cross-tenant targeting.
+
+  ## Proof of concept
+  Request (any valid token + spoofed account):
+  ```
+  GET /credentials/signurl?rse=<cloudRSE>&svc=s3&op=delete&url=https://victim-bucket.s3.amazonaws.com/important/dataset.root HTTP/1.1
+  X-Rucio-Auth-Token: <any valid token, even a low-privilege account>
+  X-Rucio-Account: root
+  Accept: application/octet-stream
+  ```
+  Response: `200 OK` with a presigned DELETE URL the attacker replays directly against the storage backend.
+
+  ## Impact
+  A low-privilege Rucio user can read, overwrite, and delete arbitrary objects on any cloud-backed (S3/GCS/Swift) RSE using the server's stored credentials — enabling data exfiltration, tampering, and destruction, and cross-tenant access in multi-VO deployments.
+
+  ## Credit
+  Reported by seankohjs. Found via static analysis + manual verification.
+impacted_packages:
+  - purl: pkg:pypi/rucio
+    affected_versions: vers:pypi/>=1.16.1|<35.9.0
+    fixed_versions: vers:pypi/35.9.0
+    affected_packages:
+      - pkg:pypi/rucio@1.16.1
+      - pkg:pypi/rucio@1.16.2
+      - pkg:pypi/rucio@1.16.3
+      - pkg:pypi/rucio@1.17.0
+      - pkg:pypi/rucio@1.17.1
+      - pkg:pypi/rucio@1.17.2
+      - pkg:pypi/rucio@1.17.2.post1
+      - pkg:pypi/rucio@1.17.5
+      - pkg:pypi/rucio@1.17.6
+      - pkg:pypi/rucio@1.17.6.post1
+      - pkg:pypi/rucio@1.17.6.post2
+      - pkg:pypi/rucio@1.17.7
+      - pkg:pypi/rucio@1.17.8
+      - pkg:pypi/rucio@1.17.8.post1
+      - pkg:pypi/rucio@1.17.8.post2
+      - pkg:pypi/rucio@1.18.0
+      - pkg:pypi/rucio@1.18.1
+      - pkg:pypi/rucio@1.18.3
+      - pkg:pypi/rucio@1.18.4
+      - pkg:pypi/rucio@1.18.5
+      - pkg:pypi/rucio@1.18.5.post1
+      - pkg:pypi/rucio@1.18.6
+      - pkg:pypi/rucio@1.18.6.post1
+      - pkg:pypi/rucio@1.18.7
+      - pkg:pypi/rucio@1.18.8
+      - pkg:pypi/rucio@1.18.8.post1
+      - pkg:pypi/rucio@1.18.9
+      - pkg:pypi/rucio@1.19.0.post2
+      - pkg:pypi/rucio@1.19.1
+      - pkg:pypi/rucio@1.19.3
+      - pkg:pypi/rucio@1.19.4
+      - pkg:pypi/rucio@1.19.4.post1
+      - pkg:pypi/rucio@1.19.4.post2
+      - pkg:pypi/rucio@1.19.5
+      - pkg:pypi/rucio@1.19.6
+      - pkg:pypi/rucio@1.19.7
+      - pkg:pypi/rucio@1.19.7.post1
+      - pkg:pypi/rucio@1.19.8
+      - pkg:pypi/rucio@1.20.0rc1
+      - pkg:pypi/rucio@1.20.0
+      - pkg:pypi/rucio@1.20.1
+      - pkg:pypi/rucio@1.20.1.post1
+      - pkg:pypi/rucio@1.20.2
+      - pkg:pypi/rucio@1.20.3rc1
+      - pkg:pypi/rucio@1.20.3rc2
+      - pkg:pypi/rucio@1.20.3
+      - pkg:pypi/rucio@1.20.4rc1
+      - pkg:pypi/rucio@1.20.4rc2
+      - pkg:pypi/rucio@1.20.4rc3
+      - pkg:pypi/rucio@1.20.4
+      - pkg:pypi/rucio@1.20.4.post1
+      - pkg:pypi/rucio@1.20.4.post2
+      - pkg:pypi/rucio@1.20.5
+      - pkg:pypi/rucio@1.20.6
+      - pkg:pypi/rucio@1.20.7
+      - pkg:pypi/rucio@1.20.8
+      - pkg:pypi/rucio@1.20.9
+      - pkg:pypi/rucio@1.20.10
+      - pkg:pypi/rucio@1.20.11
+      - pkg:pypi/rucio@1.20.12
+      - pkg:pypi/rucio@1.20.13
+      - pkg:pypi/rucio@1.20.14
+      - pkg:pypi/rucio@1.20.15
+      - pkg:pypi/rucio@1.20.16
+      - pkg:pypi/rucio@1.21.0.dev1
+      - pkg:pypi/rucio@1.21.0rc1
+      - pkg:pypi/rucio@1.21.0rc2
+      - pkg:pypi/rucio@1.21.0rc3
+      - pkg:pypi/rucio@1.21.0
+      - pkg:pypi/rucio@1.21.0.post1
+      - pkg:pypi/rucio@1.21.0.post2
+      - pkg:pypi/rucio@1.21.1
+      - pkg:pypi/rucio@1.21.2
+      - pkg:pypi/rucio@1.21.3
+      - pkg:pypi/rucio@1.21.4
+      - pkg:pypi/rucio@1.21.5
+      - pkg:pypi/rucio@1.21.6
+      - pkg:pypi/rucio@1.21.7
+      - pkg:pypi/rucio@1.21.8
+      - pkg:pypi/rucio@1.21.10
+      - pkg:pypi/rucio@1.21.10.post1
+      - pkg:pypi/rucio@1.21.12
+      - pkg:pypi/rucio@1.22.0.dev1
+      - pkg:pypi/rucio@1.22.0.dev2
+      - pkg:pypi/rucio@1.22.0.dev3
+      - pkg:pypi/rucio@1.22.0rc1
+      - pkg:pypi/rucio@1.22.0rc2
+      - pkg:pypi/rucio@1.22.0
+      - pkg:pypi/rucio@1.22.1
+      - pkg:pypi/rucio@1.22.2
+      - pkg:pypi/rucio@1.22.3
+      - pkg:pypi/rucio@1.22.3.post1
+      - pkg:pypi/rucio@1.22.4.dev1
+      - pkg:pypi/rucio@1.22.4
+      - pkg:pypi/rucio@1.22.6
+      - pkg:pypi/rucio@1.22.6.post1
+      - pkg:pypi/rucio@1.22.7
+      - pkg:pypi/rucio@1.22.8
+      - pkg:pypi/rucio@1.22.8.post1
+      - pkg:pypi/rucio@1.23.0rc1
+      - pkg:pypi/rucio@1.23.0rc2
+      - pkg:pypi/rucio@1.23.0
+      - pkg:pypi/rucio@1.23.1
+      - pkg:pypi/rucio@1.23.2
+      - pkg:pypi/rucio@1.23.2.post1
+      - pkg:pypi/rucio@1.23.2.post2
+      - pkg:pypi/rucio@1.23.4
+      - pkg:pypi/rucio@1.23.5
+      - pkg:pypi/rucio@1.23.5.post1
+      - pkg:pypi/rucio@1.23.6
+      - pkg:pypi/rucio@1.23.6.post1
+      - pkg:pypi/rucio@1.23.7
+      - pkg:pypi/rucio@1.23.7.post1
+      - pkg:pypi/rucio@1.23.8
+      - pkg:pypi/rucio@1.23.9
+      - pkg:pypi/rucio@1.23.9.post1
+      - pkg:pypi/rucio@1.23.9.post2
+      - pkg:pypi/rucio@1.23.9.post3
+      - pkg:pypi/rucio@1.23.9.post4
+      - pkg:pypi/rucio@1.23.10
+      - pkg:pypi/rucio@1.23.11
+      - pkg:pypi/rucio@1.23.11.post1
+      - pkg:pypi/rucio@1.23.11.post2
+      - pkg:pypi/rucio@1.23.11.post3
+      - pkg:pypi/rucio@1.23.11.post4
+      - pkg:pypi/rucio@1.23.12
+      - pkg:pypi/rucio@1.23.13
+      - pkg:pypi/rucio@1.23.14
+      - pkg:pypi/rucio@1.23.15
+      - pkg:pypi/rucio@1.23.17
+      - pkg:pypi/rucio@1.23.18
+      - pkg:pypi/rucio@1.23.19
+      - pkg:pypi/rucio@1.23.20
+      - pkg:pypi/rucio@1.24.0rc1
+      - pkg:pypi/rucio@1.24.0
+      - pkg:pypi/rucio@1.24.1
+      - pkg:pypi/rucio@1.24.1.post1
+      - pkg:pypi/rucio@1.24.1.post2
+      - pkg:pypi/rucio@1.24.1.post3
+      - pkg:pypi/rucio@1.24.1.post4
+      - pkg:pypi/rucio@1.24.2
+      - pkg:pypi/rucio@1.24.2.post1
+      - pkg:pypi/rucio@1.24.3
+      - pkg:pypi/rucio@1.24.3.post1
+      - pkg:pypi/rucio@1.24.4
+      - pkg:pypi/rucio@1.24.5
+      - pkg:pypi/rucio@1.24.5.post1
+      - pkg:pypi/rucio@1.25.0rc1
+      - pkg:pypi/rucio@1.25.0rc2
+      - pkg:pypi/rucio@1.25.0
+      - pkg:pypi/rucio@1.25.1
+      - pkg:pypi/rucio@1.25.1.post1
+      - pkg:pypi/rucio@1.25.2
+      - pkg:pypi/rucio@1.25.3
+      - pkg:pypi/rucio@1.25.3.post1
+      - pkg:pypi/rucio@1.25.3.post2
+      - pkg:pypi/rucio@1.25.4
+      - pkg:pypi/rucio@1.25.4.post1
+      - pkg:pypi/rucio@1.25.5
+      - pkg:pypi/rucio@1.25.6
+      - pkg:pypi/rucio@1.25.7
+      - pkg:pypi/rucio@1.26.0rc1
+      - pkg:pypi/rucio@1.26.0rc2
+      - pkg:pypi/rucio@1.26.0
+      - pkg:pypi/rucio@1.26.1
+      - pkg:pypi/rucio@1.26.1.post1
+      - pkg:pypi/rucio@1.26.2
+      - pkg:pypi/rucio@1.26.4
+      - pkg:pypi/rucio@1.26.5
+      - pkg:pypi/rucio@1.26.6
+      - pkg:pypi/rucio@1.26.7
+      - pkg:pypi/rucio@1.26.7.post1
+      - pkg:pypi/rucio@1.26.8
+      - pkg:pypi/rucio@1.26.8.post1
+      - pkg:pypi/rucio@1.26.9
+      - pkg:pypi/rucio@1.26.10
+      - pkg:pypi/rucio@1.26.11
+      - pkg:pypi/rucio@1.26.12
+      - pkg:pypi/rucio@1.26.13
+      - pkg:pypi/rucio@1.26.14
+      - pkg:pypi/rucio@1.26.15
+      - pkg:pypi/rucio@1.26.16
+      - pkg:pypi/rucio@1.26.17
+      - pkg:pypi/rucio@1.26.18
+      - pkg:pypi/rucio@1.27.0rc1
+      - pkg:pypi/rucio@1.27.0rc2
+      - pkg:pypi/rucio@1.27.0
+      - pkg:pypi/rucio@1.27.0.post1
+      - pkg:pypi/rucio@1.27.1
+      - pkg:pypi/rucio@1.27.2
+      - pkg:pypi/rucio@1.27.3
+      - pkg:pypi/rucio@1.27.4
+      - pkg:pypi/rucio@1.27.4.post1
+      - pkg:pypi/rucio@1.27.5
+      - pkg:pypi/rucio@1.27.7
+      - pkg:pypi/rucio@1.27.9
+      - pkg:pypi/rucio@1.27.10
+      - pkg:pypi/rucio@1.27.11
+      - pkg:pypi/rucio@1.27.12
+      - pkg:pypi/rucio@1.28.0rc1
+      - pkg:pypi/rucio@1.28.0rc2
+      - pkg:pypi/rucio@1.28.0
+      - pkg:pypi/rucio@1.28.1
+      - pkg:pypi/rucio@1.28.2
+      - pkg:pypi/rucio@1.28.3
+      - pkg:pypi/rucio@1.28.4
+      - pkg:pypi/rucio@1.28.5
+      - pkg:pypi/rucio@1.28.6
+      - pkg:pypi/rucio@1.28.7
+      - pkg:pypi/rucio@1.29.0rc1
+      - pkg:pypi/rucio@1.29.0rc2
+      - pkg:pypi/rucio@1.29.0
+      - pkg:pypi/rucio@1.29.1
+      - pkg:pypi/rucio@1.29.2
+      - pkg:pypi/rucio@1.29.2.post1
+      - pkg:pypi/rucio@1.29.2.post2
+      - pkg:pypi/rucio@1.29.3
+      - pkg:pypi/rucio@1.29.3.post1
+      - pkg:pypi/rucio@1.29.4
+      - pkg:pypi/rucio@1.29.5
+      - pkg:pypi/rucio@1.29.6
+      - pkg:pypi/rucio@1.29.7
+      - pkg:pypi/rucio@1.29.7.post1
+      - pkg:pypi/rucio@1.29.8
+      - pkg:pypi/rucio@1.29.9
+      - pkg:pypi/rucio@1.29.10
+      - pkg:pypi/rucio@1.29.11
+      - pkg:pypi/rucio@1.29.12
+      - pkg:pypi/rucio@1.29.13
+      - pkg:pypi/rucio@1.29.14
+      - pkg:pypi/rucio@1.29.15
+      - pkg:pypi/rucio@1.29.16
+      - pkg:pypi/rucio@1.29.17
+      - pkg:pypi/rucio@1.29.18
+      - pkg:pypi/rucio@1.29.19
+      - pkg:pypi/rucio@1.30.0rc1
+      - pkg:pypi/rucio@1.30.0rc2
+      - pkg:pypi/rucio@1.30.0rc3
+      - pkg:pypi/rucio@1.30.0
+      - pkg:pypi/rucio@1.30.1
+      - pkg:pypi/rucio@1.30.2
+      - pkg:pypi/rucio@1.30.3
+      - pkg:pypi/rucio@1.30.4
+      - pkg:pypi/rucio@1.30.5
+      - pkg:pypi/rucio@1.30.6
+      - pkg:pypi/rucio@1.30.7
+      - pkg:pypi/rucio@1.30.8
+      - pkg:pypi/rucio@1.31.0rc1
+      - pkg:pypi/rucio@1.31.0rc2
+      - pkg:pypi/rucio@1.31.0rc3
+      - pkg:pypi/rucio@1.31.0
+      - pkg:pypi/rucio@1.31.1
+      - pkg:pypi/rucio@1.31.2
+      - pkg:pypi/rucio@1.31.3
+      - pkg:pypi/rucio@1.31.4
+      - pkg:pypi/rucio@1.31.5
+      - pkg:pypi/rucio@1.31.6
+      - pkg:pypi/rucio@1.31.7
+      - pkg:pypi/rucio@32.0.0rc1
+      - pkg:pypi/rucio@32.0.0rc2
+      - pkg:pypi/rucio@32.0.0
+      - pkg:pypi/rucio@32.1.0
+      - pkg:pypi/rucio@32.2.0
+      - pkg:pypi/rucio@32.3.0
+      - pkg:pypi/rucio@32.3.1
+      - pkg:pypi/rucio@32.4.0
+      - pkg:pypi/rucio@32.5.0
+      - pkg:pypi/rucio@32.5.0.post1
+      - pkg:pypi/rucio@32.5.1
+      - pkg:pypi/rucio@32.6.0
+      - pkg:pypi/rucio@32.6.0.post1
+      - pkg:pypi/rucio@32.7.0
+      - pkg:pypi/rucio@32.8.0
+      - pkg:pypi/rucio@32.8.1
+      - pkg:pypi/rucio@32.8.2
+      - pkg:pypi/rucio@32.8.3
+      - pkg:pypi/rucio@32.8.4
+      - pkg:pypi/rucio@32.8.5
+      - pkg:pypi/rucio@32.8.6
+      - pkg:pypi/rucio@33.0.0rc1
+      - pkg:pypi/rucio@33.0.0rc2
+      - pkg:pypi/rucio@33.0.0rc3
+      - pkg:pypi/rucio@33.0.0
+      - pkg:pypi/rucio@33.1.0
+      - pkg:pypi/rucio@33.2.0
+      - pkg:pypi/rucio@33.2.1
+      - pkg:pypi/rucio@33.3.0
+      - pkg:pypi/rucio@33.4.0
+      - pkg:pypi/rucio@33.4.0.post1
+      - pkg:pypi/rucio@33.5.0
+      - pkg:pypi/rucio@33.6.0
+      - pkg:pypi/rucio@33.6.1
+      - pkg:pypi/rucio@34.0.0rc1
+      - pkg:pypi/rucio@34.0.0rc2
+      - pkg:pypi/rucio@34.0.0
+      - pkg:pypi/rucio@34.1.0
+      - pkg:pypi/rucio@34.2.0
+      - pkg:pypi/rucio@34.3.0
+      - pkg:pypi/rucio@34.4.0
+      - pkg:pypi/rucio@34.4.1
+      - pkg:pypi/rucio@34.4.2
+      - pkg:pypi/rucio@34.4.3
+      - pkg:pypi/rucio@34.5.0
+      - pkg:pypi/rucio@34.6.0
+      - pkg:pypi/rucio@35.0.0rc1
+      - pkg:pypi/rucio@35.0.0rc2
+      - pkg:pypi/rucio@35.0.0
+      - pkg:pypi/rucio@35.0.1
+      - pkg:pypi/rucio@35.1.0
+      - pkg:pypi/rucio@35.1.1
+      - pkg:pypi/rucio@35.2.0
+      - pkg:pypi/rucio@35.2.1
+      - pkg:pypi/rucio@35.3.0
+      - pkg:pypi/rucio@35.4.0
+      - pkg:pypi/rucio@35.4.1
+      - pkg:pypi/rucio@35.5.0
+      - pkg:pypi/rucio@35.6.0
+      - pkg:pypi/rucio@35.6.1
+      - pkg:pypi/rucio@35.7.0
+      - pkg:pypi/rucio@35.8.0
+      - pkg:pypi/rucio@35.8.1
+      - pkg:pypi/rucio@35.8.2
+      - pkg:pypi/rucio@35.8.3
+      - pkg:pypi/rucio@35.8.4
+      - pkg:pypi/rucio@35.8.5
+    fixed_packages:
+      - pkg:pypi/rucio@35.9.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/rucio
+    affected_versions: vers:pypi/>=36.0.0rc1|<38.6.0
+    fixed_versions: vers:pypi/38.6.0
+    affected_packages:
+      - pkg:pypi/rucio@36.0.0rc1
+      - pkg:pypi/rucio@36.0.0rc2
+      - pkg:pypi/rucio@36.0.0rc3
+      - pkg:pypi/rucio@36.0.0rc4
+      - pkg:pypi/rucio@36.0.0rc5
+      - pkg:pypi/rucio@36.0.0
+      - pkg:pypi/rucio@36.0.0.post1
+      - pkg:pypi/rucio@36.0.0.post2
+      - pkg:pypi/rucio@36.1.0
+      - pkg:pypi/rucio@36.2.0
+      - pkg:pypi/rucio@36.3.0
+      - pkg:pypi/rucio@36.4.0
+      - pkg:pypi/rucio@36.5.0
+      - pkg:pypi/rucio@37.0.0rc1
+      - pkg:pypi/rucio@37.0.0rc2
+      - pkg:pypi/rucio@37.0.0rc3
+      - pkg:pypi/rucio@37.0.0rc4
+      - pkg:pypi/rucio@37.0.0
+      - pkg:pypi/rucio@37.1.0
+      - pkg:pypi/rucio@37.1.0.post1
+      - pkg:pypi/rucio@37.2.0
+      - pkg:pypi/rucio@37.3.0
+      - pkg:pypi/rucio@37.4.0
+      - pkg:pypi/rucio@37.5.0
+      - pkg:pypi/rucio@37.6.0
+      - pkg:pypi/rucio@37.7.0
+      - pkg:pypi/rucio@37.7.1
+      - pkg:pypi/rucio@38.0.0rc1
+      - pkg:pypi/rucio@38.0.0rc2
+      - pkg:pypi/rucio@38.0.0rc3
+      - pkg:pypi/rucio@38.0.0
+      - pkg:pypi/rucio@38.1.0
+      - pkg:pypi/rucio@38.2.0
+      - pkg:pypi/rucio@38.3.0
+      - pkg:pypi/rucio@38.4.0
+      - pkg:pypi/rucio@38.5.0
+      - pkg:pypi/rucio@38.5.1
+      - pkg:pypi/rucio@38.5.2
+      - pkg:pypi/rucio@38.5.3
+      - pkg:pypi/rucio@38.5.4
+      - pkg:pypi/rucio@38.5.5
+    fixed_packages:
+      - pkg:pypi/rucio@38.6.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/rucio
+    affected_versions: vers:pypi/>=39.0.0rc1|<41.0.0rc1
+    fixed_versions: vers:pypi/41.0.0rc1
+    affected_packages:
+      - pkg:pypi/rucio@39.0.0rc1
+      - pkg:pypi/rucio@39.0.0rc2
+      - pkg:pypi/rucio@39.0.0
+      - pkg:pypi/rucio@39.1.0
+      - pkg:pypi/rucio@39.2.0
+      - pkg:pypi/rucio@39.3.0
+      - pkg:pypi/rucio@39.3.1
+      - pkg:pypi/rucio@39.4.0
+      - pkg:pypi/rucio@39.4.1
+      - pkg:pypi/rucio@39.4.2
+      - pkg:pypi/rucio@40.0.0rc1
+      - pkg:pypi/rucio@40.0.0
+      - pkg:pypi/rucio@40.1.0
+      - pkg:pypi/rucio@40.1.1
+      - pkg:pypi/rucio@40.1.2
+      - pkg:pypi/rucio@40.2.0
+      - pkg:pypi/rucio@40.3.0
+      - pkg:pypi/rucio@40.4.0
+      - pkg:pypi/rucio@40.4.1
+      - pkg:pypi/rucio@40.4.2
+    fixed_packages:
+      - pkg:pypi/rucio@41.0.0rc1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/rucio/rucio
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/rucio/rucio
+        commit: 64c0e6a6a93ae88427ff3b7d77532ce08c8a69ec
+        patch_text:
+      - vcs_url: https://github.com/rucio/rucio
+        commit: 8d9ba31514e6f5dca32b8c1db4738582cb37ec3a
+        patch_text:
+      - vcs_url: https://github.com/rucio/rucio
+        commit: 8bdc38994a8766658d0314d36afc104c9242c96f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5j9r-fx4x-rpvg/GHSA-5j9r-fx4x-rpvg.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-639
+references:
+  - url: https://github.com/rucio/rucio
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/commit/64c0e6a6a93ae88427ff3b7d77532ce08c8a69ec
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/commit/8bdc38994a8766658d0314d36afc104c9242c96f
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/commit/8d9ba31514e6f5dca32b8c1db4738582cb37ec3a
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/releases/tag/35.9.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/releases/tag/38.6.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/releases/tag/41.0.0rc1
+    reference_type:
+    reference_id:
+  - url: https://github.com/rucio/rucio/security/advisories/GHSA-5j9r-fx4x-rpvg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:50:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'

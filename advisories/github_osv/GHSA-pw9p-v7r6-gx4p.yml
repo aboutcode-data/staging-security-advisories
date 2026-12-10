@@ -1,0 +1,194 @@
+advisory_id: GHSA-pw9p-v7r6-gx4p
+datasource_id: github_osv/GHSA-pw9p-v7r6-gx4p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-pw9p-v7r6-gx4p/GHSA-pw9p-v7r6-gx4p.json
+aliases:
+  - CVE-2026-116578
+summary: |
+  Tornado: Open redirect in RedirectHandler via protocol-relative URLs
+  ### Summary
+
+  `tornado.web.RedirectHandler` builds its target URL by substituting parts of the request path into a template. Depending on where those substitutions appear in the template, an attacker can craft a request that redirects to a host of their choosing. This creates an open redirect on the application's domain, which can be used in phishing.
+
+  ### Impact
+
+  Applications are affected if they use `RedirectHandler` with a URL template where a regex capture group can influence the scheme or host of the redirect. This includes:
+
+  - **A substitution at the start of the path**, for example `(r"/(.*)/target", RedirectHandler, {"url": "/{0}/destination"})`. A request to `https://example.com//evil.com/target` redirects to `//evil.com/destination`, a protocol-relative URL pointing to evil.com. Variants using backslashes or encoded characters have the same effect, because browsers treat them as equivalent to `//`.
+  - **A substitution directly after the host**, for example `(r"/old(.*)", RedirectHandler, {"url": "https://new.example.com{0}"})`. A request to `/old.evil.com/` or `/old@evil.com/` redirects to evil.com.
+  - **A template that begins with a substitution** (such as `"{0}"`), which can be given an absolute URL.
+
+  Applications are not affected if their `RedirectHandler` templates use only static URLs, or if every substitution comes after a fixed host and a `/` (for example `"/static/{0}"` or `"https://example.com/{0}"`). Other uses of `RequestHandler.redirect()` are not affected by this advisory, although applications that pass user-controlled input to `redirect()` should validate it themselves.
+
+  ### Patches
+
+  Fixed in Tornado 6.6. `RedirectHandler` now returns a 400 error if the substituted values would change the scheme or host of the redirect from what the template specifies. As a result, substitutions can no longer be used in the scheme or host part of a template. The similar check in `StaticFileHandler` has also been hardened against backslash and whitespace variants.
+
+  ### Workarounds
+
+  - Change `RedirectHandler` templates so every substitution comes after a fixed prefix ending in `/`, or write capture-group regexes that cannot match characters such as `/`, `\`, `@`, `.` or `:` where they could affect the host.
+  - Alternatively, replace `RedirectHandler` with a custom handler that validates the target before calling `self.redirect()`.
+
+  ### Credit
+
+  Reported by Longwei Wang (@gn00295120).
+impacted_packages:
+  - purl: pkg:pypi/tornado
+    affected_versions: vers:pypi/<6.6
+    fixed_versions: vers:pypi/6.6
+    affected_packages:
+      - pkg:pypi/tornado@0.2
+      - pkg:pypi/tornado@1.0
+      - pkg:pypi/tornado@1.1
+      - pkg:pypi/tornado@1.1.1
+      - pkg:pypi/tornado@1.2
+      - pkg:pypi/tornado@1.2.1
+      - pkg:pypi/tornado@2.0
+      - pkg:pypi/tornado@2.1
+      - pkg:pypi/tornado@2.1.1
+      - pkg:pypi/tornado@2.2
+      - pkg:pypi/tornado@2.2.1
+      - pkg:pypi/tornado@2.3
+      - pkg:pypi/tornado@2.4
+      - pkg:pypi/tornado@2.4.1
+      - pkg:pypi/tornado@3.0
+      - pkg:pypi/tornado@3.0.1
+      - pkg:pypi/tornado@3.0.2
+      - pkg:pypi/tornado@3.1
+      - pkg:pypi/tornado@3.1.1
+      - pkg:pypi/tornado@3.2
+      - pkg:pypi/tornado@3.2.1
+      - pkg:pypi/tornado@3.2.2
+      - pkg:pypi/tornado@4.0
+      - pkg:pypi/tornado@4.0.1
+      - pkg:pypi/tornado@4.0.2
+      - pkg:pypi/tornado@4.1b2
+      - pkg:pypi/tornado@4.1
+      - pkg:pypi/tornado@4.2b1
+      - pkg:pypi/tornado@4.2
+      - pkg:pypi/tornado@4.2.1
+      - pkg:pypi/tornado@4.3b1
+      - pkg:pypi/tornado@4.3b2
+      - pkg:pypi/tornado@4.3
+      - pkg:pypi/tornado@4.4b1
+      - pkg:pypi/tornado@4.4
+      - pkg:pypi/tornado@4.4.1
+      - pkg:pypi/tornado@4.4.2
+      - pkg:pypi/tornado@4.4.3
+      - pkg:pypi/tornado@4.5b1
+      - pkg:pypi/tornado@4.5b2
+      - pkg:pypi/tornado@4.5
+      - pkg:pypi/tornado@4.5.1
+      - pkg:pypi/tornado@4.5.2
+      - pkg:pypi/tornado@4.5.3
+      - pkg:pypi/tornado@5.0a1
+      - pkg:pypi/tornado@5.0b1
+      - pkg:pypi/tornado@5.0
+      - pkg:pypi/tornado@5.0.1
+      - pkg:pypi/tornado@5.0.2
+      - pkg:pypi/tornado@5.1b1
+      - pkg:pypi/tornado@5.1
+      - pkg:pypi/tornado@5.1.1
+      - pkg:pypi/tornado@6.0a1
+      - pkg:pypi/tornado@6.0b1
+      - pkg:pypi/tornado@6.0
+      - pkg:pypi/tornado@6.0.1
+      - pkg:pypi/tornado@6.0.2
+      - pkg:pypi/tornado@6.0.3
+      - pkg:pypi/tornado@6.0.4
+      - pkg:pypi/tornado@6.1b1
+      - pkg:pypi/tornado@6.1b2
+      - pkg:pypi/tornado@6.1
+      - pkg:pypi/tornado@6.2b1
+      - pkg:pypi/tornado@6.2b2
+      - pkg:pypi/tornado@6.2
+      - pkg:pypi/tornado@6.3b1
+      - pkg:pypi/tornado@6.3
+      - pkg:pypi/tornado@6.3.1
+      - pkg:pypi/tornado@6.3.2
+      - pkg:pypi/tornado@6.3.3
+      - pkg:pypi/tornado@6.4b1
+      - pkg:pypi/tornado@6.4
+      - pkg:pypi/tornado@6.4.1
+      - pkg:pypi/tornado@6.4.2
+      - pkg:pypi/tornado@6.5b1
+      - pkg:pypi/tornado@6.5
+      - pkg:pypi/tornado@6.5.1
+      - pkg:pypi/tornado@6.5.2
+      - pkg:pypi/tornado@6.5.3
+      - pkg:pypi/tornado@6.5.4
+      - pkg:pypi/tornado@6.5.5
+      - pkg:pypi/tornado@6.5.6
+      - pkg:pypi/tornado@6.5.7
+      - pkg:pypi/tornado@6.5.8
+      - pkg:pypi/tornado@6.5.9
+      - pkg:pypi/tornado@6.5.10
+      - pkg:pypi/tornado@6.6a1
+      - pkg:pypi/tornado@6.6b1
+      - pkg:pypi/tornado@6.6rc1
+    fixed_packages:
+      - pkg:pypi/tornado@6.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tornadoweb/tornado
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tornadoweb/tornado
+        commit: ccb6a2e5482f17997efd4a74b8200d5b4babc035
+        patch_text:
+      - vcs_url: https://github.com/tornadoweb/tornado
+        commit: 940ea725bdd9bc68231d68a105eef17ea6e11233
+        patch_text:
+      - vcs_url: https://github.com/tornadoweb/tornado
+        commit: cc75ab0eb3af459c714895a49f682ad354f50117
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '2.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:A/VC:N/VI:N/VA:N/SC:N/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-pw9p-v7r6-gx4p/GHSA-pw9p-v7r6-gx4p.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-601
+references:
+  - url: https://github.com/tornadoweb/tornado
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/commit/940ea725bdd9bc68231d68a105eef17ea6e11233
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/commit/cc75ab0eb3af459c714895a49f682ad354f50117
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/commit/ccb6a2e5482f17997efd4a74b8200d5b4babc035
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/pull/3786
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/releases/tag/v6.6.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/security/advisories/GHSA-pw9p-v7r6-gx4p
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116578
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 22:43:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '1.9'
+  risk_score: '0.9'

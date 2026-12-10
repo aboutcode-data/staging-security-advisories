@@ -1,0 +1,191 @@
+advisory_id: GHSA-9jhj-wvmw-cfx5
+datasource_id: github_osv/GHSA-9jhj-wvmw-cfx5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9jhj-wvmw-cfx5/GHSA-9jhj-wvmw-cfx5.json
+aliases:
+  - CVE-2026-115730
+summary: |
+  i18next-http-backend: Namespace value starting with / forms a protocol-relative URL when loadPath/addPath places {{ns}} right after a / (bypass of the // check added for GHSA-xvq9-wjp8-hwqf)
+  ## Affected versions
+  Verified on 4.0.2 (latest on npm) and on commit 07e0288 (the GHSA-xvq9-wjp8-hwqf fix). Earlier 3.x/4.x versions that allow `/` in ns are likely affected too. Not verified on them.
+
+  ## Impact
+  Same class as GHSA-xvq9-wjp8-hwqf and GHSA-q89c-q3h5-w34g: when an attacker controls the namespace value, the request goes to an attacker-chosen origin. In a browser this loads attacker-controlled translation JSON (content injection into the UI, and XSS where translations are rendered as HTML). The precondition is a template with `{{ns}}` right after a leading `/`, for example `/{{ns}}/{{lng}}.json`. The 4.0.2 maintainer note says templates with a leading `/` are safe. This case is outside that statement.
+
+  ## Root cause
+  `isSafeNsUrlSegment` rejects any ns containing `//`, but allows a single leading `/` (needed for nested namespaces like `a/b`). Interpolation into `/{{ns}}/...` puts the template's own `/` next to the value's `/`. The result starts with `//`, which is a protocol-relative URL. The check runs on the value, not on the final URL.
+
+  ## Minimal PoC
+  ```js
+  import Backend from 'i18next-http-backend'
+  const b = new Backend(null, { loadPath: '/{{ns}}/{{lng}}.json',
+    request: (opts, url, payload, cb) => { console.log(url, '->', new URL(url, 'https://app.example/').origin); cb(null, { status: 200, data: '{}' }) } })
+  b.read('en', '/evil.example', () => {})
+  ```
+  Observed on 4.0.2:
+  ```
+  POC ns=/evil.example  loadPath=/{{ns}}/{{lng}}.json => url=//evil.example/en.json  origin in page https://app.example/ = https://evil.example
+  ```
+
+  ## Negative controls (same run)
+  - ns `//evil.example`: rejected ("unsafe lng/ns value").
+  - lng `http:127.0.0.1:9` (the GHSA-xvq9 payload): rejected.
+  - ns `common` and nested ns `a/b`: `common/en.json` and `a/b/en.json`, same origin.
+
+  ## Suggested fix
+  Validate the final interpolated URL, not just the values: reject it if it starts with `//` or `\`, or if it has a scheme or host the template did not have. The advisory already recommends this ("parse the final URL and require it to remain within the intended origin and path"). Alternatively, reject an ns that starts with `/`.
+
+  ## Disclosure
+  We intend to keep this private for 90 days from the date of the report, or until a fixed release is available, whichever comes first, and are happy to adjust if you need more time.
+
+  ## Re-verification
+  Re-run on 2026-10-14 against the same latest release. The PoC still reproduces and the negative controls still hold.
+
+  Reported by Zachariah Mithani.
+
+  ## Maintainer note
+
+  Confirmed and fixed in 4.0.3 (commit i18next/i18next-http-backend@042c3d4).
+
+  **Preconditions.** The `loadPath` / `addPath` template must put `{{ns}}` directly after a leading `/` (for example `/{{ns}}/{{lng}}.json`), and the attacker must control the namespace value. Applications usually set namespaces in code rather than from user input. The default `/locales/{{lng}}/{{ns}}.json`, templates with an origin, and templates with a fixed path segment before `{{ns}}` are not affected. Only browsers are affected: in Node, `fetch('//host/...')` fails because there is no base URL to resolve against. XSS additionally requires the application to render translations as HTML.
+
+  **Fix.** The 4.0.2 `//` check looked at each value on its own and could not see the `/` the template puts in front of it. `interpolateUrl` now also checks the interpolated URL: it may only start with `//` or `\` if the template itself does. Protocol-relative CDN templates such as `//cdn.example/{{lng}}/{{ns}}.json` keep working.
+
+  **Affected range.** Versions before 3.0.5 had no value validation at all and are reachable through this vector too, so the affected range is `< 4.0.3`.
+
+  **Related.** i18next-fs-backend had the same class of problem for file paths (a leading `/` in `ns`, or `C:` in `lng`, changing the root of a path built from a template that starts with the placeholder). It is fixed in i18next-fs-backend 2.6.9.
+impacted_packages:
+  - purl: pkg:npm/i18next-http-backend
+    affected_versions: vers:npm/<4.0.3
+    fixed_versions: vers:npm/4.0.3
+    affected_packages:
+      - pkg:npm/i18next-http-backend@0.0.1-security
+      - pkg:npm/i18next-http-backend@1.0.0
+      - pkg:npm/i18next-http-backend@1.0.1
+      - pkg:npm/i18next-http-backend@1.0.2
+      - pkg:npm/i18next-http-backend@1.0.3
+      - pkg:npm/i18next-http-backend@1.0.4
+      - pkg:npm/i18next-http-backend@1.0.5
+      - pkg:npm/i18next-http-backend@1.0.6
+      - pkg:npm/i18next-http-backend@1.0.7
+      - pkg:npm/i18next-http-backend@1.0.8
+      - pkg:npm/i18next-http-backend@1.0.9
+      - pkg:npm/i18next-http-backend@1.0.10
+      - pkg:npm/i18next-http-backend@1.0.11
+      - pkg:npm/i18next-http-backend@1.0.12
+      - pkg:npm/i18next-http-backend@1.0.13
+      - pkg:npm/i18next-http-backend@1.0.14
+      - pkg:npm/i18next-http-backend@1.0.15
+      - pkg:npm/i18next-http-backend@1.0.16
+      - pkg:npm/i18next-http-backend@1.0.17
+      - pkg:npm/i18next-http-backend@1.0.18
+      - pkg:npm/i18next-http-backend@1.0.19
+      - pkg:npm/i18next-http-backend@1.0.20
+      - pkg:npm/i18next-http-backend@1.0.21
+      - pkg:npm/i18next-http-backend@1.0.22
+      - pkg:npm/i18next-http-backend@1.0.23
+      - pkg:npm/i18next-http-backend@1.0.24
+      - pkg:npm/i18next-http-backend@1.1.0
+      - pkg:npm/i18next-http-backend@1.1.1
+      - pkg:npm/i18next-http-backend@1.2.0
+      - pkg:npm/i18next-http-backend@1.2.1
+      - pkg:npm/i18next-http-backend@1.2.2
+      - pkg:npm/i18next-http-backend@1.2.3
+      - pkg:npm/i18next-http-backend@1.2.4
+      - pkg:npm/i18next-http-backend@1.2.5
+      - pkg:npm/i18next-http-backend@1.2.6
+      - pkg:npm/i18next-http-backend@1.2.7
+      - pkg:npm/i18next-http-backend@1.2.8
+      - pkg:npm/i18next-http-backend@1.3.0
+      - pkg:npm/i18next-http-backend@1.3.1
+      - pkg:npm/i18next-http-backend@1.3.2
+      - pkg:npm/i18next-http-backend@1.4.0
+      - pkg:npm/i18next-http-backend@1.4.1
+      - pkg:npm/i18next-http-backend@1.4.2
+      - pkg:npm/i18next-http-backend@1.4.3
+      - pkg:npm/i18next-http-backend@1.4.4
+      - pkg:npm/i18next-http-backend@1.4.5
+      - pkg:npm/i18next-http-backend@2.0.0
+      - pkg:npm/i18next-http-backend@2.0.1
+      - pkg:npm/i18next-http-backend@2.0.2
+      - pkg:npm/i18next-http-backend@2.1.0
+      - pkg:npm/i18next-http-backend@2.1.1
+      - pkg:npm/i18next-http-backend@2.2.0
+      - pkg:npm/i18next-http-backend@2.2.1
+      - pkg:npm/i18next-http-backend@2.2.2
+      - pkg:npm/i18next-http-backend@2.3.0
+      - pkg:npm/i18next-http-backend@2.3.1
+      - pkg:npm/i18next-http-backend@2.4.0
+      - pkg:npm/i18next-http-backend@2.4.1
+      - pkg:npm/i18next-http-backend@2.4.2
+      - pkg:npm/i18next-http-backend@2.4.3
+      - pkg:npm/i18next-http-backend@2.5.0
+      - pkg:npm/i18next-http-backend@2.5.1
+      - pkg:npm/i18next-http-backend@2.5.2
+      - pkg:npm/i18next-http-backend@2.6.0
+      - pkg:npm/i18next-http-backend@2.6.1
+      - pkg:npm/i18next-http-backend@2.6.2
+      - pkg:npm/i18next-http-backend@2.7.0
+      - pkg:npm/i18next-http-backend@2.7.1
+      - pkg:npm/i18next-http-backend@2.7.2
+      - pkg:npm/i18next-http-backend@2.7.3
+      - pkg:npm/i18next-http-backend@3.0.0
+      - pkg:npm/i18next-http-backend@3.0.1
+      - pkg:npm/i18next-http-backend@3.0.2
+      - pkg:npm/i18next-http-backend@3.0.4
+      - pkg:npm/i18next-http-backend@3.0.5
+      - pkg:npm/i18next-http-backend@3.0.6
+      - pkg:npm/i18next-http-backend@4.0.0
+      - pkg:npm/i18next-http-backend@4.0.1
+      - pkg:npm/i18next-http-backend@4.0.2
+    fixed_packages:
+      - pkg:npm/i18next-http-backend@4.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/i18next/i18next-http-backend
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/i18next/i18next-http-backend
+        commit: 042c3d4e4e9d73b2ae3aa76b22cb45d48f1e35b7
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9jhj-wvmw-cfx5/GHSA-9jhj-wvmw-cfx5.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-74
+references:
+  - url: https://github.com/i18next/i18next-http-backend
+    reference_type:
+    reference_id:
+  - url: https://github.com/i18next/i18next-http-backend/commit/042c3d4e4e9d73b2ae3aa76b22cb45d48f1e35b7
+    reference_type:
+    reference_id:
+  - url: https://github.com/i18next/i18next-http-backend/security/advisories/GHSA-9jhj-wvmw-cfx5
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115730
+    reference_type:
+    reference_id:
+  - url: https://www.vulncheck.com/advisories/i18next-http-backend-4.0.2-protocol-relative-url-injection-via-namespace-in-interpolateurl
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:07:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.8'
+  risk_score: '1.4'

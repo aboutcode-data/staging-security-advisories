@@ -1,0 +1,112 @@
+advisory_id: GHSA-rfx3-98h7-v3xp
+datasource_id: github_osv/GHSA-rfx3-98h7-v3xp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-rfx3-98h7-v3xp/GHSA-rfx3-98h7-v3xp.json
+aliases:
+  - CVE-2026-75513
+summary: |
+  Marten's LINQ provider has SQL injection via unescaped string literals
+  Several code paths in Marten's LINQ provider and tenant-management internals interpolated a runtime, potentially attacker-influenced value into generated SQL as a single-quoted string literal without escaping or parameterization. A value containing a single quote (`'`) could break out of the literal and inject arbitrary SQL.
+
+  The primary vector is a `Dictionary<,>` indexer **key** used in a `Where` filter — `Where(x => x.Attributes[key] == v)` — a common "filter by attribute name" / EAV pattern. It is confirmed with an executed proof-of-concept and yields filter / multi-tenant authorization bypass (returning other tenants' rows) and blind data exfiltration. Where the application permits `;`-batched statements (Npgsql default), data modification is also possible.
+
+  ## Affected sinks
+
+  - `Linq/Members/Dictionaries/DictionaryItemMember.cs` — dictionary indexer key (primary, confirmed PoC)
+  - `Linq/Members/Dictionaries/DictionaryContainsKeyFilter.cs` — `Dictionary.ContainsKey(key)` (Newtonsoft serializer only; System.Text.Json escapes the quote)
+  - `Linq/Parsing/SelectParser.cs` — a constant string projected through `Select(x => new { L = runtimeString })`
+  - `Internal/Operations/DeleteAllForTenant.cs` — tenant id reaching per-tenant projection teardown via `IEventStore.DeleteProjectionProgressAsync` (an in-code comment wrongly claimed the value was validated)
+  - `Schema/DatabaseScopedTenantPartitions.cs` — tenant id inlined into `FOR VALUES IN ('...')` partition DDL
+  - `Events/Daemon/Internals/EventLoader.cs` (defense-in-depth) — per-tenant partition-pruning literal
+
+  ## Proof of concept (primary vector)
+
+  Benign: `x.Attributes["nonexistent-key"] == "v"` returns 0 rows. Attack: `x.Attributes["nonexistent' = '' or 1=1 --"] == "v"` returns all rows. Generated SQL:
+
+  ```
+  select d.data from public.mt_doc_doc as d where d.data -> 'Attributes' ->> 'x' or 1=1 --' = :p0;
+  ```
+
+  ## Fix
+
+  Each sink now escapes embedded single quotes (`.Replace("'", "''")`, mirroring the existing `Ordering.BuildNgramRankExpression`) or binds the value as a parameter (`DeleteAllForTenant`). Where a literal is retained for partition pruning, escaping preserves plan-time pruning while closing the injection. Regression tests lock down each vector.
+
+  ## Workarounds
+
+  Until upgrading: do not pass untrusted input as a dictionary indexer key / `ContainsKey` argument / `Select` constant, nor as a tenant id into projection teardown or provisioning; and disable multi-statement command batching to limit blast radius.
+
+  ## Credit
+
+  Reported privately and responsibly by an external security researcher with an executed PoC. Additional sinks found during the follow-up LINQ-wide audit.
+impacted_packages:
+  - purl: pkg:nuget/Marten
+    affected_versions: vers:nuget/>=7.0.0|<8.37.4
+    fixed_versions: vers:nuget/8.37.4
+    affected_packages:
+      - pkg:nuget/Marten@7.0.0
+    fixed_packages:
+      - pkg:nuget/Marten@8.37.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/Marten
+    affected_versions: vers:nuget/>=9.0.0|<9.13.0
+    fixed_versions: vers:nuget/9.13.0
+    affected_packages:
+      - pkg:nuget/Marten@9.0.0
+    fixed_packages:
+      - pkg:nuget/Marten@9.13.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jasperfx/marten
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jasperfx/marten
+        commit: 61882d0424854cb48703f08bdb246894ac576bed
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-rfx3-98h7-v3xp/GHSA-rfx3-98h7-v3xp.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-89
+references:
+  - url: https://github.com/JasperFx/marten
+    reference_type:
+    reference_id:
+  - url: https://github.com/JasperFx/marten/releases/tag/8.37.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/JasperFx/marten/pull/4911
+    reference_type: other
+    reference_id: 4911
+  - url: https://github.com/JasperFx/marten/commit/61882d0424854cb48703f08bdb246894ac576bed
+    reference_type: other
+    reference_id: 61882d0424854cb48703f08bdb246894ac576bed
+  - url: https://github.com/JasperFx/marten/releases/tag/9.13.0
+    reference_type: other
+    reference_id: 9.13.0
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-75513
+    reference_type:
+    reference_id: CVE-2026-75513
+  - url: https://github.com/JasperFx/marten/security/advisories/GHSA-rfx3-98h7-v3xp
+    reference_type: other
+    reference_id: GHSA-rfx3-98h7-v3xp
+exploits: []
+status: Published
+date_published: '2026-09-17 14:51:41+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

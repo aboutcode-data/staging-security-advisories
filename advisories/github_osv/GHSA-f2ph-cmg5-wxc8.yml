@@ -1,0 +1,1388 @@
+advisory_id: GHSA-f2ph-cmg5-wxc8
+datasource_id: github_osv/GHSA-f2ph-cmg5-wxc8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f2ph-cmg5-wxc8/GHSA-f2ph-cmg5-wxc8.json
+aliases:
+  - CVE-2026-114125
+summary: "Storybook: Missing origin validation in Storybook preview allows code injection from\
+  \ malicious websites\n**Summary:** A malicious website may be able to cause unauthorized file\
+  \ changes in a developer’s project while an affected Storybook development server is running.\
+  \ Under additional conditions, a changed file could be executed by a local runtime with the\
+  \ developer’s privileges. We are not aware of exploitation in the wild.\n\n## Who is impacted?\n\
+  \nYou are impacted if you run a Storybook dev server in the affected versions.\n\nYou are\
+  \ not impacted if:\n\n- You run a dev server that you never open in a web browser (e.g. headless\
+  \ automation, MCP clients)\n- You run or visit a built version of Storybook\n\nRecent versions\
+  \ of Chrome and Firefox may ask for permission before a website can connect to a `localhost`\
+  \ service. This reduces the risk, but does not remove it. Do not grant this permission to\
+  \ websites you don’t trust.\n\n## Recommended actions\n\n### Upgrade Storybook\n\nStorybook\
+  \ has released patched versions of all affected major Storybook versions that fix all the\
+  \ vulnerabilities necessary for the worst-case scenario above to occur. \n\nUpgrade to a patched\
+  \ version listed below before running `storybook dev` again. If you cannot upgrade immediately,\
+  \ do not run an affected Storybook dev server until you can apply the fix.\n\n- 11.0.0-alpha.6\n\
+  - 10.6.2\n- 9.1.21\n- 8.6.19\n\n### Review potentially breaking changes\n\nDue to the exceptional\
+  \ nature of the reported vulnerabilities, the Storybook team has decided to change the default\
+  \ behavior of Storybook, including versions 8 and 9, for several network-related features\
+  \ that are not essential to most Storybook users' workflow. If your team relies on the affected\
+  \ features, we've added feature flags that can disable specific security updates to support\
+  \ your existing workflows.\n\nPlease carefully read the introduced flags and the consequences\
+  \ of using them.\n\n#### Iframe embedding over the network is disabled by default\n\nStorybook\
+  \ no longer allows the manager or preview to be embedded as an iframe on a website with a\
+  \ different host name. Built versions of Storybook are unaffected and can be freely embedded.\n\
+  \nIf you rely on embedding a Storybook dev server through a separate web app, run that separate\
+  \ app on `localhost`. You may also use the `security.insecureRemoteIframeEmbed` feature flag\
+  \ to re-enable iframe embedding from any origin.\n\n#### The preview iframe rejects messages\
+  \ sent by an unknown host\n\nBoth the Storybook preview and manager now restrict the origin\
+  \ of iframes and parent windows that they can send messages to and receive messages from using\
+  \ the `postMessage` API.\n\nBy default, Storybook in dev mode only accepts communication with\
+  \ its own origin and other `localhost` services. Built Storybooks continue to accept communication\
+  \ from unknown origins.\n\nA Storybook addon or integration could hypothetically rely on `postMessage`\
+  \ to update a live story's args. If you do that, reach out to the Storybook team to explore\
+  \ safer alternatives.\n\nStorybook composition also relies on `postMessage`, so a composed\
+  \ Storybook on a different origin now fails to load unless it has been built. The `security.insecureIframeMessaging`\
+  \ feature flag disables this protection, but we recommend you build composed Storybooks instead.\n\
+  \n#### The `highlight` event signature has changed\n\nStorybook’s own accessibility addon\
+  \ uses the `highlight` event to inject highlights into the preview, which a user can click.\
+  \ Clicking the highlight opens a menu with a link to a documentation page.\n\nThe API for\
+  \ that event was too permissive and could be used to trigger arbitrary events, including events\
+  \ processed by the user’s dev server. We reworked the API to prevent abuse. Besides the accessibility\
+  \ addon, Chromatic's Visual Tests addon uses this API to link to documentation from highlighted\
+  \ ignored elements. Update the Visual Tests addon to version 5.5.1 or later to keep that link\
+  \ working. Because no other addons use this API as far as we know, we have not added a feature\
+  \ flag to restore the old API.\n\n## Disclosure timeline\n\nOn September 30th, the Storybook\
+  \ team received a responsible disclosure showing how a malicious website can embed a Storybook\
+  \ dev server's preview iframe and send events to the dev server on the developer's machine.\n\
+  \nThey combined this information with findings from an ongoing security audit to come up with\
+  \ a worst-case-scenario exploitation of the disclosed vulnerability, and the ones we independently\
+  \ discovered. They then worked to address all layers necessary for this worst-case scenario\
+  \ to happen. We have not received evidence of exploitation in real Storybook projects. The\
+  \ attack outlined in this advisory relies on correctly exploiting a sequence of many vulnerabilities,\
+  \ some of which were never disclosed to the Storybook team.\n\n### Worst-case attack scenario\n\
+  \nAn attacker-controlled website can interact with the preview of a running Storybook dev\
+  \ server. With user interaction, it may cause the dev server to make unauthorized changes\
+  \ to story files. If a malicious file is subsequently executed by a local runtime, the attack\
+  \ could lead to arbitrary code execution with the developer’s permissions."
+impacted_packages:
+  - purl: pkg:npm/storybook
+    affected_versions: vers:npm/>=8.0.0|<8.6.19
+    fixed_versions: vers:npm/8.6.19
+    affected_packages:
+      - pkg:npm/storybook@8.0.0
+      - pkg:npm/storybook@8.0.1
+      - pkg:npm/storybook@8.0.2
+      - pkg:npm/storybook@8.0.3
+      - pkg:npm/storybook@8.0.4
+      - pkg:npm/storybook@8.0.5
+      - pkg:npm/storybook@8.0.6
+      - pkg:npm/storybook@8.0.7
+      - pkg:npm/storybook@8.0.8
+      - pkg:npm/storybook@8.0.9
+      - pkg:npm/storybook@8.0.10
+      - pkg:npm/storybook@8.1.0-alpha.0
+      - pkg:npm/storybook@8.1.0-alpha.1
+      - pkg:npm/storybook@8.1.0-alpha.2
+      - pkg:npm/storybook@8.1.0-alpha.3
+      - pkg:npm/storybook@8.1.0-alpha.4
+      - pkg:npm/storybook@8.1.0-alpha.5
+      - pkg:npm/storybook@8.1.0-alpha.6
+      - pkg:npm/storybook@8.1.0-alpha.7
+      - pkg:npm/storybook@8.1.0-alpha.8
+      - pkg:npm/storybook@8.1.0-beta.0
+      - pkg:npm/storybook@8.1.0-beta.1
+      - pkg:npm/storybook@8.1.0
+      - pkg:npm/storybook@8.1.1
+      - pkg:npm/storybook@8.1.2
+      - pkg:npm/storybook@8.1.3
+      - pkg:npm/storybook@8.1.4
+      - pkg:npm/storybook@8.1.5
+      - pkg:npm/storybook@8.1.6
+      - pkg:npm/storybook@8.1.7
+      - pkg:npm/storybook@8.1.8
+      - pkg:npm/storybook@8.1.9
+      - pkg:npm/storybook@8.1.10
+      - pkg:npm/storybook@8.1.11
+      - pkg:npm/storybook@8.2.0-alpha.0
+      - pkg:npm/storybook@8.2.0-alpha.1
+      - pkg:npm/storybook@8.2.0-alpha.2
+      - pkg:npm/storybook@8.2.0-alpha.3
+      - pkg:npm/storybook@8.2.0-alpha.4
+      - pkg:npm/storybook@8.2.0-alpha.5
+      - pkg:npm/storybook@8.2.0-alpha.6
+      - pkg:npm/storybook@8.2.0-alpha.7
+      - pkg:npm/storybook@8.2.0-alpha.8
+      - pkg:npm/storybook@8.2.0-alpha.9
+      - pkg:npm/storybook@8.2.0-alpha.10
+      - pkg:npm/storybook@8.2.0-beta.0
+      - pkg:npm/storybook@8.2.0-beta.1
+      - pkg:npm/storybook@8.2.0-beta.2
+      - pkg:npm/storybook@8.2.0-beta.3
+      - pkg:npm/storybook@8.2.0
+      - pkg:npm/storybook@8.2.1
+      - pkg:npm/storybook@8.2.2
+      - pkg:npm/storybook@8.2.3
+      - pkg:npm/storybook@8.2.4
+      - pkg:npm/storybook@8.2.5
+      - pkg:npm/storybook@8.2.6
+      - pkg:npm/storybook@8.2.7
+      - pkg:npm/storybook@8.2.8
+      - pkg:npm/storybook@8.2.9
+      - pkg:npm/storybook@8.2.10
+      - pkg:npm/storybook@8.3.0-alpha.0
+      - pkg:npm/storybook@8.3.0-alpha.1
+      - pkg:npm/storybook@8.3.0-alpha.2
+      - pkg:npm/storybook@8.3.0-alpha.3
+      - pkg:npm/storybook@8.3.0-alpha.4
+      - pkg:npm/storybook@8.3.0-alpha.5
+      - pkg:npm/storybook@8.3.0-alpha.6
+      - pkg:npm/storybook@8.3.0-alpha.7
+      - pkg:npm/storybook@8.3.0-alpha.8
+      - pkg:npm/storybook@8.3.0-alpha.9
+      - pkg:npm/storybook@8.3.0-alpha.10
+      - pkg:npm/storybook@8.3.0-alpha.11
+      - pkg:npm/storybook@8.3.0-beta.0
+      - pkg:npm/storybook@8.3.0-beta.1
+      - pkg:npm/storybook@8.3.0-beta.2
+      - pkg:npm/storybook@8.3.0-beta.3
+      - pkg:npm/storybook@8.3.0-beta.4
+      - pkg:npm/storybook@8.3.0-beta.5
+      - pkg:npm/storybook@8.3.0
+      - pkg:npm/storybook@8.3.1
+      - pkg:npm/storybook@8.3.2
+      - pkg:npm/storybook@8.3.3
+      - pkg:npm/storybook@8.3.4
+      - pkg:npm/storybook@8.3.5
+      - pkg:npm/storybook@8.3.6
+      - pkg:npm/storybook@8.3.7
+      - pkg:npm/storybook@8.4.0-alpha.0
+      - pkg:npm/storybook@8.4.0-alpha.1
+      - pkg:npm/storybook@8.4.0-alpha.2
+      - pkg:npm/storybook@8.4.0-alpha.3
+      - pkg:npm/storybook@8.4.0-alpha.4
+      - pkg:npm/storybook@8.4.0-alpha.5
+      - pkg:npm/storybook@8.4.0-alpha.6
+      - pkg:npm/storybook@8.4.0-alpha.7
+      - pkg:npm/storybook@8.4.0-alpha.8
+      - pkg:npm/storybook@8.4.0-beta.0
+      - pkg:npm/storybook@8.4.0-beta.1
+      - pkg:npm/storybook@8.4.0-beta.2
+      - pkg:npm/storybook@8.4.0-beta.3
+      - pkg:npm/storybook@8.4.0-beta.4
+      - pkg:npm/storybook@8.4.0-beta.5
+      - pkg:npm/storybook@8.4.0
+      - pkg:npm/storybook@8.4.1
+      - pkg:npm/storybook@8.4.2
+      - pkg:npm/storybook@8.4.3
+      - pkg:npm/storybook@8.4.4
+      - pkg:npm/storybook@8.4.5
+      - pkg:npm/storybook@8.4.6
+      - pkg:npm/storybook@8.4.7
+      - pkg:npm/storybook@8.5.0-alpha.0
+      - pkg:npm/storybook@8.5.0-alpha.1
+      - pkg:npm/storybook@8.5.0-alpha.2
+      - pkg:npm/storybook@8.5.0-alpha.3
+      - pkg:npm/storybook@8.5.0-alpha.4
+      - pkg:npm/storybook@8.5.0-alpha.5
+      - pkg:npm/storybook@8.5.0-alpha.6
+      - pkg:npm/storybook@8.5.0-alpha.7
+      - pkg:npm/storybook@8.5.0-alpha.8
+      - pkg:npm/storybook@8.5.0-alpha.9
+      - pkg:npm/storybook@8.5.0-alpha.10
+      - pkg:npm/storybook@8.5.0-alpha.11
+      - pkg:npm/storybook@8.5.0-alpha.12
+      - pkg:npm/storybook@8.5.0-alpha.13
+      - pkg:npm/storybook@8.5.0-alpha.14
+      - pkg:npm/storybook@8.5.0-alpha.15
+      - pkg:npm/storybook@8.5.0-alpha.16
+      - pkg:npm/storybook@8.5.0-alpha.17
+      - pkg:npm/storybook@8.5.0-alpha.18
+      - pkg:npm/storybook@8.5.0-alpha.19
+      - pkg:npm/storybook@8.5.0-alpha.20
+      - pkg:npm/storybook@8.5.0-alpha.21
+      - pkg:npm/storybook@8.5.0-alpha.22
+      - pkg:npm/storybook@8.5.0-beta.0
+      - pkg:npm/storybook@8.5.0-beta.1
+      - pkg:npm/storybook@8.5.0-beta.2
+      - pkg:npm/storybook@8.5.0-beta.3
+      - pkg:npm/storybook@8.5.0-beta.4
+      - pkg:npm/storybook@8.5.0-beta.5
+      - pkg:npm/storybook@8.5.0-beta.6
+      - pkg:npm/storybook@8.5.0-beta.7
+      - pkg:npm/storybook@8.5.0-beta.8
+      - pkg:npm/storybook@8.5.0-beta.9
+      - pkg:npm/storybook@8.5.0-beta.10
+      - pkg:npm/storybook@8.5.0-beta.11
+      - pkg:npm/storybook@8.5.0
+      - pkg:npm/storybook@8.5.1
+      - pkg:npm/storybook@8.5.2
+      - pkg:npm/storybook@8.5.3
+      - pkg:npm/storybook@8.5.4
+      - pkg:npm/storybook@8.5.5
+      - pkg:npm/storybook@8.5.6
+      - pkg:npm/storybook@8.5.7
+      - pkg:npm/storybook@8.5.8
+      - pkg:npm/storybook@8.6.0-alpha.0
+      - pkg:npm/storybook@8.6.0-alpha.1
+      - pkg:npm/storybook@8.6.0-alpha.2
+      - pkg:npm/storybook@8.6.0-alpha.3
+      - pkg:npm/storybook@8.6.0-alpha.4
+      - pkg:npm/storybook@8.6.0-alpha.5
+      - pkg:npm/storybook@8.6.0-beta.0
+      - pkg:npm/storybook@8.6.0-beta.1
+      - pkg:npm/storybook@8.6.0-beta.2
+      - pkg:npm/storybook@8.6.0-beta.3
+      - pkg:npm/storybook@8.6.0-beta.4
+      - pkg:npm/storybook@8.6.0-beta.5
+      - pkg:npm/storybook@8.6.0-beta.6
+      - pkg:npm/storybook@8.6.0-beta.7
+      - pkg:npm/storybook@8.6.0-beta.8
+      - pkg:npm/storybook@8.6.0-beta.9
+      - pkg:npm/storybook@8.6.0-beta.10
+      - pkg:npm/storybook@8.6.0
+      - pkg:npm/storybook@8.6.1
+      - pkg:npm/storybook@8.6.2
+      - pkg:npm/storybook@8.6.3
+      - pkg:npm/storybook@8.6.4
+      - pkg:npm/storybook@8.6.5
+      - pkg:npm/storybook@8.6.6
+      - pkg:npm/storybook@8.6.7
+      - pkg:npm/storybook@8.6.8
+      - pkg:npm/storybook@8.6.9
+      - pkg:npm/storybook@8.6.10
+      - pkg:npm/storybook@8.6.11
+      - pkg:npm/storybook@8.6.12
+      - pkg:npm/storybook@8.6.13
+      - pkg:npm/storybook@8.6.14
+      - pkg:npm/storybook@8.6.15
+      - pkg:npm/storybook@8.6.16
+      - pkg:npm/storybook@8.6.17
+      - pkg:npm/storybook@8.6.18
+    fixed_packages:
+      - pkg:npm/storybook@8.6.19
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/storybook
+    affected_versions: vers:npm/>=9.0.0|<9.1.21
+    fixed_versions: vers:npm/9.1.21
+    affected_packages:
+      - pkg:npm/storybook@9.0.0
+      - pkg:npm/storybook@9.0.1
+      - pkg:npm/storybook@9.0.2
+      - pkg:npm/storybook@9.0.3
+      - pkg:npm/storybook@9.0.4
+      - pkg:npm/storybook@9.0.5
+      - pkg:npm/storybook@9.0.6
+      - pkg:npm/storybook@9.0.8
+      - pkg:npm/storybook@9.0.9
+      - pkg:npm/storybook@9.0.10
+      - pkg:npm/storybook@9.0.11
+      - pkg:npm/storybook@9.0.12
+      - pkg:npm/storybook@9.0.13
+      - pkg:npm/storybook@9.0.14
+      - pkg:npm/storybook@9.0.15
+      - pkg:npm/storybook@9.0.16
+      - pkg:npm/storybook@9.0.17
+      - pkg:npm/storybook@9.0.18
+      - pkg:npm/storybook@9.1.0-alpha.0
+      - pkg:npm/storybook@9.1.0-alpha.1
+      - pkg:npm/storybook@9.1.0-alpha.2
+      - pkg:npm/storybook@9.1.0-alpha.3
+      - pkg:npm/storybook@9.1.0-alpha.4
+      - pkg:npm/storybook@9.1.0-alpha.5
+      - pkg:npm/storybook@9.1.0-alpha.6
+      - pkg:npm/storybook@9.1.0-alpha.7
+      - pkg:npm/storybook@9.1.0-alpha.8
+      - pkg:npm/storybook@9.1.0-alpha.9
+      - pkg:npm/storybook@9.1.0-alpha.10
+      - pkg:npm/storybook@9.1.0-beta.0
+      - pkg:npm/storybook@9.1.0-beta.1
+      - pkg:npm/storybook@9.1.0-beta.2
+      - pkg:npm/storybook@9.1.0-beta.3
+      - pkg:npm/storybook@9.1.0
+      - pkg:npm/storybook@9.1.1
+      - pkg:npm/storybook@9.1.2
+      - pkg:npm/storybook@9.1.3
+      - pkg:npm/storybook@9.1.4
+      - pkg:npm/storybook@9.1.5
+      - pkg:npm/storybook@9.1.6
+      - pkg:npm/storybook@9.1.7
+      - pkg:npm/storybook@9.1.8
+      - pkg:npm/storybook@9.1.9
+      - pkg:npm/storybook@9.1.10
+      - pkg:npm/storybook@9.1.11
+      - pkg:npm/storybook@9.1.12
+      - pkg:npm/storybook@9.1.13
+      - pkg:npm/storybook@9.1.14
+      - pkg:npm/storybook@9.1.15
+      - pkg:npm/storybook@9.1.16
+      - pkg:npm/storybook@9.1.17
+      - pkg:npm/storybook@9.1.18
+      - pkg:npm/storybook@9.1.19
+      - pkg:npm/storybook@9.1.20
+    fixed_packages:
+      - pkg:npm/storybook@9.1.21
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/storybook
+    affected_versions: vers:npm/>=10.0.0|<10.6.2
+    fixed_versions: vers:npm/10.6.2
+    affected_packages:
+      - pkg:npm/storybook@10.0.0
+      - pkg:npm/storybook@10.0.1
+      - pkg:npm/storybook@10.0.2
+      - pkg:npm/storybook@10.0.3
+      - pkg:npm/storybook@10.0.4
+      - pkg:npm/storybook@10.0.5
+      - pkg:npm/storybook@10.0.6
+      - pkg:npm/storybook@10.0.7
+      - pkg:npm/storybook@10.0.8
+      - pkg:npm/storybook@10.1.0-alpha.0
+      - pkg:npm/storybook@10.1.0-alpha.1
+      - pkg:npm/storybook@10.1.0-alpha.2
+      - pkg:npm/storybook@10.1.0-alpha.3
+      - pkg:npm/storybook@10.1.0-alpha.4
+      - pkg:npm/storybook@10.1.0-alpha.5
+      - pkg:npm/storybook@10.1.0-alpha.6
+      - pkg:npm/storybook@10.1.0-alpha.7
+      - pkg:npm/storybook@10.1.0-alpha.8
+      - pkg:npm/storybook@10.1.0-alpha.9
+      - pkg:npm/storybook@10.1.0-alpha.10
+      - pkg:npm/storybook@10.1.0-alpha.11
+      - pkg:npm/storybook@10.1.0-alpha.12
+      - pkg:npm/storybook@10.1.0-alpha.13
+      - pkg:npm/storybook@10.1.0-alpha.14
+      - pkg:npm/storybook@10.1.0-beta.0
+      - pkg:npm/storybook@10.1.0-beta.1
+      - pkg:npm/storybook@10.1.0-beta.2
+      - pkg:npm/storybook@10.1.0-beta.3
+      - pkg:npm/storybook@10.1.0-beta.4
+      - pkg:npm/storybook@10.1.0-beta.5
+      - pkg:npm/storybook@10.1.0-beta.6
+      - pkg:npm/storybook@10.1.0
+      - pkg:npm/storybook@10.1.1
+      - pkg:npm/storybook@10.1.2
+      - pkg:npm/storybook@10.1.3
+      - pkg:npm/storybook@10.1.4
+      - pkg:npm/storybook@10.1.5
+      - pkg:npm/storybook@10.1.6
+      - pkg:npm/storybook@10.1.7
+      - pkg:npm/storybook@10.1.8
+      - pkg:npm/storybook@10.1.9
+      - pkg:npm/storybook@10.1.10
+      - pkg:npm/storybook@10.1.11
+      - pkg:npm/storybook@10.2.0-alpha.0
+      - pkg:npm/storybook@10.2.0-alpha.1
+      - pkg:npm/storybook@10.2.0-alpha.2
+      - pkg:npm/storybook@10.2.0-alpha.3
+      - pkg:npm/storybook@10.2.0-alpha.4
+      - pkg:npm/storybook@10.2.0-alpha.5
+      - pkg:npm/storybook@10.2.0-alpha.6
+      - pkg:npm/storybook@10.2.0-alpha.7
+      - pkg:npm/storybook@10.2.0-alpha.8
+      - pkg:npm/storybook@10.2.0-alpha.9
+      - pkg:npm/storybook@10.2.0-alpha.10
+      - pkg:npm/storybook@10.2.0-alpha.11
+      - pkg:npm/storybook@10.2.0-alpha.12
+      - pkg:npm/storybook@10.2.0-alpha.13
+      - pkg:npm/storybook@10.2.0-alpha.14
+      - pkg:npm/storybook@10.2.0-alpha.15
+      - pkg:npm/storybook@10.2.0-alpha.16
+      - pkg:npm/storybook@10.2.0-alpha.17
+      - pkg:npm/storybook@10.2.0-alpha.18
+      - pkg:npm/storybook@10.2.0-beta.0
+      - pkg:npm/storybook@10.2.0-beta.1
+      - pkg:npm/storybook@10.2.0-beta.2
+      - pkg:npm/storybook@10.2.0-beta.3
+      - pkg:npm/storybook@10.2.0-beta.4
+      - pkg:npm/storybook@10.2.0-beta.5
+      - pkg:npm/storybook@10.2.0
+      - pkg:npm/storybook@10.2.1
+      - pkg:npm/storybook@10.2.2
+      - pkg:npm/storybook@10.2.3
+      - pkg:npm/storybook@10.2.4
+      - pkg:npm/storybook@10.2.5
+      - pkg:npm/storybook@10.2.6
+      - pkg:npm/storybook@10.2.7
+      - pkg:npm/storybook@10.2.8
+      - pkg:npm/storybook@10.2.9
+      - pkg:npm/storybook@10.2.10
+      - pkg:npm/storybook@10.2.11
+      - pkg:npm/storybook@10.2.12
+      - pkg:npm/storybook@10.2.13
+      - pkg:npm/storybook@10.2.14
+      - pkg:npm/storybook@10.2.15
+      - pkg:npm/storybook@10.2.16
+      - pkg:npm/storybook@10.2.17
+      - pkg:npm/storybook@10.2.18
+      - pkg:npm/storybook@10.2.19
+      - pkg:npm/storybook@10.3.0-alpha.0
+      - pkg:npm/storybook@10.3.0-alpha.1
+      - pkg:npm/storybook@10.3.0-alpha.2
+      - pkg:npm/storybook@10.3.0-alpha.3
+      - pkg:npm/storybook@10.3.0-alpha.4
+      - pkg:npm/storybook@10.3.0-alpha.5
+      - pkg:npm/storybook@10.3.0-alpha.6
+      - pkg:npm/storybook@10.3.0-alpha.7
+      - pkg:npm/storybook@10.3.0-alpha.8
+      - pkg:npm/storybook@10.3.0-alpha.9
+      - pkg:npm/storybook@10.3.0-alpha.10
+      - pkg:npm/storybook@10.3.0-alpha.11
+      - pkg:npm/storybook@10.3.0-alpha.12
+      - pkg:npm/storybook@10.3.0-alpha.13
+      - pkg:npm/storybook@10.3.0-alpha.14
+      - pkg:npm/storybook@10.3.0-alpha.15
+      - pkg:npm/storybook@10.3.0-alpha.16
+      - pkg:npm/storybook@10.3.0-alpha.17
+      - pkg:npm/storybook@10.3.0-beta.0
+      - pkg:npm/storybook@10.3.0-beta.1
+      - pkg:npm/storybook@10.3.0-beta.2
+      - pkg:npm/storybook@10.3.0-beta.3
+      - pkg:npm/storybook@10.3.0
+      - pkg:npm/storybook@10.3.1
+      - pkg:npm/storybook@10.3.2
+      - pkg:npm/storybook@10.3.3
+      - pkg:npm/storybook@10.3.4
+      - pkg:npm/storybook@10.3.5
+      - pkg:npm/storybook@10.3.6
+      - pkg:npm/storybook@10.4.0-alpha.0
+      - pkg:npm/storybook@10.4.0-alpha.1
+      - pkg:npm/storybook@10.4.0-alpha.2
+      - pkg:npm/storybook@10.4.0-alpha.3
+      - pkg:npm/storybook@10.4.0-alpha.4
+      - pkg:npm/storybook@10.4.0-alpha.5
+      - pkg:npm/storybook@10.4.0-alpha.6
+      - pkg:npm/storybook@10.4.0-alpha.7
+      - pkg:npm/storybook@10.4.0-alpha.8
+      - pkg:npm/storybook@10.4.0-alpha.9
+      - pkg:npm/storybook@10.4.0-alpha.10
+      - pkg:npm/storybook@10.4.0-alpha.11
+      - pkg:npm/storybook@10.4.0-alpha.12
+      - pkg:npm/storybook@10.4.0-alpha.13
+      - pkg:npm/storybook@10.4.0-alpha.14
+      - pkg:npm/storybook@10.4.0-alpha.15
+      - pkg:npm/storybook@10.4.0-alpha.16
+      - pkg:npm/storybook@10.4.0-alpha.17
+      - pkg:npm/storybook@10.4.0-alpha.18
+      - pkg:npm/storybook@10.4.0-alpha.19
+      - pkg:npm/storybook@10.4.0-beta.0
+      - pkg:npm/storybook@10.4.0
+      - pkg:npm/storybook@10.4.1
+      - pkg:npm/storybook@10.4.2
+      - pkg:npm/storybook@10.4.3
+      - pkg:npm/storybook@10.4.4
+      - pkg:npm/storybook@10.4.5
+      - pkg:npm/storybook@10.4.6
+      - pkg:npm/storybook@10.5.0-alpha.0
+      - pkg:npm/storybook@10.5.0-alpha.1
+      - pkg:npm/storybook@10.5.0-alpha.2
+      - pkg:npm/storybook@10.5.0-alpha.3
+      - pkg:npm/storybook@10.5.0-alpha.4
+      - pkg:npm/storybook@10.5.0-alpha.5
+      - pkg:npm/storybook@10.5.0-alpha.6
+      - pkg:npm/storybook@10.5.0-alpha.7
+      - pkg:npm/storybook@10.5.0-alpha.8
+      - pkg:npm/storybook@10.5.0-alpha.9
+      - pkg:npm/storybook@10.5.0-alpha.10
+      - pkg:npm/storybook@10.5.0-alpha.11
+      - pkg:npm/storybook@10.5.0-beta.0
+      - pkg:npm/storybook@10.5.0-beta.1
+      - pkg:npm/storybook@10.5.0-beta.2
+      - pkg:npm/storybook@10.5.0
+      - pkg:npm/storybook@10.5.1
+      - pkg:npm/storybook@10.5.2
+      - pkg:npm/storybook@10.5.3
+      - pkg:npm/storybook@10.5.4
+      - pkg:npm/storybook@10.5.5
+      - pkg:npm/storybook@10.5.6
+      - pkg:npm/storybook@10.5.7
+      - pkg:npm/storybook@10.5.8
+      - pkg:npm/storybook@10.5.9
+      - pkg:npm/storybook@10.5.10
+      - pkg:npm/storybook@10.6.0-alpha.0
+      - pkg:npm/storybook@10.6.0-alpha.1
+      - pkg:npm/storybook@10.6.0-alpha.2
+      - pkg:npm/storybook@10.6.0-alpha.3
+      - pkg:npm/storybook@10.6.0-alpha.4
+      - pkg:npm/storybook@10.6.0-alpha.5
+      - pkg:npm/storybook@10.6.0-alpha.6
+      - pkg:npm/storybook@10.6.0-alpha.7
+      - pkg:npm/storybook@10.6.0-alpha.8
+      - pkg:npm/storybook@10.6.0-alpha.9
+      - pkg:npm/storybook@10.6.0-beta.0
+      - pkg:npm/storybook@10.6.0-beta.1
+      - pkg:npm/storybook@10.6.0-beta.2
+      - pkg:npm/storybook@10.6.0-beta.3
+      - pkg:npm/storybook@10.6.0
+      - pkg:npm/storybook@10.6.1
+    fixed_packages:
+      - pkg:npm/storybook@10.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/storybook
+    affected_versions: vers:npm/>=11.0.0-alpha.0|<11.0.0-alpha.6
+    fixed_versions: vers:npm/11.0.0-alpha.6
+    affected_packages:
+      - pkg:npm/storybook@11.0.0-alpha.0
+      - pkg:npm/storybook@11.0.0-alpha.1
+      - pkg:npm/storybook@11.0.0-alpha.2
+      - pkg:npm/storybook@11.0.0-alpha.3
+      - pkg:npm/storybook@11.0.0-alpha.4
+      - pkg:npm/storybook@11.0.0-alpha.5
+    fixed_packages:
+      - pkg:npm/storybook@11.0.0-alpha.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/core
+    affected_versions: vers:npm/>=8.0.0|<8.6.19
+    fixed_versions: vers:npm/8.6.19
+    affected_packages:
+      - pkg:npm/%40storybook/core@8.0.0
+      - pkg:npm/%40storybook/core@8.2.0-beta.0
+      - pkg:npm/%40storybook/core@8.2.0-beta.1
+      - pkg:npm/%40storybook/core@8.2.0-beta.2
+      - pkg:npm/%40storybook/core@8.2.0-beta.3
+      - pkg:npm/%40storybook/core@8.2.0
+      - pkg:npm/%40storybook/core@8.2.1
+      - pkg:npm/%40storybook/core@8.2.2
+      - pkg:npm/%40storybook/core@8.2.3
+      - pkg:npm/%40storybook/core@8.2.4
+      - pkg:npm/%40storybook/core@8.2.5
+      - pkg:npm/%40storybook/core@8.2.6
+      - pkg:npm/%40storybook/core@8.2.7
+      - pkg:npm/%40storybook/core@8.2.8
+      - pkg:npm/%40storybook/core@8.2.9
+      - pkg:npm/%40storybook/core@8.2.10
+      - pkg:npm/%40storybook/core@8.3.0-alpha.0
+      - pkg:npm/%40storybook/core@8.3.0-alpha.1
+      - pkg:npm/%40storybook/core@8.3.0-alpha.2
+      - pkg:npm/%40storybook/core@8.3.0-alpha.3
+      - pkg:npm/%40storybook/core@8.3.0-alpha.4
+      - pkg:npm/%40storybook/core@8.3.0-alpha.5
+      - pkg:npm/%40storybook/core@8.3.0-alpha.6
+      - pkg:npm/%40storybook/core@8.3.0-alpha.7
+      - pkg:npm/%40storybook/core@8.3.0-alpha.8
+      - pkg:npm/%40storybook/core@8.3.0-alpha.9
+      - pkg:npm/%40storybook/core@8.3.0-alpha.10
+      - pkg:npm/%40storybook/core@8.3.0-alpha.11
+      - pkg:npm/%40storybook/core@8.3.0-beta.0
+      - pkg:npm/%40storybook/core@8.3.0-beta.1
+      - pkg:npm/%40storybook/core@8.3.0-beta.2
+      - pkg:npm/%40storybook/core@8.3.0-beta.3
+      - pkg:npm/%40storybook/core@8.3.0-beta.4
+      - pkg:npm/%40storybook/core@8.3.0-beta.5
+      - pkg:npm/%40storybook/core@8.3.0
+      - pkg:npm/%40storybook/core@8.3.1
+      - pkg:npm/%40storybook/core@8.3.2
+      - pkg:npm/%40storybook/core@8.3.3
+      - pkg:npm/%40storybook/core@8.3.4
+      - pkg:npm/%40storybook/core@8.3.5
+      - pkg:npm/%40storybook/core@8.3.6
+      - pkg:npm/%40storybook/core@8.3.7
+      - pkg:npm/%40storybook/core@8.4.0-alpha.0
+      - pkg:npm/%40storybook/core@8.4.0-alpha.1
+      - pkg:npm/%40storybook/core@8.4.0-alpha.2
+      - pkg:npm/%40storybook/core@8.4.0-alpha.3
+      - pkg:npm/%40storybook/core@8.4.0-alpha.4
+      - pkg:npm/%40storybook/core@8.4.0-alpha.5
+      - pkg:npm/%40storybook/core@8.4.0-alpha.6
+      - pkg:npm/%40storybook/core@8.4.0-alpha.7
+      - pkg:npm/%40storybook/core@8.4.0-alpha.8
+      - pkg:npm/%40storybook/core@8.4.0-beta.0
+      - pkg:npm/%40storybook/core@8.4.0-beta.1
+      - pkg:npm/%40storybook/core@8.4.0-beta.2
+      - pkg:npm/%40storybook/core@8.4.0-beta.3
+      - pkg:npm/%40storybook/core@8.4.0-beta.4
+      - pkg:npm/%40storybook/core@8.4.0-beta.5
+      - pkg:npm/%40storybook/core@8.4.0
+      - pkg:npm/%40storybook/core@8.4.1
+      - pkg:npm/%40storybook/core@8.4.2
+      - pkg:npm/%40storybook/core@8.4.3
+      - pkg:npm/%40storybook/core@8.4.4
+      - pkg:npm/%40storybook/core@8.4.5
+      - pkg:npm/%40storybook/core@8.4.6
+      - pkg:npm/%40storybook/core@8.4.7
+      - pkg:npm/%40storybook/core@8.5.0-alpha.0
+      - pkg:npm/%40storybook/core@8.5.0-alpha.1
+      - pkg:npm/%40storybook/core@8.5.0-alpha.2
+      - pkg:npm/%40storybook/core@8.5.0-alpha.3
+      - pkg:npm/%40storybook/core@8.5.0-alpha.4
+      - pkg:npm/%40storybook/core@8.5.0-alpha.5
+      - pkg:npm/%40storybook/core@8.5.0-alpha.6
+      - pkg:npm/%40storybook/core@8.5.0-alpha.7
+      - pkg:npm/%40storybook/core@8.5.0-alpha.8
+      - pkg:npm/%40storybook/core@8.5.0-alpha.9
+      - pkg:npm/%40storybook/core@8.5.0-alpha.10
+      - pkg:npm/%40storybook/core@8.5.0-alpha.11
+      - pkg:npm/%40storybook/core@8.5.0-alpha.12
+      - pkg:npm/%40storybook/core@8.5.0-alpha.13
+      - pkg:npm/%40storybook/core@8.5.0-alpha.14
+      - pkg:npm/%40storybook/core@8.5.0-alpha.15
+      - pkg:npm/%40storybook/core@8.5.0-alpha.16
+      - pkg:npm/%40storybook/core@8.5.0-alpha.17
+      - pkg:npm/%40storybook/core@8.5.0-alpha.18
+      - pkg:npm/%40storybook/core@8.5.0-alpha.19
+      - pkg:npm/%40storybook/core@8.5.0-alpha.20
+      - pkg:npm/%40storybook/core@8.5.0-alpha.21
+      - pkg:npm/%40storybook/core@8.5.0-alpha.22
+      - pkg:npm/%40storybook/core@8.5.0-beta.0
+      - pkg:npm/%40storybook/core@8.5.0-beta.1
+      - pkg:npm/%40storybook/core@8.5.0-beta.2
+      - pkg:npm/%40storybook/core@8.5.0-beta.3
+      - pkg:npm/%40storybook/core@8.5.0-beta.4
+      - pkg:npm/%40storybook/core@8.5.0-beta.5
+      - pkg:npm/%40storybook/core@8.5.0-beta.6
+      - pkg:npm/%40storybook/core@8.5.0-beta.7
+      - pkg:npm/%40storybook/core@8.5.0-beta.8
+      - pkg:npm/%40storybook/core@8.5.0-beta.9
+      - pkg:npm/%40storybook/core@8.5.0-beta.10
+      - pkg:npm/%40storybook/core@8.5.0-beta.11
+      - pkg:npm/%40storybook/core@8.5.0
+      - pkg:npm/%40storybook/core@8.5.1
+      - pkg:npm/%40storybook/core@8.5.2
+      - pkg:npm/%40storybook/core@8.5.3
+      - pkg:npm/%40storybook/core@8.5.4
+      - pkg:npm/%40storybook/core@8.5.5
+      - pkg:npm/%40storybook/core@8.5.6
+      - pkg:npm/%40storybook/core@8.5.7
+      - pkg:npm/%40storybook/core@8.5.8
+      - pkg:npm/%40storybook/core@8.6.0-alpha.0
+      - pkg:npm/%40storybook/core@8.6.0-alpha.1
+      - pkg:npm/%40storybook/core@8.6.0-alpha.2
+      - pkg:npm/%40storybook/core@8.6.0-alpha.3
+      - pkg:npm/%40storybook/core@8.6.0-alpha.4
+      - pkg:npm/%40storybook/core@8.6.0-alpha.5
+      - pkg:npm/%40storybook/core@8.6.0-beta.0
+      - pkg:npm/%40storybook/core@8.6.0-beta.1
+      - pkg:npm/%40storybook/core@8.6.0-beta.2
+      - pkg:npm/%40storybook/core@8.6.0-beta.3
+      - pkg:npm/%40storybook/core@8.6.0-beta.4
+      - pkg:npm/%40storybook/core@8.6.0-beta.5
+      - pkg:npm/%40storybook/core@8.6.0-beta.6
+      - pkg:npm/%40storybook/core@8.6.0-beta.7
+      - pkg:npm/%40storybook/core@8.6.0-beta.8
+      - pkg:npm/%40storybook/core@8.6.0-beta.9
+      - pkg:npm/%40storybook/core@8.6.0-beta.10
+      - pkg:npm/%40storybook/core@8.6.0
+      - pkg:npm/%40storybook/core@8.6.1
+      - pkg:npm/%40storybook/core@8.6.2
+      - pkg:npm/%40storybook/core@8.6.3
+      - pkg:npm/%40storybook/core@8.6.4
+      - pkg:npm/%40storybook/core@8.6.5
+      - pkg:npm/%40storybook/core@8.6.6
+      - pkg:npm/%40storybook/core@8.6.7
+      - pkg:npm/%40storybook/core@8.6.8
+      - pkg:npm/%40storybook/core@8.6.9
+      - pkg:npm/%40storybook/core@8.6.10
+      - pkg:npm/%40storybook/core@8.6.11
+      - pkg:npm/%40storybook/core@8.6.12
+      - pkg:npm/%40storybook/core@8.6.13
+      - pkg:npm/%40storybook/core@8.6.14
+      - pkg:npm/%40storybook/core@8.6.15
+      - pkg:npm/%40storybook/core@8.6.16
+      - pkg:npm/%40storybook/core@8.6.17
+      - pkg:npm/%40storybook/core@8.6.18
+    fixed_packages:
+      - pkg:npm/%40storybook/core@8.6.19
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/core-server
+    affected_versions: vers:npm/>=8.0.0|<8.6.19
+    fixed_versions: vers:npm/8.6.19
+    affected_packages:
+      - pkg:npm/%40storybook/core-server@8.0.0
+      - pkg:npm/%40storybook/core-server@8.0.1
+      - pkg:npm/%40storybook/core-server@8.0.2
+      - pkg:npm/%40storybook/core-server@8.0.3
+      - pkg:npm/%40storybook/core-server@8.0.4
+      - pkg:npm/%40storybook/core-server@8.0.5
+      - pkg:npm/%40storybook/core-server@8.0.6
+      - pkg:npm/%40storybook/core-server@8.0.7
+      - pkg:npm/%40storybook/core-server@8.0.8
+      - pkg:npm/%40storybook/core-server@8.0.9
+      - pkg:npm/%40storybook/core-server@8.0.10
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.6
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.7
+      - pkg:npm/%40storybook/core-server@8.1.0-alpha.8
+      - pkg:npm/%40storybook/core-server@8.1.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.1.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.1.0
+      - pkg:npm/%40storybook/core-server@8.1.1
+      - pkg:npm/%40storybook/core-server@8.1.2
+      - pkg:npm/%40storybook/core-server@8.1.3
+      - pkg:npm/%40storybook/core-server@8.1.4
+      - pkg:npm/%40storybook/core-server@8.1.5
+      - pkg:npm/%40storybook/core-server@8.1.6
+      - pkg:npm/%40storybook/core-server@8.1.7
+      - pkg:npm/%40storybook/core-server@8.1.8
+      - pkg:npm/%40storybook/core-server@8.1.9
+      - pkg:npm/%40storybook/core-server@8.1.10
+      - pkg:npm/%40storybook/core-server@8.1.11
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.6
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.7
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.8
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.9
+      - pkg:npm/%40storybook/core-server@8.2.0-alpha.10
+      - pkg:npm/%40storybook/core-server@8.2.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.2.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.2.0-beta.2
+      - pkg:npm/%40storybook/core-server@8.2.0-beta.3
+      - pkg:npm/%40storybook/core-server@8.2.0
+      - pkg:npm/%40storybook/core-server@8.2.1
+      - pkg:npm/%40storybook/core-server@8.2.2
+      - pkg:npm/%40storybook/core-server@8.2.3
+      - pkg:npm/%40storybook/core-server@8.2.4
+      - pkg:npm/%40storybook/core-server@8.2.5
+      - pkg:npm/%40storybook/core-server@8.2.6
+      - pkg:npm/%40storybook/core-server@8.2.7
+      - pkg:npm/%40storybook/core-server@8.2.8
+      - pkg:npm/%40storybook/core-server@8.2.9
+      - pkg:npm/%40storybook/core-server@8.2.10
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.6
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.7
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.8
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.9
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.10
+      - pkg:npm/%40storybook/core-server@8.3.0-alpha.11
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.2
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.3
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.4
+      - pkg:npm/%40storybook/core-server@8.3.0-beta.5
+      - pkg:npm/%40storybook/core-server@8.3.0
+      - pkg:npm/%40storybook/core-server@8.3.1
+      - pkg:npm/%40storybook/core-server@8.3.2
+      - pkg:npm/%40storybook/core-server@8.3.3
+      - pkg:npm/%40storybook/core-server@8.3.4
+      - pkg:npm/%40storybook/core-server@8.3.5
+      - pkg:npm/%40storybook/core-server@8.3.6
+      - pkg:npm/%40storybook/core-server@8.3.7
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.6
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.7
+      - pkg:npm/%40storybook/core-server@8.4.0-alpha.8
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.2
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.3
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.4
+      - pkg:npm/%40storybook/core-server@8.4.0-beta.5
+      - pkg:npm/%40storybook/core-server@8.4.0
+      - pkg:npm/%40storybook/core-server@8.4.1
+      - pkg:npm/%40storybook/core-server@8.4.2
+      - pkg:npm/%40storybook/core-server@8.4.3
+      - pkg:npm/%40storybook/core-server@8.4.4
+      - pkg:npm/%40storybook/core-server@8.4.5
+      - pkg:npm/%40storybook/core-server@8.4.6
+      - pkg:npm/%40storybook/core-server@8.4.7
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.6
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.7
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.8
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.9
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.10
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.11
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.12
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.13
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.14
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.15
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.16
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.17
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.18
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.19
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.20
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.21
+      - pkg:npm/%40storybook/core-server@8.5.0-alpha.22
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.2
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.3
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.4
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.5
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.6
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.7
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.8
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.9
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.10
+      - pkg:npm/%40storybook/core-server@8.5.0-beta.11
+      - pkg:npm/%40storybook/core-server@8.5.0
+      - pkg:npm/%40storybook/core-server@8.5.1
+      - pkg:npm/%40storybook/core-server@8.5.2
+      - pkg:npm/%40storybook/core-server@8.5.3
+      - pkg:npm/%40storybook/core-server@8.5.4
+      - pkg:npm/%40storybook/core-server@8.5.5
+      - pkg:npm/%40storybook/core-server@8.5.6
+      - pkg:npm/%40storybook/core-server@8.5.7
+      - pkg:npm/%40storybook/core-server@8.5.8
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.0
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.1
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.2
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.3
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.4
+      - pkg:npm/%40storybook/core-server@8.6.0-alpha.5
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.0
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.1
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.2
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.3
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.4
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.5
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.6
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.7
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.8
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.9
+      - pkg:npm/%40storybook/core-server@8.6.0-beta.10
+      - pkg:npm/%40storybook/core-server@8.6.0
+      - pkg:npm/%40storybook/core-server@8.6.1
+      - pkg:npm/%40storybook/core-server@8.6.2
+      - pkg:npm/%40storybook/core-server@8.6.3
+      - pkg:npm/%40storybook/core-server@8.6.4
+      - pkg:npm/%40storybook/core-server@8.6.5
+      - pkg:npm/%40storybook/core-server@8.6.6
+      - pkg:npm/%40storybook/core-server@8.6.7
+      - pkg:npm/%40storybook/core-server@8.6.8
+      - pkg:npm/%40storybook/core-server@8.6.9
+      - pkg:npm/%40storybook/core-server@8.6.10
+      - pkg:npm/%40storybook/core-server@8.6.11
+      - pkg:npm/%40storybook/core-server@8.6.12
+      - pkg:npm/%40storybook/core-server@8.6.13
+      - pkg:npm/%40storybook/core-server@8.6.14
+      - pkg:npm/%40storybook/core-server@8.6.15
+      - pkg:npm/%40storybook/core-server@8.6.16
+      - pkg:npm/%40storybook/core-server@8.6.17
+      - pkg:npm/%40storybook/core-server@8.6.18
+    fixed_packages:
+      - pkg:npm/%40storybook/core-server@8.6.19
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/experimental-addon-test
+    affected_versions: vers:npm/>=8.0.0|<8.6.19
+    fixed_versions: vers:npm/8.6.19
+    affected_packages:
+      - pkg:npm/%40storybook/experimental-addon-test@8.0.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.0-beta.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.0-beta.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.0-beta.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.0-beta.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.3.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-alpha.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0-beta.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.4.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.9
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.10
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.11
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.12
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.13
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.14
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.15
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.16
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.17
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.18
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.19
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.20
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.21
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-alpha.22
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.9
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.10
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0-beta.11
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.5.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-alpha.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.9
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0-beta.10
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.0
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.1
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.2
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.3
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.4
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.5
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.6
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.7
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.8
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.9
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.10
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.11
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.12
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.13
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.14
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.15
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.16
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.17
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.18
+    fixed_packages:
+      - pkg:npm/%40storybook/experimental-addon-test@8.6.19
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/addon-vitest
+    affected_versions: vers:npm/>=9.0.0|<9.1.21
+    fixed_versions: vers:npm/9.1.21
+    affected_packages:
+      - pkg:npm/%40storybook/addon-vitest@9.0.0
+      - pkg:npm/%40storybook/addon-vitest@9.0.1
+      - pkg:npm/%40storybook/addon-vitest@9.0.2
+      - pkg:npm/%40storybook/addon-vitest@9.0.3
+      - pkg:npm/%40storybook/addon-vitest@9.0.4
+      - pkg:npm/%40storybook/addon-vitest@9.0.5
+      - pkg:npm/%40storybook/addon-vitest@9.0.6
+      - pkg:npm/%40storybook/addon-vitest@9.0.8
+      - pkg:npm/%40storybook/addon-vitest@9.0.9
+      - pkg:npm/%40storybook/addon-vitest@9.0.10
+      - pkg:npm/%40storybook/addon-vitest@9.0.11
+      - pkg:npm/%40storybook/addon-vitest@9.0.12
+      - pkg:npm/%40storybook/addon-vitest@9.0.13
+      - pkg:npm/%40storybook/addon-vitest@9.0.14
+      - pkg:npm/%40storybook/addon-vitest@9.0.15
+      - pkg:npm/%40storybook/addon-vitest@9.0.16
+      - pkg:npm/%40storybook/addon-vitest@9.0.17
+      - pkg:npm/%40storybook/addon-vitest@9.0.18
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@9.1.0-beta.3
+      - pkg:npm/%40storybook/addon-vitest@9.1.0
+      - pkg:npm/%40storybook/addon-vitest@9.1.1
+      - pkg:npm/%40storybook/addon-vitest@9.1.2
+      - pkg:npm/%40storybook/addon-vitest@9.1.3
+      - pkg:npm/%40storybook/addon-vitest@9.1.4
+      - pkg:npm/%40storybook/addon-vitest@9.1.5
+      - pkg:npm/%40storybook/addon-vitest@9.1.6
+      - pkg:npm/%40storybook/addon-vitest@9.1.7
+      - pkg:npm/%40storybook/addon-vitest@9.1.8
+      - pkg:npm/%40storybook/addon-vitest@9.1.9
+      - pkg:npm/%40storybook/addon-vitest@9.1.10
+      - pkg:npm/%40storybook/addon-vitest@9.1.11
+      - pkg:npm/%40storybook/addon-vitest@9.1.12
+      - pkg:npm/%40storybook/addon-vitest@9.1.13
+      - pkg:npm/%40storybook/addon-vitest@9.1.14
+      - pkg:npm/%40storybook/addon-vitest@9.1.15
+      - pkg:npm/%40storybook/addon-vitest@9.1.16
+      - pkg:npm/%40storybook/addon-vitest@9.1.17
+      - pkg:npm/%40storybook/addon-vitest@9.1.18
+      - pkg:npm/%40storybook/addon-vitest@9.1.19
+      - pkg:npm/%40storybook/addon-vitest@9.1.20
+    fixed_packages:
+      - pkg:npm/%40storybook/addon-vitest@9.1.21
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/addon-vitest
+    affected_versions: vers:npm/>=10.0.0|<10.6.2
+    fixed_versions: vers:npm/10.6.2
+    affected_packages:
+      - pkg:npm/%40storybook/addon-vitest@10.0.0
+      - pkg:npm/%40storybook/addon-vitest@10.0.1
+      - pkg:npm/%40storybook/addon-vitest@10.0.2
+      - pkg:npm/%40storybook/addon-vitest@10.0.3
+      - pkg:npm/%40storybook/addon-vitest@10.0.4
+      - pkg:npm/%40storybook/addon-vitest@10.0.5
+      - pkg:npm/%40storybook/addon-vitest@10.0.6
+      - pkg:npm/%40storybook/addon-vitest@10.0.7
+      - pkg:npm/%40storybook/addon-vitest@10.0.8
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.11
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.12
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.13
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-alpha.14
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.3
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.4
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.5
+      - pkg:npm/%40storybook/addon-vitest@10.1.0-beta.6
+      - pkg:npm/%40storybook/addon-vitest@10.1.0
+      - pkg:npm/%40storybook/addon-vitest@10.1.1
+      - pkg:npm/%40storybook/addon-vitest@10.1.2
+      - pkg:npm/%40storybook/addon-vitest@10.1.3
+      - pkg:npm/%40storybook/addon-vitest@10.1.4
+      - pkg:npm/%40storybook/addon-vitest@10.1.5
+      - pkg:npm/%40storybook/addon-vitest@10.1.6
+      - pkg:npm/%40storybook/addon-vitest@10.1.7
+      - pkg:npm/%40storybook/addon-vitest@10.1.8
+      - pkg:npm/%40storybook/addon-vitest@10.1.9
+      - pkg:npm/%40storybook/addon-vitest@10.1.10
+      - pkg:npm/%40storybook/addon-vitest@10.1.11
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.11
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.12
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.13
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.14
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.15
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.16
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.17
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-alpha.18
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.3
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.4
+      - pkg:npm/%40storybook/addon-vitest@10.2.0-beta.5
+      - pkg:npm/%40storybook/addon-vitest@10.2.0
+      - pkg:npm/%40storybook/addon-vitest@10.2.1
+      - pkg:npm/%40storybook/addon-vitest@10.2.2
+      - pkg:npm/%40storybook/addon-vitest@10.2.3
+      - pkg:npm/%40storybook/addon-vitest@10.2.4
+      - pkg:npm/%40storybook/addon-vitest@10.2.5
+      - pkg:npm/%40storybook/addon-vitest@10.2.6
+      - pkg:npm/%40storybook/addon-vitest@10.2.7
+      - pkg:npm/%40storybook/addon-vitest@10.2.8
+      - pkg:npm/%40storybook/addon-vitest@10.2.9
+      - pkg:npm/%40storybook/addon-vitest@10.2.10
+      - pkg:npm/%40storybook/addon-vitest@10.2.11
+      - pkg:npm/%40storybook/addon-vitest@10.2.12
+      - pkg:npm/%40storybook/addon-vitest@10.2.13
+      - pkg:npm/%40storybook/addon-vitest@10.2.14
+      - pkg:npm/%40storybook/addon-vitest@10.2.15
+      - pkg:npm/%40storybook/addon-vitest@10.2.16
+      - pkg:npm/%40storybook/addon-vitest@10.2.17
+      - pkg:npm/%40storybook/addon-vitest@10.2.18
+      - pkg:npm/%40storybook/addon-vitest@10.2.19
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.11
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.12
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.13
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.14
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.15
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.16
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-alpha.17
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@10.3.0-beta.3
+      - pkg:npm/%40storybook/addon-vitest@10.3.0
+      - pkg:npm/%40storybook/addon-vitest@10.3.1
+      - pkg:npm/%40storybook/addon-vitest@10.3.2
+      - pkg:npm/%40storybook/addon-vitest@10.3.3
+      - pkg:npm/%40storybook/addon-vitest@10.3.4
+      - pkg:npm/%40storybook/addon-vitest@10.3.5
+      - pkg:npm/%40storybook/addon-vitest@10.3.6
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.11
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.12
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.13
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.14
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.15
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.16
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.17
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.18
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-alpha.19
+      - pkg:npm/%40storybook/addon-vitest@10.4.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.4.0
+      - pkg:npm/%40storybook/addon-vitest@10.4.1
+      - pkg:npm/%40storybook/addon-vitest@10.4.2
+      - pkg:npm/%40storybook/addon-vitest@10.4.3
+      - pkg:npm/%40storybook/addon-vitest@10.4.4
+      - pkg:npm/%40storybook/addon-vitest@10.4.5
+      - pkg:npm/%40storybook/addon-vitest@10.4.6
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.10
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-alpha.11
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@10.5.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@10.5.0
+      - pkg:npm/%40storybook/addon-vitest@10.5.1
+      - pkg:npm/%40storybook/addon-vitest@10.5.2
+      - pkg:npm/%40storybook/addon-vitest@10.5.3
+      - pkg:npm/%40storybook/addon-vitest@10.5.4
+      - pkg:npm/%40storybook/addon-vitest@10.5.5
+      - pkg:npm/%40storybook/addon-vitest@10.5.6
+      - pkg:npm/%40storybook/addon-vitest@10.5.7
+      - pkg:npm/%40storybook/addon-vitest@10.5.8
+      - pkg:npm/%40storybook/addon-vitest@10.5.9
+      - pkg:npm/%40storybook/addon-vitest@10.5.10
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.5
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.6
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.7
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.8
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-alpha.9
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-beta.0
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-beta.1
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-beta.2
+      - pkg:npm/%40storybook/addon-vitest@10.6.0-beta.3
+      - pkg:npm/%40storybook/addon-vitest@10.6.0
+      - pkg:npm/%40storybook/addon-vitest@10.6.1
+    fixed_packages:
+      - pkg:npm/%40storybook/addon-vitest@10.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/addon-vitest
+    affected_versions: vers:npm/>=11.0.0-alpha.0|<11.0.0-alpha.6
+    fixed_versions: vers:npm/11.0.0-alpha.6
+    affected_packages:
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.0
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.1
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.2
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.3
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.4
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.5
+    fixed_packages:
+      - pkg:npm/%40storybook/addon-vitest@11.0.0-alpha.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/addon-mcp
+    affected_versions: vers:npm/>=10.6.0|<10.6.2
+    fixed_versions: vers:npm/10.6.2
+    affected_packages:
+      - pkg:npm/%40storybook/addon-mcp@10.6.0
+      - pkg:npm/%40storybook/addon-mcp@10.6.1
+    fixed_packages:
+      - pkg:npm/%40storybook/addon-mcp@10.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40storybook/addon-mcp
+    affected_versions: vers:npm/>=11.0.0-alpha.0|<11.0.0-alpha.6
+    fixed_versions: vers:npm/11.0.0-alpha.6
+    affected_packages:
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.0
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.1
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.2
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.3
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.4
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.5
+    fixed_packages:
+      - pkg:npm/%40storybook/addon-mcp@11.0.0-alpha.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/storybookjs/storybook
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/storybookjs/storybook
+        commit: df3fed468c9b4830605f00068c4bc6b7e1e215ed
+        patch_text:
+      - vcs_url: https://github.com/storybookjs/storybook
+        commit: 3be03ec6f11f4616471cebc3fc65c13e1bf8c178
+        patch_text:
+      - vcs_url: https://github.com/storybookjs/storybook
+        commit: a9ef9345d73224c73e0b81dc2701ec5b465ea9bb
+        patch_text:
+      - vcs_url: https://github.com/storybookjs/storybook
+        commit: 243c06bf8f1e2f09446c44868ea100261e1374da
+        patch_text:
+      - vcs_url: https://github.com/storybookjs/storybook
+        commit: d9b09e332510a88689c71ecc081bbbc2d072476e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f2ph-cmg5-wxc8/GHSA-f2ph-cmg5-wxc8.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-441
+  - CWE-862
+  - CWE-749
+  - CWE-1021
+  - CWE-94
+  - CWE-96
+  - CWE-346
+references:
+  - url: https://github.com/storybookjs/storybook
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/commit/243c06bf8f1e2f09446c44868ea100261e1374da
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/commit/3be03ec6f11f4616471cebc3fc65c13e1bf8c178
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/commit/a9ef9345d73224c73e0b81dc2701ec5b465ea9bb
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/commit/d9b09e332510a88689c71ecc081bbbc2d072476e
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/commit/df3fed468c9b4830605f00068c4bc6b7e1e215ed
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/pull/36726
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/releases/tag/v10.6.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/releases/tag/v11.0.0-alpha.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/releases/tag/v8.6.19
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/releases/tag/v9.1.21
+    reference_type:
+    reference_id:
+  - url: https://github.com/storybookjs/storybook/security/advisories/GHSA-f2ph-cmg5-wxc8
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-21 17:23:29+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.5'
+  risk_score: '4.2'

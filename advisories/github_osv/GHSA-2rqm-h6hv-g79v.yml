@@ -1,0 +1,114 @@
+advisory_id: GHSA-2rqm-h6hv-g79v
+datasource_id: github_osv/GHSA-2rqm-h6hv-g79v
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2rqm-h6hv-g79v/GHSA-2rqm-h6hv-g79v.json
+aliases: []
+summary: |
+  odf-kit has HTML injection leading to XSS in odsToHtml() via unescaped style attribute values
+  ### Summary
+
+  ODF style values are interpolated into `style="..."` attributes without HTML-escaping in odf-kit's ODS to-HTML renderer (`odsToHtml()`). A double-quote character inside an attacker-controlled style value breaks out of the attribute, allowing arbitrary HTML/attribute injection — and therefore script execution (XSS) — from a crafted `.ods` file wherever the rendered output is inserted as HTML, which is the documented purpose of the function.
+
+  ### Details
+
+  Two emission sites in `src/ods/to-html/html-renderer.ts` (before 0.14.0, `src/ods-reader/html-renderer.ts`) write document-controlled values into a `style` attribute without escaping:
+
+  - **Cell style.** `buildInlineStyle()` assembles a CSS string from the cell's formatting properties (`fo:color`, `fo:font-size`, `fo:font-family`, `fo:background-color`, `fo:text-align`, etc.) with no escaping, and `renderCell` emits it raw as the cell's `style` attribute.
+  - **Row height.** `row.height` (from `style:row-height`) is emitted raw into the row element's `style` attribute.
+
+  The same defect in the ODT renderer (`odtToHtml()`) is tracked as GHSA-3cgg-c5pp-57h6 (CVE-2026-113787).
+
+  ### Impact
+
+  Any consumer that renders `odsToHtml()` output as HTML gets XSS from a crafted `.ods` file they convert: untrusted file → arbitrary tags and attributes → script execution in the host page with the page's origin.
+
+  ### Patches
+
+  Fixed in 0.14.2. Both sites now route document-controlled values through a shared attribute-escaping helper:
+
+  - [`1424227`](https://github.com/GitHubNewbie0/odf-kit/commit/1424227d1ca2716a249b623d1456575ff0331dcc): escape style attribute values in the ODS HTML renderer
+  - [`aa64c73`](https://github.com/GitHubNewbie0/odf-kit/commit/aa64c734ebd7e7be40e35fcda83b1144193c3da2): the shared `escapeAttr` helper
+
+  Users should upgrade to 0.14.2 or later.
+
+  ### Credit
+
+  Reported by @PethuKannan.
+impacted_packages:
+  - purl: pkg:npm/odf-kit
+    affected_versions: vers:npm/>=0.9.8|<0.14.2
+    fixed_versions: vers:npm/0.14.2
+    affected_packages:
+      - pkg:npm/odf-kit@0.9.8
+      - pkg:npm/odf-kit@0.9.9
+      - pkg:npm/odf-kit@0.10.0
+      - pkg:npm/odf-kit@0.10.1
+      - pkg:npm/odf-kit@0.10.2
+      - pkg:npm/odf-kit@0.10.3
+      - pkg:npm/odf-kit@0.10.4
+      - pkg:npm/odf-kit@0.11.0
+      - pkg:npm/odf-kit@0.12.0
+      - pkg:npm/odf-kit@0.12.1
+      - pkg:npm/odf-kit@0.12.2
+      - pkg:npm/odf-kit@0.12.3
+      - pkg:npm/odf-kit@0.13.1
+      - pkg:npm/odf-kit@0.13.2
+      - pkg:npm/odf-kit@0.13.3
+      - pkg:npm/odf-kit@0.13.4
+      - pkg:npm/odf-kit@0.13.5
+      - pkg:npm/odf-kit@0.13.6
+      - pkg:npm/odf-kit@0.13.7
+      - pkg:npm/odf-kit@0.13.8
+      - pkg:npm/odf-kit@0.13.9
+      - pkg:npm/odf-kit@0.13.10
+      - pkg:npm/odf-kit@0.13.11
+      - pkg:npm/odf-kit@0.13.12
+      - pkg:npm/odf-kit@0.13.13
+      - pkg:npm/odf-kit@0.13.14
+      - pkg:npm/odf-kit@0.14.0
+      - pkg:npm/odf-kit@0.14.1
+    fixed_packages:
+      - pkg:npm/odf-kit@0.14.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/githubnewbie0/odf-kit
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/githubnewbie0/odf-kit
+        commit: 1424227d1ca2716a249b623d1456575ff0331dcc
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2rqm-h6hv-g79v/GHSA-2rqm-h6hv-g79v.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/GitHubNewbie0/odf-kit
+    reference_type:
+    reference_id:
+  - url: https://github.com/GitHubNewbie0/odf-kit/commit/1424227d1ca2716a249b623d1456575ff0331dcc
+    reference_type:
+    reference_id:
+  - url: https://github.com/GitHubNewbie0/odf-kit/security/advisories/GHSA-2rqm-h6hv-g79v
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 20:55:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'

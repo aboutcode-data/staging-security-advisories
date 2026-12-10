@@ -1,0 +1,110 @@
+advisory_id: GHSA-h7c4-q426-7jh9
+datasource_id: github_osv/GHSA-h7c4-q426-7jh9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-h7c4-q426-7jh9/GHSA-h7c4-q426-7jh9.json
+aliases:
+  - CVE-2026-76893
+summary: |
+  tsParticles: A single anonymous MCP session can monopolize HTTP mode and deny new clients
+  ## Summary
+
+  The HTTP mode of `@tsparticles/mcp-server` creates a single stateful `StreamableHTTPServerTransport` instance and reuses it for all clients. The first anonymous client that initializes the MCP endpoint claims the shared transport state, and later clients cannot create their own sessions.
+
+  This was verified on `v4.3.0` at commit `0266d469aa2d719cb66a9c6bf09aded4186ec17c`. The same singleton transport pattern is still present in `v4.3.1` and current `main`.
+
+  ## Affected Code
+
+  The server creates one shared transport before accepting requests:
+
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: () => randomUUID(),
+      });
+
+      const httpServer = createServer(async (req, res) => {
+        ...
+        await transport.handleRequest(req, res, parsedBody);
+      });
+
+  Because the same transport object is reused across all requests, the first successful `initialize` call changes the state for all later clients.
+
+  ## Reproduction
+
+  Send two independent `initialize` requests without a prior `mcp-session-id`.
+
+  First request:
+
+      {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"first-client","version":"1.0.0"}}}
+
+  Second request:
+
+      {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"second-client","version":"1.0.0"}}}
+
+  Observed result in 3 out of 3 runs:
+
+      first response: HTTP 200 with mcp-session-id
+      second response: HTTP 400
+      {"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request: Server already initialized"},"id":null}
+
+  ## Impact
+
+  An unauthenticated remote client can win the first-session race and prevent all later legitimate clients from establishing new MCP sessions until the process is restarted. The first session remains functional, but new clients are denied service.
+
+  ## Recommendation
+
+  Create a transport per session or maintain a bounded session-id-to-transport map. Do not reuse one stateful transport instance for all HTTP clients.
+impacted_packages:
+  - purl: pkg:npm/%40tsparticles/mcp-server
+    affected_versions: vers:npm/<4.3.2
+    fixed_versions: vers:npm/4.3.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:npm/%40tsparticles/mcp-server@4.3.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tsparticles/tsparticles
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tsparticles/tsparticles
+        commit: d3b5672bd61bb847abfa21193c34eabf7aba6896
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-h7c4-q426-7jh9/GHSA-h7c4-q426-7jh9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/tsparticles/tsparticles
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/commit/d3b5672bd61bb847abfa21193c34eabf7aba6896
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/pull/5888
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/security/advisories/GHSA-h7c4-q426-7jh9
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-76893
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 21:14:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

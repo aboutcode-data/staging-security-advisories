@@ -1,0 +1,116 @@
+advisory_id: GHSA-4p8p-pjpq-2w7h
+datasource_id: github_osv/GHSA-4p8p-pjpq-2w7h
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4p8p-pjpq-2w7h/GHSA-4p8p-pjpq-2w7h.json
+aliases:
+  - CVE-2026-76892
+summary: |
+  tsParticles: Malformed JSON requests can terminate the @tsparticles/mcp-server HTTP process
+  ## Summary
+
+  The HTTP mode of `@tsparticles/mcp-server` parses incoming `/mcp` request bodies with `JSON.parse()` outside a request-local error boundary. A single malformed JSON request causes the async request handler to throw and terminates the Node.js process.
+
+  This was verified on `v4.3.0` at commit `0266d469aa2d719cb66a9c6bf09aded4186ec17c`. Version `4.3.1` appears to fix this by returning HTTP 400 for invalid JSON.
+
+  ## Affected Code
+
+  The vulnerable handler is:
+
+      if (req.method === "POST" && req.url === "/mcp") {
+        const body = await new Promise<string>((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          req.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+          req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+          req.on("error", reject);
+        });
+
+        const parsedBody = body ? JSON.parse(body) : undefined;
+        await transport.handleRequest(req, res, parsedBody);
+      }
+
+  The `JSON.parse()` call is not wrapped in `try/catch`.
+
+  ## Reproduction
+
+  Start the HTTP server and send this malformed request:
+
+      POST /mcp HTTP/1.1
+      Content-Type: application/json
+      Mcp-Protocol-Version: 2025-11-25
+
+      {"jsonrpc":
+
+  Observed result in 3 out of 3 runs:
+
+      exit_code=1
+      SyntaxError: Unexpected end of JSON input
+      at Server.<anonymous> (integrations/mcp-server/src/index.ts:407:38)
+
+  ## Impact
+
+  An unauthenticated remote attacker can terminate the exposed MCP process with a single malformed request. The service remains unavailable until restarted by an external supervisor.
+
+  ## Recommendation
+
+  Wrap request parsing in a local `try/catch` and return a bounded HTTP 400 response such as:
+
+      {"error":"Invalid JSON"}
+
+  The process should remain alive after malformed requests.
+impacted_packages:
+  - purl: pkg:npm/%40tsparticles/mcp-server
+    affected_versions: vers:npm/<=4.3.0
+    fixed_versions: vers:npm/4.3.1
+    affected_packages:
+      - pkg:npm/%40tsparticles/mcp-server@4.3.0
+    fixed_packages:
+      - pkg:npm/%40tsparticles/mcp-server@4.3.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tsparticles/tsparticles
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tsparticles/tsparticles
+        commit: 25fb70e7f527a91568adaef576570289083f243b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4p8p-pjpq-2w7h/GHSA-4p8p-pjpq-2w7h.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+references:
+  - url: https://github.com/tsparticles/tsparticles
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/commit/25fb70e7f527a91568adaef576570289083f243b
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/pull/5875
+    reference_type:
+    reference_id:
+  - url: https://github.com/tsparticles/tsparticles/security/advisories/GHSA-4p8p-pjpq-2w7h
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-76892
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 21:13:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

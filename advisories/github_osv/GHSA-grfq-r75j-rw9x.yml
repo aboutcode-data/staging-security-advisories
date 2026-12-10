@@ -1,0 +1,175 @@
+advisory_id: GHSA-grfq-r75j-rw9x
+datasource_id: github_osv/GHSA-grfq-r75j-rw9x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-grfq-r75j-rw9x/GHSA-grfq-r75j-rw9x.json
+aliases:
+  - CVE-2026-119281
+summary: |
+  MariaDB Connector/J: Server could switch character_set_results away from UTF-8 without the client noticing
+  ## Summary
+
+  MariaDB Connector/J decodes every result as UTF-8 and guards
+  `character_set_client` against a change to another charset, but did not guard
+  `character_set_results`, and relied on the server's global
+  `session_track_system_variables` list to be told about charset changes at all.
+
+  ## Details
+
+  The connector learns about session variable changes through session tracking,
+  and closes the connection when `character_set_client` is switched away from UTF-8,
+  so that its UTF-8 decoding stays correct. Two gaps remained:
+
+  - `character_set_results` was not guarded: a server could switch it to another
+    charset, after which the bytes of every result were decoded as UTF-8 although
+    encoded otherwise.
+  - the list of tracked variables came from the server's global
+    `session_track_system_variables`: a server configured, or made, not to track
+    the character set variables could change them silently.
+
+  The fix requests an explicit session tracking list that includes both character
+  set variables whatever the server's global setting, and closes the connection
+  when `character_set_results` is changed to a charset other than `utf8`, `utf8mb3`
+  or `utf8mb4`, as it already did for `character_set_client`.
+
+  ## Impact
+
+  Integrity: a malicious or compromised server, or a MitM, can make the strings an
+  application reads differ from the bytes the server returned (inappropriate
+  encoding for the output context), which can defeat application-side validation
+  or escaping built on those values. Exploitation requires control of the server
+  side of the connection; no confidentiality or availability impact.
+
+  ## Credit
+
+  Reported by fg0x0
+impacted_packages:
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.0.0|<3.3.7
+    fixed_versions: vers:maven/3.3.7
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.1-beta
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.2-rc
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.6
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.7
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.8
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.9
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.10
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.11
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.2.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.6
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.4.0|<3.4.5
+    fixed_versions: vers:maven/3.4.5
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.4
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.5.0|<3.5.11
+    fixed_versions: vers:maven/3.5.11
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.6
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.7
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.8
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.9
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.10
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/mariadb-corporation/mariadb-connector-j
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: d51b968c1b795c73d24e0b3f960205b7bc82d423
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: fdabe74a7df6dce1d6c099f4d0ca1e2acc25919a
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: af5e565eb171cfc66ea8e948ddc616abed0c4623
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-grfq-r75j-rw9x/GHSA-grfq-r75j-rw9x.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-838
+references:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/af5e565eb171cfc66ea8e948ddc616abed0c4623
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/d51b968c1b795c73d24e0b3f960205b7bc82d423
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/fdabe74a7df6dce1d6c099f4d0ca1e2acc25919a
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.3.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.4.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.5.11
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/security/advisories/GHSA-grfq-r75j-rw9x
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119281
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 22:59:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

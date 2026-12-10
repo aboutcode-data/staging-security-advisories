@@ -1,0 +1,181 @@
+advisory_id: GHSA-7rv5-mrxv-xcr9
+datasource_id: github_osv/GHSA-7rv5-mrxv-xcr9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-7rv5-mrxv-xcr9/GHSA-7rv5-mrxv-xcr9.json
+aliases:
+  - CVE-2026-116580
+summary: |
+  Seroval: Deserialization invokes attacker-chosen callables: AsyncIteratorFactoryInstance calls source.on(listener) without type check
+  ### Summary
+
+  When `fromJSON` rebuilt an async iterator, it called `on()` on the iterator's source without checking that the source was a seroval stream. A crafted payload could pick another value as the source, such as a function returned by an application plugin. The deserializer then called that value's `on` method.
+
+  This is a variant of GHSA-mv8w-475r-vwqw. That fix covered the promise and stream control nodes but not the async iterator node.
+
+  ### Impact
+
+  An application that passes untrusted input to `fromJSON` with plugins that return callable values can have those callables invoked during deserialization. What this allows depends on what the plugin's values do.
+
+  ### Affected versions
+
+  - Versions up to 1.6.3 accept any value as the source.
+  - 1.6.4 rejects the reported payload.
+  - 1.6.5 to 1.6.7 check the source by node type, which a payload can get around by reusing a node id.
+  - All versions up to 1.6.7 should be treated as affected.
+
+  ### Patches
+
+  Fixed in `seroval@1.6.8`. Streams and sequences are now internal class instances. The deserializer checks the source value with `instanceof`, so plain data and plugin values are rejected no matter which node id they use.
+
+  ### Workarounds
+
+  Avoid plugins whose `deserialize` returns functions or objects with an `on` method when decoding untrusted input. Upgrading to 1.6.8 is recommended.
+impacted_packages:
+  - purl: pkg:npm/seroval
+    affected_versions: vers:npm/<=1.6.7
+    fixed_versions: vers:npm/1.6.8
+    affected_packages:
+      - pkg:npm/seroval@0.1.0
+      - pkg:npm/seroval@0.2.0
+      - pkg:npm/seroval@0.2.1
+      - pkg:npm/seroval@0.3.0
+      - pkg:npm/seroval@0.4.0-alpha.0
+      - pkg:npm/seroval@0.4.0-alpha.1
+      - pkg:npm/seroval@0.4.0-alpha.2
+      - pkg:npm/seroval@0.4.0-alpha.3
+      - pkg:npm/seroval@0.4.0-alpha.4
+      - pkg:npm/seroval@0.4.0-alpha.5
+      - pkg:npm/seroval@0.4.0-alpha.6
+      - pkg:npm/seroval@0.4.0-alpha.7
+      - pkg:npm/seroval@0.4.0-alpha.8
+      - pkg:npm/seroval@0.4.0-alpha.9
+      - pkg:npm/seroval@0.4.0-alpha.10
+      - pkg:npm/seroval@0.4.0-alpha.11
+      - pkg:npm/seroval@0.4.0-alpha.12
+      - pkg:npm/seroval@0.4.0-alpha.13
+      - pkg:npm/seroval@0.4.0-alpha.14
+      - pkg:npm/seroval@0.4.0-alpha.15
+      - pkg:npm/seroval@0.4.0-alpha.16
+      - pkg:npm/seroval@0.4.0-alpha.17
+      - pkg:npm/seroval@0.4.0-alpha.18
+      - pkg:npm/seroval@0.4.0
+      - pkg:npm/seroval@0.4.1
+      - pkg:npm/seroval@0.5.0
+      - pkg:npm/seroval@0.5.1
+      - pkg:npm/seroval@0.6.0
+      - pkg:npm/seroval@0.7.0
+      - pkg:npm/seroval@0.8.0
+      - pkg:npm/seroval@0.9.0
+      - pkg:npm/seroval@0.10.1
+      - pkg:npm/seroval@0.10.2
+      - pkg:npm/seroval@0.10.3
+      - pkg:npm/seroval@0.10.4
+      - pkg:npm/seroval@0.11.0
+      - pkg:npm/seroval@0.11.1
+      - pkg:npm/seroval@0.11.2
+      - pkg:npm/seroval@0.11.3
+      - pkg:npm/seroval@0.11.4
+      - pkg:npm/seroval@0.11.5
+      - pkg:npm/seroval@0.11.6
+      - pkg:npm/seroval@0.12.0
+      - pkg:npm/seroval@0.12.1
+      - pkg:npm/seroval@0.12.2
+      - pkg:npm/seroval@0.12.3
+      - pkg:npm/seroval@0.12.4
+      - pkg:npm/seroval@0.13.0
+      - pkg:npm/seroval@0.13.1
+      - pkg:npm/seroval@0.13.2
+      - pkg:npm/seroval@0.14.0
+      - pkg:npm/seroval@0.14.1
+      - pkg:npm/seroval@0.15.0
+      - pkg:npm/seroval@0.15.1
+      - pkg:npm/seroval@1.0.0
+      - pkg:npm/seroval@1.0.2
+      - pkg:npm/seroval@1.0.3
+      - pkg:npm/seroval@1.0.4
+      - pkg:npm/seroval@1.0.5
+      - pkg:npm/seroval@1.0.6
+      - pkg:npm/seroval@1.0.7
+      - pkg:npm/seroval@1.0.8
+      - pkg:npm/seroval@1.1.0
+      - pkg:npm/seroval@1.1.1
+      - pkg:npm/seroval@1.2.0
+      - pkg:npm/seroval@1.2.1
+      - pkg:npm/seroval@1.3.0
+      - pkg:npm/seroval@1.3.1
+      - pkg:npm/seroval@1.3.2
+      - pkg:npm/seroval@1.4.0
+      - pkg:npm/seroval@1.4.1
+      - pkg:npm/seroval@1.4.2
+      - pkg:npm/seroval@1.5.0
+      - pkg:npm/seroval@1.5.1
+      - pkg:npm/seroval@1.5.2
+      - pkg:npm/seroval@1.5.3
+      - pkg:npm/seroval@1.5.4
+      - pkg:npm/seroval@1.5.5
+      - pkg:npm/seroval@1.5.6
+      - pkg:npm/seroval@1.6.0
+      - pkg:npm/seroval@1.6.1
+      - pkg:npm/seroval@1.6.2
+      - pkg:npm/seroval@1.6.3
+      - pkg:npm/seroval@1.6.4
+      - pkg:npm/seroval@1.6.5
+      - pkg:npm/seroval@1.6.6
+      - pkg:npm/seroval@1.6.7
+    fixed_packages:
+      - pkg:npm/seroval@1.6.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/lxsmnsyc/seroval
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lxsmnsyc/seroval
+        commit: 50926b3ee198fb757e6ce3aa70efeed38d931c8d
+        patch_text:
+      - vcs_url: https://github.com/lxsmnsyc/seroval
+        commit: 3edc78b495ea0d6bd498143e5b3e56996607c5f2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-7rv5-mrxv-xcr9/GHSA-7rv5-mrxv-xcr9.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-502
+references:
+  - url: https://github.com/lxsmnsyc/seroval
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/commit/3edc78b495ea0d6bd498143e5b3e56996607c5f2
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/commit/50926b3ee198fb757e6ce3aa70efeed38d931c8d
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/releases/tag/seroval@1.6.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/lxsmnsyc/seroval/security/advisories/GHSA-7rv5-mrxv-xcr9
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116580
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:17:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.6'
+  risk_score: '3.3'

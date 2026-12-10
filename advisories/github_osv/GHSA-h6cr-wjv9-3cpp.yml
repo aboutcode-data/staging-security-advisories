@@ -1,0 +1,245 @@
+advisory_id: GHSA-h6cr-wjv9-3cpp
+datasource_id: github_osv/GHSA-h6cr-wjv9-3cpp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-h6cr-wjv9-3cpp/GHSA-h6cr-wjv9-3cpp.json
+aliases:
+  - CVE-2026-118781
+summary: |
+  Forge: Denial of Service via infinite loop in BigInteger.modInverse() with negative input (incomplete fix of CVE-2026-33891)
+  ### Summary
+
+  `BigInteger.prototype.modInverse()` in node-forge's bundled jsbn library enters an infinite loop when the value or the modulus is negative, for example when a negative public exponent is passed to `forge.pki.rsa.generateKeyPair()`. This is an incomplete fix of CVE-2026-33891 (GHSA-5m6q-g25r-mvwx), which handled only a zero value. Fixed in node-forge 1.4.1.
+
+  ### Details
+
+  `bnModInverse()` (`lib/jsbn.js`, exposed as `forge.jsbn.BigInteger.prototype.modInverse`) implements the binary extended Euclidean algorithm (Handbook of Applied Cryptography, Algorithm 14.61), which is defined for positive integers. With a negative operand the loop cannot terminate: `rShiftTo` is an arithmetic shift, so a negative value never moves towards zero, and the loop's exit condition (`u` reaching zero) is never met. The calling thread spins at 100% CPU indefinitely; in Node.js this blocks the event loop. Memory does not grow.
+
+  node-forge 1.4.0 fixed CVE-2026-33891 (GHSA-5m6q-g25r-mvwx) by returning zero early when `this.signum() == 0`, although its changelog describes the check as "<= 0". Negative values were not covered, and a negative modulus was never handled. Every negative input that did terminate already returned zero.
+
+  Within node-forge, RSA key generation is the only path to a negative operand: the caller's public exponent `e` becomes `BigInteger.fromInt(e)`, and `state.e.modInverse(state.phi)` is called with it. `gcd()` works on absolute values, so the coprimality checks pass and the loop is reached. Any exponent other than 3 or 65537 uses the pure JavaScript implementation, even when `forge.options.usePureJavaScript` is not set. RFC 8017, Section 3.1 requires the RSA public exponent to be at least 3.
+
+  Values that node-forge parses (DER, PEM, JWK, PKCS#12, X.509, TLS) are always read as unsigned integers and cannot produce a negative operand.
+
+  The fix makes `modInverse()` return zero when the value or the modulus is zero or negative, as it already does when no inverse exists. Results for positive inputs are unchanged.
+
+  This issue was reported by wzc.
+
+  ### Patches
+  Fixed in node-forge 1.4.1. `modInverse()` now returns zero when the value or the modulus is zero or negative.
+
+  ### Workarounds
+  - Pass only fixed, valid RSA public exponents (e.g. 65537) to key generation, or validate caller-supplied exponents first: an odd integer `>= 3`.
+  - Do not call `BigInteger#modInverse()` with negative operands. Reduce the value modulo a positive modulus first (`x.mod(m).modInverse(m)`).
+
+  ### Proof of concept
+
+  A negative public exponent passed to RSA key generation never returns (also with the callback form and with `createKeyPairGenerationState()` / `stepKeyPairGenerationState()`):
+
+      var forge = require('node-forge');
+      forge.pki.rsa.generateKeyPair({bits: 256, e: -1});  // hangs at 100% CPU
+
+  Calling `modInverse()` directly with a negative value or modulus hangs the same way:
+
+      var BigInteger = forge.jsbn.BigInteger;
+      new BigInteger('-1').modInverse(new BigInteger('7'));  // hangs
+      new BigInteger('3').modInverse(new BigInteger('-7'));  // hangs
+
+  With the fix, these calls return zero. The regression tests are in `tests/unit/jsbn.js`.
+
+  ### Impact
+
+  Applications are affected only if they:
+  - pass an untrusted value as the RSA public exponent `e` to `forge.pki.rsa.generateKeyPair()`, `forge.pki.rsa.createKeyPairGenerationState()` or `forge.pki.rsa.stepKeyPairGenerationState()`, or
+  - call `forge.jsbn.BigInteger#modInverse()` directly with negative values derived from untrusted input.
+
+  An attacker who can supply such a value makes the call hang indefinitely at 100% CPU, which blocks the Node.js event loop (denial of service). Keys and other data parsed by node-forge (DER, PEM, JWK, PKCS#12, X.509, TLS) cannot trigger this issue, and the documented usage of key generation passes a constant exponent (65537). There is no effect on confidentiality or integrity.
+impacted_packages:
+  - purl: pkg:npm/node-forge
+    affected_versions: vers:npm/<=1.4.0
+    fixed_versions: vers:npm/1.4.1
+    affected_packages:
+      - pkg:npm/node-forge@0.1.2
+      - pkg:npm/node-forge@0.1.3
+      - pkg:npm/node-forge@0.1.4
+      - pkg:npm/node-forge@0.1.5
+      - pkg:npm/node-forge@0.1.6
+      - pkg:npm/node-forge@0.1.7
+      - pkg:npm/node-forge@0.1.8
+      - pkg:npm/node-forge@0.1.9
+      - pkg:npm/node-forge@0.1.10
+      - pkg:npm/node-forge@0.1.11
+      - pkg:npm/node-forge@0.1.12
+      - pkg:npm/node-forge@0.1.13
+      - pkg:npm/node-forge@0.1.14
+      - pkg:npm/node-forge@0.1.15
+      - pkg:npm/node-forge@0.2.0
+      - pkg:npm/node-forge@0.2.1
+      - pkg:npm/node-forge@0.2.2
+      - pkg:npm/node-forge@0.2.3
+      - pkg:npm/node-forge@0.2.4
+      - pkg:npm/node-forge@0.2.5
+      - pkg:npm/node-forge@0.2.6
+      - pkg:npm/node-forge@0.2.7
+      - pkg:npm/node-forge@0.2.8
+      - pkg:npm/node-forge@0.2.9
+      - pkg:npm/node-forge@0.2.10
+      - pkg:npm/node-forge@0.2.11
+      - pkg:npm/node-forge@0.2.12
+      - pkg:npm/node-forge@0.2.13
+      - pkg:npm/node-forge@0.2.14
+      - pkg:npm/node-forge@0.2.15
+      - pkg:npm/node-forge@0.2.17
+      - pkg:npm/node-forge@0.2.18
+      - pkg:npm/node-forge@0.2.19
+      - pkg:npm/node-forge@0.2.20
+      - pkg:npm/node-forge@0.2.21
+      - pkg:npm/node-forge@0.2.22
+      - pkg:npm/node-forge@0.2.23
+      - pkg:npm/node-forge@0.2.24
+      - pkg:npm/node-forge@0.2.25
+      - pkg:npm/node-forge@0.2.26
+      - pkg:npm/node-forge@0.2.27
+      - pkg:npm/node-forge@0.2.28
+      - pkg:npm/node-forge@0.2.29
+      - pkg:npm/node-forge@0.2.30
+      - pkg:npm/node-forge@0.2.31
+      - pkg:npm/node-forge@0.2.32
+      - pkg:npm/node-forge@0.2.33
+      - pkg:npm/node-forge@0.2.34
+      - pkg:npm/node-forge@0.2.35
+      - pkg:npm/node-forge@0.2.36
+      - pkg:npm/node-forge@0.2.37
+      - pkg:npm/node-forge@0.3.0
+      - pkg:npm/node-forge@0.4.1-dev
+      - pkg:npm/node-forge@0.4.1
+      - pkg:npm/node-forge@0.4.2
+      - pkg:npm/node-forge@0.4.3
+      - pkg:npm/node-forge@0.5.1
+      - pkg:npm/node-forge@0.5.2
+      - pkg:npm/node-forge@0.5.3
+      - pkg:npm/node-forge@0.5.4
+      - pkg:npm/node-forge@0.5.5
+      - pkg:npm/node-forge@0.6.0
+      - pkg:npm/node-forge@0.6.1
+      - pkg:npm/node-forge@0.6.2
+      - pkg:npm/node-forge@0.6.3
+      - pkg:npm/node-forge@0.6.4
+      - pkg:npm/node-forge@0.6.5
+      - pkg:npm/node-forge@0.6.6
+      - pkg:npm/node-forge@0.6.7
+      - pkg:npm/node-forge@0.6.8
+      - pkg:npm/node-forge@0.6.9
+      - pkg:npm/node-forge@0.6.10
+      - pkg:npm/node-forge@0.6.11
+      - pkg:npm/node-forge@0.6.12
+      - pkg:npm/node-forge@0.6.13
+      - pkg:npm/node-forge@0.6.14
+      - pkg:npm/node-forge@0.6.16
+      - pkg:npm/node-forge@0.6.18
+      - pkg:npm/node-forge@0.6.19
+      - pkg:npm/node-forge@0.6.20
+      - pkg:npm/node-forge@0.6.21
+      - pkg:npm/node-forge@0.6.22
+      - pkg:npm/node-forge@0.6.23
+      - pkg:npm/node-forge@0.6.24
+      - pkg:npm/node-forge@0.6.25
+      - pkg:npm/node-forge@0.6.26
+      - pkg:npm/node-forge@0.6.27
+      - pkg:npm/node-forge@0.6.28
+      - pkg:npm/node-forge@0.6.29
+      - pkg:npm/node-forge@0.6.30
+      - pkg:npm/node-forge@0.6.31
+      - pkg:npm/node-forge@0.6.32
+      - pkg:npm/node-forge@0.6.33
+      - pkg:npm/node-forge@0.6.34
+      - pkg:npm/node-forge@0.6.35
+      - pkg:npm/node-forge@0.6.37
+      - pkg:npm/node-forge@0.6.38
+      - pkg:npm/node-forge@0.6.39
+      - pkg:npm/node-forge@0.6.40
+      - pkg:npm/node-forge@0.6.41
+      - pkg:npm/node-forge@0.6.42
+      - pkg:npm/node-forge@0.6.43
+      - pkg:npm/node-forge@0.6.44
+      - pkg:npm/node-forge@0.6.45
+      - pkg:npm/node-forge@0.6.46
+      - pkg:npm/node-forge@0.6.47
+      - pkg:npm/node-forge@0.6.48
+      - pkg:npm/node-forge@0.6.49
+      - pkg:npm/node-forge@0.7.0
+      - pkg:npm/node-forge@0.7.1
+      - pkg:npm/node-forge@0.7.2
+      - pkg:npm/node-forge@0.7.3
+      - pkg:npm/node-forge@0.7.4
+      - pkg:npm/node-forge@0.7.5
+      - pkg:npm/node-forge@0.7.6
+      - pkg:npm/node-forge@0.8.0
+      - pkg:npm/node-forge@0.8.1
+      - pkg:npm/node-forge@0.8.2
+      - pkg:npm/node-forge@0.8.3
+      - pkg:npm/node-forge@0.8.4
+      - pkg:npm/node-forge@0.8.5
+      - pkg:npm/node-forge@0.9.0
+      - pkg:npm/node-forge@0.9.1
+      - pkg:npm/node-forge@0.9.2
+      - pkg:npm/node-forge@0.10.0
+      - pkg:npm/node-forge@1.0.0
+      - pkg:npm/node-forge@1.1.0
+      - pkg:npm/node-forge@1.2.0
+      - pkg:npm/node-forge@1.2.1
+      - pkg:npm/node-forge@1.3.0
+      - pkg:npm/node-forge@1.3.1
+      - pkg:npm/node-forge@1.3.2
+      - pkg:npm/node-forge@1.3.3
+      - pkg:npm/node-forge@1.4.0
+    fixed_packages:
+      - pkg:npm/node-forge@1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/digitalbazaar/forge
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/digitalbazaar/forge
+        commit: e96c47b7f006dec66fb7bb1934e7375498b04a72
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '2.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-h6cr-wjv9-3cpp/GHSA-h6cr-wjv9-3cpp.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-835
+references:
+  - url: https://github.com/digitalbazaar/forge
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/commit/e96c47b7f006dec66fb7bb1934e7375498b04a72
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/releases/tag/v1.4.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/security/advisories/GHSA-h6cr-wjv9-3cpp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118781
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:02:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.6'
+  risk_score: '1.3'

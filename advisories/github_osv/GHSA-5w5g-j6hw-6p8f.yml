@@ -1,0 +1,89 @@
+advisory_id: GHSA-5w5g-j6hw-6p8f
+datasource_id: github_osv/GHSA-5w5g-j6hw-6p8f
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-5w5g-j6hw-6p8f/GHSA-5w5g-j6hw-6p8f.json
+aliases:
+  - CVE-2026-62284
+summary: |
+  OSAC operator: Kubeconfig credential-plugin execution and SSRF in console proxy
+  ### Impact
+
+   The console-proxy's RemoteConfigResolver parses kubeconfig data from Kubernetes Secrets using clientcmd.RESTConfigFromKubeConfig without sanitizing the resulting rest.Config. A kubeconfig containing an exec
+    plugin stanza (under users[].user.exec) is faithfully preserved. When rest.TransportFor later builds the HTTP transport for the upstream WebSocket connection, client-go invokes the exec plugin — spawning an
+    arbitrary process as the osac-console-proxy service account.
+
+    This allows remote code execution inside the console-proxy pod for any principal that can create or modify a Secret with the label osac.openshift.io/remote-cluster-kubeconfig: "true" in a namespace where the
+    console-proxy has Secret read access (governed by its RoleBinding). A secondary vector exists via attacker-controlled clusters[].server, enabling server-side request forgery (SSRF) from within the proxy pod.
+
+    Affected configurations: any deployment using remote or auto VM cluster mode (the default). Deployments using local mode exclusively are not affected, as they do not read kubeconfig Secrets.
+
+  ### Patches
+
+
+    The fix is two lines in internal/consoleproxy/config_resolver.go, applied immediately after clientcmd.RESTConfigFromKubeConfig returns:
+
+    config.ExecProvider = nil
+    config.AuthProvider = nil
+
+    This is patched in `0.0.4`. Users should upgrade to the first release containing this patch once available.
+
+  ### Workarounds
+
+    - Restrict Secret creation in the namespace where the osac-console-proxy-secret-reader RoleBinding is deployed. Ensure only trusted principals (cluster admins, operator service accounts) can create or modify
+    Secrets there.
+    - Switch to local VM cluster mode (--vm-cluster-mode=local) if the KubeVirt VMs run on the same cluster as the proxy. This bypasses the Secret-based kubeconfig lookup entirely.
+    - Use an admission webhook or OPA policy to reject Secrets containing exec: or auth-provider: stanzas in the kubeconfig data within the affected namespace.
+impacted_packages:
+  - purl: pkg:github/osac-project/osac-operator
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/osac-project/osac-operator
+        commit: 86466378aa3603253dca7fa2f59a2733af0dc092
+        patch_text:
+      - vcs_url: https://github.com/osac-project/osac-operator
+        commit: 7e4222b6ab465fc00606c8cfed980b226820cb1b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-5w5g-j6hw-6p8f/GHSA-5w5g-j6hw-6p8f.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+references:
+  - url: https://github.com/osac-project/osac-operator
+    reference_type:
+    reference_id:
+  - url: https://github.com/osac-project/osac-operator/commit/7e4222b6ab465fc00606c8cfed980b226820cb1b
+    reference_type:
+    reference_id:
+  - url: https://github.com/osac-project/osac-operator/commit/86466378aa3603253dca7fa2f59a2733af0dc092
+    reference_type:
+    reference_id:
+  - url: https://github.com/osac-project/osac-operator/pull/321
+    reference_type:
+    reference_id:
+  - url: https://github.com/osac-project/osac-operator/security/advisories/GHSA-5w5g-j6hw-6p8f
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62284
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-06 18:12:40+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

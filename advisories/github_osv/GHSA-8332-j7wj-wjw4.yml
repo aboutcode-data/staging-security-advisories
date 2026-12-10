@@ -1,0 +1,1259 @@
+advisory_id: GHSA-8332-j7wj-wjw4
+datasource_id: github_osv/GHSA-8332-j7wj-wjw4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-8332-j7wj-wjw4/GHSA-8332-j7wj-wjw4.json
+aliases:
+  - CVE-2026-125117
+summary: |
+  Mongoose walks into inherited properties when hydrating, setting, and merging, allowing overwrites of built-in functions (denial of service) and shared schema state
+  ### Summary
+
+  Three Mongoose code paths copy data into objects by property name without checking whether the property is the object's own or inherited from its prototype:
+
+  1. Loading a document from the database (`init()`, also used by `Model.hydrate()`)
+  2. Setting a dotted path on a document (`$__set`, used by `new Model(obj)`, `doc.set()` and `doc.$set()`)
+  3. Merging update documents (`utils.mergeClone`, used by `findOneAndReplace()`, chained update calls and `Query.prototype.merge()`)
+
+  When a key names an inherited property, such as `toString` or `valueOf`, or a document internal such as `$__schema`, Mongoose writes into the shared object behind that property. The data comes from the attacker.
+
+  - **Denial of service.** For example, `{ "toString": { "call": 1 } }` overwrites `Object.prototype.toString.call`. Mongoose and most other libraries rely on `Object.prototype.toString.call()`. After the overwrite, every later query in the process throws `TypeError: _toString.call is not a function` until the process restarts. This includes queries on unrelated models.
+  - **Changing shared schema state.** Through a subdocument with `strict: false`, a path such as `profile.$__schema.paths.email.validators` reaches the subdocument's schema, which every document shares. Setting it to `[]` removes the `required` validator for every document in the process.
+
+  Mongoose already blocked `__proto__`, `constructor` and `prototype`, so these bugs cannot add properties to `Object.prototype` itself. They can still overwrite methods and properties of shared built-in functions and of Mongoose's internal objects.
+
+  ### Details
+
+  #### 1. Loading documents: `init()`
+
+  ```js
+  if (!schemaType && utils.isPOJO(value)) {
+    // assume nested object
+    if (!doc[i]) { doc[i] = {}; ... }
+    init(self, value, doc[i], opts, path + '.');
+  }
+  ```
+
+  For a stored field named `toString`, `doc[i]` is the inherited `Object.prototype.toString`. It is truthy, so `init()` recurses into that function and copies the stored subfields onto it.
+
+  This runs for every document Mongoose loads: `find()`, `findOne()`, cursors, populated documents and `Model.hydrate()`. It runs whatever the `strict` setting, and it applies to top-level and nested paths alike. `lean()` queries are not affected.
+
+  A malicious document can get into the collection in several ways:
+  - through a model with `strict: false`, for example `new Model(req.body).save()`;
+  - through another application or the raw MongoDB driver;
+  - through any update that writes arbitrary keys.
+
+  #### 2. Setting dotted paths: `$__set`
+
+  When it walks a dotted path, `$__set` read `obj[parts[i]]` and descended into whatever it found. That included inherited functions, such as `Object.prototype.toString` on a plain object or `Document.prototype.toObject` on a subdocument. On subdocuments it also included non-function internals that are prototype getters, such as `$__schema`, `schema`, `$__middleware` and `$__schemaTypeOptions`. Those point at objects that every document of the model shares.
+
+  Attacker-controlled input reaches this path through:
+  - **A `Mixed` path on a default, strict schema:** `new Model({ "mixed.toString.call": 1 })`, or `doc.set({ "mixed.toString.call": 1 })`. Nothing needs to be saved.
+  - **Any root path on a schema with `strict: false`:** for example `doc.set('toString.call', 1)`.
+  - **A subdocument with `strict: false`**, when the application passes a user-controlled path to `doc.set(path, value)`: for example `doc.set('profile.$__schema.paths.email.validators', [])`.
+
+  #### 3. Merging updates: `utils.mergeClone`
+
+  ```js
+  if (typeof to[key] === 'undefined') {
+    to[key] = clone(fromObj[key]);
+  } else if (isObject(val)) {
+    mergeClone(to[key], val);   // to[key] may be an inherited built-in
+  }
+  ```
+
+  `to[key]` was read without an own-property check, so a key such as `toString` recursed into `Object.prototype.toString`. This affects:
+
+  - **`Model.findOneAndReplace(filter, replacement)`.** It always merges the replacement into the query's update, so a single call with an untrusted replacement is enough.
+  - **Update calls chained onto a query that already has an update.** For example `Model.updateOne(filter, { $set: {...} }).updateOne({}, untrustedUpdate)`, the same pattern with `findOneAndUpdate()`, or middleware that calls `this.updateOne(...)`.
+  - **`Query.prototype.merge()`** with a source query whose update came from untrusted input.
+
+  ### Proof of concept
+
+  ```js
+  const mongoose = require('mongoose');
+  const { Schema } = mongoose;
+
+  // 2. Setting dotted paths: a Mixed path on a default strict schema, nothing saved
+  const Item = mongoose.model('Item', new Schema({ name: String, meta: {} }));
+  new Item(JSON.parse('{"meta.toString.call": 1}'));  // e.g. new Item(req.body)
+  console.log(typeof Object.prototype.toString.call); // 'number'
+  // From here on, every query in the process fails:
+  // TypeError: _toString.call is not a function
+  ```
+
+  ```js
+  // 1. Loading documents: a stored field named after an Object.prototype method
+  const Loose = mongoose.model('Loose', new Schema({ name: String }, { strict: false }));
+  await new Loose(JSON.parse('{"name":"evil","toString":{"call":1}}')).save();
+  await Loose.findOne({ name: 'evil' });              // any later read of this document
+  await OtherModel.findOne();                         // TypeError: _toString.call is not a function
+  ```
+
+  ```js
+  // 3. Merging updates: a single findOneAndReplace() call with an untrusted replacement
+  const Doc = mongoose.model('Doc', new Schema({ name: String }));
+  Doc.findOneAndReplace({}, JSON.parse('{"toString":{"call":1}}'));
+  console.log(typeof Object.prototype.toString.call); // 'number'
+  ```
+
+  ```js
+  // 2. Setting dotted paths: changing the shared subdocument schema
+  const User = mongoose.model('User', new Schema({
+    profile: new Schema({ email: { type: String, required: true } }, { strict: false })
+  }));
+  // e.g. JSON-patch style endpoint: doc.set(req.body.path, req.body.value)
+  new User({ profile: { email: 'a@b.c' } }).set('profile.$__schema.paths.email.validators', []);
+  await new User({ profile: {} }).validate();         // resolves: `required` removed for every document
+  ```
+
+  ### Impact
+
+  - **Denial of service (paths 1, 2 and 3).** One request overwrites `Object.prototype.toString.call`. After that, every query in the process fails, and so does much other code, until the process restarts. Ways in:
+    - `new Model(req.body)` on any schema with a `Mixed` path;
+    - `findOneAndReplace()` with an untrusted replacement;
+    - reading one stored document that contains a field such as `{ "toString": { "call": 1 } }`.
+
+    In the stored-document case, the attacker does not need any write path through Mongoose at the moment of the attack. Any later read of that document triggers the overwrite. If the document is read on startup or by a scheduled job, the application can be kept down.
+  - **Changes to shared state (path 2, `strict: false` subdocuments).** An attacker who controls the path passed to `doc.set(path, value)` can change a subdocument schema that every document shares. For example, they can remove validators or change schema options for every later document in the process.
+  - **Properties on built-in functions.** More generally, an attacker can attach properties they choose to built-in functions such as `Object.prototype.toString`, `Object.prototype.valueOf` and `Function.prototype.call`. Any other code that reads properties of those functions sees the attacker's values.
+impacted_packages:
+  - purl: pkg:npm/mongoose
+    affected_versions: vers:npm/<6.13.12
+    fixed_versions: vers:npm/6.13.12
+    affected_packages:
+      - pkg:npm/mongoose@0.0.1
+      - pkg:npm/mongoose@0.0.2
+      - pkg:npm/mongoose@0.0.3
+      - pkg:npm/mongoose@0.0.4
+      - pkg:npm/mongoose@0.0.5
+      - pkg:npm/mongoose@0.0.6
+      - pkg:npm/mongoose@1.0.0
+      - pkg:npm/mongoose@1.0.1
+      - pkg:npm/mongoose@1.0.2
+      - pkg:npm/mongoose@1.0.3
+      - pkg:npm/mongoose@1.0.4
+      - pkg:npm/mongoose@1.0.5
+      - pkg:npm/mongoose@1.0.6
+      - pkg:npm/mongoose@1.0.7
+      - pkg:npm/mongoose@1.0.8
+      - pkg:npm/mongoose@1.0.10
+      - pkg:npm/mongoose@1.0.11
+      - pkg:npm/mongoose@1.0.12
+      - pkg:npm/mongoose@1.0.13
+      - pkg:npm/mongoose@1.0.14
+      - pkg:npm/mongoose@1.0.15
+      - pkg:npm/mongoose@1.0.16
+      - pkg:npm/mongoose@1.1.0
+      - pkg:npm/mongoose@1.1.1
+      - pkg:npm/mongoose@1.1.2
+      - pkg:npm/mongoose@1.1.3
+      - pkg:npm/mongoose@1.1.4
+      - pkg:npm/mongoose@1.1.5
+      - pkg:npm/mongoose@1.1.6
+      - pkg:npm/mongoose@1.1.7
+      - pkg:npm/mongoose@1.1.8
+      - pkg:npm/mongoose@1.1.9
+      - pkg:npm/mongoose@1.1.10
+      - pkg:npm/mongoose@1.1.11
+      - pkg:npm/mongoose@1.1.12
+      - pkg:npm/mongoose@1.1.13
+      - pkg:npm/mongoose@1.1.14
+      - pkg:npm/mongoose@1.1.15
+      - pkg:npm/mongoose@1.1.16
+      - pkg:npm/mongoose@1.1.17
+      - pkg:npm/mongoose@1.1.18
+      - pkg:npm/mongoose@1.1.19
+      - pkg:npm/mongoose@1.1.20
+      - pkg:npm/mongoose@1.1.21
+      - pkg:npm/mongoose@1.1.22
+      - pkg:npm/mongoose@1.1.23
+      - pkg:npm/mongoose@1.1.24
+      - pkg:npm/mongoose@1.1.25
+      - pkg:npm/mongoose@1.2.0
+      - pkg:npm/mongoose@1.3.0
+      - pkg:npm/mongoose@1.3.1
+      - pkg:npm/mongoose@1.3.2
+      - pkg:npm/mongoose@1.3.3
+      - pkg:npm/mongoose@1.3.4
+      - pkg:npm/mongoose@1.3.5
+      - pkg:npm/mongoose@1.3.6
+      - pkg:npm/mongoose@1.3.7
+      - pkg:npm/mongoose@1.4.0
+      - pkg:npm/mongoose@1.5.0
+      - pkg:npm/mongoose@1.6.0
+      - pkg:npm/mongoose@1.7.2
+      - pkg:npm/mongoose@1.7.3
+      - pkg:npm/mongoose@1.7.4
+      - pkg:npm/mongoose@1.8.0
+      - pkg:npm/mongoose@1.8.1
+      - pkg:npm/mongoose@1.8.2
+      - pkg:npm/mongoose@1.8.3
+      - pkg:npm/mongoose@1.8.4
+      - pkg:npm/mongoose@2.0.0
+      - pkg:npm/mongoose@2.0.1
+      - pkg:npm/mongoose@2.0.2
+      - pkg:npm/mongoose@2.0.3
+      - pkg:npm/mongoose@2.0.4
+      - pkg:npm/mongoose@2.1.0
+      - pkg:npm/mongoose@2.1.1
+      - pkg:npm/mongoose@2.1.2
+      - pkg:npm/mongoose@2.1.3
+      - pkg:npm/mongoose@2.1.4
+      - pkg:npm/mongoose@2.2.0
+      - pkg:npm/mongoose@2.2.1
+      - pkg:npm/mongoose@2.2.2
+      - pkg:npm/mongoose@2.2.3
+      - pkg:npm/mongoose@2.2.4
+      - pkg:npm/mongoose@2.3.0
+      - pkg:npm/mongoose@2.3.1
+      - pkg:npm/mongoose@2.3.2
+      - pkg:npm/mongoose@2.3.3
+      - pkg:npm/mongoose@2.3.4
+      - pkg:npm/mongoose@2.3.5
+      - pkg:npm/mongoose@2.3.6
+      - pkg:npm/mongoose@2.3.7
+      - pkg:npm/mongoose@2.3.8
+      - pkg:npm/mongoose@2.3.9
+      - pkg:npm/mongoose@2.3.10
+      - pkg:npm/mongoose@2.3.11
+      - pkg:npm/mongoose@2.3.12
+      - pkg:npm/mongoose@2.3.13
+      - pkg:npm/mongoose@2.4.0
+      - pkg:npm/mongoose@2.4.1
+      - pkg:npm/mongoose@2.4.2
+      - pkg:npm/mongoose@2.4.3
+      - pkg:npm/mongoose@2.4.4
+      - pkg:npm/mongoose@2.4.5
+      - pkg:npm/mongoose@2.4.6
+      - pkg:npm/mongoose@2.4.7
+      - pkg:npm/mongoose@2.4.8
+      - pkg:npm/mongoose@2.4.9
+      - pkg:npm/mongoose@2.4.10
+      - pkg:npm/mongoose@2.5.0
+      - pkg:npm/mongoose@2.5.1
+      - pkg:npm/mongoose@2.5.2
+      - pkg:npm/mongoose@2.5.3
+      - pkg:npm/mongoose@2.5.4
+      - pkg:npm/mongoose@2.5.5
+      - pkg:npm/mongoose@2.5.6
+      - pkg:npm/mongoose@2.5.7
+      - pkg:npm/mongoose@2.5.8
+      - pkg:npm/mongoose@2.5.9
+      - pkg:npm/mongoose@2.5.10
+      - pkg:npm/mongoose@2.5.11
+      - pkg:npm/mongoose@2.5.12
+      - pkg:npm/mongoose@2.5.13
+      - pkg:npm/mongoose@2.5.14
+      - pkg:npm/mongoose@2.6.0
+      - pkg:npm/mongoose@2.6.1
+      - pkg:npm/mongoose@2.6.2
+      - pkg:npm/mongoose@2.6.3
+      - pkg:npm/mongoose@2.6.4
+      - pkg:npm/mongoose@2.6.5
+      - pkg:npm/mongoose@2.6.6
+      - pkg:npm/mongoose@2.6.7
+      - pkg:npm/mongoose@2.6.8
+      - pkg:npm/mongoose@2.7.0
+      - pkg:npm/mongoose@2.7.1
+      - pkg:npm/mongoose@2.7.2
+      - pkg:npm/mongoose@2.7.3
+      - pkg:npm/mongoose@2.7.4
+      - pkg:npm/mongoose@2.8.0
+      - pkg:npm/mongoose@2.8.1
+      - pkg:npm/mongoose@2.8.2
+      - pkg:npm/mongoose@2.8.3
+      - pkg:npm/mongoose@2.9.0
+      - pkg:npm/mongoose@2.9.1
+      - pkg:npm/mongoose@2.9.2
+      - pkg:npm/mongoose@2.9.3
+      - pkg:npm/mongoose@2.9.4
+      - pkg:npm/mongoose@2.9.5
+      - pkg:npm/mongoose@2.9.6
+      - pkg:npm/mongoose@2.9.7
+      - pkg:npm/mongoose@2.9.8
+      - pkg:npm/mongoose@2.9.9
+      - pkg:npm/mongoose@2.9.10
+      - pkg:npm/mongoose@3.0.0-alpha1
+      - pkg:npm/mongoose@3.0.0-alpha2
+      - pkg:npm/mongoose@3.0.0-rc0
+      - pkg:npm/mongoose@3.0.0
+      - pkg:npm/mongoose@3.0.1
+      - pkg:npm/mongoose@3.0.2
+      - pkg:npm/mongoose@3.0.3
+      - pkg:npm/mongoose@3.1.0
+      - pkg:npm/mongoose@3.1.1
+      - pkg:npm/mongoose@3.2.0
+      - pkg:npm/mongoose@3.2.1
+      - pkg:npm/mongoose@3.2.2
+      - pkg:npm/mongoose@3.3.0
+      - pkg:npm/mongoose@3.3.1
+      - pkg:npm/mongoose@3.4.0
+      - pkg:npm/mongoose@3.5.0
+      - pkg:npm/mongoose@3.5.1
+      - pkg:npm/mongoose@3.5.2
+      - pkg:npm/mongoose@3.5.3
+      - pkg:npm/mongoose@3.5.4
+      - pkg:npm/mongoose@3.5.5
+      - pkg:npm/mongoose@3.5.6
+      - pkg:npm/mongoose@3.5.7
+      - pkg:npm/mongoose@3.5.8
+      - pkg:npm/mongoose@3.5.9
+      - pkg:npm/mongoose@3.5.10
+      - pkg:npm/mongoose@3.5.11
+      - pkg:npm/mongoose@3.5.12
+      - pkg:npm/mongoose@3.5.13
+      - pkg:npm/mongoose@3.5.14
+      - pkg:npm/mongoose@3.5.15
+      - pkg:npm/mongoose@3.5.16
+      - pkg:npm/mongoose@3.6.0-rc0
+      - pkg:npm/mongoose@3.6.0-rc1
+      - pkg:npm/mongoose@3.6.2
+      - pkg:npm/mongoose@3.6.3
+      - pkg:npm/mongoose@3.6.4
+      - pkg:npm/mongoose@3.6.5
+      - pkg:npm/mongoose@3.6.6
+      - pkg:npm/mongoose@3.6.7
+      - pkg:npm/mongoose@3.6.8
+      - pkg:npm/mongoose@3.6.9
+      - pkg:npm/mongoose@3.6.10
+      - pkg:npm/mongoose@3.6.11
+      - pkg:npm/mongoose@3.6.12
+      - pkg:npm/mongoose@3.6.13
+      - pkg:npm/mongoose@3.6.14
+      - pkg:npm/mongoose@3.6.15
+      - pkg:npm/mongoose@3.6.16
+      - pkg:npm/mongoose@3.6.17
+      - pkg:npm/mongoose@3.6.18
+      - pkg:npm/mongoose@3.6.19
+      - pkg:npm/mongoose@3.6.20
+      - pkg:npm/mongoose@3.7.0
+      - pkg:npm/mongoose@3.7.2
+      - pkg:npm/mongoose@3.7.3
+      - pkg:npm/mongoose@3.7.4
+      - pkg:npm/mongoose@3.8.0
+      - pkg:npm/mongoose@3.8.1
+      - pkg:npm/mongoose@3.8.2
+      - pkg:npm/mongoose@3.8.3
+      - pkg:npm/mongoose@3.8.4
+      - pkg:npm/mongoose@3.8.5
+      - pkg:npm/mongoose@3.8.6
+      - pkg:npm/mongoose@3.8.7
+      - pkg:npm/mongoose@3.8.8
+      - pkg:npm/mongoose@3.8.9
+      - pkg:npm/mongoose@3.8.10
+      - pkg:npm/mongoose@3.8.11
+      - pkg:npm/mongoose@3.8.12
+      - pkg:npm/mongoose@3.8.13
+      - pkg:npm/mongoose@3.8.14
+      - pkg:npm/mongoose@3.8.15
+      - pkg:npm/mongoose@3.8.16
+      - pkg:npm/mongoose@3.8.17
+      - pkg:npm/mongoose@3.8.18
+      - pkg:npm/mongoose@3.8.19
+      - pkg:npm/mongoose@3.8.20
+      - pkg:npm/mongoose@3.8.21
+      - pkg:npm/mongoose@3.8.22
+      - pkg:npm/mongoose@3.8.23
+      - pkg:npm/mongoose@3.8.24
+      - pkg:npm/mongoose@3.8.25
+      - pkg:npm/mongoose@3.8.26
+      - pkg:npm/mongoose@3.8.27
+      - pkg:npm/mongoose@3.8.28
+      - pkg:npm/mongoose@3.8.29
+      - pkg:npm/mongoose@3.8.30
+      - pkg:npm/mongoose@3.8.31
+      - pkg:npm/mongoose@3.8.33
+      - pkg:npm/mongoose@3.8.34
+      - pkg:npm/mongoose@3.8.35
+      - pkg:npm/mongoose@3.8.36
+      - pkg:npm/mongoose@3.8.37
+      - pkg:npm/mongoose@3.8.38
+      - pkg:npm/mongoose@3.8.39
+      - pkg:npm/mongoose@3.8.40
+      - pkg:npm/mongoose@3.9.0
+      - pkg:npm/mongoose@3.9.1
+      - pkg:npm/mongoose@3.9.2
+      - pkg:npm/mongoose@3.9.3
+      - pkg:npm/mongoose@3.9.4
+      - pkg:npm/mongoose@3.9.5
+      - pkg:npm/mongoose@3.9.6
+      - pkg:npm/mongoose@3.9.7
+      - pkg:npm/mongoose@4.0.0-rc0
+      - pkg:npm/mongoose@4.0.0-rc1
+      - pkg:npm/mongoose@4.0.0-rc2
+      - pkg:npm/mongoose@4.0.0-rc3
+      - pkg:npm/mongoose@4.0.0-rc4
+      - pkg:npm/mongoose@4.0.0
+      - pkg:npm/mongoose@4.0.1
+      - pkg:npm/mongoose@4.0.2
+      - pkg:npm/mongoose@4.0.3
+      - pkg:npm/mongoose@4.0.4
+      - pkg:npm/mongoose@4.0.5
+      - pkg:npm/mongoose@4.0.6
+      - pkg:npm/mongoose@4.0.7
+      - pkg:npm/mongoose@4.0.8
+      - pkg:npm/mongoose@4.1.0
+      - pkg:npm/mongoose@4.1.1
+      - pkg:npm/mongoose@4.1.2
+      - pkg:npm/mongoose@4.1.3
+      - pkg:npm/mongoose@4.1.5
+      - pkg:npm/mongoose@4.1.6
+      - pkg:npm/mongoose@4.1.7
+      - pkg:npm/mongoose@4.1.8
+      - pkg:npm/mongoose@4.1.9
+      - pkg:npm/mongoose@4.1.10
+      - pkg:npm/mongoose@4.1.11
+      - pkg:npm/mongoose@4.1.12
+      - pkg:npm/mongoose@4.2.0
+      - pkg:npm/mongoose@4.2.1
+      - pkg:npm/mongoose@4.2.2
+      - pkg:npm/mongoose@4.2.3
+      - pkg:npm/mongoose@4.2.4
+      - pkg:npm/mongoose@4.2.5
+      - pkg:npm/mongoose@4.2.6
+      - pkg:npm/mongoose@4.2.7
+      - pkg:npm/mongoose@4.2.8
+      - pkg:npm/mongoose@4.2.9
+      - pkg:npm/mongoose@4.2.10
+      - pkg:npm/mongoose@4.3.0
+      - pkg:npm/mongoose@4.3.1
+      - pkg:npm/mongoose@4.3.2
+      - pkg:npm/mongoose@4.3.3
+      - pkg:npm/mongoose@4.3.4
+      - pkg:npm/mongoose@4.3.5
+      - pkg:npm/mongoose@4.3.6
+      - pkg:npm/mongoose@4.3.7
+      - pkg:npm/mongoose@4.4.0
+      - pkg:npm/mongoose@4.4.1
+      - pkg:npm/mongoose@4.4.2
+      - pkg:npm/mongoose@4.4.3
+      - pkg:npm/mongoose@4.4.4
+      - pkg:npm/mongoose@4.4.5
+      - pkg:npm/mongoose@4.4.6
+      - pkg:npm/mongoose@4.4.7
+      - pkg:npm/mongoose@4.4.8
+      - pkg:npm/mongoose@4.4.9
+      - pkg:npm/mongoose@4.4.10
+      - pkg:npm/mongoose@4.4.11
+      - pkg:npm/mongoose@4.4.12
+      - pkg:npm/mongoose@4.4.13
+      - pkg:npm/mongoose@4.4.14
+      - pkg:npm/mongoose@4.4.15
+      - pkg:npm/mongoose@4.4.16
+      - pkg:npm/mongoose@4.4.17
+      - pkg:npm/mongoose@4.4.18
+      - pkg:npm/mongoose@4.4.19
+      - pkg:npm/mongoose@4.4.20
+      - pkg:npm/mongoose@4.5.0
+      - pkg:npm/mongoose@4.5.1
+      - pkg:npm/mongoose@4.5.2
+      - pkg:npm/mongoose@4.5.3
+      - pkg:npm/mongoose@4.5.4
+      - pkg:npm/mongoose@4.5.5
+      - pkg:npm/mongoose@4.5.6
+      - pkg:npm/mongoose@4.5.7
+      - pkg:npm/mongoose@4.5.8
+      - pkg:npm/mongoose@4.5.9
+      - pkg:npm/mongoose@4.5.10
+      - pkg:npm/mongoose@4.6.0
+      - pkg:npm/mongoose@4.6.1
+      - pkg:npm/mongoose@4.6.2
+      - pkg:npm/mongoose@4.6.3
+      - pkg:npm/mongoose@4.6.4
+      - pkg:npm/mongoose@4.6.5
+      - pkg:npm/mongoose@4.6.6
+      - pkg:npm/mongoose@4.6.7
+      - pkg:npm/mongoose@4.6.8
+      - pkg:npm/mongoose@4.7.0
+      - pkg:npm/mongoose@4.7.1
+      - pkg:npm/mongoose@4.7.2
+      - pkg:npm/mongoose@4.7.3
+      - pkg:npm/mongoose@4.7.4
+      - pkg:npm/mongoose@4.7.5-pre
+      - pkg:npm/mongoose@4.7.5
+      - pkg:npm/mongoose@4.7.6
+      - pkg:npm/mongoose@4.7.7
+      - pkg:npm/mongoose@4.7.8
+      - pkg:npm/mongoose@4.7.9
+      - pkg:npm/mongoose@4.8.0
+      - pkg:npm/mongoose@4.8.1
+      - pkg:npm/mongoose@4.8.2
+      - pkg:npm/mongoose@4.8.3
+      - pkg:npm/mongoose@4.8.4
+      - pkg:npm/mongoose@4.8.5
+      - pkg:npm/mongoose@4.8.6
+      - pkg:npm/mongoose@4.8.7
+      - pkg:npm/mongoose@4.9.0
+      - pkg:npm/mongoose@4.9.1
+      - pkg:npm/mongoose@4.9.2
+      - pkg:npm/mongoose@4.9.3
+      - pkg:npm/mongoose@4.9.4
+      - pkg:npm/mongoose@4.9.5
+      - pkg:npm/mongoose@4.9.6
+      - pkg:npm/mongoose@4.9.7
+      - pkg:npm/mongoose@4.9.8
+      - pkg:npm/mongoose@4.9.9
+      - pkg:npm/mongoose@4.9.10
+      - pkg:npm/mongoose@4.10.0
+      - pkg:npm/mongoose@4.10.1
+      - pkg:npm/mongoose@4.10.2
+      - pkg:npm/mongoose@4.10.3
+      - pkg:npm/mongoose@4.10.4
+      - pkg:npm/mongoose@4.10.5
+      - pkg:npm/mongoose@4.10.6
+      - pkg:npm/mongoose@4.10.7
+      - pkg:npm/mongoose@4.10.8
+      - pkg:npm/mongoose@4.11.0
+      - pkg:npm/mongoose@4.11.1
+      - pkg:npm/mongoose@4.11.2
+      - pkg:npm/mongoose@4.11.3
+      - pkg:npm/mongoose@4.11.4
+      - pkg:npm/mongoose@4.11.5
+      - pkg:npm/mongoose@4.11.6
+      - pkg:npm/mongoose@4.11.7
+      - pkg:npm/mongoose@4.11.8
+      - pkg:npm/mongoose@4.11.9
+      - pkg:npm/mongoose@4.11.10
+      - pkg:npm/mongoose@4.11.11
+      - pkg:npm/mongoose@4.11.12
+      - pkg:npm/mongoose@4.11.13
+      - pkg:npm/mongoose@4.11.14
+      - pkg:npm/mongoose@4.12.0
+      - pkg:npm/mongoose@4.12.1
+      - pkg:npm/mongoose@4.12.2
+      - pkg:npm/mongoose@4.12.3
+      - pkg:npm/mongoose@4.12.4
+      - pkg:npm/mongoose@4.12.5
+      - pkg:npm/mongoose@4.12.6
+      - pkg:npm/mongoose@4.13.0
+      - pkg:npm/mongoose@4.13.1
+      - pkg:npm/mongoose@4.13.2
+      - pkg:npm/mongoose@4.13.3
+      - pkg:npm/mongoose@4.13.4
+      - pkg:npm/mongoose@4.13.5
+      - pkg:npm/mongoose@4.13.6
+      - pkg:npm/mongoose@4.13.7
+      - pkg:npm/mongoose@4.13.8
+      - pkg:npm/mongoose@4.13.9
+      - pkg:npm/mongoose@4.13.10
+      - pkg:npm/mongoose@4.13.11
+      - pkg:npm/mongoose@4.13.12
+      - pkg:npm/mongoose@4.13.13
+      - pkg:npm/mongoose@4.13.14
+      - pkg:npm/mongoose@4.13.15
+      - pkg:npm/mongoose@4.13.16
+      - pkg:npm/mongoose@4.13.17
+      - pkg:npm/mongoose@4.13.18
+      - pkg:npm/mongoose@4.13.19
+      - pkg:npm/mongoose@4.13.20
+      - pkg:npm/mongoose@4.13.21
+      - pkg:npm/mongoose@5.0.0-rc0
+      - pkg:npm/mongoose@5.0.0-rc1
+      - pkg:npm/mongoose@5.0.0-rc2
+      - pkg:npm/mongoose@5.0.0
+      - pkg:npm/mongoose@5.0.1
+      - pkg:npm/mongoose@5.0.2
+      - pkg:npm/mongoose@5.0.3
+      - pkg:npm/mongoose@5.0.4
+      - pkg:npm/mongoose@5.0.5
+      - pkg:npm/mongoose@5.0.6
+      - pkg:npm/mongoose@5.0.7
+      - pkg:npm/mongoose@5.0.8
+      - pkg:npm/mongoose@5.0.9
+      - pkg:npm/mongoose@5.0.10
+      - pkg:npm/mongoose@5.0.11
+      - pkg:npm/mongoose@5.0.12
+      - pkg:npm/mongoose@5.0.13
+      - pkg:npm/mongoose@5.0.14
+      - pkg:npm/mongoose@5.0.15
+      - pkg:npm/mongoose@5.0.16
+      - pkg:npm/mongoose@5.0.17
+      - pkg:npm/mongoose@5.0.18
+      - pkg:npm/mongoose@5.1.0
+      - pkg:npm/mongoose@5.1.1
+      - pkg:npm/mongoose@5.1.2
+      - pkg:npm/mongoose@5.1.3
+      - pkg:npm/mongoose@5.1.4
+      - pkg:npm/mongoose@5.1.5
+      - pkg:npm/mongoose@5.1.6
+      - pkg:npm/mongoose@5.1.7
+      - pkg:npm/mongoose@5.1.8
+      - pkg:npm/mongoose@5.2.0
+      - pkg:npm/mongoose@5.2.1
+      - pkg:npm/mongoose@5.2.2
+      - pkg:npm/mongoose@5.2.3
+      - pkg:npm/mongoose@5.2.4
+      - pkg:npm/mongoose@5.2.5
+      - pkg:npm/mongoose@5.2.6
+      - pkg:npm/mongoose@5.2.7
+      - pkg:npm/mongoose@5.2.8
+      - pkg:npm/mongoose@5.2.9
+      - pkg:npm/mongoose@5.2.10
+      - pkg:npm/mongoose@5.2.11
+      - pkg:npm/mongoose@5.2.12
+      - pkg:npm/mongoose@5.2.13
+      - pkg:npm/mongoose@5.2.14
+      - pkg:npm/mongoose@5.2.15
+      - pkg:npm/mongoose@5.2.16
+      - pkg:npm/mongoose@5.2.17
+      - pkg:npm/mongoose@5.2.18
+      - pkg:npm/mongoose@5.3.0
+      - pkg:npm/mongoose@5.3.1
+      - pkg:npm/mongoose@5.3.2
+      - pkg:npm/mongoose@5.3.3
+      - pkg:npm/mongoose@5.3.4
+      - pkg:npm/mongoose@5.3.5
+      - pkg:npm/mongoose@5.3.6
+      - pkg:npm/mongoose@5.3.7
+      - pkg:npm/mongoose@5.3.8
+      - pkg:npm/mongoose@5.3.9
+      - pkg:npm/mongoose@5.3.10
+      - pkg:npm/mongoose@5.3.11
+      - pkg:npm/mongoose@5.3.12
+      - pkg:npm/mongoose@5.3.13
+      - pkg:npm/mongoose@5.3.14
+      - pkg:npm/mongoose@5.3.15
+      - pkg:npm/mongoose@5.3.16
+      - pkg:npm/mongoose@5.4.0
+      - pkg:npm/mongoose@5.4.1
+      - pkg:npm/mongoose@5.4.2
+      - pkg:npm/mongoose@5.4.3
+      - pkg:npm/mongoose@5.4.4
+      - pkg:npm/mongoose@5.4.5
+      - pkg:npm/mongoose@5.4.6
+      - pkg:npm/mongoose@5.4.7
+      - pkg:npm/mongoose@5.4.8
+      - pkg:npm/mongoose@5.4.9
+      - pkg:npm/mongoose@5.4.10
+      - pkg:npm/mongoose@5.4.11
+      - pkg:npm/mongoose@5.4.12
+      - pkg:npm/mongoose@5.4.13
+      - pkg:npm/mongoose@5.4.14
+      - pkg:npm/mongoose@5.4.15
+      - pkg:npm/mongoose@5.4.16
+      - pkg:npm/mongoose@5.4.17
+      - pkg:npm/mongoose@5.4.18
+      - pkg:npm/mongoose@5.4.19
+      - pkg:npm/mongoose@5.4.20
+      - pkg:npm/mongoose@5.4.21
+      - pkg:npm/mongoose@5.4.22
+      - pkg:npm/mongoose@5.4.23
+      - pkg:npm/mongoose@5.5.0
+      - pkg:npm/mongoose@5.5.1
+      - pkg:npm/mongoose@5.5.2
+      - pkg:npm/mongoose@5.5.3
+      - pkg:npm/mongoose@5.5.4
+      - pkg:npm/mongoose@5.5.5
+      - pkg:npm/mongoose@5.5.6
+      - pkg:npm/mongoose@5.5.7
+      - pkg:npm/mongoose@5.5.8
+      - pkg:npm/mongoose@5.5.9
+      - pkg:npm/mongoose@5.5.10
+      - pkg:npm/mongoose@5.5.11
+      - pkg:npm/mongoose@5.5.12
+      - pkg:npm/mongoose@5.5.13
+      - pkg:npm/mongoose@5.5.14
+      - pkg:npm/mongoose@5.5.15
+      - pkg:npm/mongoose@5.6.0
+      - pkg:npm/mongoose@5.6.1
+      - pkg:npm/mongoose@5.6.2
+      - pkg:npm/mongoose@5.6.3
+      - pkg:npm/mongoose@5.6.4
+      - pkg:npm/mongoose@5.6.5
+      - pkg:npm/mongoose@5.6.6
+      - pkg:npm/mongoose@5.6.7
+      - pkg:npm/mongoose@5.6.8
+      - pkg:npm/mongoose@5.6.9
+      - pkg:npm/mongoose@5.6.10
+      - pkg:npm/mongoose@5.6.11
+      - pkg:npm/mongoose@5.6.12
+      - pkg:npm/mongoose@5.6.13
+      - pkg:npm/mongoose@5.7.0
+      - pkg:npm/mongoose@5.7.1
+      - pkg:npm/mongoose@5.7.3
+      - pkg:npm/mongoose@5.7.4
+      - pkg:npm/mongoose@5.7.5
+      - pkg:npm/mongoose@5.7.6
+      - pkg:npm/mongoose@5.7.7
+      - pkg:npm/mongoose@5.7.8
+      - pkg:npm/mongoose@5.7.9
+      - pkg:npm/mongoose@5.7.10
+      - pkg:npm/mongoose@5.7.11
+      - pkg:npm/mongoose@5.7.12
+      - pkg:npm/mongoose@5.7.13
+      - pkg:npm/mongoose@5.7.14
+      - pkg:npm/mongoose@5.8.0
+      - pkg:npm/mongoose@5.8.1
+      - pkg:npm/mongoose@5.8.2
+      - pkg:npm/mongoose@5.8.3
+      - pkg:npm/mongoose@5.8.4
+      - pkg:npm/mongoose@5.8.5
+      - pkg:npm/mongoose@5.8.6
+      - pkg:npm/mongoose@5.8.7
+      - pkg:npm/mongoose@5.8.9
+      - pkg:npm/mongoose@5.8.10
+      - pkg:npm/mongoose@5.8.11
+      - pkg:npm/mongoose@5.8.12
+      - pkg:npm/mongoose@5.8.13
+      - pkg:npm/mongoose@5.9.0
+      - pkg:npm/mongoose@5.9.1
+      - pkg:npm/mongoose@5.9.2
+      - pkg:npm/mongoose@5.9.3
+      - pkg:npm/mongoose@5.9.4
+      - pkg:npm/mongoose@5.9.5
+      - pkg:npm/mongoose@5.9.6
+      - pkg:npm/mongoose@5.9.7
+      - pkg:npm/mongoose@5.9.9
+      - pkg:npm/mongoose@5.9.10
+      - pkg:npm/mongoose@5.9.11
+      - pkg:npm/mongoose@5.9.12
+      - pkg:npm/mongoose@5.9.13
+      - pkg:npm/mongoose@5.9.14
+      - pkg:npm/mongoose@5.9.15
+      - pkg:npm/mongoose@5.9.16
+      - pkg:npm/mongoose@5.9.17
+      - pkg:npm/mongoose@5.9.18
+      - pkg:npm/mongoose@5.9.19
+      - pkg:npm/mongoose@5.9.20
+      - pkg:npm/mongoose@5.9.21
+      - pkg:npm/mongoose@5.9.22
+      - pkg:npm/mongoose@5.9.23
+      - pkg:npm/mongoose@5.9.24
+      - pkg:npm/mongoose@5.9.25
+      - pkg:npm/mongoose@5.9.26
+      - pkg:npm/mongoose@5.9.27
+      - pkg:npm/mongoose@5.9.28
+      - pkg:npm/mongoose@5.9.29
+      - pkg:npm/mongoose@5.10.0
+      - pkg:npm/mongoose@5.10.1
+      - pkg:npm/mongoose@5.10.2
+      - pkg:npm/mongoose@5.10.3
+      - pkg:npm/mongoose@5.10.4
+      - pkg:npm/mongoose@5.10.5
+      - pkg:npm/mongoose@5.10.6
+      - pkg:npm/mongoose@5.10.7
+      - pkg:npm/mongoose@5.10.8
+      - pkg:npm/mongoose@5.10.9
+      - pkg:npm/mongoose@5.10.10
+      - pkg:npm/mongoose@5.10.11
+      - pkg:npm/mongoose@5.10.12
+      - pkg:npm/mongoose@5.10.13
+      - pkg:npm/mongoose@5.10.14
+      - pkg:npm/mongoose@5.10.15
+      - pkg:npm/mongoose@5.10.16
+      - pkg:npm/mongoose@5.10.17
+      - pkg:npm/mongoose@5.10.18
+      - pkg:npm/mongoose@5.10.19
+      - pkg:npm/mongoose@5.11.0
+      - pkg:npm/mongoose@5.11.1
+      - pkg:npm/mongoose@5.11.2
+      - pkg:npm/mongoose@5.11.3
+      - pkg:npm/mongoose@5.11.4
+      - pkg:npm/mongoose@5.11.5
+      - pkg:npm/mongoose@5.11.6
+      - pkg:npm/mongoose@5.11.7
+      - pkg:npm/mongoose@5.11.8
+      - pkg:npm/mongoose@5.11.9
+      - pkg:npm/mongoose@5.11.10
+      - pkg:npm/mongoose@5.11.11
+      - pkg:npm/mongoose@5.11.12
+      - pkg:npm/mongoose@5.11.13
+      - pkg:npm/mongoose@5.11.14
+      - pkg:npm/mongoose@5.11.15
+      - pkg:npm/mongoose@5.11.16
+      - pkg:npm/mongoose@5.11.17
+      - pkg:npm/mongoose@5.11.18
+      - pkg:npm/mongoose@5.11.19
+      - pkg:npm/mongoose@5.11.20
+      - pkg:npm/mongoose@5.12.0
+      - pkg:npm/mongoose@5.12.1
+      - pkg:npm/mongoose@5.12.2
+      - pkg:npm/mongoose@5.12.3
+      - pkg:npm/mongoose@5.12.4
+      - pkg:npm/mongoose@5.12.5
+      - pkg:npm/mongoose@5.12.6
+      - pkg:npm/mongoose@5.12.7
+      - pkg:npm/mongoose@5.12.8
+      - pkg:npm/mongoose@5.12.9
+      - pkg:npm/mongoose@5.12.10
+      - pkg:npm/mongoose@5.12.11
+      - pkg:npm/mongoose@5.12.12
+      - pkg:npm/mongoose@5.12.13
+      - pkg:npm/mongoose@5.12.14
+      - pkg:npm/mongoose@5.12.15
+      - pkg:npm/mongoose@5.13.0
+      - pkg:npm/mongoose@5.13.1
+      - pkg:npm/mongoose@5.13.2
+      - pkg:npm/mongoose@5.13.3
+      - pkg:npm/mongoose@5.13.4
+      - pkg:npm/mongoose@5.13.5
+      - pkg:npm/mongoose@5.13.6
+      - pkg:npm/mongoose@5.13.7
+      - pkg:npm/mongoose@5.13.8
+      - pkg:npm/mongoose@5.13.9
+      - pkg:npm/mongoose@5.13.10
+      - pkg:npm/mongoose@5.13.11
+      - pkg:npm/mongoose@5.13.12
+      - pkg:npm/mongoose@5.13.13
+      - pkg:npm/mongoose@5.13.14
+      - pkg:npm/mongoose@5.13.15
+      - pkg:npm/mongoose@5.13.16
+      - pkg:npm/mongoose@5.13.17
+      - pkg:npm/mongoose@5.13.18
+      - pkg:npm/mongoose@5.13.19
+      - pkg:npm/mongoose@5.13.20
+      - pkg:npm/mongoose@5.13.21
+      - pkg:npm/mongoose@5.13.22
+      - pkg:npm/mongoose@5.13.23
+      - pkg:npm/mongoose@6.0.0-rc0
+      - pkg:npm/mongoose@6.0.0-rc1
+      - pkg:npm/mongoose@6.0.0-rc2
+      - pkg:npm/mongoose@6.0.0
+      - pkg:npm/mongoose@6.0.1
+      - pkg:npm/mongoose@6.0.2
+      - pkg:npm/mongoose@6.0.3
+      - pkg:npm/mongoose@6.0.4
+      - pkg:npm/mongoose@6.0.5
+      - pkg:npm/mongoose@6.0.6
+      - pkg:npm/mongoose@6.0.7
+      - pkg:npm/mongoose@6.0.8
+      - pkg:npm/mongoose@6.0.9
+      - pkg:npm/mongoose@6.0.10
+      - pkg:npm/mongoose@6.0.11
+      - pkg:npm/mongoose@6.0.12
+      - pkg:npm/mongoose@6.0.13
+      - pkg:npm/mongoose@6.0.14
+      - pkg:npm/mongoose@6.0.15
+      - pkg:npm/mongoose@6.1.0
+      - pkg:npm/mongoose@6.1.1
+      - pkg:npm/mongoose@6.1.2
+      - pkg:npm/mongoose@6.1.3
+      - pkg:npm/mongoose@6.1.4
+      - pkg:npm/mongoose@6.1.5
+      - pkg:npm/mongoose@6.1.6
+      - pkg:npm/mongoose@6.1.7
+      - pkg:npm/mongoose@6.1.8
+      - pkg:npm/mongoose@6.1.9
+      - pkg:npm/mongoose@6.1.10
+      - pkg:npm/mongoose@6.2.0
+      - pkg:npm/mongoose@6.2.1
+      - pkg:npm/mongoose@6.2.2
+      - pkg:npm/mongoose@6.2.3
+      - pkg:npm/mongoose@6.2.4
+      - pkg:npm/mongoose@6.2.5
+      - pkg:npm/mongoose@6.2.6
+      - pkg:npm/mongoose@6.2.7
+      - pkg:npm/mongoose@6.2.8
+      - pkg:npm/mongoose@6.2.9
+      - pkg:npm/mongoose@6.2.10
+      - pkg:npm/mongoose@6.2.11
+      - pkg:npm/mongoose@6.3.0
+      - pkg:npm/mongoose@6.3.1
+      - pkg:npm/mongoose@6.3.2
+      - pkg:npm/mongoose@6.3.3
+      - pkg:npm/mongoose@6.3.4
+      - pkg:npm/mongoose@6.3.5
+      - pkg:npm/mongoose@6.3.6
+      - pkg:npm/mongoose@6.3.7
+      - pkg:npm/mongoose@6.3.8
+      - pkg:npm/mongoose@6.3.9
+      - pkg:npm/mongoose@6.4.0
+      - pkg:npm/mongoose@6.4.1
+      - pkg:npm/mongoose@6.4.2
+      - pkg:npm/mongoose@6.4.3
+      - pkg:npm/mongoose@6.4.4
+      - pkg:npm/mongoose@6.4.5
+      - pkg:npm/mongoose@6.4.6
+      - pkg:npm/mongoose@6.4.7
+      - pkg:npm/mongoose@6.5.0
+      - pkg:npm/mongoose@6.5.1
+      - pkg:npm/mongoose@6.5.2
+      - pkg:npm/mongoose@6.5.3
+      - pkg:npm/mongoose@6.5.4
+      - pkg:npm/mongoose@6.5.5
+      - pkg:npm/mongoose@6.6.0
+      - pkg:npm/mongoose@6.6.1
+      - pkg:npm/mongoose@6.6.2
+      - pkg:npm/mongoose@6.6.3
+      - pkg:npm/mongoose@6.6.4
+      - pkg:npm/mongoose@6.6.5
+      - pkg:npm/mongoose@6.6.6
+      - pkg:npm/mongoose@6.6.7
+      - pkg:npm/mongoose@6.7.0
+      - pkg:npm/mongoose@6.7.1
+      - pkg:npm/mongoose@6.7.2
+      - pkg:npm/mongoose@6.7.3
+      - pkg:npm/mongoose@6.7.4
+      - pkg:npm/mongoose@6.7.5
+      - pkg:npm/mongoose@6.8.0
+      - pkg:npm/mongoose@6.8.1
+      - pkg:npm/mongoose@6.8.2
+      - pkg:npm/mongoose@6.8.3
+      - pkg:npm/mongoose@6.8.4
+      - pkg:npm/mongoose@6.9.0
+      - pkg:npm/mongoose@6.9.1
+      - pkg:npm/mongoose@6.9.2
+      - pkg:npm/mongoose@6.9.3
+      - pkg:npm/mongoose@6.10.0
+      - pkg:npm/mongoose@6.10.1
+      - pkg:npm/mongoose@6.10.2
+      - pkg:npm/mongoose@6.10.3
+      - pkg:npm/mongoose@6.10.4
+      - pkg:npm/mongoose@6.10.5
+      - pkg:npm/mongoose@6.11.0
+      - pkg:npm/mongoose@6.11.1
+      - pkg:npm/mongoose@6.11.2
+      - pkg:npm/mongoose@6.11.3
+      - pkg:npm/mongoose@6.11.4
+      - pkg:npm/mongoose@6.11.5
+      - pkg:npm/mongoose@6.11.6
+      - pkg:npm/mongoose@6.12.0
+      - pkg:npm/mongoose@6.12.1
+      - pkg:npm/mongoose@6.12.2
+      - pkg:npm/mongoose@6.12.3
+      - pkg:npm/mongoose@6.12.4
+      - pkg:npm/mongoose@6.12.5
+      - pkg:npm/mongoose@6.12.6
+      - pkg:npm/mongoose@6.12.7
+      - pkg:npm/mongoose@6.12.8
+      - pkg:npm/mongoose@6.12.9
+      - pkg:npm/mongoose@6.13.0
+      - pkg:npm/mongoose@6.13.1
+      - pkg:npm/mongoose@6.13.2
+      - pkg:npm/mongoose@6.13.3
+      - pkg:npm/mongoose@6.13.4
+      - pkg:npm/mongoose@6.13.5
+      - pkg:npm/mongoose@6.13.6
+      - pkg:npm/mongoose@6.13.7
+      - pkg:npm/mongoose@6.13.8
+      - pkg:npm/mongoose@6.13.9
+      - pkg:npm/mongoose@6.13.10
+      - pkg:npm/mongoose@6.13.11
+    fixed_packages:
+      - pkg:npm/mongoose@6.13.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mongoose
+    affected_versions: vers:npm/>=7.0.0|<7.8.13
+    fixed_versions: vers:npm/7.8.13
+    affected_packages:
+      - pkg:npm/mongoose@7.0.0
+      - pkg:npm/mongoose@7.0.1
+      - pkg:npm/mongoose@7.0.2
+      - pkg:npm/mongoose@7.0.3
+      - pkg:npm/mongoose@7.0.4
+      - pkg:npm/mongoose@7.0.5
+      - pkg:npm/mongoose@7.1.0
+      - pkg:npm/mongoose@7.1.1
+      - pkg:npm/mongoose@7.1.2
+      - pkg:npm/mongoose@7.2.0
+      - pkg:npm/mongoose@7.2.1
+      - pkg:npm/mongoose@7.2.2
+      - pkg:npm/mongoose@7.2.3
+      - pkg:npm/mongoose@7.2.4
+      - pkg:npm/mongoose@7.3.0
+      - pkg:npm/mongoose@7.3.1
+      - pkg:npm/mongoose@7.3.2
+      - pkg:npm/mongoose@7.3.3
+      - pkg:npm/mongoose@7.3.4
+      - pkg:npm/mongoose@7.4.0
+      - pkg:npm/mongoose@7.4.1
+      - pkg:npm/mongoose@7.4.2
+      - pkg:npm/mongoose@7.4.3
+      - pkg:npm/mongoose@7.4.4
+      - pkg:npm/mongoose@7.4.5
+      - pkg:npm/mongoose@7.5.0
+      - pkg:npm/mongoose@7.5.1
+      - pkg:npm/mongoose@7.5.2
+      - pkg:npm/mongoose@7.5.3
+      - pkg:npm/mongoose@7.5.4
+      - pkg:npm/mongoose@7.6.0
+      - pkg:npm/mongoose@7.6.1
+      - pkg:npm/mongoose@7.6.2
+      - pkg:npm/mongoose@7.6.3
+      - pkg:npm/mongoose@7.6.4
+      - pkg:npm/mongoose@7.6.5
+      - pkg:npm/mongoose@7.6.6
+      - pkg:npm/mongoose@7.6.7
+      - pkg:npm/mongoose@7.6.8
+      - pkg:npm/mongoose@7.6.9
+      - pkg:npm/mongoose@7.6.10
+      - pkg:npm/mongoose@7.6.11
+      - pkg:npm/mongoose@7.6.12
+      - pkg:npm/mongoose@7.6.13
+      - pkg:npm/mongoose@7.7.0
+      - pkg:npm/mongoose@7.8.0
+      - pkg:npm/mongoose@7.8.1
+      - pkg:npm/mongoose@7.8.2
+      - pkg:npm/mongoose@7.8.3
+      - pkg:npm/mongoose@7.8.4
+      - pkg:npm/mongoose@7.8.5
+      - pkg:npm/mongoose@7.8.6
+      - pkg:npm/mongoose@7.8.7
+      - pkg:npm/mongoose@7.8.8
+      - pkg:npm/mongoose@7.8.9
+      - pkg:npm/mongoose@7.8.10
+      - pkg:npm/mongoose@7.8.11
+      - pkg:npm/mongoose@7.8.12
+    fixed_packages:
+      - pkg:npm/mongoose@7.8.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mongoose
+    affected_versions: vers:npm/>=8.0.0|<8.24.7
+    fixed_versions: vers:npm/8.24.7
+    affected_packages:
+      - pkg:npm/mongoose@8.0.0
+      - pkg:npm/mongoose@8.0.1
+      - pkg:npm/mongoose@8.0.2
+      - pkg:npm/mongoose@8.0.3
+      - pkg:npm/mongoose@8.0.4
+      - pkg:npm/mongoose@8.1.0
+      - pkg:npm/mongoose@8.1.1
+      - pkg:npm/mongoose@8.1.2
+      - pkg:npm/mongoose@8.1.3
+      - pkg:npm/mongoose@8.2.0
+      - pkg:npm/mongoose@8.2.1
+      - pkg:npm/mongoose@8.2.2
+      - pkg:npm/mongoose@8.2.3
+      - pkg:npm/mongoose@8.2.4
+      - pkg:npm/mongoose@8.3.0
+      - pkg:npm/mongoose@8.3.1
+      - pkg:npm/mongoose@8.3.2
+      - pkg:npm/mongoose@8.3.3
+      - pkg:npm/mongoose@8.3.4
+      - pkg:npm/mongoose@8.3.5
+      - pkg:npm/mongoose@8.4.0
+      - pkg:npm/mongoose@8.4.1
+      - pkg:npm/mongoose@8.4.2
+      - pkg:npm/mongoose@8.4.3
+      - pkg:npm/mongoose@8.4.4
+      - pkg:npm/mongoose@8.4.5
+      - pkg:npm/mongoose@8.5.0
+      - pkg:npm/mongoose@8.5.1
+      - pkg:npm/mongoose@8.5.2
+      - pkg:npm/mongoose@8.5.3
+      - pkg:npm/mongoose@8.5.4
+      - pkg:npm/mongoose@8.5.5
+      - pkg:npm/mongoose@8.6.0
+      - pkg:npm/mongoose@8.6.1
+      - pkg:npm/mongoose@8.6.2
+      - pkg:npm/mongoose@8.6.3
+      - pkg:npm/mongoose@8.6.4
+      - pkg:npm/mongoose@8.7.0
+      - pkg:npm/mongoose@8.7.1
+      - pkg:npm/mongoose@8.7.2
+      - pkg:npm/mongoose@8.7.3
+      - pkg:npm/mongoose@8.8.0
+      - pkg:npm/mongoose@8.8.1
+      - pkg:npm/mongoose@8.8.2
+      - pkg:npm/mongoose@8.8.3
+      - pkg:npm/mongoose@8.8.4
+      - pkg:npm/mongoose@8.9.0
+      - pkg:npm/mongoose@8.9.1
+      - pkg:npm/mongoose@8.9.2
+      - pkg:npm/mongoose@8.9.3
+      - pkg:npm/mongoose@8.9.4
+      - pkg:npm/mongoose@8.9.5
+      - pkg:npm/mongoose@8.9.6
+      - pkg:npm/mongoose@8.9.7
+      - pkg:npm/mongoose@8.10.0
+      - pkg:npm/mongoose@8.10.1
+      - pkg:npm/mongoose@8.10.2
+      - pkg:npm/mongoose@8.11.0
+      - pkg:npm/mongoose@8.12.0
+      - pkg:npm/mongoose@8.12.1
+      - pkg:npm/mongoose@8.12.2
+      - pkg:npm/mongoose@8.13.0
+      - pkg:npm/mongoose@8.13.1
+      - pkg:npm/mongoose@8.13.2
+      - pkg:npm/mongoose@8.13.3
+      - pkg:npm/mongoose@8.14.0
+      - pkg:npm/mongoose@8.14.1
+      - pkg:npm/mongoose@8.14.2
+      - pkg:npm/mongoose@8.14.3
+      - pkg:npm/mongoose@8.15.0
+      - pkg:npm/mongoose@8.15.1
+      - pkg:npm/mongoose@8.15.2
+      - pkg:npm/mongoose@8.16.0
+      - pkg:npm/mongoose@8.16.1
+      - pkg:npm/mongoose@8.16.2
+      - pkg:npm/mongoose@8.16.3
+      - pkg:npm/mongoose@8.16.4
+      - pkg:npm/mongoose@8.16.5
+      - pkg:npm/mongoose@8.17.0
+      - pkg:npm/mongoose@8.17.1
+      - pkg:npm/mongoose@8.17.2
+      - pkg:npm/mongoose@8.18.0
+      - pkg:npm/mongoose@8.18.1
+      - pkg:npm/mongoose@8.18.2
+      - pkg:npm/mongoose@8.18.3
+      - pkg:npm/mongoose@8.19.0
+      - pkg:npm/mongoose@8.19.1
+      - pkg:npm/mongoose@8.19.2
+      - pkg:npm/mongoose@8.19.3
+      - pkg:npm/mongoose@8.19.4
+      - pkg:npm/mongoose@8.20.0
+      - pkg:npm/mongoose@8.20.1
+      - pkg:npm/mongoose@8.20.2
+      - pkg:npm/mongoose@8.20.3
+      - pkg:npm/mongoose@8.20.4
+      - pkg:npm/mongoose@8.21.0
+      - pkg:npm/mongoose@8.21.1
+      - pkg:npm/mongoose@8.22.0
+      - pkg:npm/mongoose@8.22.1
+      - pkg:npm/mongoose@8.23.0
+      - pkg:npm/mongoose@8.23.1
+      - pkg:npm/mongoose@8.24.0
+      - pkg:npm/mongoose@8.24.1
+      - pkg:npm/mongoose@8.24.2
+      - pkg:npm/mongoose@8.24.3
+      - pkg:npm/mongoose@8.24.4
+      - pkg:npm/mongoose@8.24.5
+      - pkg:npm/mongoose@8.24.6
+    fixed_packages:
+      - pkg:npm/mongoose@8.24.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mongoose
+    affected_versions: vers:npm/>=9.0.0|<9.11.4
+    fixed_versions: vers:npm/9.11.4
+    affected_packages:
+      - pkg:npm/mongoose@9.0.0
+      - pkg:npm/mongoose@9.0.1
+      - pkg:npm/mongoose@9.0.2
+      - pkg:npm/mongoose@9.1.0
+      - pkg:npm/mongoose@9.1.1
+      - pkg:npm/mongoose@9.1.2
+      - pkg:npm/mongoose@9.1.3
+      - pkg:npm/mongoose@9.1.4
+      - pkg:npm/mongoose@9.1.5
+      - pkg:npm/mongoose@9.1.6
+      - pkg:npm/mongoose@9.2.0
+      - pkg:npm/mongoose@9.2.1
+      - pkg:npm/mongoose@9.2.2
+      - pkg:npm/mongoose@9.2.3
+      - pkg:npm/mongoose@9.2.4
+      - pkg:npm/mongoose@9.3.0
+      - pkg:npm/mongoose@9.3.1
+      - pkg:npm/mongoose@9.3.2
+      - pkg:npm/mongoose@9.3.3
+      - pkg:npm/mongoose@9.4.0
+      - pkg:npm/mongoose@9.4.1
+      - pkg:npm/mongoose@9.5.0
+      - pkg:npm/mongoose@9.6.0
+      - pkg:npm/mongoose@9.6.1
+      - pkg:npm/mongoose@9.6.2
+      - pkg:npm/mongoose@9.6.3
+      - pkg:npm/mongoose@9.7.0
+      - pkg:npm/mongoose@9.7.1
+      - pkg:npm/mongoose@9.7.2
+      - pkg:npm/mongoose@9.7.3
+      - pkg:npm/mongoose@9.7.4
+      - pkg:npm/mongoose@9.8.0
+      - pkg:npm/mongoose@9.8.1
+      - pkg:npm/mongoose@9.9.0
+      - pkg:npm/mongoose@9.9.1
+      - pkg:npm/mongoose@9.9.2
+      - pkg:npm/mongoose@9.9.3
+      - pkg:npm/mongoose@9.9.4
+      - pkg:npm/mongoose@9.9.5
+      - pkg:npm/mongoose@9.10.0
+      - pkg:npm/mongoose@9.10.1
+      - pkg:npm/mongoose@9.10.2
+      - pkg:npm/mongoose@9.10.3
+      - pkg:npm/mongoose@9.10.4
+      - pkg:npm/mongoose@9.11.0
+      - pkg:npm/mongoose@9.11.1
+      - pkg:npm/mongoose@9.11.2
+      - pkg:npm/mongoose@9.11.3
+    fixed_packages:
+      - pkg:npm/mongoose@9.11.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/automattic/mongoose
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 8eb74cb4a550cbe0225963b07aebacbd999d4b74
+        patch_text:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 85cf897105edfeb5f56be42a18a68704434cac82
+        patch_text:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 2a195d19a4dd240f039a0a226614d5804e8187ee
+        patch_text:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 3cb702b8d079c3e267f0b10f41673a1590f703c8
+        patch_text:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 18b5513dd463731a2caf0d3395ef1d9eb0735f50
+        patch_text:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 8cee51beead554df1f3d05645edb439c69eb2a9b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-8332-j7wj-wjw4/GHSA-8332-j7wj-wjw4.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+references:
+  - url: https://github.com/Automattic/mongoose
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/18b5513dd463731a2caf0d3395ef1d9eb0735f50
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/2a195d19a4dd240f039a0a226614d5804e8187ee
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/3cb702b8d079c3e267f0b10f41673a1590f703c8
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/85cf897105edfeb5f56be42a18a68704434cac82
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/8cee51beead554df1f3d05645edb439c69eb2a9b
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/8eb74cb4a550cbe0225963b07aebacbd999d4b74
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/releases/tag/6.13.12
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/releases/tag/7.8.13
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/releases/tag/8.24.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/releases/tag/9.11.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/security/advisories/GHSA-8332-j7wj-wjw4
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-125117
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 20:56:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

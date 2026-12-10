@@ -1,0 +1,149 @@
+advisory_id: GHSA-m5mm-p8h7-m29v
+datasource_id: github_osv/GHSA-m5mm-p8h7-m29v
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-m5mm-p8h7-m29v/GHSA-m5mm-p8h7-m29v.json
+aliases:
+  - CVE-2026-115897
+summary: |
+  Serialize JavaScript: Cross-site scripting (XSS) via unescaped </script at the end of a serialized function body
+  ### Impact
+
+  `serialize-javascript` escapes its output so it is safe to embed inside a
+  `<script>` element. Before 7.1.3 that guarantee did not hold for a **function
+  value whose source ends in a bare `</script`**.
+
+  Each function body is escaped on its own, and a bare `</script` was only
+  neutralized when followed — within the same body — by a character the HTML
+  tokenizer treats as ending the tag name (TAB, LF, FF, CR, SPACE, `/` or `>`).
+  A body ending exactly at `</script` has no following character, so it was
+  emitted unescaped. The delimiter is then supplied by the surrounding output
+  (for example the newline the `space` option emits after the value), and a
+  later serialized value can supply the closing `>` followed by markup:
+
+  ```js
+  const serialize = require('serialize-javascript');
+  function f() {} f.toString = () => 'function f(){ return 1 }//</script';
+  function g() {} g.toString = () => 'function g(x){ return x } > <img src=x onerror=alert(1)>';
+  serialize({ a: { f }, g }, { space: 2 });
+  // {
+  //   "a": {
+  //     "f": function f(){ return 1 }//</script
+  //   },
+  //   "g": function g(x){ return x } > <img src=x onerror=alert(1)>
+  // }
+  ```
+
+  Embedded in a `<script>` element, the script ends at the injected tag and the
+  `<img>` becomes a live element in the page.
+
+  Exploitation requires an attacker to control the **source text** of a
+  serialized function, in practice through a spoofed `toString()`. Real
+  functions always end in `}`, so ordinary function values are not affected,
+  and non-function values (including strings containing `</script`) are
+  escaped correctly.
+
+  ### Patches
+
+  Fixed in **7.1.3** (#235). The bare `</script` form is now also matched at
+  the end of the function body, so it is escaped regardless of what follows it
+  in the output.
+
+  ### Workarounds
+
+  Upgrade to **7.1.3**. If you cannot upgrade, do not serialize function values
+  whose source text (or `toString()`) can be influenced by an attacker.
+
+  ### Credits
+
+  Reported by **ha_kr25** via the Yahoo bug bounty program.
+impacted_packages:
+  - purl: pkg:npm/serialize-javascript
+    affected_versions: vers:npm/<7.1.3
+    fixed_versions: vers:npm/7.1.3
+    affected_packages:
+      - pkg:npm/serialize-javascript@1.0.0
+      - pkg:npm/serialize-javascript@1.1.2
+      - pkg:npm/serialize-javascript@1.2.0
+      - pkg:npm/serialize-javascript@1.3.0
+      - pkg:npm/serialize-javascript@1.4.0
+      - pkg:npm/serialize-javascript@1.5.0
+      - pkg:npm/serialize-javascript@1.6.0
+      - pkg:npm/serialize-javascript@1.6.1
+      - pkg:npm/serialize-javascript@1.7.0
+      - pkg:npm/serialize-javascript@1.8.0
+      - pkg:npm/serialize-javascript@1.9.0
+      - pkg:npm/serialize-javascript@1.9.1
+      - pkg:npm/serialize-javascript@2.0.0
+      - pkg:npm/serialize-javascript@2.1.0
+      - pkg:npm/serialize-javascript@2.1.1
+      - pkg:npm/serialize-javascript@2.1.2
+      - pkg:npm/serialize-javascript@3.0.0
+      - pkg:npm/serialize-javascript@3.1.0
+      - pkg:npm/serialize-javascript@4.0.0
+      - pkg:npm/serialize-javascript@5.0.0
+      - pkg:npm/serialize-javascript@5.0.1
+      - pkg:npm/serialize-javascript@6.0.0
+      - pkg:npm/serialize-javascript@6.0.1
+      - pkg:npm/serialize-javascript@6.0.2
+      - pkg:npm/serialize-javascript@7.0.0
+      - pkg:npm/serialize-javascript@7.0.1
+      - pkg:npm/serialize-javascript@7.0.2
+      - pkg:npm/serialize-javascript@7.0.3
+      - pkg:npm/serialize-javascript@7.0.4
+      - pkg:npm/serialize-javascript@7.0.5
+      - pkg:npm/serialize-javascript@7.0.6
+      - pkg:npm/serialize-javascript@7.0.7
+      - pkg:npm/serialize-javascript@7.1.0
+      - pkg:npm/serialize-javascript@7.1.1
+      - pkg:npm/serialize-javascript@7.1.2
+    fixed_packages:
+      - pkg:npm/serialize-javascript@7.1.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yahoo/serialize-javascript
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yahoo/serialize-javascript
+        commit: 2864b3c6260a3bfd52d2db3e70d1a079de108a61
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '2.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:P/PR:L/UI:P/VC:L/VI:L/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-m5mm-p8h7-m29v/GHSA-m5mm-p8h7-m29v.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/yahoo/serialize-javascript
+    reference_type:
+    reference_id:
+  - url: https://github.com/yahoo/serialize-javascript/commit/2864b3c6260a3bfd52d2db3e70d1a079de108a61
+    reference_type:
+    reference_id:
+  - url: https://github.com/yahoo/serialize-javascript/pull/235
+    reference_type:
+    reference_id:
+  - url: https://github.com/yahoo/serialize-javascript/releases/tag/v7.1.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/yahoo/serialize-javascript/security/advisories/GHSA-m5mm-p8h7-m29v
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 22:09:52+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '1.9'
+  risk_score: '0.9'

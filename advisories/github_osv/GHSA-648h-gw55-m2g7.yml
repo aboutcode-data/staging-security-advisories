@@ -1,0 +1,228 @@
+advisory_id: GHSA-648h-gw55-m2g7
+datasource_id: github_osv/GHSA-648h-gw55-m2g7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-648h-gw55-m2g7/GHSA-648h-gw55-m2g7.json
+aliases:
+  - CVE-2026-119199
+summary: |
+  Nuxt dev server exposes private runtime config through the Nitro dev bundle
+  ### Summary
+
+  With Nitro 2 (the default server engine in Nuxt 3 and Nuxt 4), the Nitro development server bundle written by `nuxt dev` can be fetched through the Vite dev server. Nitro inlines the resolved `runtimeConfig` into that bundle, so private runtime config values that were resolved at build time can be read by anyone with HTTP access to the dev server.
+
+  ### Impact
+
+  `nuxt dev` writes the Nitro development server bundle to `<buildDir>/dev/index.mjs` (by default `.nuxt/dev/index.mjs`). The build directory is inside the directories Nuxt passes to Vite's `server.fs.allow`, so the bundle is served by the dev server:
+
+  ```bash
+  curl http://<dev-server>/_nuxt/@fs/<absolute-path-to-project>/.nuxt/dev/index.mjs
+  ```
+
+  The response contains every private (non-`public`) runtime config value that was resolved at build time. That includes values set in `nuxt.config`, such as a secret read from `.env`:
+
+  ```ts
+  export default defineNuxtConfig({
+    runtimeConfig: {
+      apiSecret: process.env.API_SECRET,
+    },
+  })
+  ```
+
+  From Nuxt 4.6.0, it also includes the generated development `appSecret`. Vite's default deny list blocks `.env` itself, but not the bundle containing values read from it.
+
+  Exploitation requires direct HTTP access to the dev server. `nuxt dev` listens on localhost by default, so this mainly affects dev servers that are exposed to a network (for example with `--host`, a published container port or a tunnel). As far as we can tell, a malicious website cannot read the file through a developer's browser: Vite's CORS and host checks prevent pages on other origins from reading the response.
+
+  Production builds are not affected, because the Vite dev server is not used and the server bundle is not served. Nuxt projects using Nitro 3 do not write the server bundle to disk in development and are not affected. Private runtime config values that are left empty in `nuxt.config` and supplied through `NUXT_*` environment variables are applied when the server starts, are not inlined into the bundle, and are not exposed.
+
+  ### Patches
+
+  Fixed in `@nuxt/vite-builder` 4.6.3, which `nuxt` 4.6.3 depends on. The dev server now adds Nitro's development output directory to Vite's `server.fs.deny`, keeping Vite's default deny list.
+
+  Nuxt 3 has reached end of life and will not receive a fix.
+
+  ### Workarounds
+
+  Avoid exposing the dev server to untrusted networks. Alternatively, set private runtime config keys to an empty default in `nuxt.config` and provide their values with the matching `NUXT_*` environment variables (for example `runtimeConfig: { apiSecret: '' }` with `NUXT_API_SECRET` in `.env`).
+
+  If a dev server has been reachable by untrusted clients, rotate any credentials that were set through `runtimeConfig` in `nuxt.config`.
+impacted_packages:
+  - purl: pkg:npm/%40nuxt/vite-builder
+    affected_versions: vers:npm/>=3.0.0|<4.6.3
+    fixed_versions: vers:npm/4.6.3
+    affected_packages:
+      - pkg:npm/%40nuxt/vite-builder@3.0.0
+      - pkg:npm/%40nuxt/vite-builder@3.1.0
+      - pkg:npm/%40nuxt/vite-builder@3.1.1
+      - pkg:npm/%40nuxt/vite-builder@3.1.2
+      - pkg:npm/%40nuxt/vite-builder@3.2.0
+      - pkg:npm/%40nuxt/vite-builder@3.2.1
+      - pkg:npm/%40nuxt/vite-builder@3.2.2
+      - pkg:npm/%40nuxt/vite-builder@3.2.3
+      - pkg:npm/%40nuxt/vite-builder@3.3.0
+      - pkg:npm/%40nuxt/vite-builder@3.3.1
+      - pkg:npm/%40nuxt/vite-builder@3.3.2
+      - pkg:npm/%40nuxt/vite-builder@3.3.3
+      - pkg:npm/%40nuxt/vite-builder@3.4.0
+      - pkg:npm/%40nuxt/vite-builder@3.4.1
+      - pkg:npm/%40nuxt/vite-builder@3.4.2
+      - pkg:npm/%40nuxt/vite-builder@3.4.3
+      - pkg:npm/%40nuxt/vite-builder@3.5.0
+      - pkg:npm/%40nuxt/vite-builder@3.5.1
+      - pkg:npm/%40nuxt/vite-builder@3.5.2
+      - pkg:npm/%40nuxt/vite-builder@3.5.3
+      - pkg:npm/%40nuxt/vite-builder@3.6.0
+      - pkg:npm/%40nuxt/vite-builder@3.6.1
+      - pkg:npm/%40nuxt/vite-builder@3.6.2
+      - pkg:npm/%40nuxt/vite-builder@3.6.3
+      - pkg:npm/%40nuxt/vite-builder@3.6.4
+      - pkg:npm/%40nuxt/vite-builder@3.6.5
+      - pkg:npm/%40nuxt/vite-builder@3.7.0
+      - pkg:npm/%40nuxt/vite-builder@3.7.1
+      - pkg:npm/%40nuxt/vite-builder@3.7.2
+      - pkg:npm/%40nuxt/vite-builder@3.7.3
+      - pkg:npm/%40nuxt/vite-builder@3.7.4
+      - pkg:npm/%40nuxt/vite-builder@3.8.0
+      - pkg:npm/%40nuxt/vite-builder@3.8.1
+      - pkg:npm/%40nuxt/vite-builder@3.8.2
+      - pkg:npm/%40nuxt/vite-builder@3.9.0
+      - pkg:npm/%40nuxt/vite-builder@3.9.1
+      - pkg:npm/%40nuxt/vite-builder@3.9.2
+      - pkg:npm/%40nuxt/vite-builder@3.9.3
+      - pkg:npm/%40nuxt/vite-builder@3.10.0
+      - pkg:npm/%40nuxt/vite-builder@3.10.1
+      - pkg:npm/%40nuxt/vite-builder@3.10.2
+      - pkg:npm/%40nuxt/vite-builder@3.10.3
+      - pkg:npm/%40nuxt/vite-builder@3.11.0
+      - pkg:npm/%40nuxt/vite-builder@3.11.1
+      - pkg:npm/%40nuxt/vite-builder@3.11.2
+      - pkg:npm/%40nuxt/vite-builder@3.12.0
+      - pkg:npm/%40nuxt/vite-builder@3.12.1
+      - pkg:npm/%40nuxt/vite-builder@3.12.2
+      - pkg:npm/%40nuxt/vite-builder@3.12.3
+      - pkg:npm/%40nuxt/vite-builder@3.12.4
+      - pkg:npm/%40nuxt/vite-builder@3.13.0
+      - pkg:npm/%40nuxt/vite-builder@3.13.1
+      - pkg:npm/%40nuxt/vite-builder@3.13.2
+      - pkg:npm/%40nuxt/vite-builder@3.14.0
+      - pkg:npm/%40nuxt/vite-builder@3.14.159
+      - pkg:npm/%40nuxt/vite-builder@3.14.1592
+      - pkg:npm/%40nuxt/vite-builder@3.15.0
+      - pkg:npm/%40nuxt/vite-builder@3.15.1
+      - pkg:npm/%40nuxt/vite-builder@3.15.2
+      - pkg:npm/%40nuxt/vite-builder@3.15.3
+      - pkg:npm/%40nuxt/vite-builder@3.15.4
+      - pkg:npm/%40nuxt/vite-builder@3.16.0
+      - pkg:npm/%40nuxt/vite-builder@3.16.1
+      - pkg:npm/%40nuxt/vite-builder@3.16.2
+      - pkg:npm/%40nuxt/vite-builder@3.17.0
+      - pkg:npm/%40nuxt/vite-builder@3.17.1
+      - pkg:npm/%40nuxt/vite-builder@3.17.2
+      - pkg:npm/%40nuxt/vite-builder@3.17.3
+      - pkg:npm/%40nuxt/vite-builder@3.17.4
+      - pkg:npm/%40nuxt/vite-builder@3.17.5
+      - pkg:npm/%40nuxt/vite-builder@3.17.6
+      - pkg:npm/%40nuxt/vite-builder@3.17.7
+      - pkg:npm/%40nuxt/vite-builder@3.18.0
+      - pkg:npm/%40nuxt/vite-builder@3.18.1
+      - pkg:npm/%40nuxt/vite-builder@3.19.0
+      - pkg:npm/%40nuxt/vite-builder@3.19.1
+      - pkg:npm/%40nuxt/vite-builder@3.19.2
+      - pkg:npm/%40nuxt/vite-builder@3.19.3
+      - pkg:npm/%40nuxt/vite-builder@3.20.0
+      - pkg:npm/%40nuxt/vite-builder@3.20.1
+      - pkg:npm/%40nuxt/vite-builder@3.20.2
+      - pkg:npm/%40nuxt/vite-builder@3.21.0
+      - pkg:npm/%40nuxt/vite-builder@3.21.1
+      - pkg:npm/%40nuxt/vite-builder@3.21.2
+      - pkg:npm/%40nuxt/vite-builder@3.21.4
+      - pkg:npm/%40nuxt/vite-builder@3.21.5
+      - pkg:npm/%40nuxt/vite-builder@3.21.6
+      - pkg:npm/%40nuxt/vite-builder@3.21.7
+      - pkg:npm/%40nuxt/vite-builder@3.21.8
+      - pkg:npm/%40nuxt/vite-builder@3.21.9
+      - pkg:npm/%40nuxt/vite-builder@3.21.10
+      - pkg:npm/%40nuxt/vite-builder@3.21.11
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-0
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-alpha.1
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-alpha.2
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-alpha.3
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-alpha.4
+      - pkg:npm/%40nuxt/vite-builder@4.0.0-rc.0
+      - pkg:npm/%40nuxt/vite-builder@4.0.0
+      - pkg:npm/%40nuxt/vite-builder@4.0.1
+      - pkg:npm/%40nuxt/vite-builder@4.0.2
+      - pkg:npm/%40nuxt/vite-builder@4.0.3
+      - pkg:npm/%40nuxt/vite-builder@4.1.0
+      - pkg:npm/%40nuxt/vite-builder@4.1.1
+      - pkg:npm/%40nuxt/vite-builder@4.1.2
+      - pkg:npm/%40nuxt/vite-builder@4.1.3
+      - pkg:npm/%40nuxt/vite-builder@4.2.0
+      - pkg:npm/%40nuxt/vite-builder@4.2.1
+      - pkg:npm/%40nuxt/vite-builder@4.2.2
+      - pkg:npm/%40nuxt/vite-builder@4.3.0
+      - pkg:npm/%40nuxt/vite-builder@4.3.1
+      - pkg:npm/%40nuxt/vite-builder@4.4.2
+      - pkg:npm/%40nuxt/vite-builder@4.4.4
+      - pkg:npm/%40nuxt/vite-builder@4.4.5
+      - pkg:npm/%40nuxt/vite-builder@4.4.6
+      - pkg:npm/%40nuxt/vite-builder@4.4.7
+      - pkg:npm/%40nuxt/vite-builder@4.4.8
+      - pkg:npm/%40nuxt/vite-builder@4.5.0
+      - pkg:npm/%40nuxt/vite-builder@4.5.1
+      - pkg:npm/%40nuxt/vite-builder@4.5.2
+      - pkg:npm/%40nuxt/vite-builder@4.6.0
+      - pkg:npm/%40nuxt/vite-builder@4.6.1
+      - pkg:npm/%40nuxt/vite-builder@4.6.2
+    fixed_packages:
+      - pkg:npm/%40nuxt/vite-builder@4.6.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 12b58f9d8768682611c3ad4ea4d403875129dbca
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-648h-gw55-m2g7/GHSA-648h-gw55-m2g7.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-552
+  - CWE-538
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/12b58f9d8768682611c3ad4ea4d403875129dbca
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-648h-gw55-m2g7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119199
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:00:43+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

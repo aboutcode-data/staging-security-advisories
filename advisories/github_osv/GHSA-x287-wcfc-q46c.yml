@@ -1,0 +1,98 @@
+advisory_id: GHSA-x287-wcfc-q46c
+datasource_id: github_osv/GHSA-x287-wcfc-q46c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x287-wcfc-q46c/GHSA-x287-wcfc-q46c.json
+aliases:
+  - CVE-2026-119198
+summary: |
+  Nuxt dev server arbitrary file read through client error reports
+  ### Summary
+
+  A client that can connect to the dev server's HMR socket can send a `nuxt:dev:client-error` event whose message ends in an absolute file path. The dev server reads that file while building the error report, and its contents are returned in the error overlay, on the dev error channel, and in the report shown in the terminal.
+
+  ### Impact
+
+  This affects the development server only; production builds contain none of this code. Affected versions are `4.6.0` to `4.6.2`.
+
+  Reading the file requires TCP access to the dev server, so the default localhost bind limits this to local processes, which can usually read the same files directly. With the dev server exposed to a network (`nuxt dev --host`, `nuxt dev --tunnel`, or a proxy onto the dev port), anyone who can reach the port can read any file the dev process can read: SSH keys, `.env` files, cloud credentials and other files outside the project. The same path is refused by Vite's `server.fs` allow list over `/_nuxt/@fs/`; the client error channel bypasses that check.
+
+  No user interaction is needed and no browser is involved: a plain WebSocket client is enough, as long as it does not send `Sec-Fetch-Site: cross-site`. A web page on another origin cannot retrieve the report: the overlay and channel endpoints reject browser requests from other origins.
+
+  Nuxt 3 is not affected.
+
+  ### Patches
+
+  Fixed in `@nuxt/vite-builder` 4.6.3, which `nuxt` 4.6.3 depends on. A client-reported error is no longer turned into a compile report, and report building for it no longer reads from the filesystem; file content now comes only from the dev server's module graph.
+
+  ### Workarounds
+
+  Do not expose the dev server to untrusted networks: keep the default localhost bind, and avoid `nuxt dev --host`, `nuxt dev --tunnel` and proxies onto the dev port. If the dev port was reachable from an untrusted network while a vulnerable version was running, treat any file readable by the dev process on that machine as exposed, and rotate credentials such as SSH keys and `.env` secrets.
+
+  ### Credits
+
+  Thanks to [@samsulselfut](https://github.com/samsulselfut) for the report.
+impacted_packages:
+  - purl: pkg:npm/%40nuxt/vite-builder
+    affected_versions: vers:npm/>=4.6.0|<4.6.3
+    fixed_versions: vers:npm/4.6.3
+    affected_packages:
+      - pkg:npm/%40nuxt/vite-builder@4.6.0
+      - pkg:npm/%40nuxt/vite-builder@4.6.1
+      - pkg:npm/%40nuxt/vite-builder@4.6.2
+    fixed_packages:
+      - pkg:npm/%40nuxt/vite-builder@4.6.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: aec8129f68e9b870ca919f8f60e65a4608c8a6d8
+        patch_text:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 35856eb148bf8d6f1ad753c5b8b337c52b4fd6b3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x287-wcfc-q46c/GHSA-x287-wcfc-q46c.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-73
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/35856eb148bf8d6f1ad753c5b8b337c52b4fd6b3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/aec8129f68e9b870ca919f8f60e65a4608c8a6d8
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-x287-wcfc-q46c
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119198
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:00:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

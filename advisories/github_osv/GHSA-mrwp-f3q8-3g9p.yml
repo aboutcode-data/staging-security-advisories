@@ -1,0 +1,115 @@
+advisory_id: GHSA-mrwp-f3q8-3g9p
+datasource_id: github_osv/GHSA-mrwp-f3q8-3g9p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mrwp-f3q8-3g9p/GHSA-mrwp-f3q8-3g9p.json
+aliases:
+  - CVE-2026-116689
+summary: |
+  follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects
+  ### Summary
+
+  follow-redirects 1.16.0 and 1.16.1 validate the documented sensitiveHeaders option with instanceof Array. An array created in another JavaScript realm is silently replaced with an empty list, so a caller-declared custom credential header can be forwarded to an attacker-controlled cross-origin redirect destination.
+
+  ### Details
+
+  Affected versions
+
+  The sensitiveHeaders option was introduced in 1.16.0. Published 1.16.0 and 1.16.1 both reproduced, giving a tested affected range of 1.16.0 through 1.16.1. The source checkout was pinned at revision 46301256333c90b7faac7aa126effe72ec16d16e; the exact npm 1.16.1 artifact reproduced independently.
+
+  Root cause
+
+  index.js resets options.sensitiveHeaders when its local isArray() helper returns false. That helper uses value instanceof Array, which depends on realm identity. The same file already uses Array.isArray(options.headers), which correctly recognizes arrays across realms.
+
+  Suggested remediation
+
+  Use Array.isArray(value) for sensitiveHeaders, then validate and normalize each member as a header-name string. Add same-realm and node:vm cross-realm tests for cross-origin redirects, including the array-form headers representation. Verify that custom sensitive names are removed while unrelated headers remain unchanged.
+
+  Duplicate review
+
+  The public advisory history contains other sensitive-header findings, including array-form headers and regular-expression handling, but focused repository searches found no report describing cross-realm validation as of 2026-10-25. A private or differently worded report may already exist.
+
+  ### Proof of concept
+
+  Start two loopback HTTP servers. The first returns a 302 redirect to the second. Send X-API-Key and list that name in sensitiveHeaders, then compare a normal array with a genuine cross-realm array created by:
+
+  ```js
+  const vm = require('node:vm');
+  const sensitiveHeaders = vm.runInNewContext(`['X-API-Key']`);
+  ```
+
+  Observed against both source and the exact npm 1.16.1 package:
+
+  - Same-realm ['X-API-Key']: the redirect target did not receive the key.
+  - Cross-realm ['X-API-Key']: Array.isArray(value) was true, value instanceof Array was false, and the redirect target received X-API-Key.
+  - An unrelated X-Harmless header remained present in both cases.
+
+  The complete 3.5 KB loopback-only harness and raw JSON output are available privately.
+
+  ### Impact
+
+  custom credential disclosure. Exploitation requires a direct caller or wrapper that preserves a cross-realm sensitiveHeaders array, a custom credential listed in that option, and an attacker-controlled or compromised endpoint that returns a cross-origin redirect. The directly demonstrated result is disclosure of the custom header value, potentially exposing an API key or service token until revocation.
+
+  Built-in Authorization, Proxy-Authorization, and Cookie protections remained effective. Exact Axios 1.20.0 with follow-redirects 1.16.1 did not reproduce because Axios normalized the array; this report does not claim that Axios is affected. No third-party service was tested.
+impacted_packages:
+  - purl: pkg:npm/follow-redirects
+    affected_versions: vers:npm/>=1.16.0|<=1.16.1
+    fixed_versions: vers:npm/1.16.2
+    affected_packages:
+      - pkg:npm/follow-redirects@1.16.0
+      - pkg:npm/follow-redirects@1.16.1
+    fixed_packages:
+      - pkg:npm/follow-redirects@1.16.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/follow-redirects/follow-redirects
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/follow-redirects/follow-redirects
+        commit: b0a7751e9cd64cd8eeb6ec67d2f206a9cc88d3f8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mrwp-f3q8-3g9p/GHSA-mrwp-f3q8-3g9p.json
+  - score: '8.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mrwp-f3q8-3g9p/GHSA-mrwp-f3q8-3g9p.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-201
+references:
+  - url: https://github.com/follow-redirects/follow-redirects
+    reference_type:
+    reference_id:
+  - url: https://github.com/follow-redirects/follow-redirects/commit/b0a7751e9cd64cd8eeb6ec67d2f206a9cc88d3f8
+    reference_type:
+    reference_id:
+  - url: https://github.com/follow-redirects/follow-redirects/releases/tag/v1.16.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/follow-redirects/follow-redirects/security/advisories/GHSA-mrwp-f3q8-3g9p
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-116689
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 22:59:33+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

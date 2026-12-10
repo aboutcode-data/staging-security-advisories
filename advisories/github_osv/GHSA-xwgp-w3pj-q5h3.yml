@@ -1,0 +1,1104 @@
+advisory_id: GHSA-xwgp-w3pj-q5h3
+datasource_id: github_osv/GHSA-xwgp-w3pj-q5h3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-xwgp-w3pj-q5h3/GHSA-xwgp-w3pj-q5h3.json
+aliases:
+  - CVE-2026-118670
+summary: |
+  OHIF Viewers: DOM-Based Cross Site Scripting (XSS) through MIME type of document
+  ### Summary
+  An XSS (Cross-Site Scripting) vulnerability occurs when an attacker is able to inject their own JavaScript code into a web page's source, which is subsequently processed by the victim's browser. A common cause of this vulnerability is the failure to validate user-supplied data before displaying it within the vulnerable application without proper filtering. To exploit the vulnerability, an attacker must input HTML code into a vulnerable parameter containing structures that trigger the execution of JavaScript. The DOM XSS variant occurs when user-supplied data is processed by a client-side script; if this data is not handled correctly by the script itself, it becomes possible to inject additional JavaScript commands.
+
+  **Attacker model:** Any actor who can get a DICOM object in front of a victim — email a `.dcm`
+  for local viewing, upload to a shared PACS, or operate/compromise a DICOMweb source.
+  **Preconditions:** Victim opens a study whose SOP Class is Encapsulated PDF
+  (`1.2.840.10008.5.1.4.1.1.104.1`) and OHIF's `dicom-pdf` extension renders it (default in the
+  standard modes).
+
+  #### Taint path
+
+  **Source** — two attacker-controlled tags on the encapsulated-document instance:
+  - `MIMETypeOfEncapsulatedDocument` (0042,0012)
+  - `EncapsulatedDocument` (0042,0011) — the raw document bytes
+
+  `extensions/dicom-pdf/src/getSopClassHandlerModule.js:15,20` reads the MIME tag with no
+  validation and passes it as `defaultType`:
+
+  ```js
+  const { SeriesDescription = 'PDF', MIMETypeOfEncapsulatedDocument } = instance;
+  ...
+  const renderedUrlParams = {
+    instance,
+    tag: 'EncapsulatedDocument',
+    defaultType: MIMETypeOfEncapsulatedDocument || 'application/pdf',  // attacker-controlled
+    singlepart: 'pdf',
+  };
+  const renderedUrl = dataSource.retrieve.directURL(renderedUrlParams);
+  ```
+
+  **Sink** — `defaultType` becomes the `Blob` type in all three retrieval paths:
+
+  *Local file (no server required):* `extensions/default/src/DicomLocalDataSource/index.js:120-131`
+  ```js
+  directURL: params => {
+    const { instance, tag, defaultType } = params;
+    const value = instance[tag];
+    if (value instanceof Array && value[0] instanceof ArrayBuffer) {
+      return URL.createObjectURL(new Blob([value[0]], { type: defaultType }));  // attacker MIME
+    }
+  },
+  ```
+
+  *DICOMweb InlineBinary:* `extensions/default/src/utils/getDirectURL.ts:40-44` →
+  `platform/core/src/utils/b64toBlob.js:18`
+  ```js
+  if (value.InlineBinary) {
+    const blob = utils.b64toBlob(value.InlineBinary, defaultType);   // -> new Blob(..., { type: defaultType })
+    value.DirectRetrieveURL = URL.createObjectURL(blob);
+    return value.DirectRetrieveURL;
+  }
+  ```
+
+  *DICOMweb bulk data:* `extensions/default/src/utils/getDirectURL.ts:52-55`
+  ```js
+  return value.retrieveBulkData(options).then(arr => {
+    value.DirectRetrieveURL = URL.createObjectURL(new Blob([arr], { type: defaultType }));
+    return value.DirectRetrieveURL;
+  });
+  ```
+
+  **Render** — `extensions/dicom-pdf/src/viewports/OHIFCornerstonePdfViewport.tsx:86-92`
+  ```tsx
+  <object
+    data={url}                 {/* blob: URL whose stored MIME = attacker's MIMETypeOfEncapsulatedDocument */}
+    type="application/pdf"     {/* only a hint; overridden by the blob's own Content-Type */}
+    className={style}
+  >
+  ```
+
+  **Why it fires.** A `blob:` URL stores the MIME type passed at `new Blob(..., { type })`
+  construction. When such a URL is navigated/embedded, the browser uses the blob's stored
+  Content-Type to choose a handler; the `<object type="application/pdf">` attribute is a
+  pre-load hint, not an override. A blob created with `type: 'text/html'` therefore renders as an
+  HTML document, and because `blob:` URLs inherit the creating page's origin, any `<script>` in it
+  executes **in the OHIF origin** — with access to `localStorage`/`sessionStorage`, auth tokens,
+  and same-origin requests to the PACS.
+
+  ### Impact
+  Users using the applications. If the application is behind authentication then session can be stolen. If on the same DNS name some other applications are hosted, they are also impacted.
+
+  ### Patches
+
+  Fixed in `@ohif/extension-dicom-pdf` `3.12.18`, `3.13.10` and `3.14.0-beta.36` (fix: https://github.com/OHIF/Viewers/pull/6228).
+  If you build OHIF from source, the fix first landed in tags `3.12.15`, `3.13.7` and `3.14.0-beta.19`.
+  Versions `3.5` to `3.11` will not receive a fix. Upgrade to a patched `3.12`, `3.13` or `3.14` version.
+impacted_packages:
+  - purl: pkg:npm/%40ohif/extension-dicom-pdf
+    affected_versions: vers:npm/>=3.5.0-beta.0|<3.12.18
+    fixed_versions: vers:npm/3.12.18
+    affected_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.5.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.5.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.5.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.6.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.6.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.6.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.6.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.6.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.101
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.102
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.7.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.8.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.101
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.102
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0-beta.111
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.9.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.101
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.102
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.111
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.112
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.113
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.114
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.115
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.116
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.117
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.118
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.119
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.120
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.121
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.122
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.123
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.124
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.125
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.126
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.127
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.128
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.129
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.130
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.131
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.132
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.133
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.134
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.135
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.136
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.137
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.138
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.139
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.140
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.141
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.142
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.143
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.144
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.145
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.146
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.147
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.148
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.149
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.150
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.151
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.152
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.153
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.154
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.155
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.156
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.157
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.158
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0-beta.159
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.10.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.101
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.102
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.111
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.112
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.113
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.114
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.115
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0-beta.116
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.11.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.36
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.37
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.80
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.90
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.91
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.111
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.112
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.113
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.114
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.115
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.116
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.117
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.118
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.119
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.120
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.121
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.122
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.123
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.124
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.125
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.126
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.127
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.128
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.129
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.130
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.131
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.132
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.133
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.134
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0-beta.135
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.12
+    fixed_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.12.18
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40ohif/extension-dicom-pdf
+    affected_versions: vers:npm/>=3.13.0-beta.0|<3.13.10
+    fixed_versions: vers:npm/3.13.10
+    affected_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.13
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.14
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.15
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.16
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.17
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.18
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.19
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.20
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.21
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.22
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.23
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.24
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.25
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.26
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.27
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.28
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.29
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.30
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.31
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.32
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.33
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.34
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.35
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.38
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.39
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.40
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.41
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.42
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.43
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.44
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.45
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.46
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.47
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.48
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.49
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.50
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.51
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.52
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.53
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.54
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.55
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.56
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.57
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.58
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.59
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.60
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.61
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.62
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.63
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.64
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.65
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.66
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.67
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.68
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.69
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.70
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.71
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.72
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.73
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.74
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.75
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.76
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.77
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.78
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.79
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.81
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.82
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.83
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.84
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.85
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.86
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.87
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.88
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.89
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.92
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.93
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.94
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.95
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.96
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.97
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.98
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.99
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.100
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.101
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.102
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.103
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.104
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.105
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.106
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.107
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.108
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.109
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.110
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.111
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.112
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.113
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.114
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.115
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.116
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.117
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.118
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.119
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.120
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.121
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.122
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.123
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.124
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.125
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.126
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.127
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.128
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.129
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.130
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.131
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.132
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.133
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.134
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0-beta.135
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.4
+    fixed_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.13.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40ohif/extension-dicom-pdf
+    affected_versions: vers:npm/>=3.14.0-beta.0|<3.14.0-beta.36
+    fixed_versions: vers:npm/3.14.0-beta.36
+    affected_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.0
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.1
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.2
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.3
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.4
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.5
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.6
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.7
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.8
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.9
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.10
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.11
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.12
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.13
+    fixed_packages:
+      - pkg:npm/%40ohif/extension-dicom-pdf@3.14.0-beta.36
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ohif/viewers
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ohif/viewers
+        commit: db546701bd5f2be9031c835f1de5c40aacd3dc62
+        patch_text:
+      - vcs_url: https://github.com/ohif/viewers
+        commit: f0dba789a313f40fe7e8a8cbec322a8d8a491d76
+        patch_text:
+      - vcs_url: https://github.com/ohif/viewers
+        commit: ef0811c66cdb04ba07ffaba145cf66ce01486899
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-xwgp-w3pj-q5h3/GHSA-xwgp-w3pj-q5h3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/OHIF/Viewers
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/commit/db546701bd5f2be9031c835f1de5c40aacd3dc62
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/commit/ef0811c66cdb04ba07ffaba145cf66ce01486899
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/commit/f0dba789a313f40fe7e8a8cbec322a8d8a491d76
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/pull/6228
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/releases/tag/v3.12.15
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/releases/tag/v3.13.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/releases/tag/v3.14.0-beta.19
+    reference_type:
+    reference_id:
+  - url: https://github.com/OHIF/Viewers/security/advisories/GHSA-xwgp-w3pj-q5h3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118670
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 15:57:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'

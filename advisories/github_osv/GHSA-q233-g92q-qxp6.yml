@@ -1,0 +1,167 @@
+advisory_id: GHSA-q233-g92q-qxp6
+datasource_id: github_osv/GHSA-q233-g92q-qxp6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q233-g92q-qxp6/GHSA-q233-g92q-qxp6.json
+aliases:
+  - CVE-2026-108106
+summary: |
+  snappy-java: Unbounded memory allocation from attacker-declared uncompressed lengtha
+  ### Impact
+  Several decompression paths in snappy-java allocate an output buffer sized by the uncompressed length declared in the first bytes of the compressed data, before decompressing or validating it. A few bytes of crafted input can therefore force an allocation of up to 2 GB, causing `OutOfMemoryError` (denial of service), or a `NegativeArraySizeException` for declared lengths of 2^31 or more.
+
+  Affected entry points include `Snappy.uncompress(byte[])`, `Snappy.uncompressString`, the `Snappy.uncompress*Array` methods, `SnappyInputStream`, and `SnappyFramedInputStream`. The `maxChunkSize` limit added for CVE-2023-43642 bounds only the compressed chunk length, so it does not prevent this.
+
+  ### Patches
+  Fixed in 1.1.10.9 (#739). `Snappy.uncompressedLength()` now rejects negative declared lengths, and lengths larger than any valid Snappy stream of the given size can produce. The densest Snappy element expands 3 bytes to 64, so the limit is 64/3 of the compressed size. Allocations are therefore proportional to the input actually received.
+
+  ### Workarounds
+  Before decompressing untrusted data, check that `Snappy.uncompressedLength(input)` is within an application-specific limit.
+impacted_packages:
+  - purl: pkg:maven/org.xerial.snappy/snappy-java
+    affected_versions: vers:maven/<=1.1.10.8
+    fixed_versions: vers:maven/1.1.10.9
+    affected_packages:
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.1-rc1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.1-rc2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.1-rc3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.1-rc4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3-rc1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3-rc2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3-rc3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3-rc4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.3.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.4.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5-M2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5-M3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5-M4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.0.5.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0-M2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0-M3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0-M4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.0.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1-M2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1-M3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1-M4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.5
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.6
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.1.7
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2-RC1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2-RC2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2-RC3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.5
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.2.6
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.3-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.3-M2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.4-M1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.4-M2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.4-M3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.5
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.6
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.7
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.7.8
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.8
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.8.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.8.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.8.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.8.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.9.0
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.9.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.0
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.1
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.2
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.3
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.4
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.5
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.6
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.7
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.8
+    fixed_packages:
+      - pkg:maven/org.xerial.snappy/snappy-java@1.1.10.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/xerial/snappy-java
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/xerial/snappy-java
+        commit: 943c6043a292568575e8347af4507d015e802c75
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q233-g92q-qxp6/GHSA-q233-g92q-qxp6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-770
+  - CWE-789
+references:
+  - url: https://github.com/xerial/snappy-java
+    reference_type:
+    reference_id:
+  - url: https://github.com/xerial/snappy-java/blob/v1.1.10.8/src/main/java/org/xerial/snappy/Snappy.java#L517
+    reference_type:
+    reference_id:
+  - url: https://github.com/xerial/snappy-java/commit/943c6043a292568575e8347af4507d015e802c75
+    reference_type:
+    reference_id:
+  - url: https://github.com/xerial/snappy-java/pull/739
+    reference_type:
+    reference_id:
+  - url: https://github.com/xerial/snappy-java/releases/tag/v1.1.10.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/xerial/snappy-java/security/advisories/GHSA-q233-g92q-qxp6
+    reference_type:
+    reference_id:
+  - url: https://www.vulncheck.com/advisories/xerial-snappy-java-before-1.1.10.9-unbounded-memory-allocation-denial-of-service
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-108106
+    reference_type:
+    reference_id: CVE-2026-108106
+exploits: []
+status: Published
+date_published: '2026-10-27 15:33:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

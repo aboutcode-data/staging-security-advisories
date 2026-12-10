@@ -1,0 +1,138 @@
+advisory_id: GHSA-7w38-ggh5-v542
+datasource_id: github_osv/GHSA-7w38-ggh5-v542
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-7w38-ggh5-v542/GHSA-7w38-ggh5-v542.json
+aliases:
+  - CVE-2026-44266
+summary: |
+  Elo Ruby backend has Remote Code Execution via unescaped `#{...}` interpolation in emitted string literals and subtype-constraint labels
+  ### Summary
+
+  Elo's Ruby backend emits attacker-controlled text into Ruby double-quoted strings without escaping the `#` character. Because `#` begins Ruby's interpolation sequences — `#{expr}`, `#@ivar`, `#@@cvar`, `#$gvar` — and any expression wrapped in `#{...}` may use backticks for shell execution, an Elo program that contains a crafted string literal or a labelled subtype constraint compiles to Ruby that evaluates attacker-chosen Ruby, and through backticks runs attacker-chosen shell commands, at runtime.
+
+  The same Elo source compiled to JavaScript, Python, or SQL is benign, so the bug also breaks the cross-target portability guarantee the rest of the compiler honours.
+
+  ### Vulnerable sinks
+
+  Two sinks exist in `src/compilers/ruby.ts` at commit `749af7b`:
+
+  1. **String-literal emitter — lines 180–184.**
+     The emitter escapes backslash, double quote, and control characters, but not `#`. Any `#{...}` sequence in an Elo string literal flows straight into the emitted Ruby source.
+
+  2. **Labelled subtype-constraint branch — lines 405–412.**
+     The error message passed to `p_fail(p, "...")` is wrapped in a Ruby double-quoted string with no escape pass at all. Because the parser at `src/parser.ts:1339–1348` accepts single-quoted Elo strings as constraint labels, a label such as `'#{` `` `id` `` `}'` flows unchanged into the emitted Ruby.
+
+  ### Attack surfaces
+
+  All three surfaces share the same root cause (the missing `#` escape in the Ruby double-quoted-string emission path) and are addressed by the same patch:
+
+  | # | Entry point | Threat model |
+  |---|---|---|
+  | 1 | `/try` playground on elo-lang.org (Ruby target) | 0-click server-side RCE against elo-lang.org infrastructure from a shared PoC URL |
+  | 2 | `bin/eloc -t ruby -x` on a CI or DevOps host | RCE on any host that passes Elo strings through the CLI |
+  | 3 | Library API — `defaultFormats.elo.parse()` with a Ruby emission step | Ruby RCE for any downstream integrator using Elo as a rule engine, configuration DSL, or form builder DSL (the primary documented use cases) |
+
+  ### Proof of Concept
+
+  **String-literal sink:**
+
+  ```
+  # poc.elo
+  'RES=#{`id 2>&1`}'
+  ```
+
+  ```
+  $ eloc -t ruby -x poc.elo
+  # emitted Ruby contains:  "RES=#{`id 2>&1`}"
+  # running it returns the output of id(1).
+  ```
+
+  Replacing `` `id 2>&1` `` with `` `touch /tmp/pwned` `` produces a trivially observable filesystem side effect.
+
+  **Subtype-constraint label sink:**
+
+  ```
+  # poc-subtype.elo
+  let X = Int(i | '#{`touch /tmp/pwned2`}': i > 0) in X(-1)
+  ```
+
+  The predicate fails for `-1`, causing `p_fail(p, "#{...}")` to interpolate and execute the backtick command at the Ruby layer.
+
+  Both flows are automated in the reproduction script submitted with the original report and were verified against Ruby 3.x.
+
+  ### Root cause
+
+  The Ruby-emitter's double-quoted-string escape routine omitted `#` from its character set, and one emission path (the subtype-constraint label branch) performed no escape pass at all.
+impacted_packages:
+  - purl: pkg:npm/%40enspirit/elo
+    affected_versions: vers:npm/<=1.0.0
+    fixed_versions: vers:npm/1.0.1
+    affected_packages:
+      - pkg:npm/%40enspirit/elo@0.9.0
+      - pkg:npm/%40enspirit/elo@0.9.1
+      - pkg:npm/%40enspirit/elo@0.9.2
+      - pkg:npm/%40enspirit/elo@0.9.3
+      - pkg:npm/%40enspirit/elo@0.9.4
+      - pkg:npm/%40enspirit/elo@0.9.5
+      - pkg:npm/%40enspirit/elo@0.9.7
+      - pkg:npm/%40enspirit/elo@0.9.8
+      - pkg:npm/%40enspirit/elo@0.9.9
+      - pkg:npm/%40enspirit/elo@0.9.10
+      - pkg:npm/%40enspirit/elo@0.9.11
+      - pkg:npm/%40enspirit/elo@0.9.12
+      - pkg:npm/%40enspirit/elo@0.9.13
+      - pkg:npm/%40enspirit/elo@0.9.14
+      - pkg:npm/%40enspirit/elo@1.0.0
+    fixed_packages:
+      - pkg:npm/%40enspirit/elo@1.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/enspirit/elo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/enspirit/elo
+        commit: d2a89a8db76a244eb740687524a7e8529b7554b5
+        patch_text:
+      - vcs_url: https://github.com/enspirit/elo
+        commit: 51b869963fbe445c18328714a7ccfbd76b21ba38
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-7w38-ggh5-v542/GHSA-7w38-ggh5-v542.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+  - CWE-116
+  - CWE-1336
+references:
+  - url: https://github.com/enspirit/elo
+    reference_type:
+    reference_id:
+  - url: https://github.com/enspirit/elo/commit/51b869963fbe445c18328714a7ccfbd76b21ba38
+    reference_type:
+    reference_id:
+  - url: https://github.com/enspirit/elo/commit/d2a89a8db76a244eb740687524a7e8529b7554b5
+    reference_type:
+    reference_id:
+  - url: https://github.com/enspirit/elo/security/advisories/GHSA-7w38-ggh5-v542
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-03 17:51:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.8'
+  risk_score: '4.4'

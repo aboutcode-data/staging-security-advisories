@@ -1,0 +1,264 @@
+advisory_id: GHSA-r4jh-29pc-gfqr
+datasource_id: github_osv/GHSA-r4jh-29pc-gfqr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r4jh-29pc-gfqr/GHSA-r4jh-29pc-gfqr.json
+aliases:
+  - CVE-2026-126346
+summary: |
+  basic-ftp: Uncaught exception crashes the Node.js process when a password (or resumed-download path) contains CR/LF
+  ### Summary
+
+  Client.login() calls FTPContext.send() from inside the control-socket data event handler. send() throws on CR, LF or NUL, and nothing catches the throw. A password containing \r\n therefore raises an uncaught exception and terminates the whole Node.js process. It does not reject the returned promise. Any application that passes untrusted input as the FTP password can be crashed remotely with one request. The same pattern exists in the REST/RETR path of downloadTo() when the remote path contains control characters.
+
+  ### Details
+
+  The CRLF guard (FTPContext.send, src/FtpContext.ts ~L233) correctly refuses to send commands containing \r, \n or \0:
+  ```ts
+  send(command: string) {
+      if (/[\r\n\0]/.test(command)) {
+          throw new Error(`Invalid command: Contains control characters. (${command})`);
+      }
+  ```
+
+  That works when send() is called from handle(), because it runs inside a Promise executor and the throw becomes a rejection. But in two places send() runs inside a response handler, which is called synchronously from the socket’s data event:
+
+  Client.login() (src/Client.ts ~L246-248): after the server answers 331 to USER, the handler calls this.ftp.send("PASS " + password). The USER command was already sent and is valid, so the password is only checked at this point. The call chain is socket.on("data") → _onControlSocketData → _passToHandler → responseHandler → send() → throw. No try/catch exists anywhere in that chain, so it becomes an uncaughtException.
+  downloadTo() (src/transfer.ts ~L368-370): when startAt > 0, the initial command is REST n, which contains no user-controlled text. When the server answers 350, the handler calls config.ftp.send("RETR " + config.remotePath). This remotePath was never checked before. A path with a control character throws in the data handler in the same way. (Found by code reading, not reproduced.)
+
+  Because the exception happens during data event dispatch, it can’t be handled with try/catch or .catch() around client.access() or downloadTo(). The application only survives if it has a global process.on("uncaughtException") handler.
+
+  ### Proof of concept
+
+  Tested on Node.js v22.22.0 against basic-ftp 6.2.2 (built from source). It uses a minimal mock FTP server on localhost:
+
+  ```js
+  const net = require("net")
+  const ftp = require("basic-ftp")
+
+  const srv = net.createServer(s => {
+    s.write("220 hi\r\n")
+    s.on("data", d => {
+      const c = d.toString()
+      if (c.startsWith("USER")) s.write("331 pw\r\n")
+      else if (c.startsWith("PASS")) s.write("230 ok\r\n")
+      else s.write("200 ok\r\n")
+    })
+  })
+
+  srv.listen(0, async () => {
+    const c = new ftp.Client(2000)
+    try {
+      await c.access({
+        host: "127.0.0.1",
+        port: srv.address().port,
+        user: "bob",
+        password: "x\r\nDELE important"   // attacker-controlled value
+      })
+    } catch (e) {
+      console.log("rejected:", e.message)  // never reached
+    }
+    console.log("handled gracefully")      // never reached
+    process.exit(0)
+  })
+  ```
+  Result: the process terminates with an uncaught exception and neither catch nor the final console.log runs:
+  ```
+  Error: Invalid command: Contains control characters. (PASS x
+  DELE important)
+      at FTPContext.send (dist/FtpContext.js:189:19)
+      at Object.responseHandler (dist/Client.js:186:26)
+      at FTPContext._passToHandler (dist/FtpContext.js:322:24)
+      at FTPContext._onControlSocketData (dist/FtpContext.js:312:18)
+      at Socket.<anonymous> (dist/FtpContext.js:133:44)
+  ```
+  The server in the PoC is benign. Any normal FTP server that replies 331 to USER triggers the same crash.
+
+  ### Impact
+
+  Denial of service (uncaught exception, process termination), CWE-248.
+
+  It affects applications that pass untrusted or user-influenced values as the FTP password, or as the remote path of a resumed download. Examples are web apps or services that let users enter their own FTP credentials, or file-transfer or backup tools driven by user-supplied paths. One request crashes the whole Node.js process and every other client it serves. It needs no authentication to the FTP server and no special server behaviour. The attacker only needs control over the string. Confidentiality and integrity are not affected, and the CRLF guard still blocks command injection.
+
+  Suggested fix:
+
+  In FTPContext._passToHandler(), wrap the handler call in a try/catch that rejects the task and calls closeWithError(err).
+  Validate password in login(), and remotePath in _downloadToStream(), before any I/O and reject early.
+impacted_packages:
+  - purl: pkg:npm/basic-ftp
+    affected_versions: vers:npm/<=6.2.2
+    fixed_versions: vers:npm/6.2.3
+    affected_packages:
+      - pkg:npm/basic-ftp@1.0.0
+      - pkg:npm/basic-ftp@1.0.1
+      - pkg:npm/basic-ftp@1.0.2
+      - pkg:npm/basic-ftp@1.0.3
+      - pkg:npm/basic-ftp@1.0.4
+      - pkg:npm/basic-ftp@1.0.5
+      - pkg:npm/basic-ftp@1.0.6
+      - pkg:npm/basic-ftp@1.0.7
+      - pkg:npm/basic-ftp@1.0.8
+      - pkg:npm/basic-ftp@1.0.9
+      - pkg:npm/basic-ftp@1.1.0
+      - pkg:npm/basic-ftp@1.1.1
+      - pkg:npm/basic-ftp@1.2.0
+      - pkg:npm/basic-ftp@2.0.0
+      - pkg:npm/basic-ftp@2.1.0
+      - pkg:npm/basic-ftp@2.2.0
+      - pkg:npm/basic-ftp@2.2.1
+      - pkg:npm/basic-ftp@2.3.0
+      - pkg:npm/basic-ftp@2.3.1
+      - pkg:npm/basic-ftp@2.3.2
+      - pkg:npm/basic-ftp@2.3.3
+      - pkg:npm/basic-ftp@2.4.0
+      - pkg:npm/basic-ftp@2.4.1
+      - pkg:npm/basic-ftp@2.4.2
+      - pkg:npm/basic-ftp@2.5.0
+      - pkg:npm/basic-ftp@2.5.1
+      - pkg:npm/basic-ftp@2.5.2
+      - pkg:npm/basic-ftp@2.6.0
+      - pkg:npm/basic-ftp@2.6.1
+      - pkg:npm/basic-ftp@2.6.2
+      - pkg:npm/basic-ftp@2.7.0
+      - pkg:npm/basic-ftp@2.7.1
+      - pkg:npm/basic-ftp@2.8.0
+      - pkg:npm/basic-ftp@2.8.1
+      - pkg:npm/basic-ftp@2.8.2
+      - pkg:npm/basic-ftp@2.8.3
+      - pkg:npm/basic-ftp@2.9.0
+      - pkg:npm/basic-ftp@2.9.1
+      - pkg:npm/basic-ftp@2.9.2
+      - pkg:npm/basic-ftp@2.10.0
+      - pkg:npm/basic-ftp@2.11.0
+      - pkg:npm/basic-ftp@2.12.0
+      - pkg:npm/basic-ftp@2.12.1
+      - pkg:npm/basic-ftp@2.12.2
+      - pkg:npm/basic-ftp@2.12.3
+      - pkg:npm/basic-ftp@2.13.0
+      - pkg:npm/basic-ftp@2.13.1
+      - pkg:npm/basic-ftp@2.13.2
+      - pkg:npm/basic-ftp@2.14.0
+      - pkg:npm/basic-ftp@2.14.1
+      - pkg:npm/basic-ftp@2.14.2
+      - pkg:npm/basic-ftp@2.14.3
+      - pkg:npm/basic-ftp@2.14.4
+      - pkg:npm/basic-ftp@2.15.0
+      - pkg:npm/basic-ftp@2.16.0
+      - pkg:npm/basic-ftp@2.16.1
+      - pkg:npm/basic-ftp@2.17.0
+      - pkg:npm/basic-ftp@2.17.1
+      - pkg:npm/basic-ftp@3.0.0
+      - pkg:npm/basic-ftp@3.1.0
+      - pkg:npm/basic-ftp@3.1.1
+      - pkg:npm/basic-ftp@3.2.0
+      - pkg:npm/basic-ftp@3.2.1
+      - pkg:npm/basic-ftp@3.2.2
+      - pkg:npm/basic-ftp@3.3.0
+      - pkg:npm/basic-ftp@3.3.1
+      - pkg:npm/basic-ftp@3.4.0
+      - pkg:npm/basic-ftp@3.4.1
+      - pkg:npm/basic-ftp@3.4.2
+      - pkg:npm/basic-ftp@3.4.3
+      - pkg:npm/basic-ftp@3.4.4
+      - pkg:npm/basic-ftp@3.5.0
+      - pkg:npm/basic-ftp@3.6.0
+      - pkg:npm/basic-ftp@3.7.0
+      - pkg:npm/basic-ftp@3.7.1
+      - pkg:npm/basic-ftp@3.8.0
+      - pkg:npm/basic-ftp@3.8.1
+      - pkg:npm/basic-ftp@3.8.2
+      - pkg:npm/basic-ftp@3.8.3
+      - pkg:npm/basic-ftp@3.8.4
+      - pkg:npm/basic-ftp@3.8.5
+      - pkg:npm/basic-ftp@3.8.6
+      - pkg:npm/basic-ftp@3.8.7
+      - pkg:npm/basic-ftp@4.0.0
+      - pkg:npm/basic-ftp@4.0.1
+      - pkg:npm/basic-ftp@4.0.2
+      - pkg:npm/basic-ftp@4.1.0
+      - pkg:npm/basic-ftp@4.2.0
+      - pkg:npm/basic-ftp@4.2.1
+      - pkg:npm/basic-ftp@4.3.0
+      - pkg:npm/basic-ftp@4.3.1
+      - pkg:npm/basic-ftp@4.3.2
+      - pkg:npm/basic-ftp@4.4.0
+      - pkg:npm/basic-ftp@4.4.1
+      - pkg:npm/basic-ftp@4.5.0
+      - pkg:npm/basic-ftp@4.5.1
+      - pkg:npm/basic-ftp@4.5.2
+      - pkg:npm/basic-ftp@4.5.3
+      - pkg:npm/basic-ftp@4.5.4
+      - pkg:npm/basic-ftp@4.6.0
+      - pkg:npm/basic-ftp@4.6.1
+      - pkg:npm/basic-ftp@4.6.2
+      - pkg:npm/basic-ftp@4.6.3
+      - pkg:npm/basic-ftp@4.6.4
+      - pkg:npm/basic-ftp@4.6.5
+      - pkg:npm/basic-ftp@4.6.6
+      - pkg:npm/basic-ftp@5.0.0
+      - pkg:npm/basic-ftp@5.0.1
+      - pkg:npm/basic-ftp@5.0.2
+      - pkg:npm/basic-ftp@5.0.3
+      - pkg:npm/basic-ftp@5.0.4
+      - pkg:npm/basic-ftp@5.0.5
+      - pkg:npm/basic-ftp@5.1.0
+      - pkg:npm/basic-ftp@5.2.0
+      - pkg:npm/basic-ftp@5.2.1
+      - pkg:npm/basic-ftp@5.2.2
+      - pkg:npm/basic-ftp@5.3.0
+      - pkg:npm/basic-ftp@5.3.1
+      - pkg:npm/basic-ftp@6.0.0
+      - pkg:npm/basic-ftp@6.0.1
+      - pkg:npm/basic-ftp@6.0.2
+      - pkg:npm/basic-ftp@6.1.0
+      - pkg:npm/basic-ftp@6.2.0
+      - pkg:npm/basic-ftp@6.2.1
+      - pkg:npm/basic-ftp@6.2.2
+    fixed_packages:
+      - pkg:npm/basic-ftp@6.2.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/patrickjuchli/basic-ftp
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/patrickjuchli/basic-ftp
+        commit: 0495b906bdf891e68806721b07b333dba65ec88e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r4jh-29pc-gfqr/GHSA-r4jh-29pc-gfqr.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-755
+  - CWE-248
+references:
+  - url: https://github.com/patrickjuchli/basic-ftp
+    reference_type:
+    reference_id:
+  - url: https://github.com/patrickjuchli/basic-ftp/commit/0495b906bdf891e68806721b07b333dba65ec88e
+    reference_type:
+    reference_id:
+  - url: https://github.com/patrickjuchli/basic-ftp/releases/tag/v6.2.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/patrickjuchli/basic-ftp/security/advisories/GHSA-r4jh-29pc-gfqr
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 22:23:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

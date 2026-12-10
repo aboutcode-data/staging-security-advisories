@@ -1,0 +1,175 @@
+advisory_id: GHSA-254f-3936-288h
+datasource_id: github_osv/GHSA-254f-3936-288h
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-254f-3936-288h/GHSA-254f-3936-288h.json
+aliases:
+  - CVE-2026-112391
+summary: |
+  Pillow: PdfParser can recurse without limit in get_value() and linearize_page_tree()
+  ### Summary
+  `PdfParser`'s `get_value()` can recurse without any limit and crash with an uncaught `RecursionError`. It is reachable through `Image.save(im, fp=<pdf>, format="PDF", append=True)` when the existing PDF file is attacker-controlled. This is the same class of bug as https://github.com/advisories/GHSA-r73j-pqj5-w3x7 (the /Prev trailer chain loop, fixed earlier this year), in the same file, but in two different functions that fix did not touch.
+
+  ### Details
+  **`get_value()` in `src/PIL/PdfParser.py`**
+
+  This is a classmethod that takes `max_nesting: int = -1` and has a guard:
+
+  ```python
+  if max_nesting == 0:
+      return None, None
+  ```
+
+  Every recursive call (nested arrays, dictionaries, indirect object definitions) passes `max_nesting=max_nesting - 1`. Since the default and every call site start at -1, this only ever counts down further negative: -1, -2, -3, and so on. It never equals exactly 0, so the guard never runs. A PDF object with a value nested a few thousand levels deep is enough to hit Python's recursion limit. It does not even need a valid `/Pages` tree, since `read_pdf_info()` parses the `/Root` object's own dictionary first, before checking anything else.
+
+  This advisory reports a single vulnerability: an ineffective recursion-depth guard in `PdfParser.get_value()` (the sentinel  `-1`  default never reaches the `== 0` check). The mention of GHSA-r73j-pqj5-w3x7 is comparative context for an already-fixed, already-CVE'd bug in a different function — it is not a second vulnerability being reported. The three trigger paths (nested arrays/dicts/indirect objects) are not independently fixable; they share one root cause and one fix location in  get_value() .
+
+  ### Steps to reproduce
+  Both PDFs below are plain text, built directly in Python, no PDF library needed.
+
+  ```python
+  from PIL.PdfParser import PdfParser
+
+  def build_pdf(root):
+      out = bytearray(b"%PDF-1.4\n")
+      offset = len(out)
+      out += f"1 0 obj\n".encode()
+      out += root
+      out += b"\nendobj\n"
+      out += b"xref\n"
+      out += f"0 2\n".encode()
+      out += b"0000000000 65535 f \n"
+      out += f"{offset:010d} 00000 ".encode() + b"n \n"
+      xref_offset = len(out)
+      out += b"xref\n"
+      out += f"0 2\n".encode()
+      out += b"0000000000 65535 f \n"
+      out += f"{offset:010d} 00000 ".encode() + b"n \n"
+      out += b"trailer\n"
+      out += f"<< /Size 2 /Root 1 0 R >>\n".encode()
+      out += b"startxref\n"
+      out += f"{xref_offset}\n".encode()
+      out += b"%%EOF"
+      return bytes(out)
+
+  bomb = b"[" * 3000 + b"]" * 3000
+  root = b"<< /Type /Catalog /Pages 2 0 R /Bomb " + bomb + b" >>"
+  with open("nesting_bomb.pdf", "wb") as f:
+      f.write(build_pdf(root))
+
+  PdfParser("nesting_bomb.pdf")     # raises RecursionError
+  ```
+
+  Expected: a clean `PdfFormatError`.
+
+  Actual: raises a raw `RecursionError: maximum recursion depth exceeded`.
+
+  ### Impact
+  - Availability: an attacker who controls the content of a PDF file that an application later appends an image page to (`Image.save(..., format="PDF", append=True)`) can crash that request with a RecursionError, using a file of a few hundred bytes.
+  - Confidentiality: none.
+  - Integrity: none.
+  - Pillow cannot open PDFs for reading through `Image.open()`. `PdfParser` is only reached through the append-mode save path, so the app has to be doing that specific thing (for example, stamping or watermarking an existing PDF) for this to matter.
+impacted_packages:
+  - purl: pkg:pypi/pillow
+    affected_versions: vers:pypi/>=5.1.0|<13.0.0
+    fixed_versions: vers:pypi/13.0.0
+    affected_packages:
+      - pkg:pypi/pillow@5.1.0
+      - pkg:pypi/pillow@5.2.0
+      - pkg:pypi/pillow@5.3.0
+      - pkg:pypi/pillow@5.4.0.dev0
+      - pkg:pypi/pillow@5.4.0
+      - pkg:pypi/pillow@5.4.1
+      - pkg:pypi/pillow@6.0.0
+      - pkg:pypi/pillow@6.1.0
+      - pkg:pypi/pillow@6.2.0
+      - pkg:pypi/pillow@6.2.1
+      - pkg:pypi/pillow@6.2.2
+      - pkg:pypi/pillow@7.0.0
+      - pkg:pypi/pillow@7.1.0
+      - pkg:pypi/pillow@7.1.1
+      - pkg:pypi/pillow@7.1.2
+      - pkg:pypi/pillow@7.2.0
+      - pkg:pypi/pillow@8.0.0
+      - pkg:pypi/pillow@8.0.1
+      - pkg:pypi/pillow@8.1.0
+      - pkg:pypi/pillow@8.1.1
+      - pkg:pypi/pillow@8.1.2
+      - pkg:pypi/pillow@8.2.0
+      - pkg:pypi/pillow@8.3.0
+      - pkg:pypi/pillow@8.3.1
+      - pkg:pypi/pillow@8.3.2
+      - pkg:pypi/pillow@8.4.0
+      - pkg:pypi/pillow@9.0.0
+      - pkg:pypi/pillow@9.0.1
+      - pkg:pypi/pillow@9.1.0
+      - pkg:pypi/pillow@9.1.1
+      - pkg:pypi/pillow@9.2.0
+      - pkg:pypi/pillow@9.3.0
+      - pkg:pypi/pillow@9.4.0
+      - pkg:pypi/pillow@9.5.0
+      - pkg:pypi/pillow@10.0.0
+      - pkg:pypi/pillow@10.0.1
+      - pkg:pypi/pillow@10.1.0
+      - pkg:pypi/pillow@10.2.0
+      - pkg:pypi/pillow@10.3.0
+      - pkg:pypi/pillow@10.4.0
+      - pkg:pypi/pillow@11.0.0
+      - pkg:pypi/pillow@11.1.0
+      - pkg:pypi/pillow@11.2.1
+      - pkg:pypi/pillow@11.3.0
+      - pkg:pypi/pillow@12.0.0
+      - pkg:pypi/pillow@12.1.0
+      - pkg:pypi/pillow@12.1.1
+      - pkg:pypi/pillow@12.2.0
+      - pkg:pypi/pillow@12.3.0
+    fixed_packages:
+      - pkg:pypi/pillow@13.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/python-pillow/pillow
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/python-pillow/pillow
+        commit: 94cb11c44ff7345414da17ebfea1598a529ad9cd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-254f-3936-288h/GHSA-254f-3936-288h.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-835
+references:
+  - url: https://github.com/python-pillow/Pillow
+    reference_type:
+    reference_id:
+  - url: https://github.com/python-pillow/Pillow/releases/tag/13.0.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-112391
+    reference_type:
+    reference_id:
+  - url: https://github.com/python-pillow/Pillow/commit/94cb11c44ff7345414da17ebfea1598a529ad9cd
+    reference_type: other
+    reference_id: 94cb11c44ff7345414da17ebfea1598a529ad9cd
+  - url: https://github.com/python-pillow/Pillow/security/advisories/GHSA-254f-3936-288h
+    reference_type: other
+    reference_id: GHSA-254f-3936-288h
+exploits: []
+status: Published
+date_published: '2026-10-21 21:11:07+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

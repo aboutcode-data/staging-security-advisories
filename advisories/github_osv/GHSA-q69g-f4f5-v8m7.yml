@@ -1,0 +1,172 @@
+advisory_id: GHSA-q69g-f4f5-v8m7
+datasource_id: github_osv/GHSA-q69g-f4f5-v8m7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q69g-f4f5-v8m7/GHSA-q69g-f4f5-v8m7.json
+aliases:
+  - CVE-2026-115922
+summary: |
+  ONNX: Denial of service via unchecked expansion of packed sub-byte tensors in ONNX Python APIs
+  ## Summary
+
+  ONNX's Python tensor-materialization helpers could allocate memory according to attacker-controlled tensor dimensions without verifying that a packed sub-byte payload contained the declared number of elements.
+
+  A very small model could therefore cause a disproportionately large allocation when an application called `onnx.numpy_helper.to_array()` or constructed `onnx.reference.ReferenceEvaluator` with the model. The issue affected `UINT2`, `INT2`, `UINT4`, `INT4`, and `FLOAT4E2M1` tensors stored in either `raw_data` or packed `int32_data`.
+
+  ## Technical details
+
+  The vulnerable `_unpack_2bit()` and `_unpack_4bit()` paths first allocated a small array based on the available packed bytes, then resized it to the shape declared in `TensorProto.dims`. They did not first confirm that the payload encoded enough logical elements for that shape.
+
+  For example, the reporter demonstrated a 66-byte model containing one packed byte and a declared dimension of 700,000,000. The model passed `onnx.checker.check_model()` and allocated approximately 700 MB while materializing the initializer, followed by another large allocation when executing the reference evaluator.
+
+  Loading, checking, or running shape inference on the serialized model alone did not trigger the allocation. The vulnerable tensor had to be materialized.
+
+  ## Impact
+
+  An application that materializes packed tensors from an untrusted model can exhaust available memory, causing denial of service. Memory corruption and code execution were not demonstrated.
+
+  ## Affected versions
+
+  - Affected: ONNX through 1.21.0
+  - Patched: ONNX 1.22.0
+
+  ## Remediation
+
+  Upgrade to ONNX 1.22.0 or later.
+
+  The primary fix validates the logical element count before resizing the unpacked NumPy array. A complementary checker change rejects an undersized packed payload before materialization.
+
+  - Materialization fix: [onnx/onnx#8033](https://github.com/onnx/onnx/pull/8033)
+  - Checker defense-in-depth: [onnx/onnx#8038](https://github.com/onnx/onnx/pull/8038)
+
+  The five affected tensor types and both storage formats were re-tested against the published ONNX 1.23.2 wheel and are rejected before the oversized allocation.
+
+  To verify the behavior using a released vulnerable package in an isolated environment, install `onnx==1.21.0` with `python -m pip install "onnx==1.21.0"`. Run memory-exhaustion demonstrations only with an appropriate process memory limit.
+
+  ## Severity
+
+  The vulnerable ONNX component processes the malicious model through a local library API or file boundary and is not itself bound to a network stack. Applications that expose ONNX model processing over a network should calculate an Environmental score with Modified Attack Vector set to Network.
+impacted_packages:
+  - purl: pkg:pypi/onnx
+    affected_versions: vers:pypi/<=1.21.0
+    fixed_versions: vers:pypi/1.22.0
+    affected_packages:
+      - pkg:pypi/onnx@0.1
+      - pkg:pypi/onnx@0.2
+      - pkg:pypi/onnx@0.2.1
+      - pkg:pypi/onnx@1.0.0
+      - pkg:pypi/onnx@1.0.1
+      - pkg:pypi/onnx@1.1.0
+      - pkg:pypi/onnx@1.1.1
+      - pkg:pypi/onnx@1.1.2
+      - pkg:pypi/onnx@1.2.1
+      - pkg:pypi/onnx@1.2.2
+      - pkg:pypi/onnx@1.2.3
+      - pkg:pypi/onnx@1.3.0
+      - pkg:pypi/onnx@1.4.0
+      - pkg:pypi/onnx@1.4.1
+      - pkg:pypi/onnx@1.5.0
+      - pkg:pypi/onnx@1.6.0
+      - pkg:pypi/onnx@1.7.0
+      - pkg:pypi/onnx@1.8.0
+      - pkg:pypi/onnx@1.8.1
+      - pkg:pypi/onnx@1.9.0
+      - pkg:pypi/onnx@1.10.0
+      - pkg:pypi/onnx@1.10.1
+      - pkg:pypi/onnx@1.10.2
+      - pkg:pypi/onnx@1.11.0
+      - pkg:pypi/onnx@1.12.0
+      - pkg:pypi/onnx@1.13.0
+      - pkg:pypi/onnx@1.13.1
+      - pkg:pypi/onnx@1.14.0
+      - pkg:pypi/onnx@1.14.1
+      - pkg:pypi/onnx@1.15.0
+      - pkg:pypi/onnx@1.16.0
+      - pkg:pypi/onnx@1.16.1
+      - pkg:pypi/onnx@1.16.2
+      - pkg:pypi/onnx@1.17.0
+      - pkg:pypi/onnx@1.18.0
+      - pkg:pypi/onnx@1.19.0
+      - pkg:pypi/onnx@1.19.1rc1
+      - pkg:pypi/onnx@1.19.1
+      - pkg:pypi/onnx@1.20.0rc1
+      - pkg:pypi/onnx@1.20.0rc2
+      - pkg:pypi/onnx@1.20.0
+      - pkg:pypi/onnx@1.20.1rc1
+      - pkg:pypi/onnx@1.20.1
+      - pkg:pypi/onnx@1.21.0rc1
+      - pkg:pypi/onnx@1.21.0rc2
+      - pkg:pypi/onnx@1.21.0rc3
+      - pkg:pypi/onnx@1.21.0rc4
+      - pkg:pypi/onnx@1.21.0
+    fixed_packages:
+      - pkg:pypi/onnx@1.22.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/onnx/onnx
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/onnx/onnx
+        commit: dce5876d6cc6cc30157af7d26a752ef44976da8e
+        patch_text:
+      - vcs_url: https://github.com/onnx/onnx
+        commit: 8de2cf6aa47928e6515ac6d9e1a8b4758886a7df
+        patch_text:
+      - vcs_url: https://github.com/onnx/onnx
+        commit: 05c1bc3bceceb8d3cf11e9e7fc7f19f971c44988
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-q69g-f4f5-v8m7/GHSA-q69g-f4f5-v8m7.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/onnx/onnx
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/commit/05c1bc3bceceb8d3cf11e9e7fc7f19f971c44988
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/commit/8de2cf6aa47928e6515ac6d9e1a8b4758886a7df
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/commit/dce5876d6cc6cc30157af7d26a752ef44976da8e
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/pull/8033
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/pull/8038
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/pull/8066
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/releases/tag/v1.22.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/onnx/onnx/security/advisories/GHSA-q69g-f4f5-v8m7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115922
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:16:37+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.6'
+  risk_score: '2.8'

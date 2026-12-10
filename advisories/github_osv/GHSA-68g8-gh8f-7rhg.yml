@@ -1,0 +1,96 @@
+advisory_id: GHSA-68g8-gh8f-7rhg
+datasource_id: github_osv/GHSA-68g8-gh8f-7rhg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-68g8-gh8f-7rhg/GHSA-68g8-gh8f-7rhg.json
+aliases:
+  - CVE-2026-125326
+summary: |
+  pgEdge RAG Server discloses part of the configured provider credential through API error messages
+  ### Impact
+
+  An unauthenticated remote caller could read part of the operator's configured LLM provider API key.
+
+  The query API relayed the text of a provider error straight to the caller. That text carried the upstream provider's own message, and providers characteristically quote a partially masked form of the credential they rejected when authentication fails — so a failing provider call published a fragment of the operator's key. A caller who can reach the endpoint can cause such a failure and read the result.
+
+  **Who is affected:** any deployment of pgEdge RAG Server at `1.0.0` or earlier, including all alpha and beta pre-releases, whose query endpoint was reachable by an untrusted party. The endpoint carries no authentication in the affected versions.
+
+  The disclosed material authenticates to a **third-party provider account** rather than to pgEdge software, which is why the severity carries Scope: Changed.
+
+  `v1.0.0:internal/server/handlers.go:121` relayed `err.Error()` to the client when pipeline execution failed. `parseError` in
+  `v1.0.0:internal/llm/openai/client.go` produced that error by two routes, and both disclose:
+
+  ```go
+  var errResp ErrorResponse
+  if err := json.Unmarshal(body, &errResp); err != nil {
+      return fmt.Errorf("API error (status %d): %s", resp.StatusCode, string(body))
+  }
+  return fmt.Errorf("API error (status %d): %s", resp.StatusCode, errResp.Error.Message)
+  ```
+
+  The first branch interpolates the entire unparsed response body. The second returns the provider's own message, which for OpenAI quotes the `sk-proj-` prefix and the final four characters of the submitted key.
+
+  ### Patches
+
+  **Fixed in `2.0.0`. Upgrade to `2.0.0` or later.**
+
+  The fix adds `internal/safeerr` and stops provider error text reaching API clients.
+
+  **Upgrading does not undo the disclosure, and this needs action beyond upgrading. Rotate any LLM provider credential that was configured on an affected version while the endpoint was reachable by an untrusted caller**, particularly if that provider was rejecting the key at the time. A fragment already disclosed stays disclosed.
+
+  ### Workarounds
+
+  Place the server behind a proxy that rewrites 5xx response bodies, or terminate provider errors before they reach the API surface. Keeping provider credentials valid, so that no authentication failure is produced, also avoids the disclosure in practice.
+
+  None of these removes the underlying defect, and none is a substitute for upgrading.
+impacted_packages:
+  - purl: pkg:github/pgedge/pgedge-rag-server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/pgedge/pgedge-rag-server
+        commit: 72e0785a6d7cc9e35ad67d570bc9fddeaa4b2f61
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-68g8-gh8f-7rhg/GHSA-68g8-gh8f-7rhg.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+  - CWE-522
+references:
+  - url: https://github.com/pgEdge/pgedge-rag-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/pgEdge/pgedge-rag-server/commit/72e0785a6d7cc9e35ad67d570bc9fddeaa4b2f61
+    reference_type:
+    reference_id:
+  - url: https://github.com/pgEdge/pgedge-rag-server/pull/45
+    reference_type:
+    reference_id:
+  - url: https://github.com/pgEdge/pgedge-rag-server/releases/tag/v2.0.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/pgEdge/pgedge-rag-server/security/advisories/GHSA-68g8-gh8f-7rhg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-125326
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 20:29:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.2'
+  risk_score: '2.6'

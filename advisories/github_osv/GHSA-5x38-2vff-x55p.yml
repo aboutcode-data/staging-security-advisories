@@ -1,0 +1,232 @@
+advisory_id: GHSA-5x38-2vff-x55p
+datasource_id: github_osv/GHSA-5x38-2vff-x55p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5x38-2vff-x55p/GHSA-5x38-2vff-x55p.json
+aliases:
+  - CVE-2026-119190
+summary: |
+  Forge: X.509 basicConstraints bypass in verifyCertificateChain() via deprecated extension OIDs 2.5.29.10 and 2.5.29.13
+  ### Summary
+  node-forge parses certificate extensions with the deprecated OIDs `2.5.29.10` and `2.5.29.13` as `basicConstraints`, and `forge.pki.verifyCertificateChain()` used the first extension with that name. A certificate with a forged deprecated-OID extension (`cA` TRUE) before its genuine `basicConstraints` extension (`cA` FALSE) is accepted as a CA certificate, and the same technique can hide a `pathLenConstraint`. Fixed in node-forge 1.4.1.
+
+  ### Details
+  `lib/oids.js` maps the deprecated certificate extension OIDs `2.5.29.10` and `2.5.29.13` to the name `basicConstraints`, the same name as the RFC 5280 extension `2.5.29.19`. `certificateExtensionFromAsn1()` in `lib/x509.js` decodes extensions by name, so these extensions are decoded into the same `cA` and `pathLenConstraint` fields. `cert.getExtension()` returns the first extension with a matching name, and `pki.verifyCertificateChain()` looked up `basicConstraints` by name.
+
+  As a result, a certificate that contains a `2.5.29.10` (or `2.5.29.13`) extension with `cA` TRUE before its genuine `basicConstraints` extension with `cA` FALSE is accepted as a CA certificate. The same technique can hide a CA certificate's `pathLenConstraint`. A deprecated-OID extension on its own also satisfies the check added for GHSA-2328-f5f3-gj25 (CVE-2026-33896) that `basicConstraints` is present. RFC 5280 section 4.2.1.9 defines basicConstraints only as `id-ce 19` (`2.5.29.19`), and the path validation checks in section 6.1.4 apply to that extension.
+
+  The fix makes chain verification look up basicConstraints by OID (`cert.getExtension({id: '2.5.29.19'})`). This covers both the `cA` and the `pathLenConstraint` checks. Certificate parsing, the OID table and `cert.getExtension('basicConstraints')` are unchanged.
+
+  #### Patches
+  Fixed in node-forge 1.4.1. Chain verification now uses only the `basicConstraints` extension with OID `2.5.29.19`.
+
+  #### Workarounds
+  None in node-forge itself. Applications that pass an `options.verify` callback to `pki.verifyCertificateChain()` (or `verify` to `forge.tls.createConnection()`) can reject chains in which a non-leaf certificate has no `2.5.29.19` extension with `cA` TRUE, for example with `cert.getExtension({id: '2.5.29.19'})`. CA operators can avoid copying unrecognized extensions from certificate requests.
+
+  #### Credits
+
+  WorkOS Security Team· [security@workos.com](mailto:security@workos.com) (@nickcollisson-workos)
+
+  ### Proof of concept
+  Have a trusted CA issue an end-entity certificate whose extensions are, in this order: a `2.5.29.10` (or `2.5.29.13`) extension with the value of a basicConstraints `cA` TRUE (DER `30 03 01 01 FF`), then the CA's own `2.5.29.19` basicConstraints with `cA` FALSE, and no `keyUsage`. For example, `openssl x509 -req -copy_extensions copy` with an extensions file that sets `basicConstraints = CA:FALSE` copies the extension from the CSR and produces this order. Use that certificate's key to sign a leaf certificate for any name.
+
+  On node-forge <= 1.4.0, `forge.pki.verifyCertificateChain(caStore, [leaf, eeCert])` accepts the chain, and `eeCert.getExtension('basicConstraints')` returns the `2.5.29.10` extension with `cA` true. The same certificate without the deprecated-OID extension is rejected ("Certificate basicConstraints indicates the certificate is not a CA."). A certificate with only the deprecated-OID extension is also accepted.
+
+  The fix adds regression tests in `tests/unit/x509.js` and the reporter's PoC as `tests/pocs/ghsa-5x38-2vff-x55p.js`.
+
+  ### Impact
+  Applications that verify certificate chains with `forge.pki.verifyCertificateChain()`, including TLS peer certificate verification in `forge.tls`, are affected.
+
+  Exploitation requires a CA trusted by the application to issue a certificate that contains the attacker-supplied deprecated-OID extension, typically a CA that copies extensions from certificate signing requests. For example, `openssl x509 -req -copy_extensions copy` (or `copyall`) with an extensions file that sets `basicConstraints = CA:FALSE` and no `keyUsage` produces such a certificate. If the issuing CA adds a `keyUsage` extension without `keyCertSign`, node-forge rejects the chain.
+
+  The holder of such a certificate can then issue certificates for any name that `pki.verifyCertificateChain()` accepts. In forge's own TLS stack this allows impersonating servers (or clients, where client certificates are verified) and intercepting traffic.
+impacted_packages:
+  - purl: pkg:npm/node-forge
+    affected_versions: vers:npm/<=1.4.0
+    fixed_versions: vers:npm/1.4.1
+    affected_packages:
+      - pkg:npm/node-forge@0.1.2
+      - pkg:npm/node-forge@0.1.3
+      - pkg:npm/node-forge@0.1.4
+      - pkg:npm/node-forge@0.1.5
+      - pkg:npm/node-forge@0.1.6
+      - pkg:npm/node-forge@0.1.7
+      - pkg:npm/node-forge@0.1.8
+      - pkg:npm/node-forge@0.1.9
+      - pkg:npm/node-forge@0.1.10
+      - pkg:npm/node-forge@0.1.11
+      - pkg:npm/node-forge@0.1.12
+      - pkg:npm/node-forge@0.1.13
+      - pkg:npm/node-forge@0.1.14
+      - pkg:npm/node-forge@0.1.15
+      - pkg:npm/node-forge@0.2.0
+      - pkg:npm/node-forge@0.2.1
+      - pkg:npm/node-forge@0.2.2
+      - pkg:npm/node-forge@0.2.3
+      - pkg:npm/node-forge@0.2.4
+      - pkg:npm/node-forge@0.2.5
+      - pkg:npm/node-forge@0.2.6
+      - pkg:npm/node-forge@0.2.7
+      - pkg:npm/node-forge@0.2.8
+      - pkg:npm/node-forge@0.2.9
+      - pkg:npm/node-forge@0.2.10
+      - pkg:npm/node-forge@0.2.11
+      - pkg:npm/node-forge@0.2.12
+      - pkg:npm/node-forge@0.2.13
+      - pkg:npm/node-forge@0.2.14
+      - pkg:npm/node-forge@0.2.15
+      - pkg:npm/node-forge@0.2.17
+      - pkg:npm/node-forge@0.2.18
+      - pkg:npm/node-forge@0.2.19
+      - pkg:npm/node-forge@0.2.20
+      - pkg:npm/node-forge@0.2.21
+      - pkg:npm/node-forge@0.2.22
+      - pkg:npm/node-forge@0.2.23
+      - pkg:npm/node-forge@0.2.24
+      - pkg:npm/node-forge@0.2.25
+      - pkg:npm/node-forge@0.2.26
+      - pkg:npm/node-forge@0.2.27
+      - pkg:npm/node-forge@0.2.28
+      - pkg:npm/node-forge@0.2.29
+      - pkg:npm/node-forge@0.2.30
+      - pkg:npm/node-forge@0.2.31
+      - pkg:npm/node-forge@0.2.32
+      - pkg:npm/node-forge@0.2.33
+      - pkg:npm/node-forge@0.2.34
+      - pkg:npm/node-forge@0.2.35
+      - pkg:npm/node-forge@0.2.36
+      - pkg:npm/node-forge@0.2.37
+      - pkg:npm/node-forge@0.3.0
+      - pkg:npm/node-forge@0.4.1-dev
+      - pkg:npm/node-forge@0.4.1
+      - pkg:npm/node-forge@0.4.2
+      - pkg:npm/node-forge@0.4.3
+      - pkg:npm/node-forge@0.5.1
+      - pkg:npm/node-forge@0.5.2
+      - pkg:npm/node-forge@0.5.3
+      - pkg:npm/node-forge@0.5.4
+      - pkg:npm/node-forge@0.5.5
+      - pkg:npm/node-forge@0.6.0
+      - pkg:npm/node-forge@0.6.1
+      - pkg:npm/node-forge@0.6.2
+      - pkg:npm/node-forge@0.6.3
+      - pkg:npm/node-forge@0.6.4
+      - pkg:npm/node-forge@0.6.5
+      - pkg:npm/node-forge@0.6.6
+      - pkg:npm/node-forge@0.6.7
+      - pkg:npm/node-forge@0.6.8
+      - pkg:npm/node-forge@0.6.9
+      - pkg:npm/node-forge@0.6.10
+      - pkg:npm/node-forge@0.6.11
+      - pkg:npm/node-forge@0.6.12
+      - pkg:npm/node-forge@0.6.13
+      - pkg:npm/node-forge@0.6.14
+      - pkg:npm/node-forge@0.6.16
+      - pkg:npm/node-forge@0.6.18
+      - pkg:npm/node-forge@0.6.19
+      - pkg:npm/node-forge@0.6.20
+      - pkg:npm/node-forge@0.6.21
+      - pkg:npm/node-forge@0.6.22
+      - pkg:npm/node-forge@0.6.23
+      - pkg:npm/node-forge@0.6.24
+      - pkg:npm/node-forge@0.6.25
+      - pkg:npm/node-forge@0.6.26
+      - pkg:npm/node-forge@0.6.27
+      - pkg:npm/node-forge@0.6.28
+      - pkg:npm/node-forge@0.6.29
+      - pkg:npm/node-forge@0.6.30
+      - pkg:npm/node-forge@0.6.31
+      - pkg:npm/node-forge@0.6.32
+      - pkg:npm/node-forge@0.6.33
+      - pkg:npm/node-forge@0.6.34
+      - pkg:npm/node-forge@0.6.35
+      - pkg:npm/node-forge@0.6.37
+      - pkg:npm/node-forge@0.6.38
+      - pkg:npm/node-forge@0.6.39
+      - pkg:npm/node-forge@0.6.40
+      - pkg:npm/node-forge@0.6.41
+      - pkg:npm/node-forge@0.6.42
+      - pkg:npm/node-forge@0.6.43
+      - pkg:npm/node-forge@0.6.44
+      - pkg:npm/node-forge@0.6.45
+      - pkg:npm/node-forge@0.6.46
+      - pkg:npm/node-forge@0.6.47
+      - pkg:npm/node-forge@0.6.48
+      - pkg:npm/node-forge@0.6.49
+      - pkg:npm/node-forge@0.7.0
+      - pkg:npm/node-forge@0.7.1
+      - pkg:npm/node-forge@0.7.2
+      - pkg:npm/node-forge@0.7.3
+      - pkg:npm/node-forge@0.7.4
+      - pkg:npm/node-forge@0.7.5
+      - pkg:npm/node-forge@0.7.6
+      - pkg:npm/node-forge@0.8.0
+      - pkg:npm/node-forge@0.8.1
+      - pkg:npm/node-forge@0.8.2
+      - pkg:npm/node-forge@0.8.3
+      - pkg:npm/node-forge@0.8.4
+      - pkg:npm/node-forge@0.8.5
+      - pkg:npm/node-forge@0.9.0
+      - pkg:npm/node-forge@0.9.1
+      - pkg:npm/node-forge@0.9.2
+      - pkg:npm/node-forge@0.10.0
+      - pkg:npm/node-forge@1.0.0
+      - pkg:npm/node-forge@1.1.0
+      - pkg:npm/node-forge@1.2.0
+      - pkg:npm/node-forge@1.2.1
+      - pkg:npm/node-forge@1.3.0
+      - pkg:npm/node-forge@1.3.1
+      - pkg:npm/node-forge@1.3.2
+      - pkg:npm/node-forge@1.3.3
+      - pkg:npm/node-forge@1.4.0
+    fixed_packages:
+      - pkg:npm/node-forge@1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/digitalbazaar/forge
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/digitalbazaar/forge
+        commit: 58c06bc251856b409c30ecb35a93f5f6c9bbc84a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5x38-2vff-x55p/GHSA-5x38-2vff-x55p.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-295
+  - CWE-436
+references:
+  - url: https://github.com/digitalbazaar/forge
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/commit/58c06bc251856b409c30ecb35a93f5f6c9bbc84a
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/releases/tag/v1.4.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/security/advisories/GHSA-5x38-2vff-x55p
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119190
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:01:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.7'
+  risk_score: '3.4'

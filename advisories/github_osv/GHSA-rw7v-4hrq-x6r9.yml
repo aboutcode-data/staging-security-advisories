@@ -1,0 +1,211 @@
+advisory_id: GHSA-rw7v-4hrq-x6r9
+datasource_id: github_osv/GHSA-rw7v-4hrq-x6r9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rw7v-4hrq-x6r9/GHSA-rw7v-4hrq-x6r9.json
+aliases:
+  - CVE-2026-114609
+summary: |
+  fpdf2 implicitly loads external URLs and local image paths when rendering attacker-controlled content
+  ## Summary
+
+  `fpdf2` implicitly dereferences image resource references supplied to rendering APIs. If an application passes untrusted HTML, SVG, template data, or image paths into those APIs, `fpdf2` may issue outbound HTTP(S) requests or attempt to open local filesystem paths.
+
+  This behavior is relevant in applications that render untrusted or user-provided input without sanitizing or restricting embedded resource references.
+
+  ## Description
+
+  In affected versions, `fpdf2` uses a shared internal image-loading mechanism for multiple features. This loader:
+
+  * fetches `http://` and `https://` URLs over the network
+  * opens other string values as local filesystem paths
+
+  During document processing, resource references embedded in input content are automatically dereferenced using this mechanism.
+
+  This behavior is reachable through:
+
+  * `FPDF.image()`
+  * `FPDF.write_html()` via HTML `<img src="...">`
+  * `FPDF.image()` when rendering SVG files containing `<image href="...">` or `xlink:href="...">`
+  * template image elements that forward values into `FPDF.image()`
+
+  If an application renders attacker-controlled input through these APIs, that input can cause:
+
+  * outbound HTTP(S) requests to attacker-chosen destinations
+  * local file open attempts for attacker-chosen paths
+
+  This may enable Server-Side Request Forgery (SSRF) in applications that render untrusted content.
+
+  Local file access impact is limited: the library attempts to open the referenced path, but successful embedding depends on the target being a valid and supported image or SVG resource.
+
+  `file://` URLs are not specially handled; raw filesystem paths such as `/path/to/file` or `../../file.png` are the relevant local-path cases.
+
+  ## Impact
+
+  This issue affects applications that render untrusted or partially trusted content using `fpdf2`.
+
+  Applications may be impacted if they:
+
+  * pass untrusted HTML into `write_html()`
+  * render untrusted SVG with embedded `<image>` references
+  * pass user-controlled strings into `image()`
+  * allow untrusted template definitions or template field values to control image paths
+
+  Potential impacts include:
+
+  * outbound requests to internal or external network services
+  * limited local file access attempts depending on file type and parsing success (limited to content that fpdf2 recognizes as a supported image or SVG resource)
+
+  The severity depends on how `fpdf2` is integrated and whether untrusted input is allowed to control resource references.
+
+  **Example scenarios**
+
+  HTML:
+  ```python
+  pdf.write_html('<img src="http://127.0.0.1:8000/internal.png">')
+  ```
+
+  SVG:
+  ```xml
+  <image href="http://169.254.169.254/latest/meta-data/" />
+  ```
+
+  Direct image path:
+  ```python
+  pdf.image("../../.env")
+  ```
+
+  **Workarounds**
+
+  Applications can mitigate this by:
+
+  - not rendering untrusted HTML, SVG, or template content
+  - rejecting user-controlled `src` / `href` / image-path values
+  - mapping resources through an application-defined allowlist
+  - converting user-supplied images to trusted in-memory objects before passing them to `fpdf2`
+
+  **Credits**
+
+  - @kule500 for identifying SSRF via HTML <img> handling
+  - @BudongJW for identifying SVG <image> resource loading as an additional vector
+  - @redyank for analysis of the shared image loading mechanism
+  - @manop55555 for identifying a DNS rebinding bypass in the initial REMOTE_PUBLIC implementation
+impacted_packages:
+  - purl: pkg:github/py-pdf/fpdf2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/py-pdf/fpdf2
+        commit: 0d27190a8c907e02ebe9cd881471a14d0622b432
+        patch_text:
+      - vcs_url: https://github.com/py-pdf/fpdf2
+        commit: 6e23f610b7946e96e9a5dd0535dcbfbe7ac1397d
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/fpdf2
+    affected_versions: vers:pypi/<=2.8.7
+    fixed_versions: vers:pypi/2.8.8
+    affected_packages:
+      - pkg:pypi/fpdf2@2.0.0
+      - pkg:pypi/fpdf2@2.0.1
+      - pkg:pypi/fpdf2@2.0.3
+      - pkg:pypi/fpdf2@2.0.4
+      - pkg:pypi/fpdf2@2.0.5
+      - pkg:pypi/fpdf2@2.0.6
+      - pkg:pypi/fpdf2@2.1.0rc1
+      - pkg:pypi/fpdf2@2.1.0
+      - pkg:pypi/fpdf2@2.2.0rc1
+      - pkg:pypi/fpdf2@2.2.0rc2
+      - pkg:pypi/fpdf2@2.2.0rc3
+      - pkg:pypi/fpdf2@2.2.0
+      - pkg:pypi/fpdf2@2.3.0
+      - pkg:pypi/fpdf2@2.3.1
+      - pkg:pypi/fpdf2@2.3.2
+      - pkg:pypi/fpdf2@2.3.3
+      - pkg:pypi/fpdf2@2.3.4
+      - pkg:pypi/fpdf2@2.3.5
+      - pkg:pypi/fpdf2@2.4.0
+      - pkg:pypi/fpdf2@2.4.1
+      - pkg:pypi/fpdf2@2.4.2
+      - pkg:pypi/fpdf2@2.4.3
+      - pkg:pypi/fpdf2@2.4.4
+      - pkg:pypi/fpdf2@2.4.5
+      - pkg:pypi/fpdf2@2.4.6
+      - pkg:pypi/fpdf2@2.5.0
+      - pkg:pypi/fpdf2@2.5.1
+      - pkg:pypi/fpdf2@2.5.2
+      - pkg:pypi/fpdf2@2.5.3
+      - pkg:pypi/fpdf2@2.5.4
+      - pkg:pypi/fpdf2@2.5.5
+      - pkg:pypi/fpdf2@2.5.6
+      - pkg:pypi/fpdf2@2.5.7
+      - pkg:pypi/fpdf2@2.6.0
+      - pkg:pypi/fpdf2@2.6.1
+      - pkg:pypi/fpdf2@2.7.0
+      - pkg:pypi/fpdf2@2.7.1
+      - pkg:pypi/fpdf2@2.7.2
+      - pkg:pypi/fpdf2@2.7.3
+      - pkg:pypi/fpdf2@2.7.4
+      - pkg:pypi/fpdf2@2.7.5
+      - pkg:pypi/fpdf2@2.7.6
+      - pkg:pypi/fpdf2@2.7.7
+      - pkg:pypi/fpdf2@2.7.8
+      - pkg:pypi/fpdf2@2.7.9
+      - pkg:pypi/fpdf2@2.8.1
+      - pkg:pypi/fpdf2@2.8.2
+      - pkg:pypi/fpdf2@2.8.3
+      - pkg:pypi/fpdf2@2.8.4
+      - pkg:pypi/fpdf2@2.8.5
+      - pkg:pypi/fpdf2@2.8.6
+      - pkg:pypi/fpdf2@2.8.7
+    fixed_packages:
+      - pkg:pypi/fpdf2@2.8.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rw7v-4hrq-x6r9/GHSA-rw7v-4hrq-x6r9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/py-pdf/fpdf2
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/commit/0d27190a8c907e02ebe9cd881471a14d0622b432
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/commit/6e23f610b7946e96e9a5dd0535dcbfbe7ac1397d
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/pull/1824
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/pull/1857
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/releases/tag/2.8.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/py-pdf/fpdf2/security/advisories/GHSA-rw7v-4hrq-x6r9
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-114609
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 14:43:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.2'
+  risk_score: '2.6'

@@ -1,0 +1,111 @@
+advisory_id: GHSA-5m6c-38r8-5w76
+datasource_id: github_osv/GHSA-5m6c-38r8-5w76
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-5m6c-38r8-5w76/GHSA-5m6c-38r8-5w76.json
+aliases:
+  - CVE-2026-102943
+summary: |
+  Dagu MCP DAG specification read bypasses path containment and workspace isolation
+  ## Summary
+
+  The traversal fix for CVE-2026-33344 was implemented as HTTP middleware installed only in the chi handler chain, but the MCP service calls the same API method in process, so arbitrary YAML file read is reachable again through the MCP tool surface with a viewer-role key. Read-only, limited to .yaml/.yml targets. Confirmed at HEAD f6c039f (post v2.10.7).
+
+  ## The defect
+
+  The fix for CVE-2026-33344 is a reflection-based HTTP middleware (internal/frontend/.../api.go, roughly lines 553-597) that inspects a request field named FileName and rejects anything that is not a plain name. It is installed in exactly one place: the chi strict-handler chain (api.go around line 419).
+
+  The MCP service does not go through that chain. internal/service/mcp/server.go calls the API method directly as an in-process Go call:
+
+  ```go
+  func (svc *Service) getDAGSpec(ctx context.Context, name string) (map[string]any, error) {   // line 307
+      resp, err := svc.api.GetDAGSpec(ctx, daguapi.GetDAGSpecRequestObject{
+          FileName: daguapi.DAGFileName(name),                                                 // line 309
+      })
+  ```
+
+  No HTTP request is constructed, so no middleware executes, and the underlying resolver is still uncontained:
+
+  ```go
+  func (store *Storage) locateDAG(nameOrPath string) (string, error) {                 // line 1041
+      if strings.Contains(nameOrPath, string(filepath.Separator)) {                    // line 1042
+          foundPath, err := findDAGFile(nameOrPath)
+          if err == nil {
+              return foundPath, nil                                                    // line 1045, no containment check
+          }
+      }
+  ```
+
+  An absolute path contains a separator, so it takes the first branch and is returned as-is, with no check that it falls under store.baseDir or any entry in store.searchPaths.
+
+  ## Verification
+
+  Verified end to end using the project's own conformance/mcptest harness against a real running HTTP server, not by source reading:
+
+  ```
+  dagu_read {"target":"dag_spec","name":"/abs/outside/secret.yaml"}
+  -> HTTP 200, full file contents returned in data.spec
+  ```
+
+  This also succeeded with a viewer-role API key on an auth-enabled server (auth.mode: builtin), so it is not admin-only. Control test that makes this a residual: the equivalent REST request is correctly blocked (400, "name must only contain alphanumeric characters..."). The HTTP lane is fixed; the MCP lane is not.
+
+  Bounded impact: read only (dagu_change and dagu_execute are both blocked by spec-level name validation; I tested both); only .yaml/.yml targets. Secondary: GetDAGSpec skips the requireWorkspaceVisible check its sibling handlers run, so this also crosses workspace isolation.
+
+  ## Suggested fix
+
+  Move the containment check out of HTTP middleware and into locateDAG itself, rejecting any resolved path that does not fall under baseDir or a configured search path. A middleware that runs on only one of two transports into the same API cannot hold the boundary; the resolver is the correct chokepoint since both transports converge there. Separately, add requireWorkspaceVisible to GetDAGSpec to match its siblings.
+
+  ## Tooling
+
+  AI assistance was used while investigating. The traversal was reproduced against a real running server through the project's own MCP conformance harness, including with a viewer-role API key, and the REST control test confirms the HTTP lane is blocked. Confirmed in the uncontained locateDAG branch and the direct in-process GetDAGSpec call at HEAD.
+impacted_packages:
+  - purl: pkg:github/dagucloud/dagu
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/dagucloud/dagu
+        commit: c15c5406bb7b9551f94ab276705f9fd1cebbf2d2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-5m6c-38r8-5w76/GHSA-5m6c-38r8-5w76.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-863
+references:
+  - url: https://github.com/dagucloud/dagu
+    reference_type:
+    reference_id:
+  - url: https://github.com/dagucloud/dagu/commit/c15c5406bb7b9551f94ab276705f9fd1cebbf2d2
+    reference_type:
+    reference_id:
+  - url: https://github.com/dagucloud/dagu/pull/2424
+    reference_type:
+    reference_id:
+  - url: https://github.com/dagucloud/dagu/releases/tag/v2.11.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/dagucloud/dagu/security/advisories/GHSA-5m6c-38r8-5w76
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102943
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 15:56:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

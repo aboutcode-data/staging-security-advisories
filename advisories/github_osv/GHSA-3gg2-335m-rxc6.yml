@@ -1,0 +1,305 @@
+advisory_id: GHSA-3gg2-335m-rxc6
+datasource_id: github_osv/GHSA-3gg2-335m-rxc6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3gg2-335m-rxc6/GHSA-3gg2-335m-rxc6.json
+aliases:
+  - CVE-2026-126359
+summary: |
+  Hono: `css` helper does not escape a closing tag split between the template and an interpolated value, allowing HTML injection
+  ### Summary
+
+  The `css` helper in `hono/css` escapes a `/` that follows `<` inside an interpolated value so that a value cannot close the `<style>` element. The check only looks inside each value. When the text before a value ends with `<`, whether that is the template itself or an earlier interpolated value, and the next value starts with `/`, the `/` is not escaped and the combined output contains an unescaped closing tag.
+
+  ### Details
+
+  Interpolated string values are escaped one at a time before they are joined with the surrounding template text. The rule that neutralizes `</` therefore cannot see a `<` that belongs to the template. A template such as a `content` declaration that opens with a literal `<` and interpolates a string right after it produces a raw `</style>` when that string starts with `/style>`. During server-side rendering the `<Style />` element is closed early and the rest of the value is interpreted as HTML.
+
+  This issue arises only when `<` is the last character before an interpolation in a `css` template, either written in the template or supplied by a preceding value, and the interpolated value is controlled by a client.
+
+  ### Impact
+
+  A client that controls such a value can inject HTML, including script, into the page rendered on the server.
+
+  This may lead to:
+
+  - Execution of attacker-controlled script in the browser of a user who views the page
+  - Exposure of information available to that page
+
+  This issue affects applications that interpolate untrusted strings into a `css` template immediately after a `<`, including two adjacent interpolations such as `${prefix}${name}` where both are untrusted. Other uses of the `css` helper are not affected.
+
+  ### Workarounds
+
+  Do not interpolate untrusted values into `css` templates, or make sure the text before an interpolated value does not end with `<`.
+impacted_packages:
+  - purl: pkg:npm/hono
+    affected_versions: vers:npm/>=3.12.0|<=4.13.15
+    fixed_versions: vers:npm/4.13.16
+    affected_packages:
+      - pkg:npm/hono@3.12.0
+      - pkg:npm/hono@3.12.1
+      - pkg:npm/hono@3.12.2
+      - pkg:npm/hono@3.12.3
+      - pkg:npm/hono@3.12.4
+      - pkg:npm/hono@3.12.5
+      - pkg:npm/hono@3.12.6
+      - pkg:npm/hono@3.12.7
+      - pkg:npm/hono@3.12.8
+      - pkg:npm/hono@3.12.9
+      - pkg:npm/hono@3.12.10
+      - pkg:npm/hono@3.12.11
+      - pkg:npm/hono@3.12.12
+      - pkg:npm/hono@4.0.0-rc.0
+      - pkg:npm/hono@4.0.0-rc.1
+      - pkg:npm/hono@4.0.0-rc.2
+      - pkg:npm/hono@4.0.0-rc.3
+      - pkg:npm/hono@4.0.0-rc.4
+      - pkg:npm/hono@4.0.0
+      - pkg:npm/hono@4.0.1
+      - pkg:npm/hono@4.0.2
+      - pkg:npm/hono@4.0.3
+      - pkg:npm/hono@4.0.4
+      - pkg:npm/hono@4.0.5
+      - pkg:npm/hono@4.0.6
+      - pkg:npm/hono@4.0.7
+      - pkg:npm/hono@4.0.8
+      - pkg:npm/hono@4.0.9
+      - pkg:npm/hono@4.0.10
+      - pkg:npm/hono@4.1.0-rc.1
+      - pkg:npm/hono@4.1.0
+      - pkg:npm/hono@4.1.1
+      - pkg:npm/hono@4.1.2
+      - pkg:npm/hono@4.1.3
+      - pkg:npm/hono@4.1.4
+      - pkg:npm/hono@4.1.5
+      - pkg:npm/hono@4.1.6
+      - pkg:npm/hono@4.1.7
+      - pkg:npm/hono@4.2.0-rc.1
+      - pkg:npm/hono@4.2.0
+      - pkg:npm/hono@4.2.1
+      - pkg:npm/hono@4.2.2
+      - pkg:npm/hono@4.2.3
+      - pkg:npm/hono@4.2.4
+      - pkg:npm/hono@4.2.5
+      - pkg:npm/hono@4.2.6
+      - pkg:npm/hono@4.2.7
+      - pkg:npm/hono@4.2.8
+      - pkg:npm/hono@4.2.9
+      - pkg:npm/hono@4.3.0
+      - pkg:npm/hono@4.3.1
+      - pkg:npm/hono@4.3.2
+      - pkg:npm/hono@4.3.3
+      - pkg:npm/hono@4.3.4
+      - pkg:npm/hono@4.3.5
+      - pkg:npm/hono@4.3.6
+      - pkg:npm/hono@4.3.7
+      - pkg:npm/hono@4.3.8
+      - pkg:npm/hono@4.3.9
+      - pkg:npm/hono@4.3.10
+      - pkg:npm/hono@4.3.11
+      - pkg:npm/hono@4.4.0-rc.1
+      - pkg:npm/hono@4.4.0
+      - pkg:npm/hono@4.4.1
+      - pkg:npm/hono@4.4.2
+      - pkg:npm/hono@4.4.3
+      - pkg:npm/hono@4.4.4
+      - pkg:npm/hono@4.4.5
+      - pkg:npm/hono@4.4.6
+      - pkg:npm/hono@4.4.7
+      - pkg:npm/hono@4.4.8
+      - pkg:npm/hono@4.4.9
+      - pkg:npm/hono@4.4.10
+      - pkg:npm/hono@4.4.11
+      - pkg:npm/hono@4.4.12
+      - pkg:npm/hono@4.4.13
+      - pkg:npm/hono@4.5.0-rc.1
+      - pkg:npm/hono@4.5.0-rc.2
+      - pkg:npm/hono@4.5.0
+      - pkg:npm/hono@4.5.1
+      - pkg:npm/hono@4.5.2
+      - pkg:npm/hono@4.5.3
+      - pkg:npm/hono@4.5.4
+      - pkg:npm/hono@4.5.5
+      - pkg:npm/hono@4.5.6
+      - pkg:npm/hono@4.5.7
+      - pkg:npm/hono@4.5.8
+      - pkg:npm/hono@4.5.9
+      - pkg:npm/hono@4.5.10
+      - pkg:npm/hono@4.5.11
+      - pkg:npm/hono@4.6.0
+      - pkg:npm/hono@4.6.1
+      - pkg:npm/hono@4.6.2
+      - pkg:npm/hono@4.6.3
+      - pkg:npm/hono@4.6.4
+      - pkg:npm/hono@4.6.5
+      - pkg:npm/hono@4.6.6
+      - pkg:npm/hono@4.6.7
+      - pkg:npm/hono@4.6.8
+      - pkg:npm/hono@4.6.9
+      - pkg:npm/hono@4.6.10
+      - pkg:npm/hono@4.6.11
+      - pkg:npm/hono@4.6.12
+      - pkg:npm/hono@4.6.13
+      - pkg:npm/hono@4.6.14
+      - pkg:npm/hono@4.6.15
+      - pkg:npm/hono@4.6.16
+      - pkg:npm/hono@4.6.17
+      - pkg:npm/hono@4.6.18
+      - pkg:npm/hono@4.6.19
+      - pkg:npm/hono@4.6.20
+      - pkg:npm/hono@4.7.0
+      - pkg:npm/hono@4.7.1
+      - pkg:npm/hono@4.7.2
+      - pkg:npm/hono@4.7.3
+      - pkg:npm/hono@4.7.4
+      - pkg:npm/hono@4.7.5
+      - pkg:npm/hono@4.7.6
+      - pkg:npm/hono@4.7.7
+      - pkg:npm/hono@4.7.8
+      - pkg:npm/hono@4.7.9
+      - pkg:npm/hono@4.7.10
+      - pkg:npm/hono@4.7.11
+      - pkg:npm/hono@4.8.0
+      - pkg:npm/hono@4.8.1
+      - pkg:npm/hono@4.8.2
+      - pkg:npm/hono@4.8.3
+      - pkg:npm/hono@4.8.4
+      - pkg:npm/hono@4.8.5
+      - pkg:npm/hono@4.8.6
+      - pkg:npm/hono@4.8.7
+      - pkg:npm/hono@4.8.8
+      - pkg:npm/hono@4.8.9
+      - pkg:npm/hono@4.8.10
+      - pkg:npm/hono@4.8.11
+      - pkg:npm/hono@4.8.12
+      - pkg:npm/hono@4.9.0
+      - pkg:npm/hono@4.9.1
+      - pkg:npm/hono@4.9.2
+      - pkg:npm/hono@4.9.3
+      - pkg:npm/hono@4.9.4
+      - pkg:npm/hono@4.9.5
+      - pkg:npm/hono@4.9.6
+      - pkg:npm/hono@4.9.7
+      - pkg:npm/hono@4.9.8
+      - pkg:npm/hono@4.9.9
+      - pkg:npm/hono@4.9.10
+      - pkg:npm/hono@4.9.11
+      - pkg:npm/hono@4.9.12
+      - pkg:npm/hono@4.10.0
+      - pkg:npm/hono@4.10.1
+      - pkg:npm/hono@4.10.2
+      - pkg:npm/hono@4.10.3
+      - pkg:npm/hono@4.10.4
+      - pkg:npm/hono@4.10.5
+      - pkg:npm/hono@4.10.6
+      - pkg:npm/hono@4.10.7
+      - pkg:npm/hono@4.10.8
+      - pkg:npm/hono@4.11.0
+      - pkg:npm/hono@4.11.1
+      - pkg:npm/hono@4.11.2
+      - pkg:npm/hono@4.11.3
+      - pkg:npm/hono@4.11.4
+      - pkg:npm/hono@4.11.5
+      - pkg:npm/hono@4.11.6
+      - pkg:npm/hono@4.11.7
+      - pkg:npm/hono@4.11.8
+      - pkg:npm/hono@4.11.9
+      - pkg:npm/hono@4.11.10
+      - pkg:npm/hono@4.12.0
+      - pkg:npm/hono@4.12.1
+      - pkg:npm/hono@4.12.2
+      - pkg:npm/hono@4.12.3
+      - pkg:npm/hono@4.12.4
+      - pkg:npm/hono@4.12.5
+      - pkg:npm/hono@4.12.6
+      - pkg:npm/hono@4.12.7
+      - pkg:npm/hono@4.12.8
+      - pkg:npm/hono@4.12.9
+      - pkg:npm/hono@4.12.10
+      - pkg:npm/hono@4.12.11
+      - pkg:npm/hono@4.12.12
+      - pkg:npm/hono@4.12.13
+      - pkg:npm/hono@4.12.14
+      - pkg:npm/hono@4.12.15
+      - pkg:npm/hono@4.12.16
+      - pkg:npm/hono@4.12.17
+      - pkg:npm/hono@4.12.18
+      - pkg:npm/hono@4.12.19
+      - pkg:npm/hono@4.12.20
+      - pkg:npm/hono@4.12.21
+      - pkg:npm/hono@4.12.22
+      - pkg:npm/hono@4.12.23
+      - pkg:npm/hono@4.12.24
+      - pkg:npm/hono@4.12.25
+      - pkg:npm/hono@4.12.26
+      - pkg:npm/hono@4.12.27
+      - pkg:npm/hono@4.12.28
+      - pkg:npm/hono@4.12.29
+      - pkg:npm/hono@4.12.30
+      - pkg:npm/hono@4.12.31
+      - pkg:npm/hono@4.12.32
+      - pkg:npm/hono@4.12.33
+      - pkg:npm/hono@4.12.34
+      - pkg:npm/hono@4.13.0
+      - pkg:npm/hono@4.13.1
+      - pkg:npm/hono@4.13.2
+      - pkg:npm/hono@4.13.3
+      - pkg:npm/hono@4.13.4
+      - pkg:npm/hono@4.13.5
+      - pkg:npm/hono@4.13.6
+      - pkg:npm/hono@4.13.7
+      - pkg:npm/hono@4.13.8
+      - pkg:npm/hono@4.13.9
+      - pkg:npm/hono@4.13.10
+      - pkg:npm/hono@4.13.11
+      - pkg:npm/hono@4.13.12
+      - pkg:npm/hono@4.13.13
+      - pkg:npm/hono@4.13.14
+      - pkg:npm/hono@4.13.15
+    fixed_packages:
+      - pkg:npm/hono@4.13.16
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/honojs/hono
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/honojs/hono
+        commit: 15bbd96ad1b62a0b189db4fd8dc7bf8ef280c513
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3gg2-335m-rxc6/GHSA-3gg2-335m-rxc6.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/honojs/hono
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/commit/15bbd96ad1b62a0b189db4fd8dc7bf8ef280c513
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/releases/tag/v4.13.16
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/security/advisories/GHSA-3gg2-335m-rxc6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 23:22:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.1'
+  risk_score: '1.6'

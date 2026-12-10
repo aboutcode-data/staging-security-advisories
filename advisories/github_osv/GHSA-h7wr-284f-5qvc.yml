@@ -1,0 +1,78 @@
+advisory_id: GHSA-h7wr-284f-5qvc
+datasource_id: github_osv/GHSA-h7wr-284f-5qvc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-h7wr-284f-5qvc/GHSA-h7wr-284f-5qvc.json
+aliases:
+  - CVE-2026-118261
+summary: |
+  Echo: Decompress permits unbounded gzip expansion in v4
+  ## Impact
+
+  Echo v4's opt-in Decompress middleware exposed a gzip-decoded request stream without limiting its expanded size. A small compressed request could therefore produce a very large decoded body. Handlers that read or bind that body could consume excessive memory or CPU, and repeated or concurrent requests could cause denial of service.
+
+  The middleware is not enabled by default. A limit on the compressed request size alone does not bound the decompressed size. Applications that already apply an effective body limit after decompression have reduced exposure.
+
+  ## Affected versions and patch
+
+  Echo v4 versions through v4.16.0 are affected. Upgrade to [v4.16.1](https://github.com/labstack/echo/releases/tag/v4.16.1).
+
+  The patch adds `DecompressConfig.MaxDecompressedSize`, defaulting to 100 MiB when zero. A value of `-1` explicitly disables the limit. Reading beyond the cap returns `ErrStatusRequestEntityTooLarge` (HTTP 413), including through JSON and XML binding. Bodies exactly at the configured limit remain valid. Streaming enforcement requires callers to handle body-read errors.
+
+  [Fix commit](https://github.com/labstack/echo/commit/3fb0ba7e17645bb65611e2a08875d0a2f65c421f).
+
+  ## Workarounds
+
+  Disable gzip request decompression on exposed routes, or place BodyLimit after Decompress so the application limit applies to decoded bytes. Apply suitable request deadlines and concurrency limits as well.
+
+  ## Credits
+
+  Reported by @q490107865. The exact-limit behavior incorporates @Shubham-Padkonde's work in [#3136](https://github.com/labstack/echo/pull/3136).
+impacted_packages:
+  - purl: pkg:github/labstack/echo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/labstack/echo
+        commit: 3fb0ba7e17645bb65611e2a08875d0a2f65c421f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-h7wr-284f-5qvc/GHSA-h7wr-284f-5qvc.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-409
+  - CWE-400
+references:
+  - url: https://github.com/labstack/echo
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/commit/3fb0ba7e17645bb65611e2a08875d0a2f65c421f
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/pull/3136
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/releases/tag/v4.16.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/security/advisories/GHSA-h7wr-284f-5qvc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 20:49:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

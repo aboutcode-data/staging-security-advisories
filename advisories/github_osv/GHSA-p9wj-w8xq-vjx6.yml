@@ -1,0 +1,92 @@
+advisory_id: GHSA-p9wj-w8xq-vjx6
+datasource_id: github_osv/GHSA-p9wj-w8xq-vjx6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-p9wj-w8xq-vjx6/GHSA-p9wj-w8xq-vjx6.json
+aliases:
+  - CVE-2026-126209
+summary: |
+  Loofah allowed_uri? treats javascript&#x3a alert(1) as safe
+  ## Summary
+
+  `Loofah::HTML5::Scrub.allowed_uri?` returns `true` for a `javascript:` or `vbscript:` URI whose scheme is split by a numeric character reference without a trailing semicolon, followed by a character that `allowed_uri?` strips, such as a space or tab. A browser ends the reference at that character and reads `javascript&#x3a alert(1)` as `javascript: alert(1)`.
+
+  ## Details
+
+  `allowed_uri?` strips control characters and whitespace before it decodes numeric character references. Removing the character that ends a semicolon-less reference lets the reference run on into the following text, so `&#x3a alert` decodes as `&#x3aa` (U+03AA) instead of a colon, and no scheme is detected. The same applies to decimal references and to references that encode a scheme letter, as in `&#x6a\tavascript:alert(1)`.
+
+  Loofah's default `sanitize()` path is **not** affected, because Nokogiri decodes the entity during parsing before Loofah evaluates the URI. This issue affects only callers of the public `allowed_uri?` string-level helper that pass it HTML-encoded strings.
+
+  ## Impact
+
+  Applications that validate a user-controlled URL with `Loofah::HTML5::Scrub.allowed_uri?` and then render the approved value into an `href` or another browser-interpreted URI attribute may be vulnerable to cross-site scripting. `Rails::HTML::Sanitizer.allowed_uri?` re-exports the same helper.
+
+  ## Mitigation
+
+  Upgrade to Loofah >= 2.25.3.
+
+  ## Credit
+
+  Responsibly reported by GitHub user @manus-pi.
+impacted_packages:
+  - purl: pkg:gem/loofah
+    affected_versions: vers:gem/>=2.25.0|<2.25.3
+    fixed_versions: vers:gem/2.25.3
+    affected_packages:
+      - pkg:gem/loofah@2.25.0
+      - pkg:gem/loofah@2.25.1
+      - pkg:gem/loofah@2.25.2
+    fixed_packages:
+      - pkg:gem/loofah@2.25.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/flavorjones/loofah
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/flavorjones/loofah
+        commit: 62c04841e8252a1b5373afcd2b89fb9b8279e317
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-p9wj-w8xq-vjx6/GHSA-p9wj-w8xq-vjx6.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-184
+  - CWE-79
+references:
+  - url: https://github.com/flavorjones/loofah
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/commit/62c04841e8252a1b5373afcd2b89fb9b8279e317
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/pull/324
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/releases/tag/v2.25.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/security/advisories/GHSA-p9wj-w8xq-vjx6
+    reference_type:
+    reference_id:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/loofah/GHSA-p9wj-w8xq-vjx6.yml
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 21:26:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

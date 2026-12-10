@@ -1,0 +1,132 @@
+advisory_id: GHSA-35rr-xwfh-x789
+datasource_id: github_osv/GHSA-35rr-xwfh-x789
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-35rr-xwfh-x789/GHSA-35rr-xwfh-x789.json
+aliases:
+  - CVE-2026-118246
+summary: |
+  Highcharts Core: `breadcrumbs.style` keys become SVG event-handler attributes
+  ### Impact
+  The breadcrumbs `style` option is applied to the breadcrumb button as SVG attributes rather than as CSS, and the attribute names are not filtered. An attacker who controls the chart configuration can supply keys under `breadcrumbs.style` that name event handlers, and those keys become live handlers on the breadcrumb button, so the attacker's script runs in the origin of the page hosting the chart. The option is reached through `drilldown.breadcrumbs`, `navigation.breadcrumbs` and the `breadcrumbs` option of the treemap, sunburst and treegraph series. Exploitation requires that untrusted data reach the chart configuration and that a user drill down, or traverse into a level of a hierarchical series, so that the breadcrumbs render, and then hover over or activate the breadcrumb button. Charts rendered in styled mode do not apply the option and are not affected. Charts built with Highcharts Stock, Maps and Gantt are included, since those ship from the same package as Core.
+
+  ### Workarounds
+  Verified against published bundles on 10.0.0, 11.4.8, 12.3.0 and 13.0.2.
+
+  Load immediately after Highcharts, before any chart is created:
+
+  ```js
+  // Workaround fix for all affected Highcharts versions: 10.0.0-13.0.2
+  ((H)=>{const S=H.SVGElement.prototype,D=S._defaultSetter;S._defaultSetter=function _defaultSetter(v,k,e){/^on/i.test(k)||D.call(this,v,k,e)};})(Highcharts);
+  // End of the workaround fix
+  ```
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install highcharts@13.1.0`. If you load Highcharts from the CDN, use the versioned URLs on code.highcharts.com, for example `https://code.highcharts.com/13.1.0/highcharts.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/getting-started/installation).
+impacted_packages:
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=10.0.0|<11.4.9
+    fixed_versions: vers:npm/11.4.9
+    affected_packages:
+      - pkg:npm/highcharts@10.0.0
+      - pkg:npm/highcharts@10.1.0
+      - pkg:npm/highcharts@10.2.0
+      - pkg:npm/highcharts@10.2.1
+      - pkg:npm/highcharts@10.3.0
+      - pkg:npm/highcharts@10.3.1
+      - pkg:npm/highcharts@10.3.2
+      - pkg:npm/highcharts@10.3.3
+      - pkg:npm/highcharts@11.0.0
+      - pkg:npm/highcharts@11.0.1
+      - pkg:npm/highcharts@11.1.0
+      - pkg:npm/highcharts@11.2.0
+      - pkg:npm/highcharts@11.3.0
+      - pkg:npm/highcharts@11.4.0
+      - pkg:npm/highcharts@11.4.1
+      - pkg:npm/highcharts@11.4.2
+      - pkg:npm/highcharts@11.4.3
+      - pkg:npm/highcharts@11.4.4
+      - pkg:npm/highcharts@11.4.5
+      - pkg:npm/highcharts@11.4.6
+      - pkg:npm/highcharts@11.4.7
+      - pkg:npm/highcharts@11.4.8
+    fixed_packages:
+      - pkg:npm/highcharts@11.4.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=12.0.0|<12.6.1
+    fixed_versions: vers:npm/12.6.1
+    affected_packages:
+      - pkg:npm/highcharts@12.0.0
+      - pkg:npm/highcharts@12.0.1
+      - pkg:npm/highcharts@12.0.2
+      - pkg:npm/highcharts@12.1.0
+      - pkg:npm/highcharts@12.1.1
+      - pkg:npm/highcharts@12.1.2
+      - pkg:npm/highcharts@12.2.0
+      - pkg:npm/highcharts@12.3.0
+      - pkg:npm/highcharts@12.4.0
+      - pkg:npm/highcharts@12.5.0
+      - pkg:npm/highcharts@12.6.0
+    fixed_packages:
+      - pkg:npm/highcharts@12.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=13.0.0|<=13.0.2
+    fixed_versions: vers:npm/13.1.0
+    affected_packages:
+      - pkg:npm/highcharts@13.0.0
+      - pkg:npm/highcharts@13.0.1
+      - pkg:npm/highcharts@13.0.2
+    fixed_packages:
+      - pkg:npm/highcharts@13.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: b0fafdaaee7d0cac2ecfeb0eaf37b11cd40594ef
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:H/VI:H/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-35rr-xwfh-x789/GHSA-35rr-xwfh-x789.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/b0fafdaaee7d0cac2ecfeb0eaf37b11cd40594ef
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/v13.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-35rr-xwfh-x789
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118246
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:56:07+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

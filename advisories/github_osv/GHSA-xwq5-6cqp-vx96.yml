@@ -1,0 +1,106 @@
+advisory_id: GHSA-xwq5-6cqp-vx96
+datasource_id: github_osv/GHSA-xwq5-6cqp-vx96
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xwq5-6cqp-vx96/GHSA-xwq5-6cqp-vx96.json
+aliases:
+  - CVE-2026-118655
+summary: |
+  Echo has a Static Middleware Double-Unescape Path Traversal
+  ## Summary
+
+  Commit a9ede66a (PR #3006, issue #2599) silently fixed a path traversal vulnerability in the Echo web framework's static file middleware.
+
+  ## Vulnerability
+
+  The static middleware double-unescaped URL paths. Go's net/http already decodes Request.URL.Path, but middleware/static.go unconditionally called url.PathUnescape() again:
+
+  ```go
+  // BEFORE (vulnerable)
+  pathUnescape := true
+  ```
+
+  This reassembled path traversal sequences from double-encoded input. An attacker could send GET /%2e%2e%2fsecret.txt or /..%252fsecret.txt and the double-unescape would produce ../secret.txt.
+
+  ## Fix
+  ```go
+  // AFTER (fixed)
+  pathUnescape := false
+  ```
+
+  The commit's test TestStatic_percentEncodedTraversalIsBlocked explicitly verifies traversal vectors are blocked.
+
+  ## Impact
+  Arbitrary file read from server filesystem via percent-encoded path traversal.
+
+  ## References
+  - Fix: https://github.com/labstack/echo/commit/a9ede66a
+  - Issue: https://github.com/labstack/echo/issues/2599
+  - PR: https://github.com/labstack/echo/pull/3006
+
+  ## Patches
+
+  Fixed in `github.com/labstack/echo/v5` v5.2.0 and `github.com/labstack/echo/v4` v4.15.3, where the Static middleware stopped unescaping an already decoded path. Maintainer analysis: reading files outside the configured root could not be reproduced; the confirmed impact was that a double-encoded slash (`%252F`) could reach a file under a guarded route when the Static middleware is registered globally. Upgrade to v5.4.0 / v4.16.0 or later, which also includes related fixes for encoded and dot-segment paths.
+
+  ## Workarounds
+
+  Keep files that need protection outside the Static middleware's root directory.
+impacted_packages:
+  - purl: pkg:github/labstack/echo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/labstack/echo
+        commit: c3fa2a27ff92b2b8db360de614f999ef1da24725
+        patch_text:
+      - vcs_url: https://github.com/labstack/echo
+        commit: a9ede66a5a7196411131beb1ee801e75bbaf7ac6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xwq5-6cqp-vx96/GHSA-xwq5-6cqp-vx96.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-174
+references:
+  - url: https://github.com/labstack/echo
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/commit/a9ede66a5a7196411131beb1ee801e75bbaf7ac6
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/commit/c3fa2a27ff92b2b8db360de614f999ef1da24725
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/issues/2599
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/pull/3006
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/releases/tag/v4.15.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/releases/tag/v5.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/labstack/echo/security/advisories/GHSA-xwq5-6cqp-vx96
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 21:04:39+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

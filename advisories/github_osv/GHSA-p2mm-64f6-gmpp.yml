@@ -1,0 +1,152 @@
+advisory_id: GHSA-p2mm-64f6-gmpp
+datasource_id: github_osv/GHSA-p2mm-64f6-gmpp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-p2mm-64f6-gmpp/GHSA-p2mm-64f6-gmpp.json
+aliases:
+  - CVE-2026-63471
+summary: |
+  fastapi-code-generator: Import-time RCE via route path -> unescaped @app.get('...') decorator
+  ### Summary
+
+  fastapi-code-generator (koxudaxi) emits the OpenAPI path into the generated main.py route decorator as a single-quoted string literal (`@app.get('/u/<path>/x')`) without escaping the `'`. A `'` in the path closes the decorator string and, via concatenation, injects a live expression that the decorator argument evaluates when main.py is imported (the ASGI server imports it at startup) -- code execution, no request needed. The path is a pure data field. Verified on fastapi-code-generator 0.8.0 / Python 3 / FastAPI.
+
+  ### Details
+
+  ```python
+  @app.get('/u/'+(__import__("os").system('…') or "")+'/x', response_model=None)
+  def get_thing() -> None:
+   pass
+  ```
+
+  The generator post-processes output with black/isort, so a syntax-breaking payload aborts generation (DoS); a valid-Python concat (`'+expr+'`, kept valid with `(… or "")`) is written and runs at import. info.description (`description='…'`), tags, and parameter defaults are `'`-escaped; the path in @app.get('…') is the unescaped sink. Models come from datamodel-code-generator (repr-escaped, no RCE).
+
+  Not a duplicate: distinct product from OpenAPI Generator's python-fastapi backend (different codebase/template/decorator); and distinct from the operation-summary docstring sink in the same product.
+
+  ### PoC
+
+  `reproduce.sh` (+ `make_spec.py`) attached: generates the app and merely imports main.py; the injected expression runs at decorator evaluation and writes a marker. Verified on 0.8.0.
+
+  ### Impact
+
+  Code execution at import/startup in any application/CI that generates a FastAPI app with fastapi-code-generator from an attacker-controlled or attacker-influenced spec and imports/serves it. Estimated Critical, e.g. `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N`.
+
+  ### Suggested fix
+
+  Escape the path for the Python string literal (escape ', \, newlines via repr) before emitting @app.get('…'), and validate path characters.
+
+  [maintainer-report.txt](https://github.com/user-attachments/files/29534357/maintainer-report.txt)
+  [make_spec.py](https://github.com/user-attachments/files/29534358/make_spec.py)
+  [reproduce.sh](https://github.com/user-attachments/files/29534359/reproduce.sh)
+impacted_packages:
+  - purl: pkg:pypi/fastapi-code-generator
+    affected_versions: vers:pypi/<0.8.1
+    fixed_versions: vers:pypi/0.8.1
+    affected_packages:
+      - pkg:pypi/fastapi-code-generator@0.0.1
+      - pkg:pypi/fastapi-code-generator@0.0.2
+      - pkg:pypi/fastapi-code-generator@0.0.3
+      - pkg:pypi/fastapi-code-generator@0.0.4
+      - pkg:pypi/fastapi-code-generator@0.0.5
+      - pkg:pypi/fastapi-code-generator@0.0.6
+      - pkg:pypi/fastapi-code-generator@0.0.7
+      - pkg:pypi/fastapi-code-generator@0.0.8
+      - pkg:pypi/fastapi-code-generator@0.0.9
+      - pkg:pypi/fastapi-code-generator@0.0.10
+      - pkg:pypi/fastapi-code-generator@0.0.11
+      - pkg:pypi/fastapi-code-generator@0.0.12
+      - pkg:pypi/fastapi-code-generator@0.0.13
+      - pkg:pypi/fastapi-code-generator@0.0.14
+      - pkg:pypi/fastapi-code-generator@0.0.15
+      - pkg:pypi/fastapi-code-generator@0.0.16
+      - pkg:pypi/fastapi-code-generator@0.0.17
+      - pkg:pypi/fastapi-code-generator@0.0.18
+      - pkg:pypi/fastapi-code-generator@0.0.19
+      - pkg:pypi/fastapi-code-generator@0.1.0
+      - pkg:pypi/fastapi-code-generator@0.1.1
+      - pkg:pypi/fastapi-code-generator@0.2.0
+      - pkg:pypi/fastapi-code-generator@0.2.1
+      - pkg:pypi/fastapi-code-generator@0.2.2
+      - pkg:pypi/fastapi-code-generator@0.2.3
+      - pkg:pypi/fastapi-code-generator@0.2.4
+      - pkg:pypi/fastapi-code-generator@0.2.5
+      - pkg:pypi/fastapi-code-generator@0.2.6
+      - pkg:pypi/fastapi-code-generator@0.2.7
+      - pkg:pypi/fastapi-code-generator@0.3.0
+      - pkg:pypi/fastapi-code-generator@0.3.1
+      - pkg:pypi/fastapi-code-generator@0.3.2
+      - pkg:pypi/fastapi-code-generator@0.3.3
+      - pkg:pypi/fastapi-code-generator@0.3.4
+      - pkg:pypi/fastapi-code-generator@0.3.5
+      - pkg:pypi/fastapi-code-generator@0.3.6
+      - pkg:pypi/fastapi-code-generator@0.4.0
+      - pkg:pypi/fastapi-code-generator@0.4.1
+      - pkg:pypi/fastapi-code-generator@0.4.2
+      - pkg:pypi/fastapi-code-generator@0.4.3
+      - pkg:pypi/fastapi-code-generator@0.4.4
+      - pkg:pypi/fastapi-code-generator@0.5.0
+      - pkg:pypi/fastapi-code-generator@0.5.1
+      - pkg:pypi/fastapi-code-generator@0.5.2
+      - pkg:pypi/fastapi-code-generator@0.5.3rc0
+      - pkg:pypi/fastapi-code-generator@0.5.3
+      - pkg:pypi/fastapi-code-generator@0.5.4
+      - pkg:pypi/fastapi-code-generator@0.6.0
+      - pkg:pypi/fastapi-code-generator@0.7.0
+      - pkg:pypi/fastapi-code-generator@0.8.0
+    fixed_packages:
+      - pkg:pypi/fastapi-code-generator@0.8.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/koxudaxi/fastapi-code-generator
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/koxudaxi/fastapi-code-generator
+        commit: b3b9bd66e0b0c4d8c686fda700258104615a1332
+        patch_text:
+      - vcs_url: https://github.com/koxudaxi/fastapi-code-generator
+        commit: 49301dbdb82170d7f50877419d994b05cb1fa2bc
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-p2mm-64f6-gmpp/GHSA-p2mm-64f6-gmpp.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+  - CWE-116
+references:
+  - url: https://github.com/koxudaxi/fastapi-code-generator
+    reference_type:
+    reference_id:
+  - url: https://github.com/koxudaxi/fastapi-code-generator/commit/49301dbdb82170d7f50877419d994b05cb1fa2bc
+    reference_type:
+    reference_id:
+  - url: https://github.com/koxudaxi/fastapi-code-generator/commit/b3b9bd66e0b0c4d8c686fda700258104615a1332
+    reference_type:
+    reference_id:
+  - url: https://github.com/koxudaxi/fastapi-code-generator/releases/tag/0.8.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/koxudaxi/fastapi-code-generator/security/advisories/GHSA-p2mm-64f6-gmpp
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-63471
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 19:48:08+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.4'
+  risk_score: '4.2'

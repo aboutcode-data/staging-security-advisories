@@ -1,0 +1,212 @@
+advisory_id: GHSA-5793-x2q3-c3q7
+datasource_id: github_osv/GHSA-5793-x2q3-c3q7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5793-x2q3-c3q7/GHSA-5793-x2q3-c3q7.json
+aliases:
+  - CVE-2026-118251
+summary: |
+  Highcharts: `javascript:` URL in credits.href runs script on click
+  ### Impact
+  A `credits.href` value beginning with `javascript:` is assigned to the window location when the credits label is clicked, without being checked against an allowed-scheme list. An attacker who controls the chart configuration can therefore run script in the origin of the page hosting the chart. Exploitation requires that untrusted data reach the chart configuration and that a user click the credits label. Charts built with Highcharts Stock, Maps and Gantt are included, since those ship from the same package as Core.
+
+  ### Workarounds
+  Drop-in fix - for any versions affected (5.0.0-13.0.2).
+  Add the below IIFE to run after Highcharts is loaded, but before a chart is created.
+
+  ```js
+  !function(t){if(t&&t.Chart&&!t.Chart.prototype.creditsHrefPatched){var r=t.Chart.prototype,e=r.addCredits;r.addCredits=function(n){var o=t.merge(!0,this.options.credits,n);return o&&o.href&&!c(o.href)&&delete o.href,e.call(this,o)},r.creditsHrefPatched=!0}function c(r){var e=t.AST&&t.AST.allowedReferences||["https://","http://","mailto:","/","../","./","#"];return"string"==typeof r&&e.some(function(t){return 0===r.indexOf(t)})}}(Highcharts);
+  ```
+  [Live demo & testing](https://jsfiddle.net/BlackLabel/6a09ws1f/)
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install highcharts@ 13.1.0`. If you load Highcharts from the CDN, use the versioned URLs on code.highcharts.com, for example `https://code.highcharts.com/13.1.0/highcharts.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/getting-started/installation).
+impacted_packages:
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=13.0.0|<=13.0.2
+    fixed_versions: vers:npm/13.1.0
+    affected_packages:
+      - pkg:npm/highcharts@13.0.0
+      - pkg:npm/highcharts@13.0.1
+      - pkg:npm/highcharts@13.0.2
+    fixed_packages:
+      - pkg:npm/highcharts@13.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/<11.4.9
+    fixed_versions: vers:npm/11.4.9
+    affected_packages:
+      - pkg:npm/highcharts@0.0.1
+      - pkg:npm/highcharts@0.0.2
+      - pkg:npm/highcharts@0.0.3
+      - pkg:npm/highcharts@0.0.4
+      - pkg:npm/highcharts@0.0.5
+      - pkg:npm/highcharts@0.0.6
+      - pkg:npm/highcharts@0.0.8
+      - pkg:npm/highcharts@0.0.9
+      - pkg:npm/highcharts@0.0.10
+      - pkg:npm/highcharts@0.0.11
+      - pkg:npm/highcharts@4.1.10
+      - pkg:npm/highcharts@4.2.0
+      - pkg:npm/highcharts@4.2.1
+      - pkg:npm/highcharts@4.2.2
+      - pkg:npm/highcharts@4.2.3
+      - pkg:npm/highcharts@4.2.4
+      - pkg:npm/highcharts@4.2.5
+      - pkg:npm/highcharts@4.2.6
+      - pkg:npm/highcharts@4.2.7
+      - pkg:npm/highcharts@5.0.0
+      - pkg:npm/highcharts@5.0.1
+      - pkg:npm/highcharts@5.0.2
+      - pkg:npm/highcharts@5.0.3
+      - pkg:npm/highcharts@5.0.4
+      - pkg:npm/highcharts@5.0.5
+      - pkg:npm/highcharts@5.0.6
+      - pkg:npm/highcharts@5.0.7
+      - pkg:npm/highcharts@5.0.8
+      - pkg:npm/highcharts@5.0.9
+      - pkg:npm/highcharts@5.0.10
+      - pkg:npm/highcharts@5.0.11
+      - pkg:npm/highcharts@5.0.12
+      - pkg:npm/highcharts@5.0.13
+      - pkg:npm/highcharts@5.0.14
+      - pkg:npm/highcharts@5.0.15
+      - pkg:npm/highcharts@6.0.0
+      - pkg:npm/highcharts@6.0.1
+      - pkg:npm/highcharts@6.0.2
+      - pkg:npm/highcharts@6.0.3
+      - pkg:npm/highcharts@6.0.4
+      - pkg:npm/highcharts@6.0.5
+      - pkg:npm/highcharts@6.0.6
+      - pkg:npm/highcharts@6.0.7
+      - pkg:npm/highcharts@6.1.0
+      - pkg:npm/highcharts@6.1.1
+      - pkg:npm/highcharts@6.1.2
+      - pkg:npm/highcharts@6.1.3
+      - pkg:npm/highcharts@6.1.4
+      - pkg:npm/highcharts@6.2.0
+      - pkg:npm/highcharts@7.0.0
+      - pkg:npm/highcharts@7.0.1
+      - pkg:npm/highcharts@7.0.2
+      - pkg:npm/highcharts@7.0.3
+      - pkg:npm/highcharts@7.1.0
+      - pkg:npm/highcharts@7.1.1
+      - pkg:npm/highcharts@7.1.2
+      - pkg:npm/highcharts@7.1.3
+      - pkg:npm/highcharts@7.2.0
+      - pkg:npm/highcharts@7.2.1
+      - pkg:npm/highcharts@7.2.2
+      - pkg:npm/highcharts@8.0.0
+      - pkg:npm/highcharts@8.0.1
+      - pkg:npm/highcharts@8.0.2
+      - pkg:npm/highcharts@8.0.3
+      - pkg:npm/highcharts@8.0.4
+      - pkg:npm/highcharts@8.1.0
+      - pkg:npm/highcharts@8.1.1
+      - pkg:npm/highcharts@8.1.2
+      - pkg:npm/highcharts@8.2.0
+      - pkg:npm/highcharts@8.2.2
+      - pkg:npm/highcharts@9.0.0
+      - pkg:npm/highcharts@9.0.1
+      - pkg:npm/highcharts@9.1.0
+      - pkg:npm/highcharts@9.1.1
+      - pkg:npm/highcharts@9.1.2
+      - pkg:npm/highcharts@9.2.0
+      - pkg:npm/highcharts@9.2.1
+      - pkg:npm/highcharts@9.2.2
+      - pkg:npm/highcharts@9.3.0
+      - pkg:npm/highcharts@9.3.1
+      - pkg:npm/highcharts@9.3.2
+      - pkg:npm/highcharts@9.3.3
+      - pkg:npm/highcharts@10.0.0
+      - pkg:npm/highcharts@10.1.0
+      - pkg:npm/highcharts@10.2.0
+      - pkg:npm/highcharts@10.2.1
+      - pkg:npm/highcharts@10.3.0
+      - pkg:npm/highcharts@10.3.1
+      - pkg:npm/highcharts@10.3.2
+      - pkg:npm/highcharts@10.3.3
+      - pkg:npm/highcharts@11.0.0
+      - pkg:npm/highcharts@11.0.1
+      - pkg:npm/highcharts@11.1.0
+      - pkg:npm/highcharts@11.2.0
+      - pkg:npm/highcharts@11.3.0
+      - pkg:npm/highcharts@11.4.0
+      - pkg:npm/highcharts@11.4.1
+      - pkg:npm/highcharts@11.4.2
+      - pkg:npm/highcharts@11.4.3
+      - pkg:npm/highcharts@11.4.4
+      - pkg:npm/highcharts@11.4.5
+      - pkg:npm/highcharts@11.4.6
+      - pkg:npm/highcharts@11.4.7
+      - pkg:npm/highcharts@11.4.8
+    fixed_packages:
+      - pkg:npm/highcharts@11.4.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=12.0.0|<12.6.1
+    fixed_versions: vers:npm/12.6.1
+    affected_packages:
+      - pkg:npm/highcharts@12.0.0
+      - pkg:npm/highcharts@12.0.1
+      - pkg:npm/highcharts@12.0.2
+      - pkg:npm/highcharts@12.1.0
+      - pkg:npm/highcharts@12.1.1
+      - pkg:npm/highcharts@12.1.2
+      - pkg:npm/highcharts@12.2.0
+      - pkg:npm/highcharts@12.3.0
+      - pkg:npm/highcharts@12.4.0
+      - pkg:npm/highcharts@12.5.0
+      - pkg:npm/highcharts@12.6.0
+    fixed_packages:
+      - pkg:npm/highcharts@12.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: 9534773d0f41400aac0945bf8aaebc38dfc72aff
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:H/VI:H/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-5793-x2q3-c3q7/GHSA-5793-x2q3-c3q7.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/9534773d0f41400aac0945bf8aaebc38dfc72aff
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/pull/25315
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/v13.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-5793-x2q3-c3q7
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:56:23+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

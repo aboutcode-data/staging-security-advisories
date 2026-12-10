@@ -1,0 +1,129 @@
+advisory_id: GHSA-rcqf-f6h2-ccg9
+datasource_id: github_osv/GHSA-rcqf-f6h2-ccg9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rcqf-f6h2-ccg9/GHSA-rcqf-f6h2-ccg9.json
+aliases:
+  - CVE-2026-118252
+summary: |
+  Highcharts Dashboards parses sidebar component labels as HTML
+  ### Impact
+  The component language strings shown in the edit mode sidebar are parsed as HTML rather than inserted as text. An attacker who controls those language options can supply markup carrying event handlers, which execute in the origin of the page hosting the dashboard once the sidebar renders the affected labels. Exploitation requires that untrusted data reach the Dashboards language configuration and that a user open the edit mode sidebar.
+
+  ### Workarounds
+
+  Until you can upgrade, patch `EditMode` once at application startup. The hook runs before the sidebar is built, so the labels are already harmless by the time they are rendered. Assigning a string to `textContent` and reading back `innerHTML` turns any markup into literal text, which is exactly what the fixed version renders.
+
+  After importing the module, use this code snipped once, before any board is created.
+
+  ```js
+  {
+      const EditMode = window.Dashboards?.EditMode;
+      const escapeHTML = (text) => text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      const patched = new WeakSet();
+      const originalInit = EditMode.prototype.init;
+
+      EditMode.prototype.init = function (...args) {
+          const labels = this.lang?.sidebar;
+
+          if (labels && !patched.has(this)) {
+              patched.add(this);
+
+              for (const key of Object.keys(labels)) {
+                  if (typeof labels[key] === 'string') {
+                      labels[key] = escapeHTML(labels[key]);
+                  }
+              }
+          }
+
+          return originalInit.apply(this, args);
+      };
+  }
+  ```
+
+  If your application does not need Edit Mode, leaving it disabled (`editMode.enabled: false`) removes the exposure as well.
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install @highcharts/dashboards@4.2.3`. If you load Highcharts Dashboards from a CDN, use a versioned URL, for example `https://code.highcharts.com/dashboards/4.2.3/dashboards.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/dashboards/installation).
+impacted_packages:
+  - purl: pkg:npm/%40highcharts/dashboards
+    affected_versions: vers:npm/>=1.0.0|<=4.2.2
+    fixed_versions: vers:npm/4.2.3
+    affected_packages:
+      - pkg:npm/%40highcharts/dashboards@1.0.0
+      - pkg:npm/%40highcharts/dashboards@1.0.1
+      - pkg:npm/%40highcharts/dashboards@1.0.2
+      - pkg:npm/%40highcharts/dashboards@1.1.0
+      - pkg:npm/%40highcharts/dashboards@1.1.1
+      - pkg:npm/%40highcharts/dashboards@1.1.2
+      - pkg:npm/%40highcharts/dashboards@1.1.3
+      - pkg:npm/%40highcharts/dashboards@1.2.0
+      - pkg:npm/%40highcharts/dashboards@1.2.1
+      - pkg:npm/%40highcharts/dashboards@1.3.0
+      - pkg:npm/%40highcharts/dashboards@1.3.1
+      - pkg:npm/%40highcharts/dashboards@2.0.0
+      - pkg:npm/%40highcharts/dashboards@2.1.0
+      - pkg:npm/%40highcharts/dashboards@2.2.0
+      - pkg:npm/%40highcharts/dashboards@2.3.0
+      - pkg:npm/%40highcharts/dashboards@3.0.0
+      - pkg:npm/%40highcharts/dashboards@3.1.0
+      - pkg:npm/%40highcharts/dashboards@3.2.0
+      - pkg:npm/%40highcharts/dashboards@3.3.0
+      - pkg:npm/%40highcharts/dashboards@3.4.0
+      - pkg:npm/%40highcharts/dashboards@3.5.0
+      - pkg:npm/%40highcharts/dashboards@3.6.0
+      - pkg:npm/%40highcharts/dashboards@4.0.0
+      - pkg:npm/%40highcharts/dashboards@4.1.0
+      - pkg:npm/%40highcharts/dashboards@4.2.0
+      - pkg:npm/%40highcharts/dashboards@4.2.1
+      - pkg:npm/%40highcharts/dashboards@4.2.2
+    fixed_packages:
+      - pkg:npm/%40highcharts/dashboards@4.2.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: e65f8c21b9974dcccfa1c600a375d836acef4a7d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:A/VC:H/VI:H/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rcqf-f6h2-ccg9/GHSA-rcqf-f6h2-ccg9.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/e65f8c21b9974dcccfa1c600a375d836acef4a7d
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/dashboards-v4.2.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-rcqf-f6h2-ccg9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:56:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

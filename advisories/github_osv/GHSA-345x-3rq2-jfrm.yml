@@ -1,0 +1,151 @@
+advisory_id: GHSA-345x-3rq2-jfrm
+datasource_id: github_osv/GHSA-345x-3rq2-jfrm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-345x-3rq2-jfrm/GHSA-345x-3rq2-jfrm.json
+aliases:
+  - CVE-2026-126208
+summary: |
+  Loofah: SVG `<textPath>` and `<mpath>` bypass local-reference restriction
+  ## Summary
+
+  Loofah restricts `href` and `xlink:href` on certain SVG elements to same-document references. Two elements escaped the restriction:
+
+  - `<textPath>`: `SVG_ALLOW_LOCAL_HREF` listed it in lowercase as `textpath`, but the HTML5 parser names the element `textPath` inside `<svg>`, so the check never matched on the HTML5 path.
+  - `<mpath>`: absent from `SVG_ALLOW_LOCAL_HREF`, so its references were never restricted on either path.
+
+  `rails-html-sanitizer` reuses this safelist in its `PermitScrubber`, so it is affected too.
+
+  ## Impact
+
+  An external `href` or `xlink:href` on `<textPath>` or `<mpath>` survives sanitization. Firefox fetches the URL when rendering the content, which leaks the viewer's IP address, user agent, and referrer, and can reach hosts routable only from the viewer's network. Chrome and WebKit do not fetch external references on these elements. The impact is a network request to an attacker-chosen URL, not script execution.
+
+  Applications that sanitize user-supplied SVG, directly or inside HTML, with Loofah's default allowlist or with `rails-html-sanitizer` with SVG elements permitted are affected.
+
+  ## Mitigation
+
+  Upgrade to Loofah >= 2.25.3.
+impacted_packages:
+  - purl: pkg:gem/loofah
+    affected_versions: vers:gem/<2.25.3
+    fixed_versions: vers:gem/2.25.3
+    affected_packages:
+      - pkg:gem/loofah@0.2.0
+      - pkg:gem/loofah@0.2.1
+      - pkg:gem/loofah@0.2.2
+      - pkg:gem/loofah@0.3.0
+      - pkg:gem/loofah@0.3.1
+      - pkg:gem/loofah@0.4.0
+      - pkg:gem/loofah@0.4.1
+      - pkg:gem/loofah@0.4.2
+      - pkg:gem/loofah@0.4.3
+      - pkg:gem/loofah@0.4.4
+      - pkg:gem/loofah@0.4.5
+      - pkg:gem/loofah@0.4.6
+      - pkg:gem/loofah@0.4.7
+      - pkg:gem/loofah@1.0.0.beta.1
+      - pkg:gem/loofah@1.0.0
+      - pkg:gem/loofah@1.1.0
+      - pkg:gem/loofah@1.2.0
+      - pkg:gem/loofah@1.2.1
+      - pkg:gem/loofah@2.0.0
+      - pkg:gem/loofah@2.0.1
+      - pkg:gem/loofah@2.0.2
+      - pkg:gem/loofah@2.0.3
+      - pkg:gem/loofah@2.1.0.rc1
+      - pkg:gem/loofah@2.1.0.rc2
+      - pkg:gem/loofah@2.1.0
+      - pkg:gem/loofah@2.1.1
+      - pkg:gem/loofah@2.2.0
+      - pkg:gem/loofah@2.2.1
+      - pkg:gem/loofah@2.2.2
+      - pkg:gem/loofah@2.2.3
+      - pkg:gem/loofah@2.3.0
+      - pkg:gem/loofah@2.3.1
+      - pkg:gem/loofah@2.4.0
+      - pkg:gem/loofah@2.5.0
+      - pkg:gem/loofah@2.6.0
+      - pkg:gem/loofah@2.7.0
+      - pkg:gem/loofah@2.8.0
+      - pkg:gem/loofah@2.9.0
+      - pkg:gem/loofah@2.9.1
+      - pkg:gem/loofah@2.10.0
+      - pkg:gem/loofah@2.11.0
+      - pkg:gem/loofah@2.12.0
+      - pkg:gem/loofah@2.13.0
+      - pkg:gem/loofah@2.14.0
+      - pkg:gem/loofah@2.15.0
+      - pkg:gem/loofah@2.16.0
+      - pkg:gem/loofah@2.17.0
+      - pkg:gem/loofah@2.18.0
+      - pkg:gem/loofah@2.19.0
+      - pkg:gem/loofah@2.19.1
+      - pkg:gem/loofah@2.20.0
+      - pkg:gem/loofah@2.21.0.rc1
+      - pkg:gem/loofah@2.21.0
+      - pkg:gem/loofah@2.21.1
+      - pkg:gem/loofah@2.21.2
+      - pkg:gem/loofah@2.21.3
+      - pkg:gem/loofah@2.21.4
+      - pkg:gem/loofah@2.22.0
+      - pkg:gem/loofah@2.23.0
+      - pkg:gem/loofah@2.23.1
+      - pkg:gem/loofah@2.24.0
+      - pkg:gem/loofah@2.24.1
+      - pkg:gem/loofah@2.25.0
+      - pkg:gem/loofah@2.25.1
+      - pkg:gem/loofah@2.25.2
+    fixed_packages:
+      - pkg:gem/loofah@2.25.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/flavorjones/loofah
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/flavorjones/loofah
+        commit: cdd6ff7fb51998eb181bd2da925ddbcfcc8a3b96
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-345x-3rq2-jfrm/GHSA-345x-3rq2-jfrm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-178
+  - CWE-184
+references:
+  - url: https://github.com/flavorjones/loofah
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/commit/cdd6ff7fb51998eb181bd2da925ddbcfcc8a3b96
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/pull/324
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/releases/tag/v2.25.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/flavorjones/loofah/security/advisories/GHSA-345x-3rq2-jfrm
+    reference_type:
+    reference_id:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/loofah/GHSA-345x-3rq2-jfrm.yml
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 21:26:53+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.2'
+  risk_score: '2.1'

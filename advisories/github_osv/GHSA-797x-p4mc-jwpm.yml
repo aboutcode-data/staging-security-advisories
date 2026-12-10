@@ -1,0 +1,167 @@
+advisory_id: GHSA-797x-p4mc-jwpm
+datasource_id: github_osv/GHSA-797x-p4mc-jwpm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-797x-p4mc-jwpm/GHSA-797x-p4mc-jwpm.json
+aliases:
+  - CVE-2026-119279
+summary: |
+  MariaDB Connector/J: Length-encoded integers larger than Integer.MAX_VALUE were truncated before being used as lengths
+  ## Summary
+
+  MariaDB Connector/J narrowed 8-byte length-encoded integers received from the
+  server to `int` without validation. A rogue or MitM server can send a value above
+  `Integer.MAX_VALUE` whose truncation becomes a negative or arbitrary length.
+
+  ## Details
+
+  The protocol encodes lengths as length-encoded integers, whose 8-byte form the
+  decoder (`readLength()` and `readIntLengthEncodedNotNull()`) returned as
+  `(int) readLong()`. A value above `Integer.MAX_VALUE` therefore wrapped to a
+  negative or unrelated `int`, used afterwards as a length to size allocations or
+  reads, which ended in `NegativeArraySizeException`, out-of-bounds exceptions or
+  oversized allocations.
+
+  The fix rejects any length-encoded value that does not fit a non-negative `int`
+  with an explicit error.
+
+  ## Impact
+
+  Availability only: a malicious or compromised server, or a MitM, can crash the
+  client's connection handling with unchecked exceptions or drive oversized
+  allocations. Exploitation requires control of the server side of the connection;
+  no authentication bypass, confidentiality or integrity impact.
+
+  ## Credit
+
+  Reported by fg0x0
+impacted_packages:
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.0.0|<3.3.7
+    fixed_versions: vers:maven/3.3.7
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.1-beta
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.2-rc
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.6
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.7
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.8
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.9
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.10
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.0.11
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.1.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.2.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.6
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.3.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.4.0|<3.4.5
+    fixed_versions: vers:maven/3.4.5
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.4
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.4.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.mariadb.jdbc/mariadb-java-client
+    affected_versions: vers:maven/>=3.5.0|<3.5.10
+    fixed_versions: vers:maven/3.5.10
+    affected_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.0
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.1
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.2
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.3
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.4
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.5
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.6
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.7
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.8
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.9
+    fixed_packages:
+      - pkg:maven/org.mariadb.jdbc/mariadb-java-client@3.5.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/mariadb-corporation/mariadb-connector-j
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: bfd9f5ad666a6f7f5401a5b78f2ac2fbd6df8667
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: dbbadc3e215c47bdb913ddf50739ada09a7f23ea
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-j
+        commit: 30d4a883377a9b7762e02ee2c60d54567032ab99
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-797x-p4mc-jwpm/GHSA-797x-p4mc-jwpm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-190
+  - CWE-130
+references:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/30d4a883377a9b7762e02ee2c60d54567032ab99
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/bfd9f5ad666a6f7f5401a5b78f2ac2fbd6df8667
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/commit/dbbadc3e215c47bdb913ddf50739ada09a7f23ea
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.3.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.4.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/releases/tag/3.5.10
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-j/security/advisories/GHSA-797x-p4mc-jwpm
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-119279
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:00:07+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

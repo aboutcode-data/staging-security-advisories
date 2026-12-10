@@ -1,0 +1,174 @@
+advisory_id: GHSA-rmqc-xvr3-v46c
+datasource_id: github_osv/GHSA-rmqc-xvr3-v46c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rmqc-xvr3-v46c/GHSA-rmqc-xvr3-v46c.json
+aliases:
+  - CVE-2026-118250
+summary: |
+  Highcharts: dotted series.keys paths write to Object.prototype
+  ### Impact
+  A dot-separated key path taken from `series.keys` is followed without filtering the individual segments. An attacker who controls `series.keys` and the matching point data can use a path such as `__proto__.polluted` to set arbitrary properties on `Object.prototype`. The resulting properties are visible to all JavaScript running in the page, not only to the chart. No user interaction is required beyond rendering the chart.
+
+  The injected properties are inert until other code on the page reads them, so consequences depend on the consuming application.
+
+  ### Workarounds
+  Drop-in fix - for any versions affected (6.1.0-13.0.2). Add the below IIFE to run after Highcharts is loaded.
+
+  ```javascript
+  ((H)=>{const X = H.isObject;H.Point.prototype.setNestedProperty = function setNestedProperty(t,e,i){let s=i.split(".");return s.some(t=>"__proto__"===t||"constructor"===t)||s.reduce(function(t,i,s,o){let r=o.length-1===s;return t[i]=r?e:X(t[i],!0)?t[i]:{},t[i]},t),t};})(Highcharts);
+  ```
+
+  [Live demo & testing](https://jsfiddle.net/BlackLabel/z3rbtm7u/)
+
+  ### Obtaining the patched version
+  The patched releases are available from all the usual distribution channels. With npm, upgrade the affected package to the patched version listed above, for example `npm install highcharts@13.1.1`. If you load Highcharts from the CDN, use the versioned URLs on code.highcharts.com, for example `https://code.highcharts.com/13.1.1/highcharts.js`. For more on each installation method, see the [installation guide](https://www.highcharts.com/docs/getting-started/installation).
+impacted_packages:
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=12.0.0|<12.6.1
+    fixed_versions: vers:npm/12.6.1
+    affected_packages:
+      - pkg:npm/highcharts@12.0.0
+      - pkg:npm/highcharts@12.0.1
+      - pkg:npm/highcharts@12.0.2
+      - pkg:npm/highcharts@12.1.0
+      - pkg:npm/highcharts@12.1.1
+      - pkg:npm/highcharts@12.1.2
+      - pkg:npm/highcharts@12.2.0
+      - pkg:npm/highcharts@12.3.0
+      - pkg:npm/highcharts@12.4.0
+      - pkg:npm/highcharts@12.5.0
+      - pkg:npm/highcharts@12.6.0
+    fixed_packages:
+      - pkg:npm/highcharts@12.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=13.0.0|<=13.0.2
+    fixed_versions: vers:npm/13.1.0
+    affected_packages:
+      - pkg:npm/highcharts@13.0.0
+      - pkg:npm/highcharts@13.0.1
+      - pkg:npm/highcharts@13.0.2
+    fixed_packages:
+      - pkg:npm/highcharts@13.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/highcharts
+    affected_versions: vers:npm/>=6.1.0|<11.4.9
+    fixed_versions: vers:npm/11.4.9
+    affected_packages:
+      - pkg:npm/highcharts@6.1.0
+      - pkg:npm/highcharts@6.1.1
+      - pkg:npm/highcharts@6.1.2
+      - pkg:npm/highcharts@6.1.3
+      - pkg:npm/highcharts@6.1.4
+      - pkg:npm/highcharts@6.2.0
+      - pkg:npm/highcharts@7.0.0
+      - pkg:npm/highcharts@7.0.1
+      - pkg:npm/highcharts@7.0.2
+      - pkg:npm/highcharts@7.0.3
+      - pkg:npm/highcharts@7.1.0
+      - pkg:npm/highcharts@7.1.1
+      - pkg:npm/highcharts@7.1.2
+      - pkg:npm/highcharts@7.1.3
+      - pkg:npm/highcharts@7.2.0
+      - pkg:npm/highcharts@7.2.1
+      - pkg:npm/highcharts@7.2.2
+      - pkg:npm/highcharts@8.0.0
+      - pkg:npm/highcharts@8.0.1
+      - pkg:npm/highcharts@8.0.2
+      - pkg:npm/highcharts@8.0.3
+      - pkg:npm/highcharts@8.0.4
+      - pkg:npm/highcharts@8.1.0
+      - pkg:npm/highcharts@8.1.1
+      - pkg:npm/highcharts@8.1.2
+      - pkg:npm/highcharts@8.2.0
+      - pkg:npm/highcharts@8.2.2
+      - pkg:npm/highcharts@9.0.0
+      - pkg:npm/highcharts@9.0.1
+      - pkg:npm/highcharts@9.1.0
+      - pkg:npm/highcharts@9.1.1
+      - pkg:npm/highcharts@9.1.2
+      - pkg:npm/highcharts@9.2.0
+      - pkg:npm/highcharts@9.2.1
+      - pkg:npm/highcharts@9.2.2
+      - pkg:npm/highcharts@9.3.0
+      - pkg:npm/highcharts@9.3.1
+      - pkg:npm/highcharts@9.3.2
+      - pkg:npm/highcharts@9.3.3
+      - pkg:npm/highcharts@10.0.0
+      - pkg:npm/highcharts@10.1.0
+      - pkg:npm/highcharts@10.2.0
+      - pkg:npm/highcharts@10.2.1
+      - pkg:npm/highcharts@10.3.0
+      - pkg:npm/highcharts@10.3.1
+      - pkg:npm/highcharts@10.3.2
+      - pkg:npm/highcharts@10.3.3
+      - pkg:npm/highcharts@11.0.0
+      - pkg:npm/highcharts@11.0.1
+      - pkg:npm/highcharts@11.1.0
+      - pkg:npm/highcharts@11.2.0
+      - pkg:npm/highcharts@11.3.0
+      - pkg:npm/highcharts@11.4.0
+      - pkg:npm/highcharts@11.4.1
+      - pkg:npm/highcharts@11.4.2
+      - pkg:npm/highcharts@11.4.3
+      - pkg:npm/highcharts@11.4.4
+      - pkg:npm/highcharts@11.4.5
+      - pkg:npm/highcharts@11.4.6
+      - pkg:npm/highcharts@11.4.7
+      - pkg:npm/highcharts@11.4.8
+    fixed_packages:
+      - pkg:npm/highcharts@11.4.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/highcharts/highcharts
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/highcharts/highcharts
+        commit: fd4ee8140732618bbe71295aba55398fb1f8fa9e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:H/VA:H/SC:L/SI:L/SA:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rmqc-xvr3-v46c/GHSA-rmqc-xvr3-v46c.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+references:
+  - url: https://github.com/highcharts/highcharts
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/commit/fd4ee8140732618bbe71295aba55398fb1f8fa9e
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/pull/25313
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/releases/tag/v13.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/highcharts/highcharts/security/advisories/GHSA-rmqc-xvr3-v46c
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118250
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-28 19:56:18+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.5'
+  risk_score: '3.2'

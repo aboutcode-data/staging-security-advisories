@@ -1,0 +1,377 @@
+advisory_id: GHSA-r44w-v6gf-x3p6
+datasource_id: github_osv/GHSA-r44w-v6gf-x3p6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r44w-v6gf-x3p6/GHSA-r44w-v6gf-x3p6.json
+aliases:
+  - CVE-2026-123816
+summary: |
+  pyLoad has an authentication bypass in API key validation (check_apikey cache)
+  ## Summary
+
+  The API-key cache in `check_apikey()` allows an attacker to authenticate with a **forged API key** as long as the legitimate key for the same `key_id` has been used recently.
+
+  On a cache hit, the API key **secret is never verified**, resulting in a complete authentication bypass during the cache lifetime.
+
+  ---
+
+  # Affected Components
+
+  - `src/pyload/core/api/init.py`
+    - `Api.check_apikey()`
+
+  - `src/pyload/core/database/apikey_database.py`
+    - `check_apikey()`
+    - `_check_key()`
+
+  The cache is used by normal API requests through:
+
+  - `src/pyload/webui/app/helpers.py`
+
+  which calls:
+
+  ```python
+  api.check_apikey(api_key)
+  ```
+
+  without providing a `ttl`, meaning the default **300-second cache** is always enabled.
+
+  ---
+
+  # Root Cause
+
+  Successful API key validations are cached in:
+
+  ```python
+  self._apikey_cache
+  ```
+
+  using the following structure:
+
+  ```python
+  {
+      key_id: (timestamp, cached_data)
+  }
+  ```
+
+  The cache key is based **only on `key_id`**, and that value is parsed directly from the user-supplied API key rather than being obtained from a trusted lookup.
+
+  When a cache hit occurs within the TTL, `check_apikey()` returns:
+
+  ```python
+  {
+      "success": True,
+      "data": cached_data
+  }
+  ```
+
+  after checking only:
+
+  - `expires_at`
+
+  At no point on this execution path is the supplied secret:
+
+  ```text
+  apikey[-43:]
+  ```
+
+  compared against the stored key hash.
+
+  ---
+
+  The actual secret verification exists only in:
+
+  ```python
+  _check_key()
+  ```
+
+  which correctly uses:
+
+  ```python
+  hmac.compare_digest()
+  ```
+
+  However, this function is only reached on a **cache miss** through the database layer's `check_apikey()` implementation.
+
+  Furthermore, the cached object cannot be used for verification because it intentionally does **not** include the stored key hash.
+
+  The cached record contains only:
+
+  - `id`
+  - `user_id`
+  - `name`
+  - `created_at`
+  - `expires_at`
+  - `last_used`
+
+  Since `key_hash` is absent, the cache lacks the information required to validate the presented secret.
+
+  As a result, once a legitimate request populates the cache, every subsequent request using the same `key_id` within the 300-second cache window is accepted **without validating the secret**.
+
+  ---
+
+  # Impact
+
+  `key_id` values are small sequential integers assigned when API keys are created (1, 2, 3, ...), making them trivial to enumerate.
+
+  The API key format is also publicly reconstructable from the source code.
+
+  An attacker therefore does **not** need to know any valid API key secret.
+
+  They only need a `key_id` whose legitimate key has been used within the previous five minutes, which is likely on an actively used deployment.
+
+  During that cache window, a forged API key follows exactly the same authentication path as a legitimate key and inherits the associated user's permissions.
+
+  This results in a **complete remote authentication bypass**.
+
+  I would classify the issue as **Critical** severity.
+
+  ---
+
+  # Estimated CVSS v3.1
+
+  ```
+  AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H
+  ```
+
+  (`AC:H` only because successful exploitation depends on the cache already containing an entry.)
+
+  ---
+
+  # Reproduction
+
+  ### 1. Create an administrator account.
+
+  ---
+
+  ### 2. Generate an API key.
+
+  Example:
+
+  ```text
+  pl_11<43-character-secret>
+  ```
+
+  where:
+
+  ```
+  key_id = 1
+  ```
+
+  ---
+
+  ### 3. Send a legitimate authenticated request.
+
+  ```bash
+  curl \
+    -H "X-API-Key: pl_11<real-43-char-secret>" \
+    http://127.0.0.1:8000/api/status
+  ```
+
+  Expected response:
+
+  ```text
+  HTTP/1.1 200 OK
+  ```
+
+  ---
+
+  ### 4. Within 300 seconds, send the same request using a forged API key.
+
+  ```bash
+  curl \
+    -H "X-API-Key: pl_11xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" \
+    http://127.0.0.1:8000/api/status
+  ```
+
+  Observed response:
+
+  ```text
+  HTTP/1.1 200 OK
+  ```
+
+  The request succeeds even though the API key secret is entirely incorrect.
+
+  ---
+
+  # Control Test
+
+  If the forged API key is sent **before** any legitimate request has populated the cache, the server correctly returns:
+
+  ```text
+  HTTP/1.1 401 Unauthorized
+  ```
+
+  The only difference between the failing and succeeding forged request is whether the cache already contains an entry for that `key_id`.
+
+  This isolates the vulnerability specifically to the cache-hit path.
+
+  ---
+
+  # Suggested Fix
+
+  Cache hits should **never replace secret verification**.
+
+  Possible approaches include:
+
+  - Store a value derived from the complete API key (or its hash) in the cache and verify it using `hmac.compare_digest()` on every cache hit before returning success.
+
+  - Alternatively, key the cache using a value derived from the **entire API key secret** (for example, a cryptographic hash of the complete API key) rather than using only `key_id`.
+
+  Regardless of implementation, the security invariant should remain:
+
+  > **The API key secret must be validated on every authenticated request, regardless of whether the cache is hit or missed.**
+impacted_packages:
+  - purl: pkg:pypi/pyload-ng
+    affected_versions: vers:pypi/<0.5.0b3.dev101
+    fixed_versions: vers:pypi/0.5.0b3.dev101
+    affected_packages:
+      - pkg:pypi/pyload-ng@0.5.0a5.dev528
+      - pkg:pypi/pyload-ng@0.5.0a5.dev532
+      - pkg:pypi/pyload-ng@0.5.0a5.dev535
+      - pkg:pypi/pyload-ng@0.5.0a5.dev536
+      - pkg:pypi/pyload-ng@0.5.0a5.dev537
+      - pkg:pypi/pyload-ng@0.5.0a5.dev539
+      - pkg:pypi/pyload-ng@0.5.0a5.dev540
+      - pkg:pypi/pyload-ng@0.5.0a5.dev545
+      - pkg:pypi/pyload-ng@0.5.0a5.dev562
+      - pkg:pypi/pyload-ng@0.5.0a5.dev564
+      - pkg:pypi/pyload-ng@0.5.0a5.dev565
+      - pkg:pypi/pyload-ng@0.5.0a6.dev570
+      - pkg:pypi/pyload-ng@0.5.0a6.dev578
+      - pkg:pypi/pyload-ng@0.5.0a6.dev587
+      - pkg:pypi/pyload-ng@0.5.0a7.dev596
+      - pkg:pypi/pyload-ng@0.5.0a8.dev602
+      - pkg:pypi/pyload-ng@0.5.0a9.dev615
+      - pkg:pypi/pyload-ng@0.5.0a9.dev629
+      - pkg:pypi/pyload-ng@0.5.0a9.dev632
+      - pkg:pypi/pyload-ng@0.5.0a9.dev641
+      - pkg:pypi/pyload-ng@0.5.0a9.dev643
+      - pkg:pypi/pyload-ng@0.5.0a9.dev655
+      - pkg:pypi/pyload-ng@0.5.0a9.dev806
+      - pkg:pypi/pyload-ng@0.5.0b1.dev1
+      - pkg:pypi/pyload-ng@0.5.0b1.dev2
+      - pkg:pypi/pyload-ng@0.5.0b1.dev3
+      - pkg:pypi/pyload-ng@0.5.0b1.dev4
+      - pkg:pypi/pyload-ng@0.5.0b1.dev5
+      - pkg:pypi/pyload-ng@0.5.0b2.dev9
+      - pkg:pypi/pyload-ng@0.5.0b2.dev10
+      - pkg:pypi/pyload-ng@0.5.0b2.dev11
+      - pkg:pypi/pyload-ng@0.5.0b2.dev12
+      - pkg:pypi/pyload-ng@0.5.0b3.dev13
+      - pkg:pypi/pyload-ng@0.5.0b3.dev14
+      - pkg:pypi/pyload-ng@0.5.0b3.dev17
+      - pkg:pypi/pyload-ng@0.5.0b3.dev18
+      - pkg:pypi/pyload-ng@0.5.0b3.dev19
+      - pkg:pypi/pyload-ng@0.5.0b3.dev20
+      - pkg:pypi/pyload-ng@0.5.0b3.dev21
+      - pkg:pypi/pyload-ng@0.5.0b3.dev22
+      - pkg:pypi/pyload-ng@0.5.0b3.dev24
+      - pkg:pypi/pyload-ng@0.5.0b3.dev26
+      - pkg:pypi/pyload-ng@0.5.0b3.dev27
+      - pkg:pypi/pyload-ng@0.5.0b3.dev28
+      - pkg:pypi/pyload-ng@0.5.0b3.dev29
+      - pkg:pypi/pyload-ng@0.5.0b3.dev30
+      - pkg:pypi/pyload-ng@0.5.0b3.dev31
+      - pkg:pypi/pyload-ng@0.5.0b3.dev32
+      - pkg:pypi/pyload-ng@0.5.0b3.dev33
+      - pkg:pypi/pyload-ng@0.5.0b3.dev34
+      - pkg:pypi/pyload-ng@0.5.0b3.dev35
+      - pkg:pypi/pyload-ng@0.5.0b3.dev38
+      - pkg:pypi/pyload-ng@0.5.0b3.dev39
+      - pkg:pypi/pyload-ng@0.5.0b3.dev40
+      - pkg:pypi/pyload-ng@0.5.0b3.dev41
+      - pkg:pypi/pyload-ng@0.5.0b3.dev42
+      - pkg:pypi/pyload-ng@0.5.0b3.dev43
+      - pkg:pypi/pyload-ng@0.5.0b3.dev44
+      - pkg:pypi/pyload-ng@0.5.0b3.dev45
+      - pkg:pypi/pyload-ng@0.5.0b3.dev46
+      - pkg:pypi/pyload-ng@0.5.0b3.dev47
+      - pkg:pypi/pyload-ng@0.5.0b3.dev48
+      - pkg:pypi/pyload-ng@0.5.0b3.dev49
+      - pkg:pypi/pyload-ng@0.5.0b3.dev50
+      - pkg:pypi/pyload-ng@0.5.0b3.dev51
+      - pkg:pypi/pyload-ng@0.5.0b3.dev52
+      - pkg:pypi/pyload-ng@0.5.0b3.dev53
+      - pkg:pypi/pyload-ng@0.5.0b3.dev54
+      - pkg:pypi/pyload-ng@0.5.0b3.dev57
+      - pkg:pypi/pyload-ng@0.5.0b3.dev60
+      - pkg:pypi/pyload-ng@0.5.0b3.dev62
+      - pkg:pypi/pyload-ng@0.5.0b3.dev64
+      - pkg:pypi/pyload-ng@0.5.0b3.dev65
+      - pkg:pypi/pyload-ng@0.5.0b3.dev66
+      - pkg:pypi/pyload-ng@0.5.0b3.dev67
+      - pkg:pypi/pyload-ng@0.5.0b3.dev68
+      - pkg:pypi/pyload-ng@0.5.0b3.dev69
+      - pkg:pypi/pyload-ng@0.5.0b3.dev70
+      - pkg:pypi/pyload-ng@0.5.0b3.dev71
+      - pkg:pypi/pyload-ng@0.5.0b3.dev72
+      - pkg:pypi/pyload-ng@0.5.0b3.dev73
+      - pkg:pypi/pyload-ng@0.5.0b3.dev74
+      - pkg:pypi/pyload-ng@0.5.0b3.dev75
+      - pkg:pypi/pyload-ng@0.5.0b3.dev76
+      - pkg:pypi/pyload-ng@0.5.0b3.dev77
+      - pkg:pypi/pyload-ng@0.5.0b3.dev78
+      - pkg:pypi/pyload-ng@0.5.0b3.dev79
+      - pkg:pypi/pyload-ng@0.5.0b3.dev80
+      - pkg:pypi/pyload-ng@0.5.0b3.dev81
+      - pkg:pypi/pyload-ng@0.5.0b3.dev82
+      - pkg:pypi/pyload-ng@0.5.0b3.dev85
+      - pkg:pypi/pyload-ng@0.5.0b3.dev87
+      - pkg:pypi/pyload-ng@0.5.0b3.dev88
+      - pkg:pypi/pyload-ng@0.5.0b3.dev89
+      - pkg:pypi/pyload-ng@0.5.0b3.dev90
+      - pkg:pypi/pyload-ng@0.5.0b3.dev91
+      - pkg:pypi/pyload-ng@0.5.0b3.dev92
+      - pkg:pypi/pyload-ng@0.5.0b3.dev93
+      - pkg:pypi/pyload-ng@0.5.0b3.dev94
+      - pkg:pypi/pyload-ng@0.5.0b3.dev95
+      - pkg:pypi/pyload-ng@0.5.0b3.dev96
+      - pkg:pypi/pyload-ng@0.5.0b3.dev97
+      - pkg:pypi/pyload-ng@0.5.0b3.dev98
+      - pkg:pypi/pyload-ng@0.5.0b3.dev99
+      - pkg:pypi/pyload-ng@0.5.0b3.dev100
+    fixed_packages:
+      - pkg:pypi/pyload-ng@0.5.0b3.dev101
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/pyload/pyload
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/pyload/pyload
+        commit: 00d1372510f915f843b1574a3f1b28fbb724a42e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r44w-v6gf-x3p6/GHSA-r44w-v6gf-x3p6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-287
+references:
+  - url: https://github.com/pyload/pyload
+    reference_type:
+    reference_id:
+  - url: https://github.com/pyload/pyload/commit/00d1372510f915f843b1574a3f1b28fbb724a42e
+    reference_type:
+    reference_id:
+  - url: https://github.com/pyload/pyload/security/advisories/GHSA-r44w-v6gf-x3p6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-09 16:43:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.3'
+  risk_score: '3.6'

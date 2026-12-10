@@ -1,0 +1,139 @@
+advisory_id: GHSA-6655-6qjp-jx7x
+datasource_id: github_osv/GHSA-6655-6qjp-jx7x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-6655-6qjp-jx7x/GHSA-6655-6qjp-jx7x.json
+aliases:
+  - CVE-2026-126191
+summary: |
+  Soup Sieve: Exponential ReDoS in selector compilation via \9-run in CSS_ESCAPES/IDENTIFIER
+  ### Summary
+  The IDENTIFIER/CSS_ESCAPES regex (css_parser.py:119-124) exhibits exponential backtracking on a run of ambiguous digit-escapes (`\9`) in an attribute-name or tag position of an otherwise well-formed selector. It fires at compile time (before the SELECTOR_LIMIT guard) via the public `soupsieve.compile()` and BeautifulSoup `.select()`.
+
+  ### PoC (verified on soupsieve 2.9.2)
+
+      import soupsieve as sv
+      sv.compile('[a' + '\\9'*26 + '=x]')   # ~57 bytes -> ~10s; ~16x time per +4 chars
+
+  ### Novelty
+  Distinct from the patched GHSA-836r-... (VALUE regex) and GHSA-2wc2-... (comma-list) advisories, which are fixed in 2.9.2; this is a different regex/vector.
+
+  ### Reachability
+  CSS selectors are usually developer-controlled, so exposure requires an application that compiles UNTRUSTED selector strings (web-scraping-as-a-service, no-code/query builders, user-defined extraction rules). Where selectors are user-supplied, a ~60-byte string hangs the worker.
+
+  ### Note
+  This issue was fixed in version 3.0.0, which has been yanked from the PyPI registry. Use versions 3.0.2 and above to upgrade.
+impacted_packages:
+  - purl: pkg:pypi/soupsieve
+    affected_versions: vers:pypi/<=2.10
+    fixed_versions: vers:pypi/3.0.2
+    affected_packages:
+      - pkg:pypi/soupsieve@0.4
+      - pkg:pypi/soupsieve@0.5
+      - pkg:pypi/soupsieve@0.5.1
+      - pkg:pypi/soupsieve@0.5.2
+      - pkg:pypi/soupsieve@0.5.3
+      - pkg:pypi/soupsieve@0.6
+      - pkg:pypi/soupsieve@1.0b1
+      - pkg:pypi/soupsieve@1.0b2
+      - pkg:pypi/soupsieve@1.0
+      - pkg:pypi/soupsieve@1.0.1
+      - pkg:pypi/soupsieve@1.0.2
+      - pkg:pypi/soupsieve@1.1
+      - pkg:pypi/soupsieve@1.2
+      - pkg:pypi/soupsieve@1.2.1
+      - pkg:pypi/soupsieve@1.3
+      - pkg:pypi/soupsieve@1.3.1
+      - pkg:pypi/soupsieve@1.4
+      - pkg:pypi/soupsieve@1.5
+      - pkg:pypi/soupsieve@1.6
+      - pkg:pypi/soupsieve@1.6.1
+      - pkg:pypi/soupsieve@1.6.2
+      - pkg:pypi/soupsieve@1.7
+      - pkg:pypi/soupsieve@1.7.1
+      - pkg:pypi/soupsieve@1.7.2
+      - pkg:pypi/soupsieve@1.7.3
+      - pkg:pypi/soupsieve@1.8
+      - pkg:pypi/soupsieve@1.9
+      - pkg:pypi/soupsieve@1.9.1
+      - pkg:pypi/soupsieve@1.9.2
+      - pkg:pypi/soupsieve@1.9.3
+      - pkg:pypi/soupsieve@1.9.4
+      - pkg:pypi/soupsieve@1.9.5
+      - pkg:pypi/soupsieve@1.9.6
+      - pkg:pypi/soupsieve@2.0
+      - pkg:pypi/soupsieve@2.0.1
+      - pkg:pypi/soupsieve@2.1
+      - pkg:pypi/soupsieve@2.2
+      - pkg:pypi/soupsieve@2.2.1
+      - pkg:pypi/soupsieve@2.3
+      - pkg:pypi/soupsieve@2.3.1
+      - pkg:pypi/soupsieve@2.3.2
+      - pkg:pypi/soupsieve@2.3.2.post1
+      - pkg:pypi/soupsieve@2.4
+      - pkg:pypi/soupsieve@2.4.1
+      - pkg:pypi/soupsieve@2.5
+      - pkg:pypi/soupsieve@2.6
+      - pkg:pypi/soupsieve@2.7
+      - pkg:pypi/soupsieve@2.8
+      - pkg:pypi/soupsieve@2.8.1
+      - pkg:pypi/soupsieve@2.8.2
+      - pkg:pypi/soupsieve@2.8.3
+      - pkg:pypi/soupsieve@2.8.4
+      - pkg:pypi/soupsieve@2.9
+      - pkg:pypi/soupsieve@2.9.1
+      - pkg:pypi/soupsieve@2.9.2
+      - pkg:pypi/soupsieve@2.10
+    fixed_packages:
+      - pkg:pypi/soupsieve@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/facelessuser/soupsieve
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facelessuser/soupsieve
+        commit: dbfa2854ff31a863326bd6660d4e55c6f068db9e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-6655-6qjp-jx7x/GHSA-6655-6qjp-jx7x.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/facelessuser/soupsieve
+    reference_type:
+    reference_id:
+  - url: https://github.com/facelessuser/soupsieve/commit/dbfa2854ff31a863326bd6660d4e55c6f068db9e
+    reference_type:
+    reference_id:
+  - url: https://github.com/facelessuser/soupsieve/pull/300
+    reference_type:
+    reference_id:
+  - url: https://github.com/facelessuser/soupsieve/releases/tag/3.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/facelessuser/soupsieve/security/advisories/GHSA-6655-6qjp-jx7x
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-126191
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-13 16:39:43+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

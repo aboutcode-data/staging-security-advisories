@@ -1,0 +1,229 @@
+advisory_id: GHSA-4h7h-rv7c-7m2v
+datasource_id: github_osv/GHSA-4h7h-rv7c-7m2v
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4h7h-rv7c-7m2v/GHSA-4h7h-rv7c-7m2v.json
+aliases:
+  - CVE-2026-126356
+summary: |
+  Hono: `validator('form')` skips validation for `multipart/form-data` requests with extra parameters
+  ### Summary
+
+  `validator('form')` only recognizes a `multipart/form-data` `Content-Type` that carries nothing but a single `boundary` parameter. A request with another legal parameter, such as `charset`, or with extra whitespace after the `;` is not recognized as a form. The validation callback then receives an empty object, while `c.req.parseBody()` still parses the body as a form.
+
+  ### Details
+
+  The check that decides whether a request body is a form was written as a strict pattern over the whole `Content-Type` value. Any parameter list that does not look exactly like `; boundary=...` fails the check. When it fails, the middleware does not read the body and passes an empty object to the validation callback. If the callback accepts an empty object, the request proceeds to the handler, which can still read all submitted fields through `c.req.parseBody()` or `c.req.formData()`.
+
+  `application/x-www-form-urlencoded` is not affected. Only the `multipart/form-data` branch has the strict pattern.
+
+  This issue arises when an application relies on `validator('form')` to reject or restrict fields and the validation callback does not fail on an empty object.
+
+  ### Impact
+
+  An unauthenticated client can send form fields that the `form` validator never sees, by adding a legal parameter to the `Content-Type` header.
+
+  This may lead to:
+
+  - Allow-list or required-field checks in the validator being skipped
+  - Fields the application intended to reject reaching the handler
+
+  This issue affects applications that use `validator('form')` with `multipart/form-data` requests and whose validation callback accepts an empty object.
+
+  ### Workarounds
+
+  Reject an empty object in the `validator('form')` callback, or validate the result of `await c.req.parseBody()` in the handler.
+impacted_packages:
+  - purl: pkg:npm/hono
+    affected_versions: vers:npm/>=4.5.1|<=4.13.15
+    fixed_versions: vers:npm/4.13.16
+    affected_packages:
+      - pkg:npm/hono@4.5.1
+      - pkg:npm/hono@4.5.2
+      - pkg:npm/hono@4.5.3
+      - pkg:npm/hono@4.5.4
+      - pkg:npm/hono@4.5.5
+      - pkg:npm/hono@4.5.6
+      - pkg:npm/hono@4.5.7
+      - pkg:npm/hono@4.5.8
+      - pkg:npm/hono@4.5.9
+      - pkg:npm/hono@4.5.10
+      - pkg:npm/hono@4.5.11
+      - pkg:npm/hono@4.6.0
+      - pkg:npm/hono@4.6.1
+      - pkg:npm/hono@4.6.2
+      - pkg:npm/hono@4.6.3
+      - pkg:npm/hono@4.6.4
+      - pkg:npm/hono@4.6.5
+      - pkg:npm/hono@4.6.6
+      - pkg:npm/hono@4.6.7
+      - pkg:npm/hono@4.6.8
+      - pkg:npm/hono@4.6.9
+      - pkg:npm/hono@4.6.10
+      - pkg:npm/hono@4.6.11
+      - pkg:npm/hono@4.6.12
+      - pkg:npm/hono@4.6.13
+      - pkg:npm/hono@4.6.14
+      - pkg:npm/hono@4.6.15
+      - pkg:npm/hono@4.6.16
+      - pkg:npm/hono@4.6.17
+      - pkg:npm/hono@4.6.18
+      - pkg:npm/hono@4.6.19
+      - pkg:npm/hono@4.6.20
+      - pkg:npm/hono@4.7.0
+      - pkg:npm/hono@4.7.1
+      - pkg:npm/hono@4.7.2
+      - pkg:npm/hono@4.7.3
+      - pkg:npm/hono@4.7.4
+      - pkg:npm/hono@4.7.5
+      - pkg:npm/hono@4.7.6
+      - pkg:npm/hono@4.7.7
+      - pkg:npm/hono@4.7.8
+      - pkg:npm/hono@4.7.9
+      - pkg:npm/hono@4.7.10
+      - pkg:npm/hono@4.7.11
+      - pkg:npm/hono@4.8.0
+      - pkg:npm/hono@4.8.1
+      - pkg:npm/hono@4.8.2
+      - pkg:npm/hono@4.8.3
+      - pkg:npm/hono@4.8.4
+      - pkg:npm/hono@4.8.5
+      - pkg:npm/hono@4.8.6
+      - pkg:npm/hono@4.8.7
+      - pkg:npm/hono@4.8.8
+      - pkg:npm/hono@4.8.9
+      - pkg:npm/hono@4.8.10
+      - pkg:npm/hono@4.8.11
+      - pkg:npm/hono@4.8.12
+      - pkg:npm/hono@4.9.0
+      - pkg:npm/hono@4.9.1
+      - pkg:npm/hono@4.9.2
+      - pkg:npm/hono@4.9.3
+      - pkg:npm/hono@4.9.4
+      - pkg:npm/hono@4.9.5
+      - pkg:npm/hono@4.9.6
+      - pkg:npm/hono@4.9.7
+      - pkg:npm/hono@4.9.8
+      - pkg:npm/hono@4.9.9
+      - pkg:npm/hono@4.9.10
+      - pkg:npm/hono@4.9.11
+      - pkg:npm/hono@4.9.12
+      - pkg:npm/hono@4.10.0
+      - pkg:npm/hono@4.10.1
+      - pkg:npm/hono@4.10.2
+      - pkg:npm/hono@4.10.3
+      - pkg:npm/hono@4.10.4
+      - pkg:npm/hono@4.10.5
+      - pkg:npm/hono@4.10.6
+      - pkg:npm/hono@4.10.7
+      - pkg:npm/hono@4.10.8
+      - pkg:npm/hono@4.11.0
+      - pkg:npm/hono@4.11.1
+      - pkg:npm/hono@4.11.2
+      - pkg:npm/hono@4.11.3
+      - pkg:npm/hono@4.11.4
+      - pkg:npm/hono@4.11.5
+      - pkg:npm/hono@4.11.6
+      - pkg:npm/hono@4.11.7
+      - pkg:npm/hono@4.11.8
+      - pkg:npm/hono@4.11.9
+      - pkg:npm/hono@4.11.10
+      - pkg:npm/hono@4.12.0
+      - pkg:npm/hono@4.12.1
+      - pkg:npm/hono@4.12.2
+      - pkg:npm/hono@4.12.3
+      - pkg:npm/hono@4.12.4
+      - pkg:npm/hono@4.12.5
+      - pkg:npm/hono@4.12.6
+      - pkg:npm/hono@4.12.7
+      - pkg:npm/hono@4.12.8
+      - pkg:npm/hono@4.12.9
+      - pkg:npm/hono@4.12.10
+      - pkg:npm/hono@4.12.11
+      - pkg:npm/hono@4.12.12
+      - pkg:npm/hono@4.12.13
+      - pkg:npm/hono@4.12.14
+      - pkg:npm/hono@4.12.15
+      - pkg:npm/hono@4.12.16
+      - pkg:npm/hono@4.12.17
+      - pkg:npm/hono@4.12.18
+      - pkg:npm/hono@4.12.19
+      - pkg:npm/hono@4.12.20
+      - pkg:npm/hono@4.12.21
+      - pkg:npm/hono@4.12.22
+      - pkg:npm/hono@4.12.23
+      - pkg:npm/hono@4.12.24
+      - pkg:npm/hono@4.12.25
+      - pkg:npm/hono@4.12.26
+      - pkg:npm/hono@4.12.27
+      - pkg:npm/hono@4.12.28
+      - pkg:npm/hono@4.12.29
+      - pkg:npm/hono@4.12.30
+      - pkg:npm/hono@4.12.31
+      - pkg:npm/hono@4.12.32
+      - pkg:npm/hono@4.12.33
+      - pkg:npm/hono@4.12.34
+      - pkg:npm/hono@4.13.0
+      - pkg:npm/hono@4.13.1
+      - pkg:npm/hono@4.13.2
+      - pkg:npm/hono@4.13.3
+      - pkg:npm/hono@4.13.4
+      - pkg:npm/hono@4.13.5
+      - pkg:npm/hono@4.13.6
+      - pkg:npm/hono@4.13.7
+      - pkg:npm/hono@4.13.8
+      - pkg:npm/hono@4.13.9
+      - pkg:npm/hono@4.13.10
+      - pkg:npm/hono@4.13.11
+      - pkg:npm/hono@4.13.12
+      - pkg:npm/hono@4.13.13
+      - pkg:npm/hono@4.13.14
+      - pkg:npm/hono@4.13.15
+    fixed_packages:
+      - pkg:npm/hono@4.13.16
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/honojs/hono
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/honojs/hono
+        commit: d88fab372415277a9e540e895650943dd08eef4a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4h7h-rv7c-7m2v/GHSA-4h7h-rv7c-7m2v.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+  - CWE-1471
+references:
+  - url: https://github.com/honojs/hono
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/commit/d88fab372415277a9e540e895650943dd08eef4a
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/releases/tag/v4.13.16
+    reference_type:
+    reference_id:
+  - url: https://github.com/honojs/hono/security/advisories/GHSA-4h7h-rv7c-7m2v
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 23:30:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

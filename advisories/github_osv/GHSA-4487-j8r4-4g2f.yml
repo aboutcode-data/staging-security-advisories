@@ -1,0 +1,249 @@
+advisory_id: GHSA-4487-j8r4-4g2f
+datasource_id: github_osv/GHSA-4487-j8r4-4g2f
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4487-j8r4-4g2f/GHSA-4487-j8r4-4g2f.json
+aliases:
+  - CVE-2026-118780
+summary: |
+  Forge: verifyCertificateChain() removes trusted CA certificates with the same subject from the CA store
+  ### Summary
+
+  When a CA store created by `pki.createCaStore()` holds two or more certificates with the same subject name, `pki.verifyCertificateChain()` permanently removes those certificates from the store while trying each one as the issuer. A peer can send any certificate that names that subject as its issuer to make all later verifications against those CA certificates fail. Fixed in node-forge 1.4.1.
+
+  ### Details
+
+  `pki.verifyCertificateChain()` (`lib/x509.js`) asks the CA store for the issuer of each certificate with `caStore.getIssuer()`. When the store holds several certificates with the same subject, `caStore.getIssuer()` returns the store's own internal array of those certificates (`caStore.certs[hash]`, built by `addCertificate()`). `verifyCertificateChain()` used that array directly as its list of candidate parents and called `parents.shift()` on it while trying each candidate. Every candidate it tried, including the one that finally verified the certificate, was removed from the store.
+
+  Once the array is empty, `getIssuer()` returns an empty list, no candidate is tried, and verification fails with "Certificate signature is invalid." `hasCertificate()` and `listAllCertificates()` no longer see the removed certificates. The store stays in this state for as long as the object is used.
+
+  The attacker's certificate only needs an issuer name equal to the shared subject name, which is public. Its signature and key can be arbitrary: every candidate is tried and shifted out because none verifies, and errors from `parent.verify()` are caught by the loop. Verification of the attacker's chain fails as expected. Verifying valid chains has a similar effect: the CA certificate that verified the chain and any tried before it are removed.
+
+  No chain is accepted that should be rejected. Removing candidates can only turn a success into a failure.
+
+  RFC 5280, Section 6.1.1(d) treats trust anchor information as an input to path validation. Validation should not consume it.
+
+  The fix copies the array returned by `getIssuer()` before iterating over it, so the CA store is no longer modified. `getIssuer()` itself is unchanged.
+
+  ### Patches
+  Fixed in node-forge 1.4.1. `pki.verifyCertificateChain()` now works on a copy of the candidate issuer list instead of shifting entries out of the CA store.
+
+  ### Workarounds
+  - Pass a fresh CA store to each `pki.verifyCertificateChain()` call (for example `pki.createCaStore(trustedCerts)`), or pass `caStore` to `forge.tls.createConnection()` as an array of certificates instead of a store object, so that forge creates a new store per connection.
+  - Or wrap the store so that `getIssuer()` returns a copy:
+
+        var getIssuer = caStore.getIssuer;
+        caStore.getIssuer = function(cert) {
+          var r = getIssuer(cert);
+          return Array.isArray(r) ? r.slice() : r;
+        };
+
+  ### Proof of concept
+
+  Two trusted self-signed CA certificates, `rootA` and `rootB`, share the subject `CN=Root`. `bogus` is any certificate whose issuer is `CN=Root`, signed with an unrelated key. `leafA` is a valid certificate issued by `rootA`.
+
+      var caStore = forge.pki.createCaStore([rootA, rootB]);
+      caStore.listAllCertificates().length;  // 2
+      try { forge.pki.verifyCertificateChain(caStore, [bogus]); } catch(e) {}
+      // rejected as expected ("Certificate signature is invalid.")
+      caStore.listAllCertificates().length;  // 0: both CA certificates are gone
+      forge.pki.verifyCertificateChain(caStore, [leafA]);
+      // throws "Certificate signature is invalid." (valid chain now rejected)
+
+  Without the attacker certificate, verifying `leafA` twice against a fresh store gives the same result: the first call succeeds and removes `rootA`, the second fails. With the fix, the store keeps both certificates and every valid chain verifies. The regression tests are in `tests/unit/x509.js` ("CA store" section).
+
+  ### Impact
+
+  Applications that keep a long-lived CA store holding several trusted certificates with the same subject name, and that verify certificate chains received from other parties with `pki.verifyCertificateChain()`. This includes `forge.tls` clients that pass the same `caStore` object to several connections. Duplicate subject names occur with re-keyed or renewed CAs that kept their name, or a CA next to a cross-signed version of itself, mostly in private PKIs.
+
+  A remote, unauthenticated peer (for example a malicious TLS server or a party submitting a signed document) can send a certificate naming the shared subject as its issuer. This removes every certificate with that subject from the store, so later verifications of valid chains issued by those CA certificates fail until the store is recreated. This is a persistent denial of service for certificate verification against those CA certificates. Verification against other trusted CAs keeps working, no invalid chain is accepted, and stores without duplicate subject names are not affected.
+impacted_packages:
+  - purl: pkg:npm/node-forge
+    affected_versions: vers:npm/<=1.4.0
+    fixed_versions: vers:npm/1.4.1
+    affected_packages:
+      - pkg:npm/node-forge@0.1.2
+      - pkg:npm/node-forge@0.1.3
+      - pkg:npm/node-forge@0.1.4
+      - pkg:npm/node-forge@0.1.5
+      - pkg:npm/node-forge@0.1.6
+      - pkg:npm/node-forge@0.1.7
+      - pkg:npm/node-forge@0.1.8
+      - pkg:npm/node-forge@0.1.9
+      - pkg:npm/node-forge@0.1.10
+      - pkg:npm/node-forge@0.1.11
+      - pkg:npm/node-forge@0.1.12
+      - pkg:npm/node-forge@0.1.13
+      - pkg:npm/node-forge@0.1.14
+      - pkg:npm/node-forge@0.1.15
+      - pkg:npm/node-forge@0.2.0
+      - pkg:npm/node-forge@0.2.1
+      - pkg:npm/node-forge@0.2.2
+      - pkg:npm/node-forge@0.2.3
+      - pkg:npm/node-forge@0.2.4
+      - pkg:npm/node-forge@0.2.5
+      - pkg:npm/node-forge@0.2.6
+      - pkg:npm/node-forge@0.2.7
+      - pkg:npm/node-forge@0.2.8
+      - pkg:npm/node-forge@0.2.9
+      - pkg:npm/node-forge@0.2.10
+      - pkg:npm/node-forge@0.2.11
+      - pkg:npm/node-forge@0.2.12
+      - pkg:npm/node-forge@0.2.13
+      - pkg:npm/node-forge@0.2.14
+      - pkg:npm/node-forge@0.2.15
+      - pkg:npm/node-forge@0.2.17
+      - pkg:npm/node-forge@0.2.18
+      - pkg:npm/node-forge@0.2.19
+      - pkg:npm/node-forge@0.2.20
+      - pkg:npm/node-forge@0.2.21
+      - pkg:npm/node-forge@0.2.22
+      - pkg:npm/node-forge@0.2.23
+      - pkg:npm/node-forge@0.2.24
+      - pkg:npm/node-forge@0.2.25
+      - pkg:npm/node-forge@0.2.26
+      - pkg:npm/node-forge@0.2.27
+      - pkg:npm/node-forge@0.2.28
+      - pkg:npm/node-forge@0.2.29
+      - pkg:npm/node-forge@0.2.30
+      - pkg:npm/node-forge@0.2.31
+      - pkg:npm/node-forge@0.2.32
+      - pkg:npm/node-forge@0.2.33
+      - pkg:npm/node-forge@0.2.34
+      - pkg:npm/node-forge@0.2.35
+      - pkg:npm/node-forge@0.2.36
+      - pkg:npm/node-forge@0.2.37
+      - pkg:npm/node-forge@0.3.0
+      - pkg:npm/node-forge@0.4.1-dev
+      - pkg:npm/node-forge@0.4.1
+      - pkg:npm/node-forge@0.4.2
+      - pkg:npm/node-forge@0.4.3
+      - pkg:npm/node-forge@0.5.1
+      - pkg:npm/node-forge@0.5.2
+      - pkg:npm/node-forge@0.5.3
+      - pkg:npm/node-forge@0.5.4
+      - pkg:npm/node-forge@0.5.5
+      - pkg:npm/node-forge@0.6.0
+      - pkg:npm/node-forge@0.6.1
+      - pkg:npm/node-forge@0.6.2
+      - pkg:npm/node-forge@0.6.3
+      - pkg:npm/node-forge@0.6.4
+      - pkg:npm/node-forge@0.6.5
+      - pkg:npm/node-forge@0.6.6
+      - pkg:npm/node-forge@0.6.7
+      - pkg:npm/node-forge@0.6.8
+      - pkg:npm/node-forge@0.6.9
+      - pkg:npm/node-forge@0.6.10
+      - pkg:npm/node-forge@0.6.11
+      - pkg:npm/node-forge@0.6.12
+      - pkg:npm/node-forge@0.6.13
+      - pkg:npm/node-forge@0.6.14
+      - pkg:npm/node-forge@0.6.16
+      - pkg:npm/node-forge@0.6.18
+      - pkg:npm/node-forge@0.6.19
+      - pkg:npm/node-forge@0.6.20
+      - pkg:npm/node-forge@0.6.21
+      - pkg:npm/node-forge@0.6.22
+      - pkg:npm/node-forge@0.6.23
+      - pkg:npm/node-forge@0.6.24
+      - pkg:npm/node-forge@0.6.25
+      - pkg:npm/node-forge@0.6.26
+      - pkg:npm/node-forge@0.6.27
+      - pkg:npm/node-forge@0.6.28
+      - pkg:npm/node-forge@0.6.29
+      - pkg:npm/node-forge@0.6.30
+      - pkg:npm/node-forge@0.6.31
+      - pkg:npm/node-forge@0.6.32
+      - pkg:npm/node-forge@0.6.33
+      - pkg:npm/node-forge@0.6.34
+      - pkg:npm/node-forge@0.6.35
+      - pkg:npm/node-forge@0.6.37
+      - pkg:npm/node-forge@0.6.38
+      - pkg:npm/node-forge@0.6.39
+      - pkg:npm/node-forge@0.6.40
+      - pkg:npm/node-forge@0.6.41
+      - pkg:npm/node-forge@0.6.42
+      - pkg:npm/node-forge@0.6.43
+      - pkg:npm/node-forge@0.6.44
+      - pkg:npm/node-forge@0.6.45
+      - pkg:npm/node-forge@0.6.46
+      - pkg:npm/node-forge@0.6.47
+      - pkg:npm/node-forge@0.6.48
+      - pkg:npm/node-forge@0.6.49
+      - pkg:npm/node-forge@0.7.0
+      - pkg:npm/node-forge@0.7.1
+      - pkg:npm/node-forge@0.7.2
+      - pkg:npm/node-forge@0.7.3
+      - pkg:npm/node-forge@0.7.4
+      - pkg:npm/node-forge@0.7.5
+      - pkg:npm/node-forge@0.7.6
+      - pkg:npm/node-forge@0.8.0
+      - pkg:npm/node-forge@0.8.1
+      - pkg:npm/node-forge@0.8.2
+      - pkg:npm/node-forge@0.8.3
+      - pkg:npm/node-forge@0.8.4
+      - pkg:npm/node-forge@0.8.5
+      - pkg:npm/node-forge@0.9.0
+      - pkg:npm/node-forge@0.9.1
+      - pkg:npm/node-forge@0.9.2
+      - pkg:npm/node-forge@0.10.0
+      - pkg:npm/node-forge@1.0.0
+      - pkg:npm/node-forge@1.1.0
+      - pkg:npm/node-forge@1.2.0
+      - pkg:npm/node-forge@1.2.1
+      - pkg:npm/node-forge@1.3.0
+      - pkg:npm/node-forge@1.3.1
+      - pkg:npm/node-forge@1.3.2
+      - pkg:npm/node-forge@1.3.3
+      - pkg:npm/node-forge@1.4.0
+    fixed_packages:
+      - pkg:npm/node-forge@1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/digitalbazaar/forge
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/digitalbazaar/forge
+        commit: f6555609bd30f442fbfacd543155928ceccf98d0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4487-j8r4-4g2f/GHSA-4487-j8r4-4g2f.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-471
+  - CWE-295
+references:
+  - url: https://github.com/digitalbazaar/forge
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/commit/f6555609bd30f442fbfacd543155928ceccf98d0
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/releases/tag/v1.4.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalbazaar/forge/security/advisories/GHSA-4487-j8r4-4g2f
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118780
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:02:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

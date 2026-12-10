@@ -1,0 +1,88 @@
+advisory_id: GHSA-f2hq-32vh-53cc
+datasource_id: github_osv/GHSA-f2hq-32vh-53cc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f2hq-32vh-53cc/GHSA-f2hq-32vh-53cc.json
+aliases: []
+summary: |
+  postal-mime: Quadratic CPU consumption when decoding a header of many joinable RFC 2047 base64 encoded words
+  ### Impact
+
+  Decoding a header that holds a long run of joinable RFC 2047 base64 encoded words, such as `=?utf-8?B?QUJD?=` repeated tens of thousands of times in a `Subject`, `From`, `To`, a filename or a description, took time quadratic in the number of words. The join check ran a regex over the text joined so far for every word, which flattens the accumulated string each time. A single well formed message of about 1.6 MB blocked the event loop for one to twenty seconds depending on the host, and inline `message/rfc822` parts multiplied the cost, since each nested message carried its own header budget.
+
+  Any application that parses untrusted mail with postal-mime 3.0.0 through 4.0.7, including the exported `decodeWords()` helper, is affected. There is no confidentiality or integrity impact.
+
+  ### Patches
+
+  Fixed in 4.0.8. The pad check now tracks the last appended word instead of testing the joined text, so decoding is linear in the header length. The same release also counts the parts and header bytes of inline `message/rfc822` sub-messages against the limits of the message as a whole, counts every header line for at least 64 bytes of `maxHeadersSize`, and adds a scaling test that measures every stage of the parser at two input sizes.
+
+  ### Workarounds
+
+  Lower `maxHeadersSize` from its 2 MiB default to bound the cost per message, or parse untrusted mail in a worker that can be terminated.
+
+  ### Credits
+
+  Reported by Felipe Fernández.
+impacted_packages:
+  - purl: pkg:npm/postal-mime
+    affected_versions: vers:npm/>=3.0.0|<4.0.8
+    fixed_versions: vers:npm/4.0.8
+    affected_packages:
+      - pkg:npm/postal-mime@3.0.0
+      - pkg:npm/postal-mime@3.0.1
+      - pkg:npm/postal-mime@4.0.0
+      - pkg:npm/postal-mime@4.0.1
+      - pkg:npm/postal-mime@4.0.2
+      - pkg:npm/postal-mime@4.0.3
+      - pkg:npm/postal-mime@4.0.4
+      - pkg:npm/postal-mime@4.0.5
+      - pkg:npm/postal-mime@4.0.6
+      - pkg:npm/postal-mime@4.0.7
+    fixed_packages:
+      - pkg:npm/postal-mime@4.0.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/postalsys/postal-mime
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/postalsys/postal-mime
+        commit: 9eb25a66bb3cc8b631421be651b9648796f19136
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f2hq-32vh-53cc/GHSA-f2hq-32vh-53cc.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+  - CWE-400
+references:
+  - url: https://github.com/postalsys/postal-mime
+    reference_type:
+    reference_id:
+  - url: https://github.com/postalsys/postal-mime/commit/9eb25a66bb3cc8b631421be651b9648796f19136
+    reference_type:
+    reference_id:
+  - url: https://github.com/postalsys/postal-mime/releases/tag/v4.0.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/postalsys/postal-mime/security/advisories/GHSA-f2hq-32vh-53cc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 21:54:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

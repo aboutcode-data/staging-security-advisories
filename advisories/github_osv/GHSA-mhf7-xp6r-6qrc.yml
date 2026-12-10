@@ -1,0 +1,95 @@
+advisory_id: GHSA-mhf7-xp6r-6qrc
+datasource_id: github_osv/GHSA-mhf7-xp6r-6qrc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mhf7-xp6r-6qrc/GHSA-mhf7-xp6r-6qrc.json
+aliases: []
+summary: |
+  Livewire: Authorization bypass in #[Authorize] via reordered parameter keys and #[Json] execution order
+  ### Impact
+
+  Three issues allowed actions protected by the `#[Authorize]` attribute to run against records the current user is not authorized for:
+
+  1. **Out-of-order parameter keys on actions.** `#[Authorize]` resolved a model parameter by its array key, while the action itself received parameters positionally. A request sending params as an object with reordered integer keys (e.g. `{"1": 2, "0": 1}`) could pass authorization with a record the user owns while the action received a different record. With `#[Authorize('delete', 'comment')]` on `deleteComment(Comment $comment)`, a user could delete another user's comment.
+  2. **The same issue on event listeners.** Methods using both `#[On]` and `#[Authorize]` with a model parameter were affected in the same way through the `__dispatch` call.
+  3. **`#[Json]` methods ran before authorization.** When a method had both `#[Json]` and `#[Authorize]`, the method body executed before the authorization check. The response was still a 403, but any side effects (such as database writes) had already happened.
+
+  Only applications using the `#[Authorize]` attribute are affected: on methods that take model parameters (issues 1 and 2), or on `#[Json]` methods (issue 3). Authorization performed inside the method (e.g. `$this->authorize(...)`) is not affected. Livewire 3.x is not affected.
+
+  ### Patches
+
+  Fixed in **v4.4.8**. Call and event parameters must now be a list or use named (string) keys, otherwise the request is rejected, and `#[Json]` methods are authorized before they run.
+
+  ### Workarounds
+
+  Upgrade to v4.4.8. If you can't upgrade right away, call `$this->authorize(...)` inside affected methods instead of relying on the `#[Authorize]` attribute.
+
+  ### Credits
+
+  Reported by Yousef Aman ([@yousef-aman](https://github.com/yousef-aman)).
+impacted_packages:
+  - purl: pkg:composer/livewire/livewire
+    affected_versions: vers:composer/>=4.3.0|<4.4.8
+    fixed_versions: vers:composer/4.4.8
+    affected_packages:
+      - pkg:composer/livewire/livewire@4.3.0
+      - pkg:composer/livewire/livewire@4.3.1
+      - pkg:composer/livewire/livewire@4.3.2
+      - pkg:composer/livewire/livewire@4.3.3
+      - pkg:composer/livewire/livewire@4.3.4
+      - pkg:composer/livewire/livewire@4.3.5
+      - pkg:composer/livewire/livewire@4.4.0
+      - pkg:composer/livewire/livewire@4.4.1
+      - pkg:composer/livewire/livewire@4.4.2
+      - pkg:composer/livewire/livewire@4.4.3
+      - pkg:composer/livewire/livewire@4.4.4
+      - pkg:composer/livewire/livewire@4.4.5
+      - pkg:composer/livewire/livewire@4.4.6
+      - pkg:composer/livewire/livewire@4.4.7
+    fixed_packages:
+      - pkg:composer/livewire/livewire@4.4.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/livewire/livewire
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/livewire/livewire
+        commit: 822a4fa9b1e1123691133a2e2eb379a3dab11191
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mhf7-xp6r-6qrc/GHSA-mhf7-xp6r-6qrc.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+references:
+  - url: https://github.com/livewire/livewire
+    reference_type:
+    reference_id:
+  - url: https://github.com/livewire/livewire/commit/822a4fa9b1e1123691133a2e2eb379a3dab11191
+    reference_type:
+    reference_id:
+  - url: https://github.com/livewire/livewire/releases/tag/v4.4.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/livewire/livewire/security/advisories/GHSA-mhf7-xp6r-6qrc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-23 20:51:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

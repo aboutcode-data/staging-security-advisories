@@ -1,0 +1,135 @@
+advisory_id: GHSA-j8f7-rjxc-mr56
+datasource_id: github_osv/GHSA-j8f7-rjxc-mr56
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j8f7-rjxc-mr56/GHSA-j8f7-rjxc-mr56.json
+aliases:
+  - CVE-2026-112936
+summary: |
+  filelock: ReadWriteLock follows a symlink at the lock path into SQLite
+  ### Summary
+
+  `ReadWriteLock` and `AsyncReadWriteLock` resolve the lock path with `pathlib.Path.resolve()` and pass it to `sqlite3.connect()` without refusing a symlink. A local user who can create names in the lock's directory, such as `/tmp` or a shared cache, can plant a symlink at the lock path and make the victim's process create, lock, or write the file it points to, or break mutual exclusion between the victim's own processes.
+
+  ### Details
+
+  `ReadWriteLock.__init__` stores `pathlib.Path(lock_file).resolve()`, which follows a final symlink, and every connection opens that path through `sqlite3.connect()` with no `O_NOFOLLOW` or regular-file check. SQLite's own VFS also resolves the final symlink in user space, so `fs.protected_symlinks` and the sticky bit do not help: the kernel never sees a symlink to refuse. The other lock classes do not follow a final symlink: `FileLock` opens with `O_NOFOLLOW`, and `SoftReadWriteLock` coordinates through `<path>.rw/`.
+
+  ### Proof of concept
+
+  On Linux, with the victim and attacker as different users and `/shared` mode 1777 with `fs.protected_symlinks=1`:
+
+  1. The attacker runs `ln -s /home/victim/private/pwned.flag /shared/app.rwlock.db`.
+  2. The victim constructs `ReadWriteLock("/shared/app.rwlock.db")`. A plain `os.open(..., O_NOFOLLOW)` on the same path fails, but the lock creates `/home/victim/private/pwned.flag`, owned by the victim, inside a directory the attacker cannot write.
+  3. With `/shared/cache.rwlock.db -> /shared/a.db`, one victim process holds the write lock. The attacker repoints the link to `/shared/b.db`, and a second victim process acquires the write lock while the first still holds it.
+
+  The same behavior reproduces on macOS, on Windows 11, and through `AsyncReadWriteLock`.
+
+  ### Impact
+
+  A local attacker with write access to the lock directory can make the victim create empty files it owns at paths the attacker cannot write, make the victim hold a SQLite lock on another application's database so that application gets `database is locked`, and give two victim processes the write lock at once, letting them corrupt the resource the lock protects.
+
+  ### Workarounds
+
+  Keep `ReadWriteLock` paths in directories that only trusted users can write.
+impacted_packages:
+  - purl: pkg:pypi/filelock
+    affected_versions: vers:pypi/>=3.20.4|<=4.0.8
+    fixed_versions: vers:pypi/4.0.9
+    affected_packages:
+      - pkg:pypi/filelock@3.20.4
+      - pkg:pypi/filelock@3.21.0
+      - pkg:pypi/filelock@3.21.1
+      - pkg:pypi/filelock@3.21.2
+      - pkg:pypi/filelock@3.22.0
+      - pkg:pypi/filelock@3.23.0
+      - pkg:pypi/filelock@3.24.0
+      - pkg:pypi/filelock@3.24.1
+      - pkg:pypi/filelock@3.24.2
+      - pkg:pypi/filelock@3.24.3
+      - pkg:pypi/filelock@3.25.0
+      - pkg:pypi/filelock@3.25.1
+      - pkg:pypi/filelock@3.25.2
+      - pkg:pypi/filelock@3.28.0
+      - pkg:pypi/filelock@3.29.0
+      - pkg:pypi/filelock@3.29.1
+      - pkg:pypi/filelock@3.29.2
+      - pkg:pypi/filelock@3.29.3
+      - pkg:pypi/filelock@3.29.4
+      - pkg:pypi/filelock@3.29.5
+      - pkg:pypi/filelock@3.29.6
+      - pkg:pypi/filelock@3.29.7
+      - pkg:pypi/filelock@3.30.0
+      - pkg:pypi/filelock@3.30.1
+      - pkg:pypi/filelock@3.30.2
+      - pkg:pypi/filelock@3.30.3
+      - pkg:pypi/filelock@3.31.0
+      - pkg:pypi/filelock@3.31.1
+      - pkg:pypi/filelock@3.31.2
+      - pkg:pypi/filelock@3.32.0
+      - pkg:pypi/filelock@3.32.2
+      - pkg:pypi/filelock@3.32.3
+      - pkg:pypi/filelock@3.32.4
+      - pkg:pypi/filelock@3.32.5
+      - pkg:pypi/filelock@3.32.6
+      - pkg:pypi/filelock@3.32.7
+      - pkg:pypi/filelock@4.0.0
+      - pkg:pypi/filelock@4.0.1
+      - pkg:pypi/filelock@4.0.2
+      - pkg:pypi/filelock@4.0.3
+      - pkg:pypi/filelock@4.0.4
+      - pkg:pypi/filelock@4.0.5
+      - pkg:pypi/filelock@4.0.6
+      - pkg:pypi/filelock@4.0.7
+      - pkg:pypi/filelock@4.0.8
+    fixed_packages:
+      - pkg:pypi/filelock@4.0.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tox-dev/filelock
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tox-dev/filelock
+        commit: 4d45e83caf7e31f9a12fb44526bdc07f70114f04
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-j8f7-rjxc-mr56/GHSA-j8f7-rjxc-mr56.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-59
+  - CWE-668
+references:
+  - url: https://github.com/tox-dev/filelock
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-112936
+    reference_type:
+    reference_id:
+  - url: https://github.com/tox-dev/filelock/releases/tag/4.0.9
+    reference_type: other
+    reference_id: 4.0.9
+  - url: https://github.com/tox-dev/filelock/commit/4d45e83caf7e31f9a12fb44526bdc07f70114f04
+    reference_type: other
+    reference_id: 4d45e83caf7e31f9a12fb44526bdc07f70114f04
+  - url: https://github.com/tox-dev/filelock/security/advisories/GHSA-j8f7-rjxc-mr56
+    reference_type: other
+    reference_id: GHSA-j8f7-rjxc-mr56
+exploits: []
+status: Published
+date_published: '2026-10-28 21:08:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'

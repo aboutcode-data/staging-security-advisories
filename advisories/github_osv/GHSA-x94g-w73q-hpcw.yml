@@ -1,0 +1,539 @@
+advisory_id: GHSA-x94g-w73q-hpcw
+datasource_id: github_osv/GHSA-x94g-w73q-hpcw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x94g-w73q-hpcw/GHSA-x94g-w73q-hpcw.json
+aliases:
+  - CVE-2026-116693
+summary: |
+  dd-trace: ReDOS in URL query string obfuscation
+  ### Summary
+
+  A regular expression used to obfuscate URL query strings can consume excessive CPU when processing certain attacker-controlled input. This can stall request processing and cause denial of service in applications using affected HTTP tracing integrations.
+
+  ### Details
+
+  The default query-string obfuscation pattern can exhibit excessive backtracking. The pattern is applied synchronously when recording HTTP URL metadata, allowing query-string processing to occupy application resources for an extended period.
+
+  As a workaround, set DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP to the fixed regex below, then restart the application.
+
+  ```
+  DD_TRACE_OBFUSCATION_QUERY_STRING_REGEXP='(?:(?:"|%22)?)(?:(?:old[-_]?|new[-_]?)?p(?:ass)?w(?:or)?d(?:1|2)?|pass(?:[-_]?phrase)?|secret|(?:api[-_]?|private[-_]?|public[-_]?|access[-_]?|secret[-_]?|app(?:lication)?[-_]?)key(?:[-_]?id)?|token|consumer[-_]?(?:id|key|secret)|sign(?:ed|ature)?|auth(?:entication|orization)?)(?:(?:\s|%20)*(?:=|%3D)[^&]+|(?:"|%22)(?:\s|%20)*(?::|%3A)(?:\s|%20)*(?:"|%22)(?:%2[^2]|%[^2]|[^"%])+(?:"|%22))|(?:bearer(?:\s|%20)+[a-z0-9._\-]+|token(?::|%3A)[a-z0-9]{13}|gh[opsu]_[0-9a-zA-Z]{36}|(?:(?<![\w-])|(?<=%[0-9a-f]{2}))ey[I-L][\w-]+(?:=|%3D)*\.ey[I-L][\w-]+(?:=|%3D)*(?:\.(?:[\w.+/=-]|%3D|%2F|%2B)+)?|-{5}BEGIN(?:[a-z\s]|%20)+PRIVATE(?:\s|%20)KEY-{5}[^\-]+-{5}END(?:[a-z\s]|%20)+PRIVATE(?:\s|%20)KEY(?:-{5})?(?:\n|%0A)?|(?:ssh-(?:rsa|dss)|ecdsa-[a-z0-9]+-[a-z0-9]+)(?:\s|%20|%09)+(?:[a-z0-9/.+]|%2F|%5C|%2B){100,}(?:=|%3D)*(?:(?:\s|%20|%09)+[a-z0-9._-]+)?)'
+  ```
+
+  ### Proof of concept
+
+  Detailed triggering inputs and reproduction steps are omitted from this advisory. The patched version includes regression coverage for the affected behavior.
+
+  ### Impact
+
+  Regular expression denial of service (ReDoS) affecting applications that process attacker-controlled URL query strings through the vulnerable obfuscation pattern. Successful exploitation can cause excessive CPU consumption, prolonged request latency, and service unavailability.
+
+  The vulnerable processing is enabled by default for affected HTTP integrations that include query strings in URL span tags.
+impacted_packages:
+  - purl: pkg:npm/dd-trace
+    affected_versions: vers:npm/>=2.0.0|<5.131.1
+    fixed_versions: vers:npm/5.131.1
+    affected_packages:
+      - pkg:npm/dd-trace@2.0.0
+      - pkg:npm/dd-trace@2.0.1
+      - pkg:npm/dd-trace@2.1.0
+      - pkg:npm/dd-trace@2.1.1
+      - pkg:npm/dd-trace@2.2.0
+      - pkg:npm/dd-trace@2.2.1
+      - pkg:npm/dd-trace@2.3.0
+      - pkg:npm/dd-trace@2.3.1
+      - pkg:npm/dd-trace@2.4.0
+      - pkg:npm/dd-trace@2.4.1
+      - pkg:npm/dd-trace@2.4.2
+      - pkg:npm/dd-trace@2.5.0
+      - pkg:npm/dd-trace@2.6.0
+      - pkg:npm/dd-trace@2.7.0
+      - pkg:npm/dd-trace@2.7.1
+      - pkg:npm/dd-trace@2.8.0
+      - pkg:npm/dd-trace@2.9.0
+      - pkg:npm/dd-trace@2.9.1
+      - pkg:npm/dd-trace@2.10.0
+      - pkg:npm/dd-trace@2.11.0
+      - pkg:npm/dd-trace@2.12.0
+      - pkg:npm/dd-trace@2.12.1
+      - pkg:npm/dd-trace@2.12.2
+      - pkg:npm/dd-trace@2.13.0
+      - pkg:npm/dd-trace@2.14.0
+      - pkg:npm/dd-trace@2.15.0
+      - pkg:npm/dd-trace@2.16.0
+      - pkg:npm/dd-trace@2.16.1
+      - pkg:npm/dd-trace@2.17.0
+      - pkg:npm/dd-trace@2.18.0
+      - pkg:npm/dd-trace@2.19.0
+      - pkg:npm/dd-trace@2.20.0
+      - pkg:npm/dd-trace@2.20.1
+      - pkg:npm/dd-trace@2.21.0
+      - pkg:npm/dd-trace@2.22.0
+      - pkg:npm/dd-trace@2.22.1
+      - pkg:npm/dd-trace@2.22.2
+      - pkg:npm/dd-trace@2.22.3
+      - pkg:npm/dd-trace@2.23.0
+      - pkg:npm/dd-trace@2.24.0
+      - pkg:npm/dd-trace@2.25.0
+      - pkg:npm/dd-trace@2.25.1
+      - pkg:npm/dd-trace@2.26.0
+      - pkg:npm/dd-trace@2.26.1
+      - pkg:npm/dd-trace@2.26.2
+      - pkg:npm/dd-trace@2.27.0
+      - pkg:npm/dd-trace@2.27.1
+      - pkg:npm/dd-trace@2.28.0
+      - pkg:npm/dd-trace@2.29.0
+      - pkg:npm/dd-trace@2.30.0
+      - pkg:npm/dd-trace@2.30.1
+      - pkg:npm/dd-trace@2.31.0
+      - pkg:npm/dd-trace@2.32.0
+      - pkg:npm/dd-trace@2.33.0
+      - pkg:npm/dd-trace@2.34.0
+      - pkg:npm/dd-trace@2.35.0
+      - pkg:npm/dd-trace@2.35.1
+      - pkg:npm/dd-trace@2.36.0
+      - pkg:npm/dd-trace@2.37.0
+      - pkg:npm/dd-trace@2.38.0
+      - pkg:npm/dd-trace@2.39.0
+      - pkg:npm/dd-trace@2.40.0
+      - pkg:npm/dd-trace@2.41.0
+      - pkg:npm/dd-trace@2.42.0
+      - pkg:npm/dd-trace@2.42.1
+      - pkg:npm/dd-trace@2.43.0
+      - pkg:npm/dd-trace@2.44.0
+      - pkg:npm/dd-trace@2.45.0
+      - pkg:npm/dd-trace@2.45.1
+      - pkg:npm/dd-trace@2.46.0
+      - pkg:npm/dd-trace@3.0.0-pre.0
+      - pkg:npm/dd-trace@3.0.0-pre.1
+      - pkg:npm/dd-trace@3.0.0-pre.2
+      - pkg:npm/dd-trace@3.0.0
+      - pkg:npm/dd-trace@3.1.0
+      - pkg:npm/dd-trace@3.2.0
+      - pkg:npm/dd-trace@3.3.0
+      - pkg:npm/dd-trace@3.3.1
+      - pkg:npm/dd-trace@3.4.0
+      - pkg:npm/dd-trace@3.5.0
+      - pkg:npm/dd-trace@3.6.0
+      - pkg:npm/dd-trace@3.7.0
+      - pkg:npm/dd-trace@3.7.1
+      - pkg:npm/dd-trace@3.8.0
+      - pkg:npm/dd-trace@3.9.0
+      - pkg:npm/dd-trace@3.9.1
+      - pkg:npm/dd-trace@3.9.2
+      - pkg:npm/dd-trace@3.9.3
+      - pkg:npm/dd-trace@3.10.0
+      - pkg:npm/dd-trace@3.11.0
+      - pkg:npm/dd-trace@3.12.0
+      - pkg:npm/dd-trace@3.12.1
+      - pkg:npm/dd-trace@3.13.0
+      - pkg:npm/dd-trace@3.13.1
+      - pkg:npm/dd-trace@3.13.2
+      - pkg:npm/dd-trace@3.14.0
+      - pkg:npm/dd-trace@3.14.1
+      - pkg:npm/dd-trace@3.15.0
+      - pkg:npm/dd-trace@3.16.0
+      - pkg:npm/dd-trace@3.17.0
+      - pkg:npm/dd-trace@3.17.1
+      - pkg:npm/dd-trace@3.18.0
+      - pkg:npm/dd-trace@3.19.0
+      - pkg:npm/dd-trace@3.20.0
+      - pkg:npm/dd-trace@3.21.0
+      - pkg:npm/dd-trace@3.22.0
+      - pkg:npm/dd-trace@3.22.1
+      - pkg:npm/dd-trace@3.23.0
+      - pkg:npm/dd-trace@3.24.0
+      - pkg:npm/dd-trace@3.25.0
+      - pkg:npm/dd-trace@3.26.0
+      - pkg:npm/dd-trace@3.27.0
+      - pkg:npm/dd-trace@3.28.0
+      - pkg:npm/dd-trace@3.29.0
+      - pkg:npm/dd-trace@3.29.1
+      - pkg:npm/dd-trace@3.30.0
+      - pkg:npm/dd-trace@3.31.0
+      - pkg:npm/dd-trace@3.32.0
+      - pkg:npm/dd-trace@3.32.1
+      - pkg:npm/dd-trace@3.33.0
+      - pkg:npm/dd-trace@3.34.0
+      - pkg:npm/dd-trace@3.34.1
+      - pkg:npm/dd-trace@3.35.0
+      - pkg:npm/dd-trace@3.36.0
+      - pkg:npm/dd-trace@3.37.0
+      - pkg:npm/dd-trace@3.38.0
+      - pkg:npm/dd-trace@3.38.1
+      - pkg:npm/dd-trace@3.39.0
+      - pkg:npm/dd-trace@3.40.0
+      - pkg:npm/dd-trace@3.41.0
+      - pkg:npm/dd-trace@3.42.0
+      - pkg:npm/dd-trace@3.43.0
+      - pkg:npm/dd-trace@3.44.0
+      - pkg:npm/dd-trace@3.45.0
+      - pkg:npm/dd-trace@3.46.0
+      - pkg:npm/dd-trace@3.47.0
+      - pkg:npm/dd-trace@3.48.0
+      - pkg:npm/dd-trace@3.49.0
+      - pkg:npm/dd-trace@3.50.0
+      - pkg:npm/dd-trace@3.51.0
+      - pkg:npm/dd-trace@3.52.0
+      - pkg:npm/dd-trace@3.53.0
+      - pkg:npm/dd-trace@3.54.0
+      - pkg:npm/dd-trace@3.55.0
+      - pkg:npm/dd-trace@3.56.0
+      - pkg:npm/dd-trace@3.57.0
+      - pkg:npm/dd-trace@3.58.0
+      - pkg:npm/dd-trace@4.0.0-pre-071951e
+      - pkg:npm/dd-trace@4.0.0-pre-133a3e0
+      - pkg:npm/dd-trace@4.0.0-pre-19ea4d3
+      - pkg:npm/dd-trace@4.0.0-pre-1ac80f8
+      - pkg:npm/dd-trace@4.0.0-pre-1b1c414
+      - pkg:npm/dd-trace@4.0.0-pre-2e8aecc
+      - pkg:npm/dd-trace@4.0.0-pre-307d719
+      - pkg:npm/dd-trace@4.0.0-pre-3965634
+      - pkg:npm/dd-trace@4.0.0-pre-4e7da80
+      - pkg:npm/dd-trace@4.0.0-pre-5d09d34
+      - pkg:npm/dd-trace@4.0.0-pre-5e89884
+      - pkg:npm/dd-trace@4.0.0-pre-60b4fde
+      - pkg:npm/dd-trace@4.0.0-pre-6961448
+      - pkg:npm/dd-trace@4.0.0-pre-7237f50
+      - pkg:npm/dd-trace@4.0.0-pre-768c6c9
+      - pkg:npm/dd-trace@4.0.0-pre-7c6c387
+      - pkg:npm/dd-trace@4.0.0-pre-9c54395
+      - pkg:npm/dd-trace@4.0.0-pre-c06ea16
+      - pkg:npm/dd-trace@4.0.0-pre-c2a4fd2
+      - pkg:npm/dd-trace@4.0.0-pre-c8f45ab
+      - pkg:npm/dd-trace@4.0.0-pre-cc4691b
+      - pkg:npm/dd-trace@4.0.0-pre-d46f64a
+      - pkg:npm/dd-trace@4.0.0-pre-e22d438
+      - pkg:npm/dd-trace@4.0.0-pre-e7fe5c1
+      - pkg:npm/dd-trace@4.0.0-pre-f3cf822
+      - pkg:npm/dd-trace@4.0.0
+      - pkg:npm/dd-trace@4.1.0
+      - pkg:npm/dd-trace@4.1.1
+      - pkg:npm/dd-trace@4.2.0
+      - pkg:npm/dd-trace@4.3.0
+      - pkg:npm/dd-trace@4.4.0
+      - pkg:npm/dd-trace@4.5.0
+      - pkg:npm/dd-trace@4.6.0
+      - pkg:npm/dd-trace@4.7.0
+      - pkg:npm/dd-trace@4.8.0
+      - pkg:npm/dd-trace@4.8.1
+      - pkg:npm/dd-trace@4.9.0
+      - pkg:npm/dd-trace@4.10.0
+      - pkg:npm/dd-trace@4.11.0
+      - pkg:npm/dd-trace@4.11.1
+      - pkg:npm/dd-trace@4.12.0
+      - pkg:npm/dd-trace@4.13.0
+      - pkg:npm/dd-trace@4.13.1
+      - pkg:npm/dd-trace@4.14.0
+      - pkg:npm/dd-trace@4.15.0
+      - pkg:npm/dd-trace@4.16.0
+      - pkg:npm/dd-trace@4.17.0
+      - pkg:npm/dd-trace@4.18.0
+      - pkg:npm/dd-trace@4.19.0
+      - pkg:npm/dd-trace@4.20.0
+      - pkg:npm/dd-trace@4.21.0
+      - pkg:npm/dd-trace@4.22.0
+      - pkg:npm/dd-trace@4.23.0
+      - pkg:npm/dd-trace@4.24.0
+      - pkg:npm/dd-trace@4.25.0
+      - pkg:npm/dd-trace@4.26.0
+      - pkg:npm/dd-trace@4.27.0
+      - pkg:npm/dd-trace@4.28.0
+      - pkg:npm/dd-trace@4.29.0
+      - pkg:npm/dd-trace@4.30.0
+      - pkg:npm/dd-trace@4.31.0
+      - pkg:npm/dd-trace@4.32.0
+      - pkg:npm/dd-trace@4.33.0
+      - pkg:npm/dd-trace@4.34.0
+      - pkg:npm/dd-trace@4.35.0
+      - pkg:npm/dd-trace@4.36.0
+      - pkg:npm/dd-trace@4.37.0
+      - pkg:npm/dd-trace@4.38.0
+      - pkg:npm/dd-trace@4.38.1
+      - pkg:npm/dd-trace@4.39.0
+      - pkg:npm/dd-trace@4.40.0
+      - pkg:npm/dd-trace@4.41.0
+      - pkg:npm/dd-trace@4.42.0
+      - pkg:npm/dd-trace@4.43.0
+      - pkg:npm/dd-trace@4.44.0
+      - pkg:npm/dd-trace@4.45.0
+      - pkg:npm/dd-trace@4.46.0
+      - pkg:npm/dd-trace@4.47.0
+      - pkg:npm/dd-trace@4.47.1
+      - pkg:npm/dd-trace@4.48.0
+      - pkg:npm/dd-trace@4.49.0
+      - pkg:npm/dd-trace@4.50.0
+      - pkg:npm/dd-trace@4.51.0
+      - pkg:npm/dd-trace@4.51.1
+      - pkg:npm/dd-trace@4.52.0
+      - pkg:npm/dd-trace@4.53.0
+      - pkg:npm/dd-trace@4.53.1
+      - pkg:npm/dd-trace@4.54.0
+      - pkg:npm/dd-trace@4.55.0
+      - pkg:npm/dd-trace@5.0.0-pre-03f1a68
+      - pkg:npm/dd-trace@5.0.0-pre-069b62a
+      - pkg:npm/dd-trace@5.0.0-pre-0a30f33
+      - pkg:npm/dd-trace@5.0.0-pre-0fb796c
+      - pkg:npm/dd-trace@5.0.0-pre-12a0f76
+      - pkg:npm/dd-trace@5.0.0-pre-17fa54d
+      - pkg:npm/dd-trace@5.0.0-pre-21c1804
+      - pkg:npm/dd-trace@5.0.0-pre-244a0ea
+      - pkg:npm/dd-trace@5.0.0-pre-2fed3ce
+      - pkg:npm/dd-trace@5.0.0-pre-36f0d8e
+      - pkg:npm/dd-trace@5.0.0-pre-38be5b1
+      - pkg:npm/dd-trace@5.0.0-pre-40740ae
+      - pkg:npm/dd-trace@5.0.0-pre-471478b
+      - pkg:npm/dd-trace@5.0.0-pre-4c05491
+      - pkg:npm/dd-trace@5.0.0-pre-4d7a058
+      - pkg:npm/dd-trace@5.0.0-pre-58d2e20
+      - pkg:npm/dd-trace@5.0.0-pre-733fec7
+      - pkg:npm/dd-trace@5.0.0-pre-7c1717a
+      - pkg:npm/dd-trace@5.0.0-pre-8a512a2
+      - pkg:npm/dd-trace@5.0.0-pre-8ce9a1a
+      - pkg:npm/dd-trace@5.0.0-pre-945b42f
+      - pkg:npm/dd-trace@5.0.0-pre-ad0736a
+      - pkg:npm/dd-trace@5.0.0-pre-b37a12e
+      - pkg:npm/dd-trace@5.0.0-pre-c56d758
+      - pkg:npm/dd-trace@5.0.0-pre-ca96946
+      - pkg:npm/dd-trace@5.0.0-pre-cd5fbdb
+      - pkg:npm/dd-trace@5.0.0-pre-e2df7ec
+      - pkg:npm/dd-trace@5.0.0-pre-e4b9a26
+      - pkg:npm/dd-trace@5.0.0-pre-efa6609
+      - pkg:npm/dd-trace@5.0.0-pre-f03c8a1
+      - pkg:npm/dd-trace@5.0.0-pre-f0ff65a
+      - pkg:npm/dd-trace@5.0.0
+      - pkg:npm/dd-trace@5.1.0
+      - pkg:npm/dd-trace@5.2.0
+      - pkg:npm/dd-trace@5.3.0
+      - pkg:npm/dd-trace@5.4.0
+      - pkg:npm/dd-trace@5.5.0
+      - pkg:npm/dd-trace@5.6.0
+      - pkg:npm/dd-trace@5.7.0
+      - pkg:npm/dd-trace@5.8.0
+      - pkg:npm/dd-trace@5.9.0
+      - pkg:npm/dd-trace@5.10.0
+      - pkg:npm/dd-trace@5.11.0
+      - pkg:npm/dd-trace@5.12.0
+      - pkg:npm/dd-trace@5.13.0
+      - pkg:npm/dd-trace@5.14.0
+      - pkg:npm/dd-trace@5.14.1
+      - pkg:npm/dd-trace@5.15.0
+      - pkg:npm/dd-trace@5.16.0
+      - pkg:npm/dd-trace@5.17.0
+      - pkg:npm/dd-trace@5.18.0
+      - pkg:npm/dd-trace@5.19.0
+      - pkg:npm/dd-trace@5.20.0
+      - pkg:npm/dd-trace@5.21.0
+      - pkg:npm/dd-trace@5.22.0
+      - pkg:npm/dd-trace@5.23.0
+      - pkg:npm/dd-trace@5.23.1
+      - pkg:npm/dd-trace@5.24.0
+      - pkg:npm/dd-trace@5.25.0
+      - pkg:npm/dd-trace@5.26.0
+      - pkg:npm/dd-trace@5.27.0
+      - pkg:npm/dd-trace@5.27.1
+      - pkg:npm/dd-trace@5.28.0
+      - pkg:npm/dd-trace@5.29.0
+      - pkg:npm/dd-trace@5.29.1
+      - pkg:npm/dd-trace@5.30.0
+      - pkg:npm/dd-trace@5.31.0
+      - pkg:npm/dd-trace@5.32.0
+      - pkg:npm/dd-trace@5.33.0
+      - pkg:npm/dd-trace@5.33.1
+      - pkg:npm/dd-trace@5.34.0
+      - pkg:npm/dd-trace@5.35.0
+      - pkg:npm/dd-trace@5.36.0
+      - pkg:npm/dd-trace@5.37.0
+      - pkg:npm/dd-trace@5.37.1
+      - pkg:npm/dd-trace@5.38.0
+      - pkg:npm/dd-trace@5.39.0
+      - pkg:npm/dd-trace@5.40.0
+      - pkg:npm/dd-trace@5.41.0
+      - pkg:npm/dd-trace@5.41.1
+      - pkg:npm/dd-trace@5.42.0
+      - pkg:npm/dd-trace@5.43.0
+      - pkg:npm/dd-trace@5.44.0
+      - pkg:npm/dd-trace@5.45.0
+      - pkg:npm/dd-trace@5.46.0
+      - pkg:npm/dd-trace@5.47.0
+      - pkg:npm/dd-trace@5.48.0
+      - pkg:npm/dd-trace@5.48.1
+      - pkg:npm/dd-trace@5.49.0
+      - pkg:npm/dd-trace@5.49.1
+      - pkg:npm/dd-trace@5.50.0
+      - pkg:npm/dd-trace@5.51.0
+      - pkg:npm/dd-trace@5.52.0
+      - pkg:npm/dd-trace@5.53.0
+      - pkg:npm/dd-trace@5.54.0
+      - pkg:npm/dd-trace@5.55.0
+      - pkg:npm/dd-trace@5.56.0
+      - pkg:npm/dd-trace@5.57.0
+      - pkg:npm/dd-trace@5.57.1
+      - pkg:npm/dd-trace@5.58.0
+      - pkg:npm/dd-trace@5.59.0
+      - pkg:npm/dd-trace@5.60.0
+      - pkg:npm/dd-trace@5.61.0
+      - pkg:npm/dd-trace@5.61.1
+      - pkg:npm/dd-trace@5.62.0
+      - pkg:npm/dd-trace@5.63.0
+      - pkg:npm/dd-trace@5.63.1
+      - pkg:npm/dd-trace@5.63.2
+      - pkg:npm/dd-trace@5.63.3
+      - pkg:npm/dd-trace@5.64.0
+      - pkg:npm/dd-trace@5.65.0
+      - pkg:npm/dd-trace@5.66.0
+      - pkg:npm/dd-trace@5.67.0
+      - pkg:npm/dd-trace@5.68.0
+      - pkg:npm/dd-trace@5.69.0
+      - pkg:npm/dd-trace@5.70.0
+      - pkg:npm/dd-trace@5.71.0
+      - pkg:npm/dd-trace@5.72.0
+      - pkg:npm/dd-trace@5.73.0
+      - pkg:npm/dd-trace@5.74.0
+      - pkg:npm/dd-trace@5.75.0
+      - pkg:npm/dd-trace@5.76.0
+      - pkg:npm/dd-trace@5.77.0
+      - pkg:npm/dd-trace@5.78.0
+      - pkg:npm/dd-trace@5.79.0
+      - pkg:npm/dd-trace@5.80.0
+      - pkg:npm/dd-trace@5.81.0
+      - pkg:npm/dd-trace@5.82.0
+      - pkg:npm/dd-trace@5.83.0
+      - pkg:npm/dd-trace@5.84.0
+      - pkg:npm/dd-trace@5.85.0
+      - pkg:npm/dd-trace@5.86.0
+      - pkg:npm/dd-trace@5.87.0
+      - pkg:npm/dd-trace@5.88.0
+      - pkg:npm/dd-trace@5.89.0
+      - pkg:npm/dd-trace@5.90.0
+      - pkg:npm/dd-trace@5.91.0
+      - pkg:npm/dd-trace@5.92.0
+      - pkg:npm/dd-trace@5.93.0
+      - pkg:npm/dd-trace@5.94.0
+      - pkg:npm/dd-trace@5.95.0
+      - pkg:npm/dd-trace@5.96.0
+      - pkg:npm/dd-trace@5.97.0
+      - pkg:npm/dd-trace@5.98.0
+      - pkg:npm/dd-trace@5.99.0
+      - pkg:npm/dd-trace@5.99.1
+      - pkg:npm/dd-trace@5.100.0
+      - pkg:npm/dd-trace@5.101.0
+      - pkg:npm/dd-trace@5.102.0
+      - pkg:npm/dd-trace@5.103.0
+      - pkg:npm/dd-trace@5.104.0
+      - pkg:npm/dd-trace@5.105.0
+      - pkg:npm/dd-trace@5.106.0
+      - pkg:npm/dd-trace@5.107.0
+      - pkg:npm/dd-trace@5.108.0
+      - pkg:npm/dd-trace@5.109.0
+      - pkg:npm/dd-trace@5.110.0
+      - pkg:npm/dd-trace@5.111.0
+      - pkg:npm/dd-trace@5.112.0
+      - pkg:npm/dd-trace@5.113.0
+      - pkg:npm/dd-trace@5.114.0
+      - pkg:npm/dd-trace@5.115.0
+      - pkg:npm/dd-trace@5.116.0
+      - pkg:npm/dd-trace@5.117.0
+      - pkg:npm/dd-trace@5.118.0
+      - pkg:npm/dd-trace@5.119.0
+      - pkg:npm/dd-trace@5.120.0
+      - pkg:npm/dd-trace@5.121.0
+      - pkg:npm/dd-trace@5.122.0
+      - pkg:npm/dd-trace@5.123.0
+      - pkg:npm/dd-trace@5.124.0
+      - pkg:npm/dd-trace@5.125.0
+      - pkg:npm/dd-trace@5.126.0
+      - pkg:npm/dd-trace@5.127.0
+      - pkg:npm/dd-trace@5.128.0
+      - pkg:npm/dd-trace@5.129.0
+      - pkg:npm/dd-trace@5.130.0
+      - pkg:npm/dd-trace@5.131.0
+    fixed_packages:
+      - pkg:npm/dd-trace@5.131.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/dd-trace
+    affected_versions: vers:npm/>=6.0.0|<6.20.1
+    fixed_versions: vers:npm/6.20.1
+    affected_packages:
+      - pkg:npm/dd-trace@6.0.0
+      - pkg:npm/dd-trace@6.1.0
+      - pkg:npm/dd-trace@6.2.0
+      - pkg:npm/dd-trace@6.3.0
+      - pkg:npm/dd-trace@6.4.0
+      - pkg:npm/dd-trace@6.5.0
+      - pkg:npm/dd-trace@6.6.0
+      - pkg:npm/dd-trace@6.7.0
+      - pkg:npm/dd-trace@6.8.0
+      - pkg:npm/dd-trace@6.9.0
+      - pkg:npm/dd-trace@6.10.0
+      - pkg:npm/dd-trace@6.11.0
+      - pkg:npm/dd-trace@6.12.0
+      - pkg:npm/dd-trace@6.13.0
+      - pkg:npm/dd-trace@6.14.0
+      - pkg:npm/dd-trace@6.15.0
+      - pkg:npm/dd-trace@6.16.0
+      - pkg:npm/dd-trace@6.17.0
+      - pkg:npm/dd-trace@6.18.0
+      - pkg:npm/dd-trace@6.19.0
+      - pkg:npm/dd-trace@6.20.0
+    fixed_packages:
+      - pkg:npm/dd-trace@6.20.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/datadog/dd-trace-js
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/datadog/dd-trace-js
+        commit: 5eeee790c93036a50549056fc890028cb4c86b1b
+        patch_text:
+      - vcs_url: https://github.com/datadog/dd-trace-js
+        commit: cf4e68a45fa1442c9850f2086c81901258e821b8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-x94g-w73q-hpcw/GHSA-x94g-w73q-hpcw.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/DataDog/dd-trace-js
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/commit/5eeee790c93036a50549056fc890028cb4c86b1b
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/commit/cf4e68a45fa1442c9850f2086c81901258e821b8
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/pull/10675
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/releases/tag/v5.131.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/releases/tag/v6.20.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/DataDog/dd-trace-js/security/advisories/GHSA-x94g-w73q-hpcw
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 21:07:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

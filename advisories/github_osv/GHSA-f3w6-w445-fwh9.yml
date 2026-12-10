@@ -1,0 +1,328 @@
+advisory_id: GHSA-f3w6-w445-fwh9
+datasource_id: github_osv/GHSA-f3w6-w445-fwh9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f3w6-w445-fwh9/GHSA-f3w6-w445-fwh9.json
+aliases:
+  - CVE-2026-122006
+summary: |
+  Active Storage: Possible arbitrary file write and read in image analysis
+  ### Impact
+  A Rails application that processes attachments with ImageMagick may allow an unauthenticated attacker to write arbitrary files on the server and, when attachments are stored with the Disk service, to read arbitrary files readable by the application process. Those files typically include `secret_key_base` and credentials for external systems, which may in turn allow escalation to remote code execution or lateral movement to those systems.
+
+  ### Details
+  ImageMagick selects a coder from the content of the file it is given, and some coders act on files named inside the image rather than on the image itself. Active Storage constrained none of ImageMagick's coders, and the ImageMagick analyzer runs when a file is attached, so an attacker who can upload a crafted file may be able to invoke one. Attaching the upload is sufficient; no variant, preview, or `analyze` call is required. One specific attack chain has been reported to us, but we do not assume it is the only one that exists.
+
+  The fixed versions ship an ImageMagick security policy and prepend its directory to `MAGICK_CONFIGURE_PATH` through `MiniMagick.cli_env`, so every ImageMagick process that MiniMagick spawns applies it. The policy denies the `MSL` scripting coder, the coders that read or delete files other than the image, fetch remote or local references, or display to a screen, every coder backed by Ghostscript together with the `gs` delegate, and `@filename` indirection. ImageMagick applies every `policy.xml` on its search path, so the shipped policy adds to the host's policy rather than replacing it. The policy applies to every ImageMagick command that MiniMagick runs, not only those of Active Storage. See the `activestorage` CHANGELOG and "ImageMagick Security Policy" in the Active Storage guide.
+
+  ### Affected applications
+  An application is affected if it meets all of these requirements:
+  - Uses ImageMagick for Active Storage image processing. This is `config.active_storage.variant_processor = :mini_magick`, which is the default for applications on `load_defaults 6.1` or earlier.
+  - Runs ImageMagick under a security policy that does not already deny the coders involved. The policies that Debian and Ubuntu package do not.
+  - Allows file uploads from untrusted users.
+
+  ### Mitigation
+  - Upgrade to a fixed version of `activestorage`.
+  - An application whose variant processor is `:mini_magick` must use mini_magick `>= 5.1`, which applying the policy requires. With an older mini_magick, such an application raises an exception during boot.
+  - An application that renders PostScript or PDF through ImageMagick must re-allow the `gs` delegate and the coders it uses in the host's `policy.xml`.
+  - An application that replaces `MiniMagick.cli_env` after boot, clears the environment with `MiniMagick.cli_prefix`, or installs its own `MiniMagick::Shell` does not receive the shipped policy and must carry its rules in ImageMagick's system policy. GraphicsMagick does not read ImageMagick policies.
+  - If attachments are stored with the Disk service, change `secret_key_base` and every secret readable by the application process, including the master key and everything `config/credentials.yml.enc` holds, storage and database credentials, and third-party tokens. Do not retain an exposed secret as a fallback.
+
+  ### Workarounds
+  Copy the rules of the policy that the fixed versions ship, `activestorage/lib/active_storage/image_magick/policy.xml`, into ImageMagick's system policy, for example `/etc/ImageMagick-7/policy.xml`. At a minimum, deny the `MSL` coder, the Ghostscript coders, and the `gs` delegate:
+
+  ```xml
+  <policy domain="coder" rights="none" pattern="MSL"/>
+  <policy domain="delegate" rights="none" pattern="gs"/>
+  <policy domain="coder" rights="none" pattern="{PS,PS2,PS3,EPS,EPS2,EPS3,EPI,EPSF,EPSI,EPT,EPT2,EPT3,PDF,AI,EPDF,PDFA,POCKETMOD,XPS,PCL}"/>
+  ```
+
+  ### Releases
+  The fixed releases are available at the normal locations.
+
+  Patches for those who cannot upgrade at once:
+  - 8.1: https://github.com/rails/rails/commit/468aa9a93fc98f5476b6821770f4ccfcb7f7d328
+  - 8.0: https://github.com/rails/rails/commit/ea8c40121ce53a3d0255cd4eb6d13bfe3bc01776
+
+  ### Versions affected
+  - activestorage < 8.0.5.2
+  - activestorage >= 8.1, < 8.1.4.1
+
+  ### Credit
+  This issue was responsibly reported by HackerOne researcher [ryotak](https://hackerone.com/ryotak).
+
+  ### References
+  - ImageMagick [security policy](https://imagemagick.org/security-policy/)
+impacted_packages:
+  - purl: pkg:gem/activestorage
+    affected_versions: vers:gem/>=8.1.0.beta1|<8.1.4.1
+    fixed_versions: vers:gem/8.1.4.1
+    affected_packages:
+      - pkg:gem/activestorage@8.1.0.beta1
+      - pkg:gem/activestorage@8.1.0.rc1
+      - pkg:gem/activestorage@8.1.0
+      - pkg:gem/activestorage@8.1.1
+      - pkg:gem/activestorage@8.1.2
+      - pkg:gem/activestorage@8.1.2.1
+      - pkg:gem/activestorage@8.1.3
+      - pkg:gem/activestorage@8.1.3.1
+      - pkg:gem/activestorage@8.1.4
+    fixed_packages:
+      - pkg:gem/activestorage@8.1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/activestorage
+    affected_versions: vers:gem/<8.0.5.2
+    fixed_versions: vers:gem/8.0.5.2
+    affected_packages:
+      - pkg:gem/activestorage@0.1
+      - pkg:gem/activestorage@5.2.0.beta1
+      - pkg:gem/activestorage@5.2.0.beta2
+      - pkg:gem/activestorage@5.2.0.rc1
+      - pkg:gem/activestorage@5.2.0.rc2
+      - pkg:gem/activestorage@5.2.0
+      - pkg:gem/activestorage@5.2.1.rc1
+      - pkg:gem/activestorage@5.2.1
+      - pkg:gem/activestorage@5.2.1.1
+      - pkg:gem/activestorage@5.2.2.rc1
+      - pkg:gem/activestorage@5.2.2
+      - pkg:gem/activestorage@5.2.2.1
+      - pkg:gem/activestorage@5.2.3.rc1
+      - pkg:gem/activestorage@5.2.3
+      - pkg:gem/activestorage@5.2.4.rc1
+      - pkg:gem/activestorage@5.2.4
+      - pkg:gem/activestorage@5.2.4.1
+      - pkg:gem/activestorage@5.2.4.2
+      - pkg:gem/activestorage@5.2.4.3
+      - pkg:gem/activestorage@5.2.4.4
+      - pkg:gem/activestorage@5.2.4.5
+      - pkg:gem/activestorage@5.2.4.6
+      - pkg:gem/activestorage@5.2.5
+      - pkg:gem/activestorage@5.2.6
+      - pkg:gem/activestorage@5.2.6.1
+      - pkg:gem/activestorage@5.2.6.2
+      - pkg:gem/activestorage@5.2.6.3
+      - pkg:gem/activestorage@5.2.7
+      - pkg:gem/activestorage@5.2.7.1
+      - pkg:gem/activestorage@5.2.8
+      - pkg:gem/activestorage@5.2.8.1
+      - pkg:gem/activestorage@6.0.0.beta1
+      - pkg:gem/activestorage@6.0.0.beta2
+      - pkg:gem/activestorage@6.0.0.beta3
+      - pkg:gem/activestorage@6.0.0.rc1
+      - pkg:gem/activestorage@6.0.0.rc2
+      - pkg:gem/activestorage@6.0.0
+      - pkg:gem/activestorage@6.0.1.rc1
+      - pkg:gem/activestorage@6.0.1
+      - pkg:gem/activestorage@6.0.2.rc1
+      - pkg:gem/activestorage@6.0.2.rc2
+      - pkg:gem/activestorage@6.0.2
+      - pkg:gem/activestorage@6.0.2.1
+      - pkg:gem/activestorage@6.0.2.2
+      - pkg:gem/activestorage@6.0.3.rc1
+      - pkg:gem/activestorage@6.0.3
+      - pkg:gem/activestorage@6.0.3.1
+      - pkg:gem/activestorage@6.0.3.2
+      - pkg:gem/activestorage@6.0.3.3
+      - pkg:gem/activestorage@6.0.3.4
+      - pkg:gem/activestorage@6.0.3.5
+      - pkg:gem/activestorage@6.0.3.6
+      - pkg:gem/activestorage@6.0.3.7
+      - pkg:gem/activestorage@6.0.4
+      - pkg:gem/activestorage@6.0.4.1
+      - pkg:gem/activestorage@6.0.4.2
+      - pkg:gem/activestorage@6.0.4.3
+      - pkg:gem/activestorage@6.0.4.4
+      - pkg:gem/activestorage@6.0.4.5
+      - pkg:gem/activestorage@6.0.4.6
+      - pkg:gem/activestorage@6.0.4.7
+      - pkg:gem/activestorage@6.0.4.8
+      - pkg:gem/activestorage@6.0.5
+      - pkg:gem/activestorage@6.0.5.1
+      - pkg:gem/activestorage@6.0.6
+      - pkg:gem/activestorage@6.0.6.1
+      - pkg:gem/activestorage@6.1.0.rc1
+      - pkg:gem/activestorage@6.1.0.rc2
+      - pkg:gem/activestorage@6.1.0
+      - pkg:gem/activestorage@6.1.1
+      - pkg:gem/activestorage@6.1.2
+      - pkg:gem/activestorage@6.1.2.1
+      - pkg:gem/activestorage@6.1.3
+      - pkg:gem/activestorage@6.1.3.1
+      - pkg:gem/activestorage@6.1.3.2
+      - pkg:gem/activestorage@6.1.4
+      - pkg:gem/activestorage@6.1.4.1
+      - pkg:gem/activestorage@6.1.4.2
+      - pkg:gem/activestorage@6.1.4.3
+      - pkg:gem/activestorage@6.1.4.4
+      - pkg:gem/activestorage@6.1.4.5
+      - pkg:gem/activestorage@6.1.4.6
+      - pkg:gem/activestorage@6.1.4.7
+      - pkg:gem/activestorage@6.1.5
+      - pkg:gem/activestorage@6.1.5.1
+      - pkg:gem/activestorage@6.1.6
+      - pkg:gem/activestorage@6.1.6.1
+      - pkg:gem/activestorage@6.1.7
+      - pkg:gem/activestorage@6.1.7.1
+      - pkg:gem/activestorage@6.1.7.2
+      - pkg:gem/activestorage@6.1.7.3
+      - pkg:gem/activestorage@6.1.7.4
+      - pkg:gem/activestorage@6.1.7.5
+      - pkg:gem/activestorage@6.1.7.6
+      - pkg:gem/activestorage@6.1.7.7
+      - pkg:gem/activestorage@6.1.7.8
+      - pkg:gem/activestorage@6.1.7.9
+      - pkg:gem/activestorage@6.1.7.10
+      - pkg:gem/activestorage@7.0.0.alpha1
+      - pkg:gem/activestorage@7.0.0.alpha2
+      - pkg:gem/activestorage@7.0.0.rc1
+      - pkg:gem/activestorage@7.0.0.rc2
+      - pkg:gem/activestorage@7.0.0.rc3
+      - pkg:gem/activestorage@7.0.0
+      - pkg:gem/activestorage@7.0.1
+      - pkg:gem/activestorage@7.0.2
+      - pkg:gem/activestorage@7.0.2.1
+      - pkg:gem/activestorage@7.0.2.2
+      - pkg:gem/activestorage@7.0.2.3
+      - pkg:gem/activestorage@7.0.2.4
+      - pkg:gem/activestorage@7.0.3
+      - pkg:gem/activestorage@7.0.3.1
+      - pkg:gem/activestorage@7.0.4
+      - pkg:gem/activestorage@7.0.4.1
+      - pkg:gem/activestorage@7.0.4.2
+      - pkg:gem/activestorage@7.0.4.3
+      - pkg:gem/activestorage@7.0.5
+      - pkg:gem/activestorage@7.0.5.1
+      - pkg:gem/activestorage@7.0.6
+      - pkg:gem/activestorage@7.0.7
+      - pkg:gem/activestorage@7.0.7.1
+      - pkg:gem/activestorage@7.0.7.2
+      - pkg:gem/activestorage@7.0.8
+      - pkg:gem/activestorage@7.0.8.1
+      - pkg:gem/activestorage@7.0.8.2
+      - pkg:gem/activestorage@7.0.8.3
+      - pkg:gem/activestorage@7.0.8.4
+      - pkg:gem/activestorage@7.0.8.5
+      - pkg:gem/activestorage@7.0.8.6
+      - pkg:gem/activestorage@7.0.8.7
+      - pkg:gem/activestorage@7.0.10
+      - pkg:gem/activestorage@7.1.0.beta1
+      - pkg:gem/activestorage@7.1.0.rc1
+      - pkg:gem/activestorage@7.1.0.rc2
+      - pkg:gem/activestorage@7.1.0
+      - pkg:gem/activestorage@7.1.1
+      - pkg:gem/activestorage@7.1.2
+      - pkg:gem/activestorage@7.1.3
+      - pkg:gem/activestorage@7.1.3.1
+      - pkg:gem/activestorage@7.1.3.2
+      - pkg:gem/activestorage@7.1.3.3
+      - pkg:gem/activestorage@7.1.3.4
+      - pkg:gem/activestorage@7.1.4
+      - pkg:gem/activestorage@7.1.4.1
+      - pkg:gem/activestorage@7.1.4.2
+      - pkg:gem/activestorage@7.1.5
+      - pkg:gem/activestorage@7.1.5.1
+      - pkg:gem/activestorage@7.1.5.2
+      - pkg:gem/activestorage@7.1.6
+      - pkg:gem/activestorage@7.2.0.beta1
+      - pkg:gem/activestorage@7.2.0.beta2
+      - pkg:gem/activestorage@7.2.0.beta3
+      - pkg:gem/activestorage@7.2.0.rc1
+      - pkg:gem/activestorage@7.2.0
+      - pkg:gem/activestorage@7.2.1
+      - pkg:gem/activestorage@7.2.1.1
+      - pkg:gem/activestorage@7.2.1.2
+      - pkg:gem/activestorage@7.2.2
+      - pkg:gem/activestorage@7.2.2.1
+      - pkg:gem/activestorage@7.2.2.2
+      - pkg:gem/activestorage@7.2.3
+      - pkg:gem/activestorage@7.2.3.1
+      - pkg:gem/activestorage@7.2.3.2
+      - pkg:gem/activestorage@7.2.4
+      - pkg:gem/activestorage@8.0.0.beta1
+      - pkg:gem/activestorage@8.0.0.rc1
+      - pkg:gem/activestorage@8.0.0.rc2
+      - pkg:gem/activestorage@8.0.0
+      - pkg:gem/activestorage@8.0.0.1
+      - pkg:gem/activestorage@8.0.1
+      - pkg:gem/activestorage@8.0.2
+      - pkg:gem/activestorage@8.0.2.1
+      - pkg:gem/activestorage@8.0.3
+      - pkg:gem/activestorage@8.0.4
+      - pkg:gem/activestorage@8.0.4.1
+      - pkg:gem/activestorage@8.0.5
+      - pkg:gem/activestorage@8.0.5.1
+    fixed_packages:
+      - pkg:gem/activestorage@8.0.5.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/rails/rails
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/rails/rails
+        commit: ea8c40121ce53a3d0255cd4eb6d13bfe3bc01776
+        patch_text:
+      - vcs_url: https://github.com/rails/rails
+        commit: 468aa9a93fc98f5476b6821770f4ccfcb7f7d328
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3
+    scoring_elements: CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f3w6-w445-fwh9/GHSA-f3w6-w445-fwh9.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1188
+references:
+  - url: https://github.com/alan-turing-institute/cyber-threat-observatory/blob/main/reports/2026-11-04/TIER_2_CVE-2026-122006.md
+    reference_type:
+    reference_id:
+  - url: https://github.com/digitalocean/droplet-1-clicks/pull/488
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails/commit/468aa9a93fc98f5476b6821770f4ccfcb7f7d328
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails/commit/ea8c40121ce53a3d0255cd4eb6d13bfe3bc01776
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails/releases/tag/v8.0.5.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails/releases/tag/v8.1.4.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/rails/rails/security/advisories/GHSA-f3w6-w445-fwh9
+    reference_type:
+    reference_id:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/activestorage/GHSA-f3w6-w445-fwh9.yml
+    reference_type:
+    reference_id:
+  - url: https://github.com/rubysec/ruby-advisory-db/pull/1300
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-122006
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-126082
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 23:46:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.8'
+  risk_score: '4.4'

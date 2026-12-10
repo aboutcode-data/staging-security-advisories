@@ -1,0 +1,357 @@
+advisory_id: GHSA-2m5v-pch6-74hx
+datasource_id: github_osv/GHSA-2m5v-pch6-74hx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2m5v-pch6-74hx/GHSA-2m5v-pch6-74hx.json
+aliases:
+  - CVE-2026-109383
+summary: |
+  undici vulnerable to TLS certificate validation bypass via dropped tls options in Agent
+  ### Impact
+
+  undici's `Agent` passes its constructor options through a JSON-based deep clone (`JSON.parse(JSON.stringify(...))`) before forwarding them to each per-origin `Pool`. JSON cannot represent functions, so a caller-supplied `tls` option containing a `checkServerIdentity` callback is silently dropped before it reaches the TLS layer. As a result, a TLS peer whose certificate a custom `checkServerIdentity` was written to reject, but which passes Node's default hostname and chain checks, is silently accepted when the request is made through `Agent`. Because `Agent` is the default dispatcher behind `request`, `fetch`, and `setGlobalDispatcher`, this is the path most applications use. `EnvHttpProxyAgent` is also affected on its direct and `NO_PROXY` routes, which delegate to an internal `Agent`.
+
+  Only applications that pass a function-valued `tls` option (such as a custom `checkServerIdentity` for certificate or public-key pinning) are affected. Passing the same options through `connect` is not affected. This is the `Agent` counterpart of the `BalancedPool` certificate validation bypass fixed in CVE-2026-84961.
+
+  ### Patches
+
+  Upgrade to undici `6.29.1`, `7.30.1`, or `8.12.2`. `Agent` now preserves the `tls` option outside the JSON clone, so custom TLS verification callbacks are forwarded to each origin unchanged.
+
+  ### Workarounds
+
+  Pass the TLS options through `connect` instead of `tls`. For proxied `EnvHttpProxyAgent` destinations, use `requestTls` / `proxyTls`.
+impacted_packages:
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=7.0.0|<7.30.1
+    fixed_versions: vers:npm/7.30.1
+    affected_packages:
+      - pkg:npm/undici@7.0.0
+      - pkg:npm/undici@7.1.0
+      - pkg:npm/undici@7.1.1
+      - pkg:npm/undici@7.2.0
+      - pkg:npm/undici@7.2.1
+      - pkg:npm/undici@7.2.2
+      - pkg:npm/undici@7.2.3
+      - pkg:npm/undici@7.3.0
+      - pkg:npm/undici@7.4.0
+      - pkg:npm/undici@7.5.0
+      - pkg:npm/undici@7.6.0
+      - pkg:npm/undici@7.7.0
+      - pkg:npm/undici@7.8.0
+      - pkg:npm/undici@7.9.0
+      - pkg:npm/undici@7.10.0
+      - pkg:npm/undici@7.11.0
+      - pkg:npm/undici@7.12.0
+      - pkg:npm/undici@7.13.0
+      - pkg:npm/undici@7.14.0
+      - pkg:npm/undici@7.15.0
+      - pkg:npm/undici@7.16.0
+      - pkg:npm/undici@7.17.0
+      - pkg:npm/undici@7.18.0
+      - pkg:npm/undici@7.18.1
+      - pkg:npm/undici@7.18.2
+      - pkg:npm/undici@7.19.0
+      - pkg:npm/undici@7.19.1
+      - pkg:npm/undici@7.19.2
+      - pkg:npm/undici@7.20.0
+      - pkg:npm/undici@7.21.0
+      - pkg:npm/undici@7.22.0
+      - pkg:npm/undici@7.23.0
+      - pkg:npm/undici@7.24.0
+      - pkg:npm/undici@7.24.1
+      - pkg:npm/undici@7.24.2
+      - pkg:npm/undici@7.24.3
+      - pkg:npm/undici@7.24.4
+      - pkg:npm/undici@7.24.5
+      - pkg:npm/undici@7.24.6
+      - pkg:npm/undici@7.24.7
+      - pkg:npm/undici@7.24.8
+      - pkg:npm/undici@7.25.0
+      - pkg:npm/undici@7.26.0
+      - pkg:npm/undici@7.27.0
+      - pkg:npm/undici@7.27.1
+      - pkg:npm/undici@7.27.2
+      - pkg:npm/undici@7.28.0
+      - pkg:npm/undici@7.29.0
+      - pkg:npm/undici@7.29.1
+      - pkg:npm/undici@7.30.0
+    fixed_packages:
+      - pkg:npm/undici@7.30.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=4.0.0|<6.29.1
+    fixed_versions: vers:npm/6.29.1
+    affected_packages:
+      - pkg:npm/undici@4.0.0
+      - pkg:npm/undici@4.1.0
+      - pkg:npm/undici@4.1.1
+      - pkg:npm/undici@4.2.0
+      - pkg:npm/undici@4.2.1
+      - pkg:npm/undici@4.2.2
+      - pkg:npm/undici@4.3.0
+      - pkg:npm/undici@4.3.1
+      - pkg:npm/undici@4.4.1
+      - pkg:npm/undici@4.4.2
+      - pkg:npm/undici@4.4.3
+      - pkg:npm/undici@4.4.4
+      - pkg:npm/undici@4.4.5
+      - pkg:npm/undici@4.4.6
+      - pkg:npm/undici@4.4.7
+      - pkg:npm/undici@4.5.0
+      - pkg:npm/undici@4.5.1
+      - pkg:npm/undici@4.6.0
+      - pkg:npm/undici@4.7.0
+      - pkg:npm/undici@4.7.1
+      - pkg:npm/undici@4.7.2
+      - pkg:npm/undici@4.7.3
+      - pkg:npm/undici@4.8.0
+      - pkg:npm/undici@4.8.1
+      - pkg:npm/undici@4.8.2
+      - pkg:npm/undici@4.9.0
+      - pkg:npm/undici@4.9.1
+      - pkg:npm/undici@4.9.2
+      - pkg:npm/undici@4.9.3
+      - pkg:npm/undici@4.9.4
+      - pkg:npm/undici@4.9.5
+      - pkg:npm/undici@4.10.0
+      - pkg:npm/undici@4.10.1
+      - pkg:npm/undici@4.10.2
+      - pkg:npm/undici@4.10.3
+      - pkg:npm/undici@4.10.4
+      - pkg:npm/undici@4.11.0
+      - pkg:npm/undici@4.11.1
+      - pkg:npm/undici@4.11.2
+      - pkg:npm/undici@4.11.3
+      - pkg:npm/undici@4.12.0
+      - pkg:npm/undici@4.12.1
+      - pkg:npm/undici@4.12.2
+      - pkg:npm/undici@4.13.0
+      - pkg:npm/undici@4.14.0
+      - pkg:npm/undici@4.14.1
+      - pkg:npm/undici@4.15.0
+      - pkg:npm/undici@4.15.1
+      - pkg:npm/undici@4.16.0
+      - pkg:npm/undici@5.0.0
+      - pkg:npm/undici@5.1.0
+      - pkg:npm/undici@5.1.1
+      - pkg:npm/undici@5.2.0
+      - pkg:npm/undici@5.3.0
+      - pkg:npm/undici@5.4.0
+      - pkg:npm/undici@5.5.0
+      - pkg:npm/undici@5.5.1
+      - pkg:npm/undici@5.6.0
+      - pkg:npm/undici@5.6.1
+      - pkg:npm/undici@5.7.0
+      - pkg:npm/undici@5.8.0
+      - pkg:npm/undici@5.8.1
+      - pkg:npm/undici@5.8.2
+      - pkg:npm/undici@5.9.0
+      - pkg:npm/undici@5.9.1
+      - pkg:npm/undici@5.10.0
+      - pkg:npm/undici@5.11.0
+      - pkg:npm/undici@5.12.0
+      - pkg:npm/undici@5.13.0
+      - pkg:npm/undici@5.14.0
+      - pkg:npm/undici@5.15.0
+      - pkg:npm/undici@5.15.1
+      - pkg:npm/undici@5.15.2
+      - pkg:npm/undici@5.16.0
+      - pkg:npm/undici@5.17.0
+      - pkg:npm/undici@5.17.1
+      - pkg:npm/undici@5.18.0
+      - pkg:npm/undici@5.19.0
+      - pkg:npm/undici@5.19.1
+      - pkg:npm/undici@5.20.0
+      - pkg:npm/undici@5.21.0
+      - pkg:npm/undici@5.21.1
+      - pkg:npm/undici@5.21.2
+      - pkg:npm/undici@5.22.0
+      - pkg:npm/undici@5.22.1
+      - pkg:npm/undici@5.23.0
+      - pkg:npm/undici@5.24.0-test.0
+      - pkg:npm/undici@5.24.0-test.1
+      - pkg:npm/undici@5.24.0-test.2
+      - pkg:npm/undici@5.24.0-test.3
+      - pkg:npm/undici@5.24.0-test.4
+      - pkg:npm/undici@5.24.0-test.5
+      - pkg:npm/undici@5.24.0-test.6
+      - pkg:npm/undici@5.24.0
+      - pkg:npm/undici@5.25.0
+      - pkg:npm/undici@5.25.1
+      - pkg:npm/undici@5.25.2
+      - pkg:npm/undici@5.25.3
+      - pkg:npm/undici@5.25.4
+      - pkg:npm/undici@5.26.0
+      - pkg:npm/undici@5.26.1
+      - pkg:npm/undici@5.26.2
+      - pkg:npm/undici@5.26.3
+      - pkg:npm/undici@5.26.4
+      - pkg:npm/undici@5.26.5
+      - pkg:npm/undici@5.27.0
+      - pkg:npm/undici@5.27.1
+      - pkg:npm/undici@5.27.2
+      - pkg:npm/undici@5.28.0
+      - pkg:npm/undici@5.28.1
+      - pkg:npm/undici@5.28.2
+      - pkg:npm/undici@5.28.3
+      - pkg:npm/undici@5.28.4
+      - pkg:npm/undici@5.28.5
+      - pkg:npm/undici@5.29.0
+      - pkg:npm/undici@6.0.0
+      - pkg:npm/undici@6.0.1
+      - pkg:npm/undici@6.1.0
+      - pkg:npm/undici@6.2.0
+      - pkg:npm/undici@6.2.1
+      - pkg:npm/undici@6.3.0
+      - pkg:npm/undici@6.4.0
+      - pkg:npm/undici@6.5.0
+      - pkg:npm/undici@6.6.0
+      - pkg:npm/undici@6.6.1
+      - pkg:npm/undici@6.6.2
+      - pkg:npm/undici@6.7.0
+      - pkg:npm/undici@6.7.1
+      - pkg:npm/undici@6.8.0
+      - pkg:npm/undici@6.9.0
+      - pkg:npm/undici@6.10.0
+      - pkg:npm/undici@6.10.1
+      - pkg:npm/undici@6.10.2
+      - pkg:npm/undici@6.11.0
+      - pkg:npm/undici@6.11.1
+      - pkg:npm/undici@6.12.0
+      - pkg:npm/undici@6.13.0
+      - pkg:npm/undici@6.14.0
+      - pkg:npm/undici@6.14.1
+      - pkg:npm/undici@6.15.0
+      - pkg:npm/undici@6.16.0
+      - pkg:npm/undici@6.16.1
+      - pkg:npm/undici@6.17.0
+      - pkg:npm/undici@6.18.0
+      - pkg:npm/undici@6.18.1
+      - pkg:npm/undici@6.18.2
+      - pkg:npm/undici@6.19.0
+      - pkg:npm/undici@6.19.1
+      - pkg:npm/undici@6.19.2
+      - pkg:npm/undici@6.19.3
+      - pkg:npm/undici@6.19.4
+      - pkg:npm/undici@6.19.5
+      - pkg:npm/undici@6.19.6
+      - pkg:npm/undici@6.19.7
+      - pkg:npm/undici@6.19.8
+      - pkg:npm/undici@6.20.0
+      - pkg:npm/undici@6.20.1
+      - pkg:npm/undici@6.21.0
+      - pkg:npm/undici@6.21.1
+      - pkg:npm/undici@6.21.2
+      - pkg:npm/undici@6.21.3
+      - pkg:npm/undici@6.22.0
+      - pkg:npm/undici@6.23.0
+      - pkg:npm/undici@6.24.0
+      - pkg:npm/undici@6.24.1
+      - pkg:npm/undici@6.25.0
+      - pkg:npm/undici@6.26.0
+      - pkg:npm/undici@6.27.0
+      - pkg:npm/undici@6.28.0
+      - pkg:npm/undici@6.28.1
+      - pkg:npm/undici@6.29.0
+    fixed_packages:
+      - pkg:npm/undici@6.29.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=8.0.0|<8.12.2
+    fixed_versions: vers:npm/8.12.2
+    affected_packages:
+      - pkg:npm/undici@8.0.0
+      - pkg:npm/undici@8.0.1
+      - pkg:npm/undici@8.0.2
+      - pkg:npm/undici@8.0.3
+      - pkg:npm/undici@8.1.0
+      - pkg:npm/undici@8.2.0
+      - pkg:npm/undici@8.3.0
+      - pkg:npm/undici@8.4.0
+      - pkg:npm/undici@8.4.1
+      - pkg:npm/undici@8.5.0
+      - pkg:npm/undici@8.6.0
+      - pkg:npm/undici@8.7.0
+      - pkg:npm/undici@8.8.0
+      - pkg:npm/undici@8.9.0
+      - pkg:npm/undici@8.10.0
+      - pkg:npm/undici@8.10.1
+      - pkg:npm/undici@8.10.2
+      - pkg:npm/undici@8.11.0
+      - pkg:npm/undici@8.11.1
+      - pkg:npm/undici@8.11.2
+      - pkg:npm/undici@8.12.0
+      - pkg:npm/undici@8.12.1
+    fixed_packages:
+      - pkg:npm/undici@8.12.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodejs/undici
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: f75eac00ac177f7b2e6c8bfbd52d4113164286e6
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 8c59f6b302898cb2e9b0f7962cd7212b6e597c9f
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 04cb74b1db131ff8f5b4557dce811cbf5f4664b4
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2m5v-pch6-74hx/GHSA-2m5v-pch6-74hx.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-295
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/04cb74b1db131ff8f5b4557dce811cbf5f4664b4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/8c59f6b302898cb2e9b0f7962cd7212b6e597c9f
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/f75eac00ac177f7b2e6c8bfbd52d4113164286e6
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v6.29.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v7.30.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v8.12.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/security/advisories/GHSA-2m5v-pch6-74hx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-109383
+    reference_type:
+    reference_id: CVE-2026-109383
+exploits: []
+status: Published
+date_published: '2026-10-27 19:02:26+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.7'
+  risk_score: '3.4'

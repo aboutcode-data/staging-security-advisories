@@ -1,0 +1,161 @@
+advisory_id: GHSA-f74m-x83r-c4v4
+datasource_id: github_osv/GHSA-f74m-x83r-c4v4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f74m-x83r-c4v4/GHSA-f74m-x83r-c4v4.json
+aliases:
+  - CVE-2026-94618
+summary: |
+  FileGator: Missing authorization in GET /batchdownload allows cross-user retrieval of another user's archive
+  ### Summary
+  `GET /batchdownload` streams a batch ZIP to any requester who supplies its `uniqid`, without checking that the current user/session created it. In deployments where users have separate home directories, a valid low-privileged user who obtains an active archive id can download another user's batch archive, disclosing files the per-user boundary otherwise protects. Reported with explicit preconditions and bounded impact — not a universal "any user steals any file" issue.
+
+  ### Details
+  The archive id is generated with plain `uniqid()` and no ownership metadata is bound to it before streaming.
+
+  - `backend/Services/Archiver/Adapters/ZipArchiver.php:44` — `createArchive()` uses plain `uniqid()`.
+  - `backend/Controllers/DownloadController.php:144-145` — `batchDownloadStart()` reads the tmpfs file by the request-supplied `uniqid` after only a charset `preg_replace()`.
+  - `backend/Controllers/DownloadController.php:158` — the tmpfs archive is removed only after streaming.
+  - `backend/Controllers/routes.php:207-226` — both batch endpoints are exposed to normal roles with `read`, `download`, `batchdownload`.
+
+  No user id, session id, home directory, or creator check is applied before streaming. The code path is unchanged since commit `3f03a40` (2022-05-31) and is present in the latest release `v7.14.3`.
+
+  ### PoC
+  Preconditions: a multi-user deployment with distinct per-user `homedir`s (set per-user in `users.json`, or `private_repos => true` on the WordPress/LDAP adapter). The shipped sample config (`admin`/`guest` both at `/`, `guest` with no perms) does not create this boundary on its own. Attacker is a valid user with `read`, `download`, `batchdownload`.
+
+  1. User John (`homedir /john`) creates `secret.txt`, signs in, and creates a batch archive via `POST /batchdownload`. The JSON response returns the archive `uniqid`.
+  2. User Jane (`homedir /jane`, with `batchdownload`) signs in normally.
+  3. Jane's direct `GET /download` of `/secret.txt` returns `302` — the normal home-directory boundary blocks the file.
+  4. Jane sends `GET /batchdownload?uniqid=<John's id>` and receives a valid ZIP containing `secret.txt` with John's content.
+
+  A PHPUnit proof with two real sessions reproduces this end to end (`OK, 3 tests / 29 assertions`), plus a lifecycle test (`OK, 2 tests / 9 assertions`). Full test files, run logs, and a real Apache access-log replay demo are available on request.
+
+  Lifetime / acquisition: a normal completed download removes the archive at the end of streaming, limiting the window. An aborted/failed download leaves the archive in tmpfs (cleanup never reached). The frontend issues the download as a top-level navigation (`window.open('.../batchdownload&uniqid='+ret.uniqid, '_blank')`), so the id appears in standard web access logs. That access-log path only adds meaningful impact when log visibility is decoupled from host filesystem access (e.g. a log-aggregation/shared-hosting/downstream-sink reader) and the archive is still alive; if the reader is ops/root on the same host they can already read the storage tree directly. The `uniqid()` token is timestamp-derived (1,000,000-value space per known second) — included to justify a CSPRNG, not presented as a practical universal brute force.
+
+  ### Impact
+  Missing authorization (CWE-862) on a temporary download object, leading to cross-user file disclosure across the per-user home-directory boundary in configured multi-user deployments. Secondary effect: a successful replay deletes the victim's pending archive (the GET removes the tmpfs file after streaming), denying the victim their own download if not yet consumed.
+
+  Remediation: generate ids with `bin2hex(random_bytes(32))`; store creator user/session + home dir + expiry per archive id; verify the requester matches before streaming and return `403`/`404` on mismatch or unknown/expired id; delete metadata with the tmpfs file.
+impacted_packages:
+  - purl: pkg:composer/filegator/filegator
+    affected_versions: vers:composer/<=7.14.4
+    fixed_versions: vers:composer/7.15.0
+    affected_packages:
+      - pkg:composer/filegator/filegator@7.0.0-RC1
+      - pkg:composer/filegator/filegator@7.0.0-RC2
+      - pkg:composer/filegator/filegator@7.0.0-RC3
+      - pkg:composer/filegator/filegator@7.0.0
+      - pkg:composer/filegator/filegator@7.0.1
+      - pkg:composer/filegator/filegator@7.1.0
+      - pkg:composer/filegator/filegator@7.1.1
+      - pkg:composer/filegator/filegator@7.1.2
+      - pkg:composer/filegator/filegator@7.1.3
+      - pkg:composer/filegator/filegator@7.1.4
+      - pkg:composer/filegator/filegator@7.1.5
+      - pkg:composer/filegator/filegator@7.1.6
+      - pkg:composer/filegator/filegator@7.2.0
+      - pkg:composer/filegator/filegator@7.2.1
+      - pkg:composer/filegator/filegator@7.3.0
+      - pkg:composer/filegator/filegator@7.3.1
+      - pkg:composer/filegator/filegator@7.3.2
+      - pkg:composer/filegator/filegator@7.3.3
+      - pkg:composer/filegator/filegator@7.3.4
+      - pkg:composer/filegator/filegator@7.3.5
+      - pkg:composer/filegator/filegator@7.4.0
+      - pkg:composer/filegator/filegator@7.4.1
+      - pkg:composer/filegator/filegator@7.4.2
+      - pkg:composer/filegator/filegator@7.4.3
+      - pkg:composer/filegator/filegator@7.4.4
+      - pkg:composer/filegator/filegator@7.4.5
+      - pkg:composer/filegator/filegator@7.4.6
+      - pkg:composer/filegator/filegator@7.4.7
+      - pkg:composer/filegator/filegator@7.5.0
+      - pkg:composer/filegator/filegator@7.5.1
+      - pkg:composer/filegator/filegator@7.5.2
+      - pkg:composer/filegator/filegator@7.5.3
+      - pkg:composer/filegator/filegator@7.6.0
+      - pkg:composer/filegator/filegator@7.7.0
+      - pkg:composer/filegator/filegator@7.7.1
+      - pkg:composer/filegator/filegator@7.7.2
+      - pkg:composer/filegator/filegator@7.8.0
+      - pkg:composer/filegator/filegator@7.8.1
+      - pkg:composer/filegator/filegator@7.8.2
+      - pkg:composer/filegator/filegator@7.8.3
+      - pkg:composer/filegator/filegator@7.8.4
+      - pkg:composer/filegator/filegator@7.8.5
+      - pkg:composer/filegator/filegator@7.8.6
+      - pkg:composer/filegator/filegator@7.8.7
+      - pkg:composer/filegator/filegator@7.9.0
+      - pkg:composer/filegator/filegator@7.9.1
+      - pkg:composer/filegator/filegator@7.9.2
+      - pkg:composer/filegator/filegator@7.9.3
+      - pkg:composer/filegator/filegator@7.10.0
+      - pkg:composer/filegator/filegator@7.10.1
+      - pkg:composer/filegator/filegator@7.11.0
+      - pkg:composer/filegator/filegator@7.11.1
+      - pkg:composer/filegator/filegator@7.12.0
+      - pkg:composer/filegator/filegator@7.13.0
+      - pkg:composer/filegator/filegator@7.13.1
+      - pkg:composer/filegator/filegator@7.13.2
+      - pkg:composer/filegator/filegator@7.13.3
+      - pkg:composer/filegator/filegator@7.13.4
+      - pkg:composer/filegator/filegator@7.13.5
+      - pkg:composer/filegator/filegator@7.14.0
+      - pkg:composer/filegator/filegator@7.14.1
+      - pkg:composer/filegator/filegator@7.14.2
+      - pkg:composer/filegator/filegator@7.14.3
+      - pkg:composer/filegator/filegator@7.14.4
+    fixed_packages:
+      - pkg:composer/filegator/filegator@7.15.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/filegator/filegator
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/filegator/filegator
+        commit: 638737e560cbf20cbeb5da4e4e6c974f8a080531
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:U/C:H/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f74m-x83r-c4v4/GHSA-f74m-x83r-c4v4.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-330
+  - CWE-862
+references:
+  - url: https://github.com/filegator/filegator
+    reference_type:
+    reference_id:
+  - url: https://github.com/filegator/filegator/commit/638737e560cbf20cbeb5da4e4e6c974f8a080531
+    reference_type:
+    reference_id:
+  - url: https://github.com/filegator/filegator/pull/597
+    reference_type:
+    reference_id:
+  - url: https://github.com/filegator/filegator/releases/tag/v7.15.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/filegator/filegator/security/advisories/GHSA-f74m-x83r-c4v4
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-94618
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 22:17:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.9'
+  risk_score: '2.5'

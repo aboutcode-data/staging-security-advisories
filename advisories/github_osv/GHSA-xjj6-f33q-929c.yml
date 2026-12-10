@@ -1,0 +1,172 @@
+advisory_id: GHSA-xjj6-f33q-929c
+datasource_id: github_osv/GHSA-xjj6-f33q-929c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xjj6-f33q-929c/GHSA-xjj6-f33q-929c.json
+aliases:
+  - CVE-2026-109869
+summary: |
+  undici vulnerable to Denial of Service via unhandled error on excessive content-encodings
+  ### Impact
+
+  undici's `fetch()` crashes the Node.js process when a malicious server returns a response with more than five content codings and closes the connection before sending the body. undici rejects such responses (a content-encoding limit), but it created the internal response stream before that check and returned without attaching an error listener or aborting the request. The early close then surfaces a content-length mismatch on that orphaned internal stream, which Node.js treats as an unhandled `error` and terminates the process. A remote, unauthenticated server can trigger this with a single response, even when the application correctly catches the `fetch()` rejection. undici 6.x, 7.x, and 8.x are affected.
+
+  ### Patches
+
+  Upgrade to `6.29.1`, `7.30.1`, or `8.12.2`. undici now validates the content-encoding chain before creating the internal body stream and aborts the response when the limit is exceeded, so no error can surface on an orphaned stream.
+
+  ### Workarounds
+
+  None.
+impacted_packages:
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=6.23.0|<6.29.1
+    fixed_versions: vers:npm/6.29.1
+    affected_packages:
+      - pkg:npm/undici@6.23.0
+      - pkg:npm/undici@6.24.0
+      - pkg:npm/undici@6.24.1
+      - pkg:npm/undici@6.25.0
+      - pkg:npm/undici@6.26.0
+      - pkg:npm/undici@6.27.0
+      - pkg:npm/undici@6.28.0
+      - pkg:npm/undici@6.28.1
+      - pkg:npm/undici@6.29.0
+    fixed_packages:
+      - pkg:npm/undici@6.29.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=7.18.0|<7.30.1
+    fixed_versions: vers:npm/7.30.1
+    affected_packages:
+      - pkg:npm/undici@7.18.0
+      - pkg:npm/undici@7.18.1
+      - pkg:npm/undici@7.18.2
+      - pkg:npm/undici@7.19.0
+      - pkg:npm/undici@7.19.1
+      - pkg:npm/undici@7.19.2
+      - pkg:npm/undici@7.20.0
+      - pkg:npm/undici@7.21.0
+      - pkg:npm/undici@7.22.0
+      - pkg:npm/undici@7.23.0
+      - pkg:npm/undici@7.24.0
+      - pkg:npm/undici@7.24.1
+      - pkg:npm/undici@7.24.2
+      - pkg:npm/undici@7.24.3
+      - pkg:npm/undici@7.24.4
+      - pkg:npm/undici@7.24.5
+      - pkg:npm/undici@7.24.6
+      - pkg:npm/undici@7.24.7
+      - pkg:npm/undici@7.24.8
+      - pkg:npm/undici@7.25.0
+      - pkg:npm/undici@7.26.0
+      - pkg:npm/undici@7.27.0
+      - pkg:npm/undici@7.27.1
+      - pkg:npm/undici@7.27.2
+      - pkg:npm/undici@7.28.0
+      - pkg:npm/undici@7.29.0
+      - pkg:npm/undici@7.29.1
+      - pkg:npm/undici@7.30.0
+    fixed_packages:
+      - pkg:npm/undici@7.30.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=8.0.0|<8.12.2
+    fixed_versions: vers:npm/8.12.2
+    affected_packages:
+      - pkg:npm/undici@8.0.0
+      - pkg:npm/undici@8.0.1
+      - pkg:npm/undici@8.0.2
+      - pkg:npm/undici@8.0.3
+      - pkg:npm/undici@8.1.0
+      - pkg:npm/undici@8.2.0
+      - pkg:npm/undici@8.3.0
+      - pkg:npm/undici@8.4.0
+      - pkg:npm/undici@8.4.1
+      - pkg:npm/undici@8.5.0
+      - pkg:npm/undici@8.6.0
+      - pkg:npm/undici@8.7.0
+      - pkg:npm/undici@8.8.0
+      - pkg:npm/undici@8.9.0
+      - pkg:npm/undici@8.10.0
+      - pkg:npm/undici@8.10.1
+      - pkg:npm/undici@8.10.2
+      - pkg:npm/undici@8.11.0
+      - pkg:npm/undici@8.11.1
+      - pkg:npm/undici@8.11.2
+      - pkg:npm/undici@8.12.0
+      - pkg:npm/undici@8.12.1
+    fixed_packages:
+      - pkg:npm/undici@8.12.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodejs/undici
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 1325a87dfb3492f8e87e6b0a84b3bda4e82e3436
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 07ded4941b1e72afec862958c3b8ddf468f3b429
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: b5084c7dc239172d75c336b1cd51ddac023938a5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xjj6-f33q-929c/GHSA-xjj6-f33q-929c.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-459
+  - CWE-248
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/07ded4941b1e72afec862958c3b8ddf468f3b429
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/1325a87dfb3492f8e87e6b0a84b3bda4e82e3436
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/b5084c7dc239172d75c336b1cd51ddac023938a5
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v6.29.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v7.30.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v8.12.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/security/advisories/GHSA-xjj6-f33q-929c
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-109869
+    reference_type:
+    reference_id: CVE-2026-109869
+exploits: []
+status: Published
+date_published: '2026-10-23 22:14:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

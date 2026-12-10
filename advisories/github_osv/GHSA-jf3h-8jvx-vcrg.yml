@@ -1,0 +1,110 @@
+advisory_id: GHSA-jf3h-8jvx-vcrg
+datasource_id: github_osv/GHSA-jf3h-8jvx-vcrg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-jf3h-8jvx-vcrg/GHSA-jf3h-8jvx-vcrg.json
+aliases:
+  - CVE-2026-123372
+summary: |
+  compose-lint: A pull request can make compose-lint quote a secret from a CI-generated `.env` into its findings
+  ### Impact
+
+  Since 0.22.0, compose-lint fills in `${VAR}` references from the `.env` beside the Compose file, as Compose does. The documentation says values under `environment:` are never resolved from a `.env`, "that is where secrets live". But `image:` values are resolved, and CL-0004 and CL-0019 quote the resolved image in their message and fix text.
+
+  Some CI workflows write secrets into that `.env` before linting or building. In such a workflow, a pull request that changes one line to `image: "${DB_PASSWORD}"`, or `image: "nginx:${DB_PASSWORD}"`, gets the secret's value quoted in a finding. The finding reaches the job log, JSON output, and the SARIF uploaded to Code Scanning. GitHub masks registered secrets in the job log, but not in uploaded JSON or SARIF artifacts or in Code Scanning alert text. The pass/fail result is not affected.
+
+  This needs a workflow that writes secrets into the `.env` beside the Compose file *and* runs on pull requests from authors who should not see them. Pull requests from forks normally run without secrets, so the common setup is not exposed, which is why this is scored as low confidentiality impact. Where the conditions hold, such as a `pull_request_target` workflow, pull requests from branches in the same repository, or a self-hosted runner that keeps a populated `.env` in the checkout, the whole value is disclosed.
+
+  Found during an internal pre-1.0 security review.
+
+  **GitHub Action.** Action tags v0.22.0 through v0.31.0 install their own compose-lint version and are affected. Earlier tags install the newest release unless `version:` is set, and so currently install an affected one.
+
+  **Docker image.** `composelint/compose-lint` tags 0.22.0 through 0.31.0, the matching minor tags, and `latest` are affected when the `.env` is mounted with the project.
+
+  ### Patches
+
+  Fixed in 0.32.0. Rules still grade the value the sibling `.env` substituted, but findings, fix guidance and notes quote the `${NAME}` reference in its place, in text, JSON and SARIF. A value shorter than 8 characters is shown as written, because short values are also words the guidance itself uses; `docs/what-a-run-reads.md` states this limit.
+
+  ### Workarounds
+
+  - Upgrade to 0.32.0 or later.
+  - Run with `--no-env`, which skips the sibling `.env`.
+  - Don't write secrets into the `.env` beside the Compose file in a job that lints untrusted pull requests.
+
+  ### Reproduction
+
+  ```
+  project/.env          DB_PASSWORD=example-secret      (written by CI, not committed)
+  project/compose.yml   services: {web: {image: "${DB_PASSWORD}"}}
+  ```
+
+  `compose-lint --format sarif compose.yml` reports CL-0004 with the message `Image 'example-secret' has no tag, ...`.
+impacted_packages:
+  - purl: pkg:pypi/compose-lint
+    affected_versions: vers:pypi/>=0.22.0|<=0.31.0
+    fixed_versions: vers:pypi/0.32.0
+    affected_packages:
+      - pkg:pypi/compose-lint@0.22.0
+      - pkg:pypi/compose-lint@0.23.0
+      - pkg:pypi/compose-lint@0.24.0
+      - pkg:pypi/compose-lint@0.25.0
+      - pkg:pypi/compose-lint@0.26.0
+      - pkg:pypi/compose-lint@0.27.0
+      - pkg:pypi/compose-lint@0.28.0
+      - pkg:pypi/compose-lint@0.29.0
+      - pkg:pypi/compose-lint@0.30.0
+      - pkg:pypi/compose-lint@0.31.0
+    fixed_packages:
+      - pkg:pypi/compose-lint@0.32.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/tmatens/compose-lint
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tmatens/compose-lint
+        commit: 977da9724789264c2662afe47f79220e915442c2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '2.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:P/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-jf3h-8jvx-vcrg/GHSA-jf3h-8jvx-vcrg.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-532
+references:
+  - url: https://github.com/tmatens/compose-lint
+    reference_type:
+    reference_id:
+  - url: https://github.com/tmatens/compose-lint/commit/977da9724789264c2662afe47f79220e915442c2
+    reference_type:
+    reference_id:
+  - url: https://github.com/tmatens/compose-lint/pull/944
+    reference_type:
+    reference_id:
+  - url: https://github.com/tmatens/compose-lint/releases/tag/v0.32.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/tmatens/compose-lint/security/advisories/GHSA-jf3h-8jvx-vcrg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-123372
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 15:57:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.1'
+  risk_score: '1.1'

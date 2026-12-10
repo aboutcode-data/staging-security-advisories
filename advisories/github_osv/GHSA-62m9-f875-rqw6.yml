@@ -1,0 +1,131 @@
+advisory_id: GHSA-62m9-f875-rqw6
+datasource_id: github_osv/GHSA-62m9-f875-rqw6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-62m9-f875-rqw6/GHSA-62m9-f875-rqw6.json
+aliases:
+  - CVE-2026-102894
+summary: |
+  GPUStack: SAML callback trusts an unverified SAMLResponse, allowing authentication bypass and account takeover
+  ### Impact
+
+  The callback Base64-decodes the posted XML, reads NameID and attributes, resolves or provisions the user, and mints a gpustack_session JWT — but never calls OneLogin_Saml2_Auth.process_response(), the step that verifies the signature, issuer, audience, destination, and time conditions.
+
+  No credentials are required, and SAML SSO does not even need to be configured. The callback processes the payload and issues a session regardless of whether SAML is set up, so every deployment is affected, not only SAML-enabled ones. Anyone who can reach the endpoint over the network can authenticate as an arbitrary identity by posting a response that names it:
+
+  - If the name matches an existing user (e.g. an administrator), the attacker receives that user's session — full account takeover, including administrator access.
+  - Otherwise, a new non-admin user is provisioned.
+
+  Administrator access grants full control over the deployment and the infrastructure it manages. Because Response/Assertion IDs are never consumed, a captured signed response also replays indefinitely.
+
+  Precondition: network reachability to /auth/saml/callback. SAML SSO configuration is not required. A full proof-of-concept is available privately to maintainers.
+
+
+  ### Patches
+
+  Fixed in gpustack 2.2.2:
+  - The SAML callback now validates the response via OneLogin_Saml2_Auth.process_response() — signature, issuer, audience, destination, and time conditions — and rejects responses that fail, so forged or replayed assertions are no longer accepted.
+  - The SAML and OIDC login/callback routes are now gated to run only when that provider is the configured active provider, so a deployment that has not enabled the provider no longer parses attacker-supplied IdP payloads.
+
+  ### Workarounds
+
+  There is no effective configuration-level workaround — disabling or not configuring SAML does not mitigate this on affected versions, since the callback runs regardless. Until upgraded, block network access to /auth/saml/callback (e.g. at a reverse proxy / ingress).
+
+  ### Credit
+
+  Reported privately by Austin Chu, Sohee Kim, and Corban Villa (UC Berkeley
+  security research project), and independently, earlier, by a researcher who wishes to remain anonymous.
+impacted_packages:
+  - purl: pkg:pypi/gpustack
+    affected_versions: vers:pypi/>=0.7.1|<2.2.2
+    fixed_versions: vers:pypi/2.2.2
+    affected_packages:
+      - pkg:pypi/gpustack@0.7.1
+      - pkg:pypi/gpustack@2.0.0rc1
+      - pkg:pypi/gpustack@2.0.0rc2
+      - pkg:pypi/gpustack@2.0.0
+      - pkg:pypi/gpustack@2.0.1rc2
+      - pkg:pypi/gpustack@2.0.1
+      - pkg:pypi/gpustack@2.0.2rc1
+      - pkg:pypi/gpustack@2.0.2rc2
+      - pkg:pypi/gpustack@2.0.2
+      - pkg:pypi/gpustack@2.0.3rc1
+      - pkg:pypi/gpustack@2.0.3
+      - pkg:pypi/gpustack@2.1.0rc1
+      - pkg:pypi/gpustack@2.1.0rc2
+      - pkg:pypi/gpustack@2.1.0
+      - pkg:pypi/gpustack@2.1.1rc1
+      - pkg:pypi/gpustack@2.1.1
+      - pkg:pypi/gpustack@2.1.2rc2
+      - pkg:pypi/gpustack@2.1.2
+      - pkg:pypi/gpustack@2.2.0rc1
+      - pkg:pypi/gpustack@2.2.0rc2
+      - pkg:pypi/gpustack@2.2.0rc3
+      - pkg:pypi/gpustack@2.2.0rc4
+      - pkg:pypi/gpustack@2.2.0
+      - pkg:pypi/gpustack@2.2.1rc1
+      - pkg:pypi/gpustack@2.2.1
+      - pkg:pypi/gpustack@2.2.2rc1
+    fixed_packages:
+      - pkg:pypi/gpustack@2.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/gpustack/gpustack
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/gpustack/gpustack
+        commit: adc6d82be34e48390720a1361df616e2ea9d6d45
+        patch_text:
+      - vcs_url: https://github.com/gpustack/gpustack
+        commit: 705edbe1b5feec63959306daecd640e1c70eced2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-62m9-f875-rqw6/GHSA-62m9-f875-rqw6.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-347
+  - CWE-294
+references:
+  - url: https://github.com/gpustack/gpustack
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/commit/705edbe1b5feec63959306daecd640e1c70eced2
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/commit/adc6d82be34e48390720a1361df616e2ea9d6d45
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/pull/5753
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/pull/5923
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/releases/tag/v2.2.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/gpustack/gpustack/security/advisories/GHSA-62m9-f875-rqw6
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102894
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-10 15:57:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

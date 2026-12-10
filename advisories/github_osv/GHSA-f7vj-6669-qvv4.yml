@@ -1,0 +1,89 @@
+advisory_id: GHSA-f7vj-6669-qvv4
+datasource_id: github_osv/GHSA-f7vj-6669-qvv4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f7vj-6669-qvv4/GHSA-f7vj-6669-qvv4.json
+aliases:
+  - CVE-2026-88983
+summary: |
+  Kubeflow Pipelines — API server fetches a caller-supplied pipelineURL without host validation
+  ## Summary
+
+  The Kubeflow Pipelines API server fetched caller-supplied pipeline package URLs without restricting the destination. A caller authorized to create a pipeline or pipeline version could cause requests to originate from the API server's network position, including to internal services that the caller could not otherwise reach.
+
+  ## Impact
+
+  The reported evidence demonstrates blind server-side request forgery and a limited status-code oracle. The fetched response is processed as a pipeline package; the report does not demonstrate arbitrary response-body disclosure or credential theft. A request to a cloud metadata endpoint returned HTTP 403, which does not establish access to metadata contents or tokens.
+
+  The confidentiality metric is Low to reflect the limited information obtainable through the status-code oracle. High confidentiality impact and integrity or availability impact are not established by the submitted evidence. Impact depends on the API server's network reachability and the deployment's trust boundaries.
+
+  ## Patches
+
+  Fixed by [kubeflow/pipelines#12750](https://github.com/kubeflow/pipelines/pull/12750), first released in 2.17.0. The fix validates URL schemes, ports, allowed domains, and resolved IP addresses; validates redirects; and enforces IP restrictions at connection time. The HTTP client also applies timeouts and disables environment proxy use so connections pass through the validated dialer.
+
+  Operators should keep pipeline URL validation enabled and limit additional allowed domains to trusted pipeline sources.
+
+  ## Workarounds
+
+  Until upgrading, restrict API-server egress to required destinations through deployment-specific network controls. Account for required Kubernetes and storage connectivity when applying these restrictions.
+
+  ## Related reports
+
+  This is the canonical advisory for the API-server pipeline URL SSRF family. [GHSA-wg4h-pp3x-hxhv](https://github.com/kubeflow/pipelines/security/advisories/GHSA-wg4h-pp3x-hxhv) is tracked as a duplicate submission. Each submission retains its own reporter attribution; this cross-link does not transfer authorship.
+
+  ## Earlier related submission
+
+  @pwny0's [GHSA-fxx8-rx8w-p9v7](https://github.com/kubeflow/pipelines/security/advisories/GHSA-fxx8-rx8w-p9v7), submitted September 23, 2023, included an earlier report of external interaction through the API-server pipeline-package URL path. That portion is consolidated here; its namespace-based frontend SSRF is tracked separately under [GHSA-895m-3hxm-h4mg](https://github.com/kubeflow/pipelines/security/advisories/GHSA-895m-3hxm-h4mg) / CVE-2023-6570.
+
+  This acknowledges the earlier pipeline-URL submission without attributing fxx8's frontend response-disclosure or cookie-forwarding evidence to the API-server path. @pwny0 retains reporter credit on fxx8; @gasbugs retains reporter credit for this submission. Neither report's authorship is transferred.
+impacted_packages:
+  - purl: pkg:github/kubeflow/pipelines
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/kubeflow/pipelines
+        commit: 504d7797c1e061327ddb2bcb8bc1c5dd4940cfc3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-f7vj-6669-qvv4/GHSA-f7vj-6669-qvv4.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-441
+  - CWE-918
+references:
+  - url: https://github.com/kubeflow/pipelines
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeflow/pipelines/commit/504d7797c1e061327ddb2bcb8bc1c5dd4940cfc3
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeflow/pipelines/pull/12750
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeflow/pipelines/releases/tag/2.17.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeflow/pipelines/security/advisories/GHSA-f7vj-6669-qvv4
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-88983
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-09 22:44:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.5'
+  risk_score: '2.2'

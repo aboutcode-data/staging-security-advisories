@@ -1,0 +1,133 @@
+advisory_id: GHSA-9crm-g4mf-wc5j
+datasource_id: github_osv/GHSA-9crm-g4mf-wc5j
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-9crm-g4mf-wc5j/GHSA-9crm-g4mf-wc5j.json
+aliases:
+  - CVE-2026-126348
+summary: |
+  Addressable display_uri can show misleading hosts with invalid Punycode A-labels
+  ### Impact
+
+  `Addressable::IDNA.to_unicode`, in the pure-Ruby IDNA implementation, decodes Punycode labels (labels beginning with `xn--`) that are not valid A-labels. Those labels are returned in decoded form, when they should be returned unchanged. That includes:
+
+  - labels that decode to only ASCII characters, e.g. `xn--google-` decodes to `google`;
+  - labels that decode to text that doesn't convert back to the same label (RFC 3490 §4.2), e.g. text that isn't in normalized form.
+
+  `Addressable::URI#display_uri` uses `to_unicode`, so for `https://xn--google-.example.org/` it displays the host `google.example.org`, while `#host`, `#normalized_host` and any connection made from the URI use `xn--google-.example.org`. An attacker who controls a domain can therefore have a URI displayed as a host they don't control. Applications that compare the result of `to_unicode` against a list of trusted names can likewise treat two different hosts as the same.
+
+  The native IDNA implementation, used when libidn and the `idn-ruby` gem are installed, is not affected. `to_ascii` and `normalized_host` are not affected.
+
+  ### Affected Versions
+
+  This vulnerability affects Addressable >= 2.0.0, the first version with the pure-Ruby IDNA implementation, when that implementation is in use. It is fixed in 2.9.1, where such labels are returned unchanged, as with libidn.
+
+  ### Workarounds
+
+  - Install libidn and the `idn-ruby` gem, so that Addressable uses the native IDNA implementation.
+  - Don't make security decisions on `display_uri` or `to_unicode` output. Compare hosts using `normalized_host`.
+
+  ### Credits
+
+  Reported by @tonghuaroot.
+
+  ### For more information
+
+  If there are any questions or comments about this advisory:
+  * [Open an issue](https://github.com/sporkmonger/addressable/issues)
+impacted_packages:
+  - purl: pkg:gem/addressable
+    affected_versions: vers:gem/>=2.0.0|<2.9.1
+    fixed_versions: vers:gem/2.9.1
+    affected_packages:
+      - pkg:gem/addressable@2.0.0
+      - pkg:gem/addressable@2.0.1
+      - pkg:gem/addressable@2.0.2
+      - pkg:gem/addressable@2.1.0
+      - pkg:gem/addressable@2.1.1
+      - pkg:gem/addressable@2.1.2
+      - pkg:gem/addressable@2.2.0
+      - pkg:gem/addressable@2.2.1
+      - pkg:gem/addressable@2.2.2
+      - pkg:gem/addressable@2.2.3
+      - pkg:gem/addressable@2.2.4
+      - pkg:gem/addressable@2.2.5
+      - pkg:gem/addressable@2.2.6
+      - pkg:gem/addressable@2.2.7
+      - pkg:gem/addressable@2.2.8
+      - pkg:gem/addressable@2.3.2
+      - pkg:gem/addressable@2.3.3
+      - pkg:gem/addressable@2.3.4
+      - pkg:gem/addressable@2.3.5
+      - pkg:gem/addressable@2.3.6
+      - pkg:gem/addressable@2.3.7
+      - pkg:gem/addressable@2.3.8
+      - pkg:gem/addressable@2.4.0
+      - pkg:gem/addressable@2.5.0
+      - pkg:gem/addressable@2.5.1
+      - pkg:gem/addressable@2.5.2
+      - pkg:gem/addressable@2.6.0
+      - pkg:gem/addressable@2.7.0
+      - pkg:gem/addressable@2.8.0
+      - pkg:gem/addressable@2.8.1
+      - pkg:gem/addressable@2.8.2
+      - pkg:gem/addressable@2.8.3
+      - pkg:gem/addressable@2.8.4
+      - pkg:gem/addressable@2.8.5
+      - pkg:gem/addressable@2.8.6
+      - pkg:gem/addressable@2.8.7
+      - pkg:gem/addressable@2.8.8
+      - pkg:gem/addressable@2.8.9
+      - pkg:gem/addressable@2.8.10
+      - pkg:gem/addressable@2.9.0
+    fixed_packages:
+      - pkg:gem/addressable@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sporkmonger/addressable
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sporkmonger/addressable
+        commit: b8a59cc0e03f8704f1d7c8122fc8f7ef8548362d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-9crm-g4mf-wc5j/GHSA-9crm-g4mf-wc5j.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1007
+  - CWE-20
+references:
+  - url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/addressable/GHSA-9crm-g4mf-wc5j.yml
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/commit/b8a59cc0e03f8704f1d7c8122fc8f7ef8548362d
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/releases/tag/addressable-2.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/security/advisories/GHSA-9crm-g4mf-wc5j
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-12 22:44:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.9'
+  risk_score: '1.9'

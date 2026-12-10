@@ -1,0 +1,91 @@
+advisory_id: GHSA-389g-gv7q-r4x8
+datasource_id: github_osv/GHSA-389g-gv7q-r4x8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-389g-gv7q-r4x8/GHSA-389g-gv7q-r4x8.json
+aliases:
+  - CVE-2026-107832
+summary: |
+  fastify is vulnerable to header validation bypass via case-sensitive propertyNames
+  ### Impact
+
+  Fastify lowercases header names in a `headers` schema before compilation, because Node.js stores request header names in lowercase. This normalization does not reach the header names held in a `propertyNames` subschema's `enum` and `const`. A header-name deny-list written in the canonical header case, such as `propertyNames: { not: { enum: ['X-Debug-Override'] } }`, therefore never matches the lowercased request headers, and the forbidden header reaches the handler. Any application that uses a `propertyNames` deny-list or allow-list to constrain request header names does not get the constraint it expects. The same rule written in lowercase works, and the `not: { required: [...] }` form is unaffected, so this is a gap in the built-in normalization rather than a wrong schema. This is an incomplete fix of CVE-2026-84428 ([GHSA-9q9j-q6p8-xq58](https://github.com/fastify/fastify/security/advisories/GHSA-9q9j-q6p8-xq58)), whose normalization covered header names used as property keys but not those used as values inside `propertyNames`.
+
+  ### Patches
+
+  Users should upgrade to fastify `5.12.6` or later, which lowercases header names held in `enum` and `const` inside a `propertyNames` subschema so they match the lowercased request headers. Header-name constraints that cannot be normalized automatically, regular expressions (`propertyNames` `pattern` and `patternProperties` keys) and a `$ref` used inside `propertyNames`, are documented and, for the `$ref` case, warned at startup (`FSTSEC003`). Author those to match the lowercased request headers.
+
+  ### Workarounds
+
+  Write the `propertyNames` header-name constraint in lowercase (for example `enum: ['x-debug-override']`), or enforce the header check in an `onRequest` or `preValidation` hook instead of the schema.
+impacted_packages:
+  - purl: pkg:npm/fastify
+    affected_versions: vers:npm/>=5.12.2|<5.12.6
+    fixed_versions: vers:npm/5.12.6
+    affected_packages:
+      - pkg:npm/fastify@5.12.2
+      - pkg:npm/fastify@5.12.3
+      - pkg:npm/fastify@5.12.4
+      - pkg:npm/fastify@5.12.5
+    fixed_packages:
+      - pkg:npm/fastify@5.12.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fastify/fastify
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fastify/fastify
+        commit: 3241fbd2f10a8ca1503533726836b53b6e8775a2
+        patch_text:
+      - vcs_url: https://github.com/fastify/fastify
+        commit: 35c32375731c111439682b2f9e6e0baed2694269
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-389g-gv7q-r4x8/GHSA-389g-gv7q-r4x8.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-178
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/commit/3241fbd2f10a8ca1503533726836b53b6e8775a2
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/commit/35c32375731c111439682b2f9e6e0baed2694269
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/pull/7104
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/releases/tag/v5.12.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/security/advisories/GHSA-389g-gv7q-r4x8
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-107832
+    reference_type:
+    reference_id: CVE-2026-107832
+exploits: []
+status: Published
+date_published: '2026-10-22 16:40:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'
