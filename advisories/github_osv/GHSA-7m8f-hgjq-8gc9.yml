@@ -1,57 +1,125 @@
 advisory_id: GHSA-7m8f-hgjq-8gc9
 datasource_id: github_osv/GHSA-7m8f-hgjq-8gc9
 datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/05/GHSA-7m8f-hgjq-8gc9/GHSA-7m8f-hgjq-8gc9.json
-aliases: []
+aliases:
+  - CVE-2026-70646
 summary: |
   aiosend: Deserialization of request body before signature verification (Pre-auth DoS) in webhook handler
-  # Vulnerability Description
+  ## Summary
 
-  In `aiosend/webhook/base.py`, the `WebhookHandler.feed_update()` method performs full deserialization of the incoming JSON via Pydantic **before** verifying the HMAC signature. Anyone can send a request with an arbitrary body — the server will parse it, spend CPU and memory, and only then reject it.
+  `WebhookHandler.feed_update()` deserializes the entire request body before verifying the HMAC signature. This allows an unauthenticated attacker to force expensive parsing of arbitrary JSON payloads that will ultimately be rejected, leading to unnecessary CPU and memory consumption.
 
-  ## Vulnerable Code
+  ## Severity
+
+  **High** (CVSS 7.5)
+
+  ```
+  CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+  ```
+
+  ## Affected Package
+
+  - Ecosystem: PyPI
+  - Package: `aiosend`
+
+  ## Affected Versions
+
+  - `< 3.0.6`
+
+  ## Patched Versions
+
+  - `>= 3.0.6`
+
+  ## Details
+
+  In `aiosend/webhook/base.py`, `WebhookHandler.feed_update()` performs full Pydantic deserialization before validating the webhook signature:
 
   ```python
-  # aiosend/webhook/base.py — feed_update()
-  update = Update.model_validate(body, context={"client": self})  #  parsing — always
-  if not self._check_signature(body, headers):                    #  auth — too late
+  update = Update.model_validate(body, context={"client": self})
+  if not self._check_signature(body, headers):
       return False
   ```
 
-  Additional aggravating factor: `CryptoPayObject` is declared with `ConfigDict(extra="allow")` — all arbitrary fields from the body are stored in memory without any limits.
+  Because authentication occurs only after parsing, anyone can send arbitrarily large JSON payloads with an invalid signature. Although the request is rejected, the server still performs all parsing work.
 
-  ## Minimal PoC
+  Additionally, `CryptoPayObject` is configured with:
 
-  Requests with deliberately invalid signatures (zero credentials):
+  ```python
+  ConfigDict(extra="allow")
+  ```
 
-  | extra_fields | body_size | parse_time | status |
-  |---|---|---|---|
-  | 0 | 336 B | 26 µs | **403 REJECTED** |
-  | 1,000 | 82 KB | 257 µs | **403 REJECTED** |
-  | 5,000 | 410 KB | 1,183 µs | **403 REJECTED** |
-  | 10,000 | 820 KB | 2,552 µs | **403 REJECTED** |
-  | 10,000 (×512B) | 5.3 MB | 7,490 µs | **403 REJECTED** |
+  allowing arbitrary extra fields to be retained in memory, increasing resource consumption.
 
-  All requests were rejected — but the server already performed parsing for each one. 10 parallel threads with 5 MB bodies = >75 ms of CPU spent on requests that will never be authorized.
+  ## Impact
+
+  An unauthenticated attacker can repeatedly send large invalid webhook requests, forcing the server to consume CPU time and memory before rejecting them.
+
+  This results in a pre-authentication denial-of-service condition affecting all webhook integrations.
 
   ## Affected Components
 
-  - `aiosend/webhook/base.py` — `WebhookHandler.feed_update()`
-  - `aiosend/types/base.py` — `CryptoPayObject` (`extra="allow"`)
-  - All adapters: `AiohttpManager`, `FastAPIManager`, `FlaskManager`
+  - `aiosend/webhook/base.py`
+  - `aiosend/types/base.py`
+  - `AiohttpManager`
+  - `FastAPIManager`
+  - `FlaskManager`
 
-  ## Exploitation Conditions
+  ## Workarounds
 
-  - **Attacker**: anyone with network access to the webhook endpoint
-  - **Authentication**: not required
-  - **Body size limit**: absent at the library level (Flask and FastAPI have no default limit)
+  Until upgrading:
 
-  ---
-  The advisory was translated using Copilot.
+  - Restrict request body size at the reverse proxy or web framework.
+  - Rate-limit webhook endpoints.
+  - Reject oversized requests before JSON parsing.
+
+  ## Solution
+
+  Upgrade to **aiosend 3.0.6** or later.
+
+  ## CWE
+
+  - CWE-400: Uncontrolled Resource Consumption
 impacted_packages:
   - purl: pkg:pypi/aiosend
-    affected_versions: vers:pypi/<3.0.6
-    fixed_versions: vers:pypi/3.0.6
+    affected_versions: vers:pypi/<3.0.7
+    fixed_versions: vers:pypi/3.0.7
+    affected_packages:
+      - pkg:pypi/aiosend@0.1.14
+      - pkg:pypi/aiosend@0.1.15
+      - pkg:pypi/aiosend@1.0.0
+      - pkg:pypi/aiosend@1.0.1
+      - pkg:pypi/aiosend@1.0.2
+      - pkg:pypi/aiosend@1.0.3
+      - pkg:pypi/aiosend@2.0.0
+      - pkg:pypi/aiosend@2.0.1
+      - pkg:pypi/aiosend@2.0.2
+      - pkg:pypi/aiosend@2.0.3
+      - pkg:pypi/aiosend@2.0.4
+      - pkg:pypi/aiosend@2.0.5
+      - pkg:pypi/aiosend@2.0.6
+      - pkg:pypi/aiosend@2.1.0
+      - pkg:pypi/aiosend@2.1.1
+      - pkg:pypi/aiosend@2.1.2
+      - pkg:pypi/aiosend@2.1.3
+      - pkg:pypi/aiosend@3.0.0
+      - pkg:pypi/aiosend@3.0.1
+      - pkg:pypi/aiosend@3.0.2
+      - pkg:pypi/aiosend@3.0.4
+      - pkg:pypi/aiosend@3.0.5
+      - pkg:pypi/aiosend@3.0.6
+    fixed_packages:
+      - pkg:pypi/aiosend@3.0.7
     fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/vovchic17/aiosend
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vovchic17/aiosend
+        commit: db20f0a742209dfac181863d398ec5112687efa4
+        patch_text:
     introduced_in_commits: []
 severities:
   - score: '7.5'
@@ -70,6 +138,21 @@ references:
   - url: https://github.com/vovchic17/aiosend
     reference_type:
     reference_id:
+  - url: https://github.com/vovchic17/aiosend/commit/db20f0a742209dfac181863d398ec5112687efa4
+    reference_type:
+    reference_id:
+  - url: https://github.com/vovchic17/aiosend/releases/tag/v3.0.7
+    reference_type:
+    reference_id:
   - url: https://github.com/vovchic17/aiosend/security/advisories/GHSA-7m8f-hgjq-8gc9
     reference_type:
     reference_id:
+exploits: []
+status: Published
+date_published: '2026-05-22 17:27:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'
