@@ -1,0 +1,105 @@
+advisory_id: GHSA-pfgx-7g34-46fm
+datasource_id: github_osv/GHSA-pfgx-7g34-46fm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-pfgx-7g34-46fm/GHSA-pfgx-7g34-46fm.json
+aliases:
+  - CVE-2026-142549
+summary: |
+  JWTKit: X.509 validation time controlled by unauthenticated JWT payload (certificate expiration bypass)
+  ### Summary
+   X5CVerifier.verifyJWS() decodes ValidationTimePayload.signedDate before verifying the JWS signature and uses it as fixedExpiryValidationTime during X.509 certificate validation.
+
+  Since signedDate originates from an unauthenticated payload, an attacker can backdate certificate validation and bypass certificate expiration if they possess the private key of an expired, previously trusted certificate.
+
+  ### Details
+  Affected Code
+  * Sources/JWTKit/X5C/X5CVerifier.swift (certificate validation order)
+  * Sources/JWTKit/X5C/ValidationTimePayload.swift
+
+  The verification flow is:
+  1. Parse JWT
+  2. Decode payload
+  3. Read signedDate
+  4. Validate X.509 chain using signedDate
+  5. Verify JWS signature
+
+  This allows untrusted input to influence a security decision before authentication.
+
+  ### PoC
+  Certificate:
+  ```
+  Not After: 2025-01-01
+  Current date: 2026-06-01
+  ```
+  JWT payload:
+  ```
+  {
+    "sub": "attacker",
+    "signedDate": "2024-06-01T12:00:00Z"
+  }
+  ```
+  The token is signed today using the expired private key.
+  During verification:
+  ```
+  date = payload.signedDate
+
+  RFC5280Policy(
+      fixedExpiryValidationTime: date
+  )
+  ```
+  The certificate chain is validated against 2024-06-01 instead of the current time, succeeds, and the newly created JWT is accepted.
+
+  ### Impact
+  An attacker with the private key of an expired certificate can generate new JWTs that are accepted by setting signedDate to a time when the certificate was still valid, effectively bypassing certificate expiration.
+
+  ### Recommendation
+
+  Do not derive X.509 validation time from unauthenticated JWT payloads. Validate the certificate chain using the current time (or another trusted source), and only trust signedDate after successful JWS verification.
+impacted_packages:
+  - purl: pkg:github/vapor/jwt-kit
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vapor/jwt-kit
+        commit: 8229a0aff8e60ab89f40839db4ea3e847a79bfa5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-pfgx-7g34-46fm/GHSA-pfgx-7g34-46fm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-345
+references:
+  - url: https://github.com/vapor/jwt-kit
+    reference_type:
+    reference_id:
+  - url: https://github.com/vapor/jwt-kit/commit/8229a0aff8e60ab89f40839db4ea3e847a79bfa5
+    reference_type:
+    reference_id:
+  - url: https://github.com/vapor/jwt-kit/releases/tag/5.8.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/vapor/jwt-kit/security/advisories/GHSA-pfgx-7g34-46fm
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-142549
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-02 22:05:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.4'
+  risk_score: '2.2'

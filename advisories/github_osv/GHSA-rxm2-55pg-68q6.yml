@@ -1,0 +1,183 @@
+advisory_id: GHSA-rxm2-55pg-68q6
+datasource_id: github_osv/GHSA-rxm2-55pg-68q6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-rxm2-55pg-68q6/GHSA-rxm2-55pg-68q6.json
+aliases:
+  - CVE-2026-142608
+summary: |
+  Mongoose: Plain objects with a forged _bsontype bypass ObjectId and String casting, leaking and replaying data from other command
+  ### Summary
+
+  From 6.3.5-6.13.12, Mongoose 6 decides whether a value is a BSON type by checking only its _bsontype property. A plain object such as {"_bsontype":"ObjectID","id":""} therefore passes the ObjectId cast. bson 4.x then writes no id bytes but still advances 12 bytes in its serialization buffer, so the value sent to MongoDB is whatever the previous command left at that offset. Request bodies, cookies and Express 4 query strings can all produce such an object. sanitizeFilter doesn’t catch it because it has no $ keys.
+
+  ### Details
+
+  `lib/helpers/isBsonType.js` returned true for any object whose `_bsontype` matched. This led to three problems:
+
+  1. Queries by id replay another request’s id. findById(forged) sends the `_id` from the last command with the same layout, such as another request’s `findById` on the same collection. Likewise, `findByIdAndDelete(forged)` and `findByIdAndUpdate(forged)` act on the document another request just modified with `findOneAndUpdate`. This works with `sanitizeFilter` on.
+  2. Stored ObjectIds leak command bytes. `create()`, `$set` and other writes store 12 bytes of earlier commands, such as filter values and updated fields. Anyone who can read the document can read those bytes. This happens in the default configuration.
+  3. Forged regexes on String paths. `{"_bsontype":"BSONRegExp","pattern":"^a","options":""}` passes the String query cast and is sent as a regular expression, bypassing sanitizeFilter.
+
+  `mongoose.isObjectIdOrHexString()` also returns true for the forged object.
+
+  The fix makes `isBsonType()` ignore `_bsontype` when it is an own property. bson defines `_bsontype` on the prototype (except for the `Timestamp` class, which Mongoose does not check), so real bson values still pass.
+
+  ### Proof of concept
+
+  ```javascript
+  mongoose.set('sanitizeFilter', true);
+  const User = mongoose.model('User', new mongoose.Schema({ email: String, password: String }));
+  const Comment = mongoose.model('Comment', new mongoose.Schema({ post: mongoose.ObjectId }));
+  const alice = await User.create({ email: 'alice@example.com', password: 'S3cret' });
+  const forged = () => JSON.parse('{"_bsontype":"ObjectID","id":""}');
+
+  // 1. Query by id: replays the _id from the previous command
+  await User.findById(alice._id); // another request
+  await User.findById(forged()); // alice's document
+
+  // 2. String path: forged BSONRegExp is sent as a regex
+  await User.findOne({ password: JSON.parse('{"_bsontype":"BSONRegExp","pattern":"^S3","options":""}') }); // alice's document
+
+  // 3. Stored value (default config): stores 12 bytes of the previous command
+  await User.updateOne({ email: 'victim@example.com' }, { $set: { password: 'resetcode123' } }); // another request
+  const c = await Comment.create({ post: forged() });
+  (await Comment.findById(c._id)).post.id.toString('latin1'); // 'il\x00\x13\x00\x00\x00victi'
+  ```
+
+  ### Impact
+
+  Applications on 6.3.5 to 6.13.12 are affected if they pass request values into queries or writes on ObjectId or String paths without checking that the values are primitive values. An attacker can:
+
+  1. read, modify or delete documents that another request just accessed, even with sanitizeFilter, express-mongo-sanitize or mongo-sanitize enabled;
+  2. read fragments of other requests’ database commands, such as emails, reset codes or API keys, by storing forged ObjectIds and reading them back;
+  3. run regex matches against String fields despite sanitizeFilter.
+
+  Workaround: check that request values are strings, or use `mongoose.isValidObjectId()`, before passing them to Mongoose.
+impacted_packages:
+  - purl: pkg:npm/mongoose
+    affected_versions: vers:npm/>=6.3.5|<6.13.13
+    fixed_versions: vers:npm/6.13.13
+    affected_packages:
+      - pkg:npm/mongoose@6.3.5
+      - pkg:npm/mongoose@6.3.6
+      - pkg:npm/mongoose@6.3.7
+      - pkg:npm/mongoose@6.3.8
+      - pkg:npm/mongoose@6.3.9
+      - pkg:npm/mongoose@6.4.0
+      - pkg:npm/mongoose@6.4.1
+      - pkg:npm/mongoose@6.4.2
+      - pkg:npm/mongoose@6.4.3
+      - pkg:npm/mongoose@6.4.4
+      - pkg:npm/mongoose@6.4.5
+      - pkg:npm/mongoose@6.4.6
+      - pkg:npm/mongoose@6.4.7
+      - pkg:npm/mongoose@6.5.0
+      - pkg:npm/mongoose@6.5.1
+      - pkg:npm/mongoose@6.5.2
+      - pkg:npm/mongoose@6.5.3
+      - pkg:npm/mongoose@6.5.4
+      - pkg:npm/mongoose@6.5.5
+      - pkg:npm/mongoose@6.6.0
+      - pkg:npm/mongoose@6.6.1
+      - pkg:npm/mongoose@6.6.2
+      - pkg:npm/mongoose@6.6.3
+      - pkg:npm/mongoose@6.6.4
+      - pkg:npm/mongoose@6.6.5
+      - pkg:npm/mongoose@6.6.6
+      - pkg:npm/mongoose@6.6.7
+      - pkg:npm/mongoose@6.7.0
+      - pkg:npm/mongoose@6.7.1
+      - pkg:npm/mongoose@6.7.2
+      - pkg:npm/mongoose@6.7.3
+      - pkg:npm/mongoose@6.7.4
+      - pkg:npm/mongoose@6.7.5
+      - pkg:npm/mongoose@6.8.0
+      - pkg:npm/mongoose@6.8.1
+      - pkg:npm/mongoose@6.8.2
+      - pkg:npm/mongoose@6.8.3
+      - pkg:npm/mongoose@6.8.4
+      - pkg:npm/mongoose@6.9.0
+      - pkg:npm/mongoose@6.9.1
+      - pkg:npm/mongoose@6.9.2
+      - pkg:npm/mongoose@6.9.3
+      - pkg:npm/mongoose@6.10.0
+      - pkg:npm/mongoose@6.10.1
+      - pkg:npm/mongoose@6.10.2
+      - pkg:npm/mongoose@6.10.3
+      - pkg:npm/mongoose@6.10.4
+      - pkg:npm/mongoose@6.10.5
+      - pkg:npm/mongoose@6.11.0
+      - pkg:npm/mongoose@6.11.1
+      - pkg:npm/mongoose@6.11.2
+      - pkg:npm/mongoose@6.11.3
+      - pkg:npm/mongoose@6.11.4
+      - pkg:npm/mongoose@6.11.5
+      - pkg:npm/mongoose@6.11.6
+      - pkg:npm/mongoose@6.12.0
+      - pkg:npm/mongoose@6.12.1
+      - pkg:npm/mongoose@6.12.2
+      - pkg:npm/mongoose@6.12.3
+      - pkg:npm/mongoose@6.12.4
+      - pkg:npm/mongoose@6.12.5
+      - pkg:npm/mongoose@6.12.6
+      - pkg:npm/mongoose@6.12.7
+      - pkg:npm/mongoose@6.12.8
+      - pkg:npm/mongoose@6.12.9
+      - pkg:npm/mongoose@6.13.0
+      - pkg:npm/mongoose@6.13.1
+      - pkg:npm/mongoose@6.13.2
+      - pkg:npm/mongoose@6.13.3
+      - pkg:npm/mongoose@6.13.4
+      - pkg:npm/mongoose@6.13.5
+      - pkg:npm/mongoose@6.13.6
+      - pkg:npm/mongoose@6.13.7
+      - pkg:npm/mongoose@6.13.8
+      - pkg:npm/mongoose@6.13.9
+      - pkg:npm/mongoose@6.13.10
+      - pkg:npm/mongoose@6.13.11
+      - pkg:npm/mongoose@6.13.12
+    fixed_packages:
+      - pkg:npm/mongoose@6.13.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/automattic/mongoose
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/automattic/mongoose
+        commit: 61d7d7829716d4728d250aa0f0c712f318cf2aad
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '0.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-rxm2-55pg-68q6/GHSA-rxm2-55pg-68q6.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-843
+references:
+  - url: https://github.com/Automattic/mongoose
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/commit/61d7d7829716d4728d250aa0f0c712f318cf2aad
+    reference_type:
+    reference_id:
+  - url: https://github.com/Automattic/mongoose/security/advisories/GHSA-rxm2-55pg-68q6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-03 00:29:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
