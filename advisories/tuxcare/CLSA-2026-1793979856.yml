@@ -1,0 +1,232 @@
+advisory_id: CLSA-2026-1793979856
+datasource_id: tuxcare/CLSA-2026-1793979856
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2025-8714
+  - CVE-2026-18408
+summary: |
+  Fix of 17 CVEs
+  * SECURITY UPDATE: psql meta-commands injected through plain-text dumps.
+       pg_dump, pg_dumpall and pg_restore copy object definitions and table
+       data from the source server into their plain-text scripts verbatim,
+       so a malicious or compromised source server could place psql
+       meta-commands such as \! in the dump, and psql ran them on the
+       machine restoring the dump, as the user running psql.
+       - debian/patches/CVE-2025-8714.patch: add a "restricted mode" to psql
+         (\restrict KEY refuses every meta-command until \unrestrict KEY with
+         the same key) and make pg_dump, pg_dumpall and pg_restore wrap every
+         plain-text script they write, by pg_restore both to --file and to
+         standard output, in \restrict/\unrestrict with a random key, settable
+         with the new --restrict-key option.  Where the script switches
+         databases inside the restricted section (pg_dump and pg_restore
+         --create, and pg_dumpall moving the postgres or template1 database to
+         another tablespace), the \connect line is preceded by \unrestrict and
+         followed by \restrict, so psql runs the \connect itself unrestricted
+         and a restore with ON_ERROR_STOP does not stop at it; pg_dumpall
+         writes the \connect for each database it dumps between the restricted
+         sections (upstream c204bd39f7, ae63671a7f, e8bc40d290).  PostgreSQL
+         9.5 has no pg_strong_random(), so the key is read from /dev/urandom
+         and the dump fails if that is not possible.
+       - debian/patches/CVE-2026-18408.patch: read the \unrestrict argument
+         up to the end of the line without backquote or variable expansion;
+         otherwise a dump could still run shell commands through
+         "\unrestrict `command`" while restricted (upstream 2006fca401).
+       - BEHAVIOUR CHANGE: every plain-text dump now starts with
+         "\restrict <key>" and ends with "\unrestrict <key>", so two dumps of
+         the same database are no longer byte-identical unless the same
+         --restrict-key is given, and a psql without this update prints
+         "invalid command \restrict" when restoring such a dump (with
+         ON_ERROR_STOP it stops there, before restoring anything; otherwise
+         the restore continues unprotected).  Scripts that insert their own
+         meta-commands into a dump must place them outside the
+         \restrict/\unrestrict section or use a known --restrict-key.
+         Custom, directory and tar archives are unchanged.
+       - CVE-2025-8714
+       - CVE-2026-18408
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libecpg-compat3?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-compat3@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-dev@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg6?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg6@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpgtypes3?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpgtypes3@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq-dev@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-client-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-client-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-contrib-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-contrib-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-doc-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-doc-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plperl-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plperl-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython3-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython3-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-pltcl-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-pltcl-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-server-dev-9.5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    fixed_versions: vers:deb/9.5.25-0ubuntu0.16.04.1+tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-server-dev-9.5@9.5.25-0ubuntu0.16.04.1%2Btuxcare.els22?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu16.04els/CLSA-2026-1793979856.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-12818
+    reference_type:
+    reference_id: CVE-2025-12818
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-8714
+    reference_type:
+    reference_id: CVE-2025-8714
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14662
+    reference_type:
+    reference_id: CVE-2026-14662
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14664
+    reference_type:
+    reference_id: CVE-2026-14664
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14670
+    reference_type:
+    reference_id: CVE-2026-14670
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14671
+    reference_type:
+    reference_id: CVE-2026-14671
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14677
+    reference_type:
+    reference_id: CVE-2026-14677
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14679
+    reference_type:
+    reference_id: CVE-2026-14679
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14680
+    reference_type:
+    reference_id: CVE-2026-14680
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-15742
+    reference_type:
+    reference_id: CVE-2026-15742
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-16239
+    reference_type:
+    reference_id: CVE-2026-16239
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-18408
+    reference_type:
+    reference_id: CVE-2026-18408
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-2004
+    reference_type:
+    reference_id: CVE-2026-2004
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-2005
+    reference_type:
+    reference_id: CVE-2026-2005
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-2006
+    reference_type:
+    reference_id: CVE-2026-2006
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-6464
+    reference_type:
+    reference_id: CVE-2026-6464
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-6471
+    reference_type:
+    reference_id: CVE-2026-6471
+exploits: []
+status: Published
+date_published: '2026-11-06 15:44:18+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

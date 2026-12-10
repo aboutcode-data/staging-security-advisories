@@ -1,0 +1,173 @@
+advisory_id: CLSA-2026-1794321718
+datasource_id: tuxcare/CLSA-2026-1794321718
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2025-12818
+  - CVE-2026-6464
+summary: |
+  Fix CVE(s): CVE-2025-12818, CVE-2026-6464
+  * SECURITY UPDATE: integer overflows in libpq size calculations.
+       Several libpq functions computed buffer sizes in int, so very large
+       inputs (an oversized string given to PQescapeLiteral,
+       PQescapeIdentifier or PQescapeBytea, an LDAP service lookup answer, a
+       result printed by PQprint, an overlong startup packet) could wrap the
+       size, allocate a buffer that is too small and write past it.
+       - debian/patches/CVE-2025-12818.patch: compute the sizes in size_t and
+         refuse inputs whose escaped or concatenated size would overflow
+         (upstream d6f0c0d6d6).
+       - CVE-2025-12818
+     * SECURITY UPDATE: psql runs COPY FROM STDIN data as commands when the
+       COPY fails.
+       When a COPY ... FROM STDIN or \copy ... from stdin in a script failed
+       before the server started reading the data (missing table, permission
+       denied, bad column list, ...), psql went on to execute the in-line
+       data rows as SQL and backslash commands, so a data line such as
+       "\! command" ran a shell command.  psql also accepted a COPY-in
+       request the server sent on its own and fed it the rest of the script.
+       - debian/patches/CVE-2026-6464.patch: count the COPY ... FROM STDIN
+         commands of each query string, also across \if branches and in -c,
+         \g and \gexec strings, skip the in-line data up to "\." when the
+         COPY did not reach the data phase, and abort on an unexpected
+         COPY-in result (upstream 7215c7e964, 5c51ae4556, f1204c1a79).
+       - BEHAVIOUR CHANGE: in-line data after a COPY ... FROM STDIN or
+         \copy ... from stdin that fails is now skipped up to "\." instead
+         of being run as SQL and backslash commands, so such data must be
+         terminated by "\.", as the data of a successful COPY always had to
+         be; a script that relied on the old behaviour and omitted "\."
+         after a failing COPY now loses the rest of the file up to the next
+         "\." (or its end).  Input typed at a terminal is never discarded.
+       - CVE-2026-6464
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libecpg-compat3?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-compat3@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-dev@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg6?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg6@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpgtypes3?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpgtypes3@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq-dev@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq5?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq5@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-client-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-client-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-doc-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-doc-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plperl-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plperl-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython3-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython3-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-pltcl-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-pltcl-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-server-dev-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els15
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els15
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-server-dev-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els15?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu18.04els/CLSA-2026-1794321718.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-12818
+    reference_type:
+    reference_id: CVE-2025-12818
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-6464
+    reference_type:
+    reference_id: CVE-2026-6464
+exploits: []
+status: Published
+date_published: '2026-11-10 14:42:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
