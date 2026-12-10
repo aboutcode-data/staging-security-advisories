@@ -1,0 +1,85 @@
+advisory_id: GO-2026-6909
+datasource_id: golang_vulndb/GO-2026-6909
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2026-6909.yaml
+aliases: []
+summary: |
+  Nil-pointer panic in validateAssertion and namespace-blind Subject.NameID in
+  github.com/crewjam/saml
+  github.com/crewjam/saml before v0.5.2 contains two vulnerabilities in SAML
+  assertion processing:
+
+  1. ServiceProvider.validateAssertion dereferences assertion.Subject,
+  assertion.Conditions, and SubjectConfirmationData without nil checks. A signed
+  SAML assertion that omits any of these optional elements causes a nil-pointer
+  dereference panic after signature verification.
+
+  2. Subject uses the bare XML struct tag xml:"NameID", which matches <NameID>
+  elements in any XML namespace. When a signed assertion omits <saml:NameID> and
+  includes a <NameID> element in a foreign namespace inside <saml:Subject>,
+  encoding/xml populates Subject.NameID from the foreign element, allowing an
+  authenticated principal to spoof Subject.NameID.Value.
+impacted_packages:
+  - purl: pkg:github/crewjam/saml
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/crewjam/saml
+        commit: e05a6f148c4eda7b5f6b3b2737085cf72b680456
+        patch_text:
+      - vcs_url: https://github.com/crewjam/saml
+        commit: 2a4c1a630a7d53ff99a1fa2216308d6cef61ad78
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:golang/github.com/crewjam/saml
+    affected_versions: vers:golang/<0.5.2
+    fixed_versions: vers:golang/0.5.2
+    affected_packages:
+      - pkg:golang/github.com/crewjam/saml@0.3.0
+      - pkg:golang/github.com/crewjam/saml@0.3.1
+      - pkg:golang/github.com/crewjam/saml@0.4.0
+      - pkg:golang/github.com/crewjam/saml@0.4.1
+      - pkg:golang/github.com/crewjam/saml@0.4.2
+      - pkg:golang/github.com/crewjam/saml@0.4.3
+      - pkg:golang/github.com/crewjam/saml@0.4.4
+      - pkg:golang/github.com/crewjam/saml@0.4.5
+      - pkg:golang/github.com/crewjam/saml@0.4.6
+      - pkg:golang/github.com/crewjam/saml@0.4.7
+      - pkg:golang/github.com/crewjam/saml@0.4.8
+      - pkg:golang/github.com/crewjam/saml@0.4.9
+      - pkg:golang/github.com/crewjam/saml@0.4.10
+      - pkg:golang/github.com/crewjam/saml@0.4.11
+      - pkg:golang/github.com/crewjam/saml@0.4.12
+      - pkg:golang/github.com/crewjam/saml@0.4.13
+      - pkg:golang/github.com/crewjam/saml@0.4.14
+      - pkg:golang/github.com/crewjam/saml@0.5.0
+      - pkg:golang/github.com/crewjam/saml@0.5.1
+    fixed_packages:
+      - pkg:golang/github.com/crewjam/saml@0.5.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/crewjam/saml/commit/2a4c1a630a7d53ff99a1fa2216308d6cef61ad78
+    reference_type:
+    reference_id:
+  - url: https://github.com/crewjam/saml/commit/e05a6f148c4eda7b5f6b3b2737085cf72b680456
+    reference_type:
+    reference_id:
+  - url: https://github.com/golang/vulndb/issues/6909
+    reference_type:
+    reference_id:
+  - url: https://pkg.go.dev/vuln/GO-2026-6909
+    reference_type:
+    reference_id: GO-2026-6909
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

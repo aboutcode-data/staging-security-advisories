@@ -1,0 +1,198 @@
+advisory_id: GO-2026-6911
+datasource_id: golang_vulndb/GO-2026-6911
+datasource_url: https://github.com/golang/vulndb/blob/master/data/reports/GO-2026-6911.yaml
+aliases: []
+summary: |
+  SSRF and credential leak via unvalidated redirects and SSE endpoint origin in
+  github.com/mark3labs/mcp-go
+  In github.com/mark3labs/mcp-go/client/transport, NewStreamableHTTP, NewSSE, and
+  NewOAuthHandler construct default http.Client instances with a nil CheckRedirect
+  policy when no custom HTTP client (WithHTTPBasicClient, WithHTTPClient, or
+  OAuthConfig.HTTPClient) is supplied. Additionally, SSE.handleSSEEvent validates
+  the server-supplied endpoint event URL only against the connection's host,
+  without verifying the scheme or port.
+
+  When an MCP or OAuth server responds with a 3xx redirect, net/http follows up to
+  10 http or https redirects to arbitrary origins:
+  - Custom headers configured via WithHTTPHeaders, WithHTTPHeaderFunc,
+  WithHeaders, or WithHeaderFunc are copied onto requests to any redirect host.
+  - The Authorization header (including OAuth bearer tokens) is preserved when
+  redirecting to the same host or a subdomain, including across port changes or
+  https-to-http scheme downgrades.
+  - On 307 and 308 redirects, the request body is resent to the redirect target,
+  exposing JSON-RPC payloads on transport requests and form bodies containing
+  client_secret, authorization codes, or refresh tokens on OAuth token, refresh,
+  and client registration requests.
+
+  This enables server-side request forgery (SSRF) and credential or payload
+  disclosure.
+impacted_packages:
+  - purl: pkg:github/mark3labs/mcp-go
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mark3labs/mcp-go
+        commit: 2f5b9637ea843f918889293b8d08d600e13b18e2
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:golang/github.com/mark3labs/mcp-go
+    affected_versions: vers:golang/<1.5.1-0.20261109144041-2f5b9637ea84
+    fixed_versions: vers:golang/1.5.1-0.20261109144041-2f5b9637ea84
+    affected_packages:
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.4
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.5
+      - pkg:golang/github.com/mark3labs/mcp-go@0.1.6
+      - pkg:golang/github.com/mark3labs/mcp-go@0.2.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.2.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.2.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.3.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.3.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.3.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.3.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.4.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.4.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.4.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.4.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.4.4
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.4
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.5
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.6
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.7
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.8
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.9
+      - pkg:golang/github.com/mark3labs/mcp-go@0.5.10
+      - pkg:golang/github.com/mark3labs/mcp-go@0.6.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.7.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.7.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.4
+      - pkg:golang/github.com/mark3labs/mcp-go@0.8.5
+      - pkg:golang/github.com/mark3labs/mcp-go@0.9.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.10.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.10.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.10.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.10.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.11.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.11.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.11.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.12.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.13.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.14.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.14.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.15.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.16.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.17.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.18.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.19.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.20.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.20.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.21.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.21.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.22.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.23.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.23.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.24.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.24.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.25.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.26.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.27.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.27.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.28.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.29.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.30.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.30.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.31.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.32.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.33.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.34.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.35.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.36.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.37.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.38.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.39.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.39.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.40.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.41.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.41.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.42.0-beta.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.42.0-beta.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.42.0-beta.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.42.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.0-beta.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.0-beta.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.0-beta.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.43.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.44.0-beta.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.44.0-beta.2
+      - pkg:golang/github.com/mark3labs/mcp-go@0.44.0-beta.3
+      - pkg:golang/github.com/mark3labs/mcp-go@0.44.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.44.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.45.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.46.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.47.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.47.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.48.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.49.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.50.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.51.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.52.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.53.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.54.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.54.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.55.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.55.1
+      - pkg:golang/github.com/mark3labs/mcp-go@0.56.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.57.0
+      - pkg:golang/github.com/mark3labs/mcp-go@0.58.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.0.0-beta.1
+      - pkg:golang/github.com/mark3labs/mcp-go@1.0.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.1.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.1.1
+      - pkg:golang/github.com/mark3labs/mcp-go@1.2.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.2.1
+      - pkg:golang/github.com/mark3labs/mcp-go@1.3.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.4.0
+      - pkg:golang/github.com/mark3labs/mcp-go@1.5.0
+    fixed_packages:
+      - pkg:golang/github.com/mark3labs/mcp-go@1.5.1-0.20261109144041-2f5b9637ea84
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/mark3labs/mcp-go/commit/2f5b9637ea843f918889293b8d08d600e13b18e2
+    reference_type:
+    reference_id:
+  - url: https://github.com/mark3labs/mcp-go/issues/1188
+    reference_type:
+    reference_id:
+  - url: https://github.com/mark3labs/mcp-go/pull/1192
+    reference_type:
+    reference_id:
+  - url: https://pkg.go.dev/vuln/GO-2026-6911
+    reference_type:
+    reference_id: GO-2026-6911
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

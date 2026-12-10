@@ -1,0 +1,724 @@
+advisory_id: GHSA-6jcc-5g8w-32mx
+datasource_id: github_osv/GHSA-6jcc-5g8w-32mx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-6jcc-5g8w-32mx/GHSA-6jcc-5g8w-32mx.json
+aliases:
+  - CVE-2026-63402
+summary: |
+  i18next deepExtend recurses into inherited built-ins, allowing corruption of shared built-in objects (DoS)
+  ### Summary
+
+  `deepExtend` in `src/utils.js` (reached via the public `addResourceBundle(lng, ns, data, deep, overwrite)` API) checked key existence with the `in` operator, which walks the prototype chain. A source key matching an inherited built-in (e.g. `hasOwnProperty`, `toString`, `valueOf`) therefore caused the function to recurse into the shared object on `Object.prototype`. With `overwrite: true`, a nested value could overwrite a property of that shared built-in — for example setting `Object.prototype.hasOwnProperty.call` to a non-callable value — corrupting it process-wide and causing an unrecoverable denial of service.
+
+  This is distinct from CVE-2026-48713 (i18next-fs-backend) and CVE-2026-48714 (i18next-http-middleware), which are prototype pollution via `setPath`/key-walking in different packages. This issue is in i18next core, via a different mechanism (the `in` operator in `deepExtend`), and is gated behind a non-default call configuration.
+
+  ### Details
+
+  `src/utils.js` (&le; 26.3.3):
+
+  ```js
+  export const deepExtend = (target, source, overwrite) => {
+    for (const prop in source) {
+      if (prop !== '__proto__' && prop !== 'constructor') {
+        if (prop in target) {            // <-- walks the prototype chain
+          if (isString(target[prop]) || target[prop] instanceof String ||
+              isString(source[prop]) || source[prop] instanceof String) {
+            if (overwrite) target[prop] = source[prop];
+          } else {
+            deepExtend(target[prop], source[prop], overwrite);
+          }
+        } else {
+          target[prop] = source[prop];
+        }
+      }
+    }
+    return target;
+  };
+  ```
+
+  For `source = { hasOwnProperty: { call: "corrupted" } }` and `target = {}`: `"hasOwnProperty" in target` is `true` (inherited from `Object.prototype`), so the code recurses with `target = Object.prototype.hasOwnProperty`. In that call, `"call" in target` is `true` (inherited from `Function.prototype`), `source.call` is a string, and with `overwrite: true` the assignment sets an own `call` property on `Object.prototype.hasOwnProperty` to the string `"corrupted"`. Every subsequent `Object.prototype.hasOwnProperty.call(...)` then throws `TypeError`, including i18next's own internals.
+
+  The existing `__proto__`/`constructor` guard does not cover this, because the corruption target is an inherited built-in *function*, not the prototype object itself.
+
+  ### Proof of Concept
+
+  ```js
+  import i18next from 'i18next';
+
+  await i18next.init({ lng: 'en', resources: { en: { translation: {} } } });
+
+  const payload = { hasOwnProperty: { call: 'corrupted' } };
+  i18next.addResourceBundle('en', 'translation', payload, /* deep */ true, /* overwrite */ true);
+
+  // Process-wide corruption:
+  Object.prototype.hasOwnProperty.call({}, 'test'); // TypeError: ... is not a function
+  ```
+
+  ### Impact
+
+  Denial of service (process-wide, unrecoverable) and limited integrity impact (a shared built-in property is set to an attacker-supplied value).
+
+  **Preconditions (why severity is Medium, not High):** the application must pass attacker-controlled data into `addResourceBundle` with **both** `deep: true` and `overwrite: true`. No standard i18next backend or integration does this; it only occurs in explicit application code that merges untrusted content. The default `addResourceBundle` path (no deep merge, or `overwrite` falsy) is not affected.
+
+  ### Patch
+
+  Fixed in i18next 26.3.4 by checking existence with `Object.prototype.hasOwnProperty.call(target, prop)` instead of the `in` operator, so inherited keys are copied as plain own data instead of triggering recursion.
+impacted_packages:
+  - purl: pkg:npm/i18next
+    affected_versions: vers:npm/<26.3.4
+    fixed_versions: vers:npm/26.3.4
+    affected_packages:
+      - pkg:npm/i18next@0.0.1
+      - pkg:npm/i18next@0.5.0
+      - pkg:npm/i18next@0.5.1
+      - pkg:npm/i18next@0.5.2
+      - pkg:npm/i18next@1.2.0
+      - pkg:npm/i18next@1.2.1
+      - pkg:npm/i18next@1.2.2
+      - pkg:npm/i18next@1.2.3
+      - pkg:npm/i18next@1.2.4
+      - pkg:npm/i18next@1.2.5
+      - pkg:npm/i18next@1.3.1
+      - pkg:npm/i18next@1.3.2
+      - pkg:npm/i18next@1.3.3
+      - pkg:npm/i18next@1.3.4
+      - pkg:npm/i18next@1.4.0
+      - pkg:npm/i18next@1.4.1
+      - pkg:npm/i18next@1.5.0
+      - pkg:npm/i18next@1.5.5
+      - pkg:npm/i18next@1.5.6
+      - pkg:npm/i18next@1.5.7
+      - pkg:npm/i18next@1.5.8
+      - pkg:npm/i18next@1.5.9
+      - pkg:npm/i18next@1.5.10
+      - pkg:npm/i18next@1.5.11
+      - pkg:npm/i18next@1.5.12
+      - pkg:npm/i18next@1.5.13
+      - pkg:npm/i18next@1.5.14
+      - pkg:npm/i18next@1.5.15
+      - pkg:npm/i18next@1.5.16
+      - pkg:npm/i18next@1.6.0
+      - pkg:npm/i18next@1.6.1
+      - pkg:npm/i18next@1.6.2
+      - pkg:npm/i18next@1.6.3
+      - pkg:npm/i18next@1.6.4
+      - pkg:npm/i18next@1.6.5
+      - pkg:npm/i18next@1.6.6
+      - pkg:npm/i18next@1.6.7
+      - pkg:npm/i18next@1.6.8
+      - pkg:npm/i18next@1.7.0
+      - pkg:npm/i18next@1.7.1
+      - pkg:npm/i18next@1.7.3
+      - pkg:npm/i18next@1.7.4
+      - pkg:npm/i18next@1.7.6
+      - pkg:npm/i18next@1.7.8
+      - pkg:npm/i18next@1.7.9
+      - pkg:npm/i18next@1.7.10
+      - pkg:npm/i18next@1.9.0
+      - pkg:npm/i18next@1.10.0
+      - pkg:npm/i18next@1.10.1
+      - pkg:npm/i18next@1.10.2
+      - pkg:npm/i18next@1.10.3
+      - pkg:npm/i18next@1.10.4
+      - pkg:npm/i18next@1.10.5
+      - pkg:npm/i18next@1.10.6
+      - pkg:npm/i18next@2.0.0-alpha.0
+      - pkg:npm/i18next@2.0.0-alpha.1
+      - pkg:npm/i18next@2.0.0-alpha.3
+      - pkg:npm/i18next@2.0.0-alpha.4
+      - pkg:npm/i18next@2.0.0-alpha.5
+      - pkg:npm/i18next@2.0.0-alpha.6
+      - pkg:npm/i18next@2.0.0-alpha.11
+      - pkg:npm/i18next@2.0.0-alpha.12
+      - pkg:npm/i18next@2.0.0-alpha.13
+      - pkg:npm/i18next@2.0.0-alpha.14
+      - pkg:npm/i18next@2.0.0-alpha.15
+      - pkg:npm/i18next@2.0.0-alpha.16
+      - pkg:npm/i18next@2.0.0-alpha.17
+      - pkg:npm/i18next@2.0.0-alpha.18
+      - pkg:npm/i18next@2.0.0-alpha.19
+      - pkg:npm/i18next@2.0.0-alpha.22
+      - pkg:npm/i18next@2.0.0-alpha.23
+      - pkg:npm/i18next@2.0.0-alpha.24
+      - pkg:npm/i18next@2.0.0-alpha.25
+      - pkg:npm/i18next@2.0.0-alpha.26
+      - pkg:npm/i18next@2.0.0-alpha.27
+      - pkg:npm/i18next@2.0.0-alpha.28
+      - pkg:npm/i18next@2.0.0-alpha.29
+      - pkg:npm/i18next@2.0.0-beta.0
+      - pkg:npm/i18next@2.0.0-beta.1
+      - pkg:npm/i18next@2.0.0
+      - pkg:npm/i18next@2.0.1
+      - pkg:npm/i18next@2.0.3
+      - pkg:npm/i18next@2.0.4
+      - pkg:npm/i18next@2.0.5
+      - pkg:npm/i18next@2.0.6
+      - pkg:npm/i18next@2.0.8
+      - pkg:npm/i18next@2.0.9
+      - pkg:npm/i18next@2.0.10
+      - pkg:npm/i18next@2.0.11
+      - pkg:npm/i18next@2.0.12
+      - pkg:npm/i18next@2.0.13
+      - pkg:npm/i18next@2.0.14
+      - pkg:npm/i18next@2.0.15
+      - pkg:npm/i18next@2.0.16
+      - pkg:npm/i18next@2.0.17
+      - pkg:npm/i18next@2.0.18
+      - pkg:npm/i18next@2.0.19
+      - pkg:npm/i18next@2.0.20
+      - pkg:npm/i18next@2.0.21
+      - pkg:npm/i18next@2.0.22
+      - pkg:npm/i18next@2.0.23
+      - pkg:npm/i18next@2.0.24
+      - pkg:npm/i18next@2.0.25
+      - pkg:npm/i18next@2.0.26
+      - pkg:npm/i18next@2.1.0
+      - pkg:npm/i18next@2.2.0
+      - pkg:npm/i18next@2.3.0
+      - pkg:npm/i18next@2.3.1
+      - pkg:npm/i18next@2.3.2
+      - pkg:npm/i18next@2.3.3
+      - pkg:npm/i18next@2.3.4
+      - pkg:npm/i18next@2.3.5
+      - pkg:npm/i18next@2.4.0
+      - pkg:npm/i18next@2.4.1
+      - pkg:npm/i18next@2.5.0
+      - pkg:npm/i18next@2.5.1
+      - pkg:npm/i18next@3.0.0
+      - pkg:npm/i18next@3.1.0
+      - pkg:npm/i18next@3.2.0
+      - pkg:npm/i18next@3.3.0
+      - pkg:npm/i18next@3.3.1
+      - pkg:npm/i18next@3.4.0
+      - pkg:npm/i18next@3.4.1
+      - pkg:npm/i18next@3.4.2
+      - pkg:npm/i18next@3.4.3
+      - pkg:npm/i18next@3.4.4
+      - pkg:npm/i18next@3.5.0
+      - pkg:npm/i18next@3.5.1
+      - pkg:npm/i18next@3.5.2
+      - pkg:npm/i18next@4.0.0
+      - pkg:npm/i18next@4.1.0
+      - pkg:npm/i18next@4.1.1
+      - pkg:npm/i18next@4.1.2
+      - pkg:npm/i18next@4.1.3
+      - pkg:npm/i18next@4.1.4
+      - pkg:npm/i18next@4.2.0
+      - pkg:npm/i18next@5.0.0
+      - pkg:npm/i18next@6.0.0
+      - pkg:npm/i18next@6.0.1
+      - pkg:npm/i18next@6.0.2
+      - pkg:npm/i18next@6.0.3
+      - pkg:npm/i18next@6.1.0
+      - pkg:npm/i18next@6.1.1
+      - pkg:npm/i18next@6.1.2
+      - pkg:npm/i18next@7.0.0
+      - pkg:npm/i18next@7.0.1
+      - pkg:npm/i18next@7.1.0
+      - pkg:npm/i18next@7.1.1
+      - pkg:npm/i18next@7.1.2
+      - pkg:npm/i18next@7.1.3
+      - pkg:npm/i18next@7.2.0
+      - pkg:npm/i18next@7.2.1
+      - pkg:npm/i18next@7.2.2
+      - pkg:npm/i18next@7.2.3
+      - pkg:npm/i18next@8.0.0
+      - pkg:npm/i18next@8.1.0
+      - pkg:npm/i18next@8.2.0
+      - pkg:npm/i18next@8.2.1
+      - pkg:npm/i18next@8.3.0
+      - pkg:npm/i18next@8.4.0
+      - pkg:npm/i18next@8.4.1
+      - pkg:npm/i18next@8.4.2
+      - pkg:npm/i18next@8.4.3
+      - pkg:npm/i18next@9.0.0
+      - pkg:npm/i18next@9.0.1
+      - pkg:npm/i18next@9.1.0
+      - pkg:npm/i18next@10.0.0
+      - pkg:npm/i18next@10.0.1
+      - pkg:npm/i18next@10.0.2
+      - pkg:npm/i18next@10.0.3
+      - pkg:npm/i18next@10.0.4
+      - pkg:npm/i18next@10.0.5
+      - pkg:npm/i18next@10.0.6
+      - pkg:npm/i18next@10.0.7
+      - pkg:npm/i18next@10.1.0
+      - pkg:npm/i18next@10.2.0
+      - pkg:npm/i18next@10.2.1
+      - pkg:npm/i18next@10.2.2
+      - pkg:npm/i18next@10.3.0
+      - pkg:npm/i18next@10.4.0
+      - pkg:npm/i18next@10.4.1
+      - pkg:npm/i18next@10.5.0
+      - pkg:npm/i18next@10.5.1
+      - pkg:npm/i18next@10.6.0
+      - pkg:npm/i18next@11.0.0
+      - pkg:npm/i18next@11.1.1
+      - pkg:npm/i18next@11.2.0
+      - pkg:npm/i18next@11.2.1
+      - pkg:npm/i18next@11.2.2
+      - pkg:npm/i18next@11.2.3
+      - pkg:npm/i18next@11.3.0
+      - pkg:npm/i18next@11.3.1
+      - pkg:npm/i18next@11.3.2
+      - pkg:npm/i18next@11.3.3
+      - pkg:npm/i18next@11.3.4
+      - pkg:npm/i18next@11.3.5
+      - pkg:npm/i18next@11.3.6
+      - pkg:npm/i18next@11.4.0
+      - pkg:npm/i18next@11.5.0
+      - pkg:npm/i18next@11.6.0
+      - pkg:npm/i18next@11.7.0
+      - pkg:npm/i18next@11.8.0
+      - pkg:npm/i18next@11.9.0
+      - pkg:npm/i18next@11.9.1
+      - pkg:npm/i18next@11.10.0
+      - pkg:npm/i18next@11.10.1
+      - pkg:npm/i18next@11.10.2
+      - pkg:npm/i18next@12.0.0
+      - pkg:npm/i18next@12.1.0
+      - pkg:npm/i18next@13.0.0
+      - pkg:npm/i18next@13.0.1
+      - pkg:npm/i18next@13.1.0
+      - pkg:npm/i18next@13.1.1
+      - pkg:npm/i18next@13.1.2
+      - pkg:npm/i18next@13.1.3
+      - pkg:npm/i18next@13.1.4
+      - pkg:npm/i18next@13.1.5
+      - pkg:npm/i18next@14.0.0
+      - pkg:npm/i18next@14.0.1
+      - pkg:npm/i18next@14.1.0
+      - pkg:npm/i18next@14.1.1
+      - pkg:npm/i18next@15.0.0
+      - pkg:npm/i18next@15.0.1
+      - pkg:npm/i18next@15.0.2
+      - pkg:npm/i18next@15.0.3
+      - pkg:npm/i18next@15.0.4
+      - pkg:npm/i18next@15.0.5
+      - pkg:npm/i18next@15.0.6
+      - pkg:npm/i18next@15.0.7
+      - pkg:npm/i18next@15.0.8
+      - pkg:npm/i18next@15.0.9
+      - pkg:npm/i18next@15.0.10
+      - pkg:npm/i18next@15.1.0
+      - pkg:npm/i18next@15.1.1
+      - pkg:npm/i18next@15.1.2
+      - pkg:npm/i18next@15.1.3
+      - pkg:npm/i18next@16.0.0
+      - pkg:npm/i18next@17.0.0
+      - pkg:npm/i18next@17.0.1
+      - pkg:npm/i18next@17.0.2
+      - pkg:npm/i18next@17.0.3
+      - pkg:npm/i18next@17.0.4
+      - pkg:npm/i18next@17.0.5
+      - pkg:npm/i18next@17.0.6
+      - pkg:npm/i18next@17.0.7
+      - pkg:npm/i18next@17.0.8
+      - pkg:npm/i18next@17.0.9
+      - pkg:npm/i18next@17.0.10
+      - pkg:npm/i18next@17.0.11
+      - pkg:npm/i18next@17.0.12
+      - pkg:npm/i18next@17.0.13
+      - pkg:npm/i18next@17.0.14
+      - pkg:npm/i18next@17.0.15
+      - pkg:npm/i18next@17.0.16
+      - pkg:npm/i18next@17.0.17
+      - pkg:npm/i18next@17.0.18
+      - pkg:npm/i18next@17.1.0
+      - pkg:npm/i18next@17.2.0
+      - pkg:npm/i18next@17.3.0
+      - pkg:npm/i18next@17.3.1
+      - pkg:npm/i18next@18.0.0
+      - pkg:npm/i18next@18.0.1
+      - pkg:npm/i18next@19.0.0
+      - pkg:npm/i18next@19.0.1
+      - pkg:npm/i18next@19.0.2
+      - pkg:npm/i18next@19.0.3
+      - pkg:npm/i18next@19.1.0
+      - pkg:npm/i18next@19.2.0
+      - pkg:npm/i18next@19.3.0
+      - pkg:npm/i18next@19.3.1
+      - pkg:npm/i18next@19.3.2
+      - pkg:npm/i18next@19.3.3
+      - pkg:npm/i18next@19.3.4
+      - pkg:npm/i18next@19.4.0
+      - pkg:npm/i18next@19.4.1
+      - pkg:npm/i18next@19.4.2
+      - pkg:npm/i18next@19.4.3
+      - pkg:npm/i18next@19.4.4
+      - pkg:npm/i18next@19.4.5
+      - pkg:npm/i18next@19.5.0
+      - pkg:npm/i18next@19.5.1
+      - pkg:npm/i18next@19.5.2
+      - pkg:npm/i18next@19.5.3
+      - pkg:npm/i18next@19.5.4
+      - pkg:npm/i18next@19.5.5
+      - pkg:npm/i18next@19.5.6
+      - pkg:npm/i18next@19.6.0
+      - pkg:npm/i18next@19.6.1
+      - pkg:npm/i18next@19.6.2
+      - pkg:npm/i18next@19.6.3
+      - pkg:npm/i18next@19.7.0
+      - pkg:npm/i18next@19.8.0
+      - pkg:npm/i18next@19.8.1
+      - pkg:npm/i18next@19.8.2
+      - pkg:npm/i18next@19.8.3
+      - pkg:npm/i18next@19.8.4
+      - pkg:npm/i18next@19.8.5
+      - pkg:npm/i18next@19.8.6
+      - pkg:npm/i18next@19.8.7
+      - pkg:npm/i18next@19.8.8
+      - pkg:npm/i18next@19.8.9
+      - pkg:npm/i18next@19.9.0
+      - pkg:npm/i18next@19.9.1
+      - pkg:npm/i18next@19.9.2
+      - pkg:npm/i18next@20.0.0
+      - pkg:npm/i18next@20.1.0
+      - pkg:npm/i18next@20.2.0
+      - pkg:npm/i18next@20.2.1
+      - pkg:npm/i18next@20.2.2
+      - pkg:npm/i18next@20.2.3
+      - pkg:npm/i18next@20.2.4
+      - pkg:npm/i18next@20.3.0
+      - pkg:npm/i18next@20.3.1
+      - pkg:npm/i18next@20.3.2
+      - pkg:npm/i18next@20.3.3
+      - pkg:npm/i18next@20.3.4
+      - pkg:npm/i18next@20.3.5
+      - pkg:npm/i18next@20.4.0
+      - pkg:npm/i18next@20.5.0
+      - pkg:npm/i18next@20.6.0
+      - pkg:npm/i18next@20.6.1
+      - pkg:npm/i18next@21.0.0
+      - pkg:npm/i18next@21.0.1
+      - pkg:npm/i18next@21.0.2
+      - pkg:npm/i18next@21.1.0
+      - pkg:npm/i18next@21.1.1
+      - pkg:npm/i18next@21.2.0
+      - pkg:npm/i18next@21.2.1
+      - pkg:npm/i18next@21.2.2
+      - pkg:npm/i18next@21.2.3
+      - pkg:npm/i18next@21.2.4
+      - pkg:npm/i18next@21.2.5
+      - pkg:npm/i18next@21.2.6
+      - pkg:npm/i18next@21.3.0
+      - pkg:npm/i18next@21.3.1
+      - pkg:npm/i18next@21.3.2
+      - pkg:npm/i18next@21.3.3
+      - pkg:npm/i18next@21.4.0
+      - pkg:npm/i18next@21.4.1
+      - pkg:npm/i18next@21.4.2
+      - pkg:npm/i18next@21.5.0
+      - pkg:npm/i18next@21.5.1
+      - pkg:npm/i18next@21.5.2
+      - pkg:npm/i18next@21.5.3
+      - pkg:npm/i18next@21.5.4
+      - pkg:npm/i18next@21.5.5
+      - pkg:npm/i18next@21.5.6
+      - pkg:npm/i18next@21.6.0
+      - pkg:npm/i18next@21.6.1
+      - pkg:npm/i18next@21.6.2
+      - pkg:npm/i18next@21.6.3
+      - pkg:npm/i18next@21.6.4
+      - pkg:npm/i18next@21.6.5
+      - pkg:npm/i18next@21.6.6
+      - pkg:npm/i18next@21.6.7
+      - pkg:npm/i18next@21.6.8
+      - pkg:npm/i18next@21.6.9
+      - pkg:npm/i18next@21.6.10
+      - pkg:npm/i18next@21.6.11
+      - pkg:npm/i18next@21.6.12
+      - pkg:npm/i18next@21.6.13
+      - pkg:npm/i18next@21.6.14
+      - pkg:npm/i18next@21.6.15
+      - pkg:npm/i18next@21.6.16
+      - pkg:npm/i18next@21.7.0
+      - pkg:npm/i18next@21.7.1
+      - pkg:npm/i18next@21.8.0
+      - pkg:npm/i18next@21.8.1
+      - pkg:npm/i18next@21.8.2
+      - pkg:npm/i18next@21.8.3
+      - pkg:npm/i18next@21.8.4
+      - pkg:npm/i18next@21.8.5
+      - pkg:npm/i18next@21.8.6
+      - pkg:npm/i18next@21.8.7
+      - pkg:npm/i18next@21.8.8
+      - pkg:npm/i18next@21.8.9
+      - pkg:npm/i18next@21.8.10
+      - pkg:npm/i18next@21.8.11
+      - pkg:npm/i18next@21.8.12
+      - pkg:npm/i18next@21.8.13
+      - pkg:npm/i18next@21.8.14
+      - pkg:npm/i18next@21.8.15
+      - pkg:npm/i18next@21.8.16
+      - pkg:npm/i18next@21.9.0
+      - pkg:npm/i18next@21.9.1
+      - pkg:npm/i18next@21.9.2
+      - pkg:npm/i18next@21.10.0
+      - pkg:npm/i18next@22.0.0
+      - pkg:npm/i18next@22.0.1
+      - pkg:npm/i18next@22.0.2
+      - pkg:npm/i18next@22.0.3
+      - pkg:npm/i18next@22.0.4
+      - pkg:npm/i18next@22.0.5
+      - pkg:npm/i18next@22.0.6
+      - pkg:npm/i18next@22.0.7
+      - pkg:npm/i18next@22.0.8
+      - pkg:npm/i18next@22.1.0
+      - pkg:npm/i18next@22.1.1
+      - pkg:npm/i18next@22.1.2
+      - pkg:npm/i18next@22.1.3
+      - pkg:npm/i18next@22.1.4
+      - pkg:npm/i18next@22.1.5
+      - pkg:npm/i18next@22.2.0
+      - pkg:npm/i18next@22.3.0
+      - pkg:npm/i18next@22.4.0
+      - pkg:npm/i18next@22.4.1
+      - pkg:npm/i18next@22.4.2
+      - pkg:npm/i18next@22.4.3
+      - pkg:npm/i18next@22.4.4
+      - pkg:npm/i18next@22.4.5
+      - pkg:npm/i18next@22.4.6
+      - pkg:npm/i18next@22.4.7
+      - pkg:npm/i18next@22.4.8
+      - pkg:npm/i18next@22.4.9
+      - pkg:npm/i18next@22.4.10
+      - pkg:npm/i18next@22.4.11
+      - pkg:npm/i18next@22.4.12
+      - pkg:npm/i18next@22.4.13
+      - pkg:npm/i18next@22.4.14
+      - pkg:npm/i18next@22.4.15
+      - pkg:npm/i18next@22.5.0
+      - pkg:npm/i18next@22.5.1
+      - pkg:npm/i18next@23.0.0
+      - pkg:npm/i18next@23.0.1
+      - pkg:npm/i18next@23.0.2
+      - pkg:npm/i18next@23.1.0
+      - pkg:npm/i18next@23.2.0
+      - pkg:npm/i18next@23.2.1
+      - pkg:npm/i18next@23.2.2
+      - pkg:npm/i18next@23.2.3
+      - pkg:npm/i18next@23.2.5
+      - pkg:npm/i18next@23.2.6
+      - pkg:npm/i18next@23.2.7
+      - pkg:npm/i18next@23.2.8
+      - pkg:npm/i18next@23.2.9
+      - pkg:npm/i18next@23.2.10
+      - pkg:npm/i18next@23.2.11
+      - pkg:npm/i18next@23.3.0
+      - pkg:npm/i18next@23.4.0
+      - pkg:npm/i18next@23.4.1
+      - pkg:npm/i18next@23.4.2
+      - pkg:npm/i18next@23.4.3
+      - pkg:npm/i18next@23.4.4
+      - pkg:npm/i18next@23.4.5
+      - pkg:npm/i18next@23.4.6
+      - pkg:npm/i18next@23.4.7
+      - pkg:npm/i18next@23.4.8
+      - pkg:npm/i18next@23.4.9
+      - pkg:npm/i18next@23.5.0
+      - pkg:npm/i18next@23.5.1
+      - pkg:npm/i18next@23.6.0
+      - pkg:npm/i18next@23.7.0
+      - pkg:npm/i18next@23.7.1
+      - pkg:npm/i18next@23.7.2
+      - pkg:npm/i18next@23.7.3
+      - pkg:npm/i18next@23.7.4
+      - pkg:npm/i18next@23.7.5
+      - pkg:npm/i18next@23.7.6
+      - pkg:npm/i18next@23.7.7
+      - pkg:npm/i18next@23.7.8
+      - pkg:npm/i18next@23.7.9
+      - pkg:npm/i18next@23.7.10
+      - pkg:npm/i18next@23.7.11
+      - pkg:npm/i18next@23.7.12
+      - pkg:npm/i18next@23.7.13
+      - pkg:npm/i18next@23.7.14
+      - pkg:npm/i18next@23.7.15
+      - pkg:npm/i18next@23.7.16
+      - pkg:npm/i18next@23.7.17
+      - pkg:npm/i18next@23.7.18
+      - pkg:npm/i18next@23.7.19
+      - pkg:npm/i18next@23.7.20
+      - pkg:npm/i18next@23.8.0
+      - pkg:npm/i18next@23.8.1
+      - pkg:npm/i18next@23.8.2
+      - pkg:npm/i18next@23.8.3
+      - pkg:npm/i18next@23.9.0
+      - pkg:npm/i18next@23.10.0
+      - pkg:npm/i18next@23.10.1
+      - pkg:npm/i18next@23.11.0
+      - pkg:npm/i18next@23.11.1
+      - pkg:npm/i18next@23.11.2
+      - pkg:npm/i18next@23.11.3
+      - pkg:npm/i18next@23.11.4
+      - pkg:npm/i18next@23.11.5
+      - pkg:npm/i18next@23.12.0
+      - pkg:npm/i18next@23.12.1
+      - pkg:npm/i18next@23.12.2
+      - pkg:npm/i18next@23.12.3
+      - pkg:npm/i18next@23.12.4
+      - pkg:npm/i18next@23.12.5
+      - pkg:npm/i18next@23.12.6
+      - pkg:npm/i18next@23.12.7
+      - pkg:npm/i18next@23.13.0
+      - pkg:npm/i18next@23.14.0
+      - pkg:npm/i18next@23.15.0
+      - pkg:npm/i18next@23.15.1
+      - pkg:npm/i18next@23.15.2
+      - pkg:npm/i18next@23.16.0
+      - pkg:npm/i18next@23.16.1
+      - pkg:npm/i18next@23.16.2
+      - pkg:npm/i18next@23.16.3
+      - pkg:npm/i18next@23.16.4
+      - pkg:npm/i18next@23.16.5
+      - pkg:npm/i18next@23.16.6
+      - pkg:npm/i18next@23.16.7
+      - pkg:npm/i18next@23.16.8
+      - pkg:npm/i18next@24.0.0
+      - pkg:npm/i18next@24.0.1
+      - pkg:npm/i18next@24.0.2
+      - pkg:npm/i18next@24.0.3
+      - pkg:npm/i18next@24.0.4
+      - pkg:npm/i18next@24.0.5
+      - pkg:npm/i18next@24.1.0
+      - pkg:npm/i18next@24.1.1
+      - pkg:npm/i18next@24.1.2
+      - pkg:npm/i18next@24.2.0
+      - pkg:npm/i18next@24.2.1
+      - pkg:npm/i18next@24.2.2
+      - pkg:npm/i18next@24.2.3
+      - pkg:npm/i18next@25.0.0
+      - pkg:npm/i18next@25.0.1
+      - pkg:npm/i18next@25.0.2
+      - pkg:npm/i18next@25.1.0
+      - pkg:npm/i18next@25.1.1
+      - pkg:npm/i18next@25.1.2
+      - pkg:npm/i18next@25.1.3
+      - pkg:npm/i18next@25.2.0
+      - pkg:npm/i18next@25.2.1
+      - pkg:npm/i18next@25.3.0
+      - pkg:npm/i18next@25.3.1
+      - pkg:npm/i18next@25.3.2
+      - pkg:npm/i18next@25.3.3
+      - pkg:npm/i18next@25.3.4
+      - pkg:npm/i18next@25.3.5
+      - pkg:npm/i18next@25.3.6
+      - pkg:npm/i18next@25.4.0
+      - pkg:npm/i18next@25.4.1
+      - pkg:npm/i18next@25.4.2
+      - pkg:npm/i18next@25.5.0
+      - pkg:npm/i18next@25.5.1
+      - pkg:npm/i18next@25.5.2
+      - pkg:npm/i18next@25.5.3
+      - pkg:npm/i18next@25.6.0
+      - pkg:npm/i18next@25.6.1
+      - pkg:npm/i18next@25.6.2
+      - pkg:npm/i18next@25.6.3
+      - pkg:npm/i18next@25.7.0
+      - pkg:npm/i18next@25.7.1
+      - pkg:npm/i18next@25.7.2
+      - pkg:npm/i18next@25.7.3
+      - pkg:npm/i18next@25.7.4
+      - pkg:npm/i18next@25.8.0
+      - pkg:npm/i18next@25.8.1
+      - pkg:npm/i18next@25.8.2
+      - pkg:npm/i18next@25.8.3
+      - pkg:npm/i18next@25.8.4
+      - pkg:npm/i18next@25.8.5
+      - pkg:npm/i18next@25.8.6
+      - pkg:npm/i18next@25.8.7
+      - pkg:npm/i18next@25.8.8
+      - pkg:npm/i18next@25.8.9
+      - pkg:npm/i18next@25.8.10
+      - pkg:npm/i18next@25.8.11
+      - pkg:npm/i18next@25.8.12
+      - pkg:npm/i18next@25.8.13
+      - pkg:npm/i18next@25.8.14
+      - pkg:npm/i18next@25.8.15
+      - pkg:npm/i18next@25.8.16
+      - pkg:npm/i18next@25.8.17
+      - pkg:npm/i18next@25.8.18
+      - pkg:npm/i18next@25.8.19
+      - pkg:npm/i18next@25.8.20
+      - pkg:npm/i18next@25.9.0
+      - pkg:npm/i18next@25.10.0
+      - pkg:npm/i18next@25.10.1
+      - pkg:npm/i18next@25.10.2
+      - pkg:npm/i18next@25.10.3
+      - pkg:npm/i18next@25.10.4
+      - pkg:npm/i18next@25.10.5
+      - pkg:npm/i18next@25.10.6
+      - pkg:npm/i18next@25.10.7
+      - pkg:npm/i18next@25.10.8
+      - pkg:npm/i18next@25.10.9
+      - pkg:npm/i18next@25.10.10
+      - pkg:npm/i18next@26.0.0
+      - pkg:npm/i18next@26.0.1
+      - pkg:npm/i18next@26.0.2
+      - pkg:npm/i18next@26.0.3
+      - pkg:npm/i18next@26.0.4
+      - pkg:npm/i18next@26.0.5
+      - pkg:npm/i18next@26.0.6
+      - pkg:npm/i18next@26.0.7
+      - pkg:npm/i18next@26.0.8
+      - pkg:npm/i18next@26.0.9
+      - pkg:npm/i18next@26.0.10
+      - pkg:npm/i18next@26.1.0
+      - pkg:npm/i18next@26.2.0
+      - pkg:npm/i18next@26.3.0
+      - pkg:npm/i18next@26.3.1
+      - pkg:npm/i18next@26.3.2
+      - pkg:npm/i18next@26.3.3
+    fixed_packages:
+      - pkg:npm/i18next@26.3.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/i18next/i18next
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/i18next/i18next
+        commit: 642137b7786d83661ec3ee53027798dc4b81d30a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-6jcc-5g8w-32mx/GHSA-6jcc-5g8w-32mx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-471
+  - CWE-1321
+references:
+  - url: https://github.com/i18next/i18next
+    reference_type:
+    reference_id:
+  - url: https://github.com/i18next/i18next/releases/tag/v26.3.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/i18next/i18next/commit/642137b7786d83661ec3ee53027798dc4b81d30a
+    reference_type: other
+    reference_id: 642137b7786d83661ec3ee53027798dc4b81d30a
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-63402
+    reference_type:
+    reference_id: CVE-2026-63402
+  - url: https://github.com/i18next/i18next/security/advisories/GHSA-6jcc-5g8w-32mx
+    reference_type: other
+    reference_id: GHSA-6jcc-5g8w-32mx
+exploits: []
+status: Published
+date_published: '2026-11-23 20:53:00+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'
