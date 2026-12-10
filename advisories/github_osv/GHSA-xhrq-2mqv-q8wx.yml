@@ -1,0 +1,159 @@
+advisory_id: GHSA-xhrq-2mqv-q8wx
+datasource_id: github_osv/GHSA-xhrq-2mqv-q8wx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-xhrq-2mqv-q8wx/GHSA-xhrq-2mqv-q8wx.json
+aliases:
+  - CVE-2026-129300
+summary: |
+  mail-parser: Uncaught `OverflowError` / `OSError` on an out-of-range `Received` date
+  ### Impact
+
+  A `Received` header whose trailing date carries an out-of-range year, or a timezone offset
+  large enough to push the timestamp past the int64 epoch range, raises an exception that is
+  **outside the `MailParser*` hierarchy**. A caller that catches only mail-parser exceptions
+  does not catch it, and the parse of the entire message is aborted — the same class of issue
+  as [GHSA-24mq-4vc6-2prf](https://github.com/SpamScope/mail-parser/security/advisories/GHSA-24mq-4vc6-2prf),
+  which this survives (it is not a duplicate; 24mq is fixed in 4.6.2 and this reproduces on 4.6.2).
+
+  All entry points are affected: `parse_from_string()`, `parse_from_bytes()`, `parse_from_file()`,
+  `parse_from_file_obj()` and the `mail-parser` CLI. The header is fully attacker-controlled and
+  a single line is enough, so any pipeline that parses untrusted mail can be made to lose the
+  message — and, if one worker handles a queue, to drop the batch.
+
+  ```python
+  import mailparser
+
+  raw = ("Received: from x ([1.2.3.4]) by mx.victim.com; "
+         "Tue, 7 Mar 292277026596 14:29:24 +0000\r\n\r\nbody\r\n")
+  mailparser.parse_from_string(raw).mail_json
+  # <= 4.6.2 -> OverflowError: signed integer is greater than maximum
+  # 4.6.3    -> parses; the unusable hop date is reported as "date_utc": null
+  ```
+
+  **Root cause.** `receiveds_format()` in `src/mailparser/utils.py` guarded the date conversion
+  with `except (TypeError, ValueError)`, but `convert_mail_date()` → `email.utils.mktime_tz()` →
+  `calendar.timegm()` raises `OverflowError` for years whose epoch seconds overflow int64, and
+  `datetime.fromtimestamp()` reports `EOVERFLOW` as `OSError` for a sufficiently large timezone
+  offset. The `date` and `timezone` properties already wrapped the same conversion in
+  `except Exception`; only the `Received` path was left open.
+
+  **Affected range.** Introduced by the date-handling change in `ca2aa6a`, first released in
+  3.7.0. Reproduced on PyPI 3.7.0, 3.8.0, 3.9.3, 4.0.0, 4.5.0, 4.6.0, 4.6.2 and on `master`
+  before the fix (Python 3.14). 3.6.0 is not affected.
+
+  ### Patches
+
+  Fixed in **4.6.3**. `receiveds_format()` now also catches `OverflowError` and `OSError` and
+  records `date_utc = None` for that hop, so the rest of the message still parses:
+
+  ```python
+  try:
+      j["date_utc"], _ = convert_mail_date(i["date"])
+  except (TypeError, ValueError, OverflowError, OSError):
+      j["date_utc"] = None
+  ```
+
+  A sweep of year magnitudes from 10^7 to 10^12 shows only `ValueError`, `OverflowError` and
+  `OSError` are reachable on this path.
+
+  ### Workarounds
+
+  Upgrade to 4.6.3. If you cannot upgrade, wrap every `parse_from_*` call in a bare
+  `except Exception` rather than `except MailParserError`, and treat the message as unparsed.
+
+  ### References
+
+  - Fix: https://github.com/SpamScope/mail-parser/pull/171
+  - Related: [GHSA-24mq-4vc6-2prf](https://github.com/SpamScope/mail-parser/security/advisories/GHSA-24mq-4vc6-2prf)
+impacted_packages:
+  - purl: pkg:github/spamscope/mail-parser
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/spamscope/mail-parser
+        commit: e1d9fe6778045d6e2c44406bc8822e3464c1097f
+        patch_text:
+      - vcs_url: https://github.com/spamscope/mail-parser
+        commit: d69f6f9b6ad0bf74d731b373bbdeabb462c32b26
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/mail-parser
+    affected_versions: vers:pypi/>=3.7.0|<4.6.3
+    fixed_versions: vers:pypi/4.6.3
+    affected_packages:
+      - pkg:pypi/mail-parser@3.7.0
+      - pkg:pypi/mail-parser@3.7.1
+      - pkg:pypi/mail-parser@3.8.0
+      - pkg:pypi/mail-parser@3.8.1
+      - pkg:pypi/mail-parser@3.9.0
+      - pkg:pypi/mail-parser@3.9.1
+      - pkg:pypi/mail-parser@3.9.2
+      - pkg:pypi/mail-parser@3.9.3
+      - pkg:pypi/mail-parser@3.10.0
+      - pkg:pypi/mail-parser@3.11.0
+      - pkg:pypi/mail-parser@3.12.0
+      - pkg:pypi/mail-parser@3.13.0
+      - pkg:pypi/mail-parser@3.14.0
+      - pkg:pypi/mail-parser@3.15.0
+      - pkg:pypi/mail-parser@4.0.0
+      - pkg:pypi/mail-parser@4.1.0
+      - pkg:pypi/mail-parser@4.1.2
+      - pkg:pypi/mail-parser@4.1.3
+      - pkg:pypi/mail-parser@4.1.4
+      - pkg:pypi/mail-parser@4.2.0
+      - pkg:pypi/mail-parser@4.2.1
+      - pkg:pypi/mail-parser@4.3.0
+      - pkg:pypi/mail-parser@4.4.0
+      - pkg:pypi/mail-parser@4.5.0
+      - pkg:pypi/mail-parser@4.6.0
+      - pkg:pypi/mail-parser@4.6.1
+      - pkg:pypi/mail-parser@4.6.2
+    fixed_packages:
+      - pkg:pypi/mail-parser@4.6.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-xhrq-2mqv-q8wx/GHSA-xhrq-2mqv-q8wx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+references:
+  - url: https://github.com/SpamScope/mail-parser
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/commit/d69f6f9b6ad0bf74d731b373bbdeabb462c32b26
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/commit/e1d9fe6778045d6e2c44406bc8822e3464c1097f
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/pull/171
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/releases/tag/4.6.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/security/advisories/GHSA-xhrq-2mqv-q8wx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129300
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 22:20:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

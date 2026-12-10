@@ -1,0 +1,103 @@
+advisory_id: GHSA-v858-xh7w-8jr5
+datasource_id: github_osv/GHSA-v858-xh7w-8jr5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-v858-xh7w-8jr5/GHSA-v858-xh7w-8jr5.json
+aliases:
+  - CVE-2026-63634
+summary: "pympp allows excessive sponsored transaction fees through padded calldata\n### Details\n\
+  When the server acts as the fee_payer, `pympp` 0.8.0 validates calldata using `eth_abi` decoding,\
+  \ which is lenient about trailing bytes. The `FeePayerPolicy` caps `gas_limit` (≤ 2 M) and\
+  \ `max_fee_per_gas` (≤ 100 Gwei) but does **not** check calldata length.\n\nTempo uses legacy\
+  \ calldata gas pricing: **16 gas per non-zero byte**. Appending `N` bytes of `0x01` padding\
+  \ inflates actual gas used by `N × 16` while keeping `gas_limit` and `max_fee_per_gas` within\
+  \ policy caps. The server cosigns and broadcasts the padded transaction, draining its fee-payer\
+  \ wallet.\n\n**Vulnerable code path:** `FeePayerPolicy` in `fee_payer_policy.py` (pympp 0.8.0)\
+  \ enforces `maxGas = 2_000_000` and `maxFeePerGas = 100 Gwei` but has no `calldata.length`\
+  \ bound. The policy check passes because the inflated gas comes from intrinsic calldata cost,\
+  \ not the declared `gas_limit`.\n\n**Note:** In our experiment, we enforce an 16 KB `max_header_length`,\
+  \ which caps the maximum effective padding at roughly 5,500 bytes. The default padding in\
+  \ this PoC (5,500 bytes) is within that limit.\n\n### PoC\nThe PoC is provided below. It is\
+  \ configured to reproduce the attack on Tempo Moderate testnet within a Docker environment.\
+  \ Download the PoC and run:\n```bash\nunzip pympp_python_PoC.zip\ncd pympp_python\ndocker\
+  \ build -t pympp-padding .\ndocker run --rm pympp-padding\n``` \nThere are more details in\
+  \ `pympp_python/README.md`\n\n### Impact\nIn our experiment, a malicious client can force\
+  \ the server to pay ~**5x** the normal transaction fee. This dramatically increases operational\
+  \ costs and completely destroys the profit margin on low-cost items.\n\nPlease provide a way\
+  \ to share the PoC in .zip format to you. Thank you!"
+impacted_packages:
+  - purl: pkg:github/tempoxyz/pympp
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tempoxyz/pympp
+        commit: 57a750d0d980b8e6c3bea62a40b7621f176ff1f0
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/pympp
+    affected_versions: vers:pypi/<0.9.1
+    fixed_versions: vers:pypi/0.9.1
+    affected_packages:
+      - pkg:pypi/pympp@0.0.1
+      - pkg:pypi/pympp@0.1.0
+      - pkg:pypi/pympp@0.1.3
+      - pkg:pypi/pympp@0.1.4
+      - pkg:pypi/pympp@0.1.5
+      - pkg:pypi/pympp@0.2.0
+      - pkg:pypi/pympp@0.3.0
+      - pkg:pypi/pympp@0.4.0
+      - pkg:pypi/pympp@0.4.1
+      - pkg:pypi/pympp@0.4.2
+      - pkg:pypi/pympp@0.5.0
+      - pkg:pypi/pympp@0.5.2
+      - pkg:pypi/pympp@0.5.3
+      - pkg:pypi/pympp@0.5.4
+      - pkg:pypi/pympp@0.6.0
+      - pkg:pypi/pympp@0.7.0
+      - pkg:pypi/pympp@0.8.0
+      - pkg:pypi/pympp@0.8.1
+      - pkg:pypi/pympp@0.8.2
+      - pkg:pypi/pympp@0.9.0
+    fixed_packages:
+      - pkg:pypi/pympp@0.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-v858-xh7w-8jr5/GHSA-v858-xh7w-8jr5.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1286
+  - CWE-20
+references:
+  - url: https://github.com/tempoxyz/pympp
+    reference_type:
+    reference_id:
+  - url: https://github.com/tempoxyz/pympp/commit/57a750d0d980b8e6c3bea62a40b7621f176ff1f0
+    reference_type:
+    reference_id:
+  - url: https://github.com/tempoxyz/pympp/releases/tag/v0.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/tempoxyz/pympp/security/advisories/GHSA-v858-xh7w-8jr5
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-63634
+    reference_type:
+    reference_id: CVE-2026-63634
+exploits: []
+status: Published
+date_published: '2026-11-17 20:04:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

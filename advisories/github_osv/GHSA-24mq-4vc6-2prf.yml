@@ -1,0 +1,231 @@
+advisory_id: GHSA-24mq-4vc6-2prf
+datasource_id: github_osv/GHSA-24mq-4vc6-2prf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-24mq-4vc6-2prf/GHSA-24mq-4vc6-2prf.json
+aliases:
+  - CVE-2026-129299
+summary: |
+  mail-parser: Uncaught exceptions and silent header loss in mail-parser on attacker-controlled input
+  ### Impact
+
+  Two effects, sharing the root cause of Advisory 1 — header names chosen by the sender were
+  resolved through Python attribute lookup and rewritten before lookup.
+
+  **Uncaught exceptions.** A crafted message raises an exception that is *outside* the
+  `MailParser*` hierarchy, so a caller catching only mail-parser exceptions does not catch it
+  and the worker dies.
+
+  *Header named after a method* (CWE-248, reported by @iam-niranjan). Python resolves real
+  class attributes before `__getattr__`, so a header named after a method put a bound method
+  object into the parsed mail dict. A 12-byte email is sufficient. Nine colliding names were
+  confirmed: `Parse`, `Message`, `Write_Attachments`, `From_File`, `From_File_Obj`,
+  `From_File_Msg`, `From_String`, `From_Bytes`, `Get_Server_Ipaddress`. Also reproducible from
+  the CLI (`mail-parser -f evil.eml -j`).
+
+  ```python
+  import mailparser
+  mailparser.parse_from_string("Parse: x\r\n\r\n").mail_json
+  # 4.6.1 -> TypeError: Object of type method is not JSON serializable
+  # 4.6.2 -> {"parse": "x", "has_defects": false}
+  ```
+
+  *Header carrying 8-bit bytes* (CWE-248). For a header containing raw 8-bit bytes, Python's
+  `compat32` policy returns an `email.header.Header` rather than a `str`, which the `_raw`
+  accessor passed straight to `json.dumps`. This fires on entirely benign non-ASCII mail via
+  `parse_from_bytes()`, the normal entry point for mail off the wire.
+
+  ```python
+  import mailparser
+  mailparser.parse_from_bytes(b"Subject: caf\xe9\r\n\r\nbody\r\n").subject_raw
+  # 4.6.1 -> TypeError: Object of type Header is not JSON serializable
+  # 4.6.2 -> '["caf�"]'
+  ```
+
+  **Silent loss of message content** (CWE-436). A sender can make a header's value vanish from
+  every output surface, or be replaced by a different header's value, with `has_defects`
+  remaining `false`. This is an evasion primitive: the tool's output diverges from the bytes
+  actually in the message, and a pipeline scanning parsed output for indicators sees nothing
+  and no failure signal.
+
+  Header names were normalised before lookup — underscores folded to dashes, and `_json` /
+  `_raw` suffixes interpreted — so a header genuinely named `Subject_json` was reported with
+  the value of `Subject` and its own value discarded, and any header whose name contains an
+  underscore resolved to nothing.
+
+  ```python
+  import mailparser
+
+  raw = ("From: Real Sender <real@good.example>\r\n"
+         "Subject: innocuous\r\n"
+         "Subject_json: MALWARE-C2 http://evil.example/payload.exe\r\n"
+         "X_Spam_Flag: YES\r\n\r\nbody\r\n")
+  mail = mailparser.parse_from_string(raw)
+  print(mail.mail["subject_json"])       # 4.6.1 -> '"innocuous"'   4.6.2 -> the real value
+  print(mail.headers["X_Spam_Flag"])     # 4.6.1 -> ''              4.6.2 -> 'YES'
+  print("MALWARE-C2" in mail.mail_json)  # 4.6.1 -> False           4.6.2 -> True
+  print(mail.has_defects)                # both  -> False
+  ```
+
+  A related case: `email.message.Message.__len__` returns the header count, so a message with
+  **no headers** is falsy. `parse()` returned before initialising state, and the unset
+  attributes were then absorbed by `__getattr__` and answered as absent headers. Every
+  property returned `''` — including `mail` and `attachments`, which are documented to return
+  a `dict` and a `list` — with no error and no defect flag.
+
+  ```python
+  import mailparser
+  mail = mailparser.parse_from_string("Click http://evil.example/pay.exe now\r\n")
+  print(repr(mail.body))         # 4.6.1 -> ''    4.6.2 -> the text
+  print(repr(mail.attachments))  # 4.6.1 -> ''    4.6.2 -> []
+  print(mail.has_defects)        # 4.6.1 -> ''    4.6.2 -> True
+  ```
+
+  ### Patches
+
+  Fixed in **4.6.2**. Upgrade with `pip install --upgrade mail-parser`.
+
+  Header names taken from a message are now looked up literally — no attribute access, no
+  case or separator folding, no suffix interpretation — so no header name can collide with a
+  method or property, and no value can be substituted or dropped. 8-bit values are coerced to
+  `str` before serialisation. Parser state is initialised before the message check, which now
+  tests `is None`, and attribute names beginning with `_` raise `AttributeError` instead of
+  being answered as headers.
+
+  **Behaviour changes.** Header names now appear in `mail` and `headers` exactly as sent, so a
+  header named `X_Spam_Flag` keeps that name and its own value. `X_raw` always returns a JSON
+  array — an absent header yields `[]` where 4.6.1 returned `null`.
+
+  ### Workarounds
+
+  None for the data loss. For the uncaught exceptions, callers who cannot upgrade should wrap
+  `mail_json`, `mail_partial_json`, `headers_json` and any `X_raw` access in a bare
+  `except Exception` rather than catching only `MailParserError` subclasses.
+impacted_packages:
+  - purl: pkg:pypi/mail-parser
+    affected_versions: vers:pypi/<=4.6.1
+    fixed_versions: vers:pypi/4.6.2
+    affected_packages:
+      - pkg:pypi/mail-parser@0.5.0
+      - pkg:pypi/mail-parser@1.0.0rc1
+      - pkg:pypi/mail-parser@1.0.0
+      - pkg:pypi/mail-parser@1.1.0
+      - pkg:pypi/mail-parser@1.1.1
+      - pkg:pypi/mail-parser@1.1.2
+      - pkg:pypi/mail-parser@1.1.3
+      - pkg:pypi/mail-parser@1.1.4
+      - pkg:pypi/mail-parser@1.1.5
+      - pkg:pypi/mail-parser@1.1.6
+      - pkg:pypi/mail-parser@1.1.7
+      - pkg:pypi/mail-parser@1.1.8
+      - pkg:pypi/mail-parser@1.1.9
+      - pkg:pypi/mail-parser@1.1.10
+      - pkg:pypi/mail-parser@1.2.0
+      - pkg:pypi/mail-parser@1.2.1
+      - pkg:pypi/mail-parser@1.2.2
+      - pkg:pypi/mail-parser@1.2.4
+      - pkg:pypi/mail-parser@1.2.5
+      - pkg:pypi/mail-parser@1.2.6
+      - pkg:pypi/mail-parser@2.0.0
+      - pkg:pypi/mail-parser@2.0.1
+      - pkg:pypi/mail-parser@2.1.0
+      - pkg:pypi/mail-parser@3.0.0
+      - pkg:pypi/mail-parser@3.1.0
+      - pkg:pypi/mail-parser@3.2.0
+      - pkg:pypi/mail-parser@3.2.1
+      - pkg:pypi/mail-parser@3.2.2
+      - pkg:pypi/mail-parser@3.2.3
+      - pkg:pypi/mail-parser@3.2.4
+      - pkg:pypi/mail-parser@3.2.5
+      - pkg:pypi/mail-parser@3.2.6
+      - pkg:pypi/mail-parser@3.2.7
+      - pkg:pypi/mail-parser@3.3.0
+      - pkg:pypi/mail-parser@3.3.1
+      - pkg:pypi/mail-parser@3.3.2
+      - pkg:pypi/mail-parser@3.3.3
+      - pkg:pypi/mail-parser@3.4.0
+      - pkg:pypi/mail-parser@3.4.1
+      - pkg:pypi/mail-parser@3.5.0
+      - pkg:pypi/mail-parser@3.5.1
+      - pkg:pypi/mail-parser@3.6.0
+      - pkg:pypi/mail-parser@3.6.1
+      - pkg:pypi/mail-parser@3.7.0
+      - pkg:pypi/mail-parser@3.7.1
+      - pkg:pypi/mail-parser@3.8.0
+      - pkg:pypi/mail-parser@3.8.1
+      - pkg:pypi/mail-parser@3.9.0
+      - pkg:pypi/mail-parser@3.9.1
+      - pkg:pypi/mail-parser@3.9.2
+      - pkg:pypi/mail-parser@3.9.3
+      - pkg:pypi/mail-parser@3.10.0
+      - pkg:pypi/mail-parser@3.11.0
+      - pkg:pypi/mail-parser@3.12.0
+      - pkg:pypi/mail-parser@3.13.0
+      - pkg:pypi/mail-parser@3.14.0
+      - pkg:pypi/mail-parser@3.15.0
+      - pkg:pypi/mail-parser@4.0.0
+      - pkg:pypi/mail-parser@4.1.0
+      - pkg:pypi/mail-parser@4.1.2
+      - pkg:pypi/mail-parser@4.1.3
+      - pkg:pypi/mail-parser@4.1.4
+      - pkg:pypi/mail-parser@4.2.0
+      - pkg:pypi/mail-parser@4.2.1
+      - pkg:pypi/mail-parser@4.3.0
+      - pkg:pypi/mail-parser@4.4.0
+      - pkg:pypi/mail-parser@4.5.0
+      - pkg:pypi/mail-parser@4.6.0
+      - pkg:pypi/mail-parser@4.6.1
+    fixed_packages:
+      - pkg:pypi/mail-parser@4.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/spamscope/mail-parser
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/spamscope/mail-parser
+        commit: ce3cf3559db1ff806bda598b378de9f8c2a5be96
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-24mq-4vc6-2prf/GHSA-24mq-4vc6-2prf.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+  - CWE-436
+references:
+  - url: https://github.com/SpamScope/mail-parser
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/commit/ce3cf3559db1ff806bda598b378de9f8c2a5be96
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/pull/167
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/releases/tag/4.6.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/security/advisories/GHSA-24mq-4vc6-2prf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129299
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 22:12:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

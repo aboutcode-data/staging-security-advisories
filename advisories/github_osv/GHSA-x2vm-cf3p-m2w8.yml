@@ -1,0 +1,269 @@
+advisory_id: GHSA-x2vm-cf3p-m2w8
+datasource_id: github_osv/GHSA-x2vm-cf3p-m2w8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-x2vm-cf3p-m2w8/GHSA-x2vm-cf3p-m2w8.json
+aliases:
+  - CVE-2026-119793
+summary: |
+  libp2p: gossipsub creates a permanent topics-map entry per distinct subscription with no cap in the default config
+  ### Summary
+  A single gossipsub peer can grow a node's `topics` map without bound by flooding subscription RPCs, because the default configuration has no global, per-peer, or topic-length cap and peer scoring does not penalise subscription volume. The peer is never greylisted, so the growth continues toward OOM.
+
+  ### Details
+  `handleReceivedSubscription` (`packages/gossipsub/src/gossipsub.ts:1028`, line 1036) runs `this.topics.set(topic, new Set())` for every distinct topic string:
+
+  ```ts
+  private handleReceivedSubscription (from, topic, subscribe) {
+    let topicSet = this.topics.get(topic)
+    if (subscribe) {
+      if (topicSet == null) {
+        topicSet = new Set()
+        this.topics.set(topic, topicSet)   // no global cap, no per-peer cap
+      }
+      topicSet.add(from.toString())
+    }
+  }
+  ```
+
+  The only topical gate (`gossipsub.ts:981`, `if (this.allowedTopics != null && !this.allowedTopics.has(topic)) return`) is skipped when `allowedTopics` is null — the default. Subscriptions are unsigned RPC metadata (no signature needed); `decodeRpc`'s per-RPC limit caps count (`maxSubscriptions = 5000`) but not topic-string length or aggregate size; and the peer-scoring components P1–P7 have no subscription-volume term, so the attacker's score stays at 0 (above the `graylistThreshold` of −80) and `acceptFrom` keeps returning true. Verified on js-libp2p commit `a04f5e0`, where `@libp2p/gossipsub` reads `16.0.4`.
+
+  ### PoC
+  Full PoC attached (`gossipsub-topics-unbounded-growth-poc.tar.gz`). Build the js-libp2p monorepo at the affected version (`npm install --ignore-scripts && npm run build`), extract the package inside the monorepo root (sibling of `packages/`), then `cd gossipsub-topics-unbounded-growth-poc && node attack.mjs`. Expected (default config):
+
+  ```
+  [*] sending 300 RPC frames x 4000 unique ~190-byte topic subscriptions (1,200,000 topics total)
+  [*]   progress: 88% sent | victim topics=1,032,000 rss=740MB peers=1
+  [*] victim quiesced: topics=~1,100,000 rss=~870MB peers=1
+  [!] Vulnerability reproduced: one connected peer grew the victim's gossipsub topics map to ~1.1M entries (RSS +~900MB) with 300 subscription RPCs — no global, per-peer, or topic-length cap in the default config
+  ```
+
+  Control run (`ALLOWED_TOPICS=legit-topic`, i.e. `node attack.mjs control`): the identical flood is rejected at the `allowedTopics` gate and the topics map stays at 0 entries — confirming the vulnerable condition is the default `allowedTopics`-unset config. The map grows monotonically with no cap until the victim's own resource pressure trips; on disconnect `removePeer` performs an O(N) sweep over every topic entry (a secondary CPU cost) while the ~1 GB heap stays committed.
+
+  ### Impact
+  CWE-400/CWE-770. Every node running default gossipsub is affected; the attacker needs only one connection and is never rate-limited or greylisted. Growth continues toward OOM; on disconnect the O(N) `removePeer` sweep adds CPU cost. Suggested fix: bound by default (not opt-in) — a global cap on `topics.size`, a per-peer subscription cap with a P7 behaviour penalty so `acceptFrom` eventually greylists, a topic-string length cap at decode time, and/or flipping `allowedTopics` to deny-by-default; make `removePeer`'s topic iteration non-blocking/capped.
+
+  [gossipsub-topics-unbounded-growth-poc.tar.gz](https://github.com/user-attachments/files/30452451/gossipsub-topics-unbounded-growth-poc.tar.gz)
+impacted_packages:
+  - purl: pkg:github/libp2p/js-libp2p
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/libp2p/js-libp2p
+        commit: d5534174d8b7d23ac1bd45a7e738664fbfb0cf4c
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/%40libp2p/gossipsub
+    affected_versions: vers:npm/<17.0.0
+    fixed_versions: vers:npm/17.0.0
+    affected_packages:
+      - pkg:npm/%40libp2p/gossipsub@14.1.1-6059227cb
+      - pkg:npm/%40libp2p/gossipsub@14.1.1-9a9b11fd4
+      - pkg:npm/%40libp2p/gossipsub@14.1.1-e8398d97e
+      - pkg:npm/%40libp2p/gossipsub@14.1.1-f0afebfdf
+      - pkg:npm/%40libp2p/gossipsub@14.1.1-fb19b055d
+      - pkg:npm/%40libp2p/gossipsub@14.1.1
+      - pkg:npm/%40libp2p/gossipsub@15.0.0-049bfa0fa
+      - pkg:npm/%40libp2p/gossipsub@15.0.0-55b7e5fea
+      - pkg:npm/%40libp2p/gossipsub@15.0.0-621b464f0
+      - pkg:npm/%40libp2p/gossipsub@15.0.0
+      - pkg:npm/%40libp2p/gossipsub@15.0.1-425a42cdd
+      - pkg:npm/%40libp2p/gossipsub@15.0.1-71e8ee163
+      - pkg:npm/%40libp2p/gossipsub@15.0.1
+      - pkg:npm/%40libp2p/gossipsub@15.0.2-39e2e541a
+      - pkg:npm/%40libp2p/gossipsub@15.0.2-8543df06b
+      - pkg:npm/%40libp2p/gossipsub@15.0.2
+      - pkg:npm/%40libp2p/gossipsub@15.0.3-334f91bdc
+      - pkg:npm/%40libp2p/gossipsub@15.0.3-8d66d5ff1
+      - pkg:npm/%40libp2p/gossipsub@15.0.3
+      - pkg:npm/%40libp2p/gossipsub@15.0.4-547a5b988
+      - pkg:npm/%40libp2p/gossipsub@15.0.4-7e1c0bada
+      - pkg:npm/%40libp2p/gossipsub@15.0.4-93ba5a84f
+      - pkg:npm/%40libp2p/gossipsub@15.0.4-de2ad9ca5
+      - pkg:npm/%40libp2p/gossipsub@15.0.4
+      - pkg:npm/%40libp2p/gossipsub@15.0.5-72a7ea10a
+      - pkg:npm/%40libp2p/gossipsub@15.0.5
+      - pkg:npm/%40libp2p/gossipsub@15.0.6-5fccd1dde
+      - pkg:npm/%40libp2p/gossipsub@15.0.6-a0f9da212
+      - pkg:npm/%40libp2p/gossipsub@15.0.6
+      - pkg:npm/%40libp2p/gossipsub@15.0.7-3596206ed
+      - pkg:npm/%40libp2p/gossipsub@15.0.7-dad3cca5d
+      - pkg:npm/%40libp2p/gossipsub@15.0.7-fb08a2f90
+      - pkg:npm/%40libp2p/gossipsub@15.0.7
+      - pkg:npm/%40libp2p/gossipsub@15.0.8-0f3ab9e61
+      - pkg:npm/%40libp2p/gossipsub@15.0.8-d1ff510bb
+      - pkg:npm/%40libp2p/gossipsub@15.0.8
+      - pkg:npm/%40libp2p/gossipsub@15.0.9-8cebf6322
+      - pkg:npm/%40libp2p/gossipsub@15.0.9-d447a9944
+      - pkg:npm/%40libp2p/gossipsub@15.0.9-e2bdc7e63
+      - pkg:npm/%40libp2p/gossipsub@15.0.9
+      - pkg:npm/%40libp2p/gossipsub@15.0.10-977a3c5f2
+      - pkg:npm/%40libp2p/gossipsub@15.0.10
+      - pkg:npm/%40libp2p/gossipsub@15.0.11-05acd0c35
+      - pkg:npm/%40libp2p/gossipsub@15.0.11-28c2b65f4
+      - pkg:npm/%40libp2p/gossipsub@15.0.11-7fff925bf
+      - pkg:npm/%40libp2p/gossipsub@15.0.11
+      - pkg:npm/%40libp2p/gossipsub@15.0.12-30b53a999
+      - pkg:npm/%40libp2p/gossipsub@15.0.12
+      - pkg:npm/%40libp2p/gossipsub@15.0.13-19796b103
+      - pkg:npm/%40libp2p/gossipsub@15.0.13-3bb95f95b
+      - pkg:npm/%40libp2p/gossipsub@15.0.13-8f0e1b2db
+      - pkg:npm/%40libp2p/gossipsub@15.0.13-f4b950dc9
+      - pkg:npm/%40libp2p/gossipsub@15.0.13
+      - pkg:npm/%40libp2p/gossipsub@15.0.14-28af2ff3d
+      - pkg:npm/%40libp2p/gossipsub@15.0.14-4db427d30
+      - pkg:npm/%40libp2p/gossipsub@15.0.14-9c0fc4482
+      - pkg:npm/%40libp2p/gossipsub@15.0.14-db185b16b
+      - pkg:npm/%40libp2p/gossipsub@15.0.14-e19d11093
+      - pkg:npm/%40libp2p/gossipsub@15.0.14
+      - pkg:npm/%40libp2p/gossipsub@15.0.15-1c3b61777
+      - pkg:npm/%40libp2p/gossipsub@15.0.15-82c3c9ea8
+      - pkg:npm/%40libp2p/gossipsub@15.0.15-d6f6f5818
+      - pkg:npm/%40libp2p/gossipsub@15.0.15-dd251c5e7
+      - pkg:npm/%40libp2p/gossipsub@15.0.15-f88ec96cf
+      - pkg:npm/%40libp2p/gossipsub@15.0.15
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-1ecf0e324
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-2a3e54738
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-4580b64fa
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-709b3fa2e
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-74620dbcd
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-b6efda3d5
+      - pkg:npm/%40libp2p/gossipsub@15.0.16-ff5ee99ed
+      - pkg:npm/%40libp2p/gossipsub@15.0.16
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-2151144c3
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-811a29f8a
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-90100be0c
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-b30baa93a
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-f21efd121
+      - pkg:npm/%40libp2p/gossipsub@15.0.17-f60bd85b0
+      - pkg:npm/%40libp2p/gossipsub@15.0.17
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-20bfcb3f9
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-48f66c41e
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-5466a8def
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-61d594a6c
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-69a44651f
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-7cea7b9a5
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-8ddbb9e81
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-8f7e9264e
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-baf3ddb03
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-cbfda2cdc
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-d57fe74c0
+      - pkg:npm/%40libp2p/gossipsub@15.0.19-fd68eecf7
+      - pkg:npm/%40libp2p/gossipsub@15.0.19
+      - pkg:npm/%40libp2p/gossipsub@15.0.20-10b2bdf50
+      - pkg:npm/%40libp2p/gossipsub@15.0.20-3a5e46eaa
+      - pkg:npm/%40libp2p/gossipsub@15.0.20-d1ab98294
+      - pkg:npm/%40libp2p/gossipsub@15.0.20
+      - pkg:npm/%40libp2p/gossipsub@15.0.21-15eeedba1
+      - pkg:npm/%40libp2p/gossipsub@15.0.21-bd9e02dad
+      - pkg:npm/%40libp2p/gossipsub@15.0.21
+      - pkg:npm/%40libp2p/gossipsub@15.0.22-5692f3f16
+      - pkg:npm/%40libp2p/gossipsub@15.0.22-9c3c0b22a
+      - pkg:npm/%40libp2p/gossipsub@15.0.22-9eb27be79
+      - pkg:npm/%40libp2p/gossipsub@15.0.22-cc151e147
+      - pkg:npm/%40libp2p/gossipsub@15.0.22
+      - pkg:npm/%40libp2p/gossipsub@15.0.23-3574648c3
+      - pkg:npm/%40libp2p/gossipsub@15.0.23-b9ebef660
+      - pkg:npm/%40libp2p/gossipsub@15.0.23-d59c165ac
+      - pkg:npm/%40libp2p/gossipsub@15.0.23-d888f182f
+      - pkg:npm/%40libp2p/gossipsub@15.0.23-ed1ad1f26
+      - pkg:npm/%40libp2p/gossipsub@15.0.23
+      - pkg:npm/%40libp2p/gossipsub@16.0.0-160a24585
+      - pkg:npm/%40libp2p/gossipsub@16.0.0-29797a5bb
+      - pkg:npm/%40libp2p/gossipsub@16.0.0-5b8813abc
+      - pkg:npm/%40libp2p/gossipsub@16.0.0-b7c6dc0f2
+      - pkg:npm/%40libp2p/gossipsub@16.0.0
+      - pkg:npm/%40libp2p/gossipsub@16.0.1-7ae12f9b0
+      - pkg:npm/%40libp2p/gossipsub@16.0.1-a34745c01
+      - pkg:npm/%40libp2p/gossipsub@16.0.1
+      - pkg:npm/%40libp2p/gossipsub@16.0.2-404c7824a
+      - pkg:npm/%40libp2p/gossipsub@16.0.2-5e07d5963
+      - pkg:npm/%40libp2p/gossipsub@16.0.2
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-08898d7df
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-47a51e3d1
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-bfb7ceb0f
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-d4dad9bf5
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-dd084c0b2
+      - pkg:npm/%40libp2p/gossipsub@16.0.3-f144def15
+      - pkg:npm/%40libp2p/gossipsub@16.0.3
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-084ad7890
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-3bf5d395c
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-4bb8fbe8d
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-523b52bd6
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-5459e136d
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-89335e39f
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-a04f5e0bf
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-ba1551199
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-bd7f0cda6
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-cec2b1f34
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-fb9e8a76e
+      - pkg:npm/%40libp2p/gossipsub@16.0.4-ff9e5fc7c
+      - pkg:npm/%40libp2p/gossipsub@16.0.4
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-02fcf704d
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-05b15b2b1
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-382fbb4ca
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-5927b62d6
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-68794c8e2
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-7f5500989
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-868b33379
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-99b23b2a0
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-b500071e4
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-d9292b690
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-d96b30ebd
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-dee9df67f
+      - pkg:npm/%40libp2p/gossipsub@16.0.5-e86b39e5d
+      - pkg:npm/%40libp2p/gossipsub@16.0.5
+      - pkg:npm/%40libp2p/gossipsub@16.1.0-423335b45
+      - pkg:npm/%40libp2p/gossipsub@16.1.0-ef6e1851c
+      - pkg:npm/%40libp2p/gossipsub@16.1.0
+      - pkg:npm/%40libp2p/gossipsub@16.1.1-47cf9cdc1
+      - pkg:npm/%40libp2p/gossipsub@16.1.1-d5534174d
+      - pkg:npm/%40libp2p/gossipsub@16.1.1
+      - pkg:npm/%40libp2p/gossipsub@17.0.0-0967e75f5
+      - pkg:npm/%40libp2p/gossipsub@17.0.0-4dae661b4
+      - pkg:npm/%40libp2p/gossipsub@17.0.0-55d7a539a
+      - pkg:npm/%40libp2p/gossipsub@17.0.0-8786aa8d0
+      - pkg:npm/%40libp2p/gossipsub@17.0.0-947d304ed
+    fixed_packages:
+      - pkg:npm/%40libp2p/gossipsub@17.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-x2vm-cf3p-m2w8/GHSA-x2vm-cf3p-m2w8.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+  - CWE-770
+references:
+  - url: https://github.com/libp2p/js-libp2p
+    reference_type:
+    reference_id:
+  - url: https://github.com/libp2p/js-libp2p/commit/d5534174d8b7d23ac1bd45a7e738664fbfb0cf4c
+    reference_type:
+    reference_id:
+  - url: https://github.com/libp2p/js-libp2p/pull/3593
+    reference_type:
+    reference_id:
+  - url: https://github.com/libp2p/js-libp2p/releases/tag/gossipsub-v17.0.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/libp2p/js-libp2p/security/advisories/GHSA-x2vm-cf3p-m2w8
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-17 21:06:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

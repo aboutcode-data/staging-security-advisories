@@ -1,0 +1,169 @@
+advisory_id: GHSA-gfv3-m769-5xm3
+datasource_id: github_osv/GHSA-gfv3-m769-5xm3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gfv3-m769-5xm3/GHSA-gfv3-m769-5xm3.json
+aliases:
+  - CVE-2026-53998
+summary: |
+  Phoenix: Format String Injection in applyChatTemplate
+  - Summary
+
+  A format string injection vulnerability in the applyChatTemplate GraphQL endpoint allows an attacker to read server-side environment variables, cryptographic secrets, and internal module attributes directly from the API response. On default Phoenix installations where authentication is disabled the endpoint is reachable with no credentials. On auth-enabled deployments, any account regardless of privilege level is sufficient to exploit it.
+
+  - Impact
+  Server filesystem paths, loaded Python module names, and internal configuration constants are fully disclosed, an attacker with network access can read the full server `os.environ` including the admin credentials hardcoded in `phoenix.auth`.
+
+  Successful exploitation allows an attacker to extract PHOENIX_SECRET, the master key used to sign all JWTs and derive the Fernet encryption key protecting stored credentials (LLM API keys, OAuth tokens). With this key, an attacker can forge admin-level session tokens and decrypt all secrets stored in the database.
+
+  - Affected Versions
+
+  First vulnerable release: arize-phoenix-v13.0.0 (2026-02-13)
+  Latest confirmed vulnerable release: arize-phoenix-v14.8.0 (2026-04-17)
+
+  - Affected Component
+   `applyChatTemplate` GraphQL query endpoint (`src/phoenix/server/api/queries.py:1638`)
+   `FStringTemplateFormatter._format()` template rendering function (`src/phoenix/utilities/template_formatters.py:272`)
+   `DotDict.__getattr__()` ineffective attribute access control (`src/phoenix/utilities/template_formatters.py:90`)
+
+  - Proof of Concept
+  payload as txt with an image performing the exploit below.
+  <img width="1574" height="766" alt="PoC-Phoenix" src="https://github.com/user-attachments/assets/55f56325-4c26-4c96-8aa9-89e44ff1ba53" />
+  - Payload:
+
+  ```
+  {
+    "query": "query($t: PromptChatTemplateInput!, $o: PromptTemplateOptions!) { applyChatTemplate(template: $t, templateOptions: $o) { messages { content { ... on TextContentPart { text { text } } } } } }",
+    "variables": {
+      "t": { "messages": [{ "role": "USER", "content": [{ "text": { "text": "{u.__class__.__bases__[0].__init__.__globals__[_os].environ}" } }] }] },
+      "o": { "format": "F_STRING", "variables": { "u": { "x": 1 } } }
+    }
+  }
+  ```
+
+
+  - Suggested Fix
+
+  Three mitigations are recommended in combination: restrict attribute traversal at the Formatter.get_field() level (not the wrapper class), add IsAuthenticated permission to the applyChatTemplate resolver, and limit F_STRING format to trusted system-defined templates only.
+
+  Best Regards,
+  Omar
+impacted_packages:
+  - purl: pkg:github/arize-ai/phoenix
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/arize-ai/phoenix
+        commit: e7224a685589f2ffae1fefcc68ff210bd6ad28b8
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/arize-phoenix
+    affected_versions: vers:pypi/>=13.0.0|<15.7.0
+    fixed_versions: vers:pypi/15.7.0
+    affected_packages:
+      - pkg:pypi/arize-phoenix@13.0.0
+      - pkg:pypi/arize-phoenix@13.0.2
+      - pkg:pypi/arize-phoenix@13.0.3
+      - pkg:pypi/arize-phoenix@13.1.0
+      - pkg:pypi/arize-phoenix@13.1.1
+      - pkg:pypi/arize-phoenix@13.2.0
+      - pkg:pypi/arize-phoenix@13.3.0
+      - pkg:pypi/arize-phoenix@13.4.0
+      - pkg:pypi/arize-phoenix@13.5.0
+      - pkg:pypi/arize-phoenix@13.6.0
+      - pkg:pypi/arize-phoenix@13.7.0
+      - pkg:pypi/arize-phoenix@13.8.0
+      - pkg:pypi/arize-phoenix@13.9.0
+      - pkg:pypi/arize-phoenix@13.10.0
+      - pkg:pypi/arize-phoenix@13.11.0
+      - pkg:pypi/arize-phoenix@13.12.0
+      - pkg:pypi/arize-phoenix@13.13.0
+      - pkg:pypi/arize-phoenix@13.14.0
+      - pkg:pypi/arize-phoenix@13.15.0
+      - pkg:pypi/arize-phoenix@13.16.0
+      - pkg:pypi/arize-phoenix@13.17.0
+      - pkg:pypi/arize-phoenix@13.18.0
+      - pkg:pypi/arize-phoenix@13.18.1
+      - pkg:pypi/arize-phoenix@13.18.2
+      - pkg:pypi/arize-phoenix@13.19.0
+      - pkg:pypi/arize-phoenix@13.19.1
+      - pkg:pypi/arize-phoenix@13.19.2
+      - pkg:pypi/arize-phoenix@13.20.0
+      - pkg:pypi/arize-phoenix@13.21.0
+      - pkg:pypi/arize-phoenix@13.22.0
+      - pkg:pypi/arize-phoenix@13.22.1
+      - pkg:pypi/arize-phoenix@13.22.2
+      - pkg:pypi/arize-phoenix@13.23.0
+      - pkg:pypi/arize-phoenix@14.0.0
+      - pkg:pypi/arize-phoenix@14.1.0
+      - pkg:pypi/arize-phoenix@14.1.1
+      - pkg:pypi/arize-phoenix@14.2.0
+      - pkg:pypi/arize-phoenix@14.2.1
+      - pkg:pypi/arize-phoenix@14.3.0
+      - pkg:pypi/arize-phoenix@14.3.1
+      - pkg:pypi/arize-phoenix@14.4.0
+      - pkg:pypi/arize-phoenix@14.5.0
+      - pkg:pypi/arize-phoenix@14.6.0
+      - pkg:pypi/arize-phoenix@14.7.0
+      - pkg:pypi/arize-phoenix@14.8.0
+      - pkg:pypi/arize-phoenix@14.9.0
+      - pkg:pypi/arize-phoenix@14.9.1
+      - pkg:pypi/arize-phoenix@14.10.0
+      - pkg:pypi/arize-phoenix@14.11.0
+      - pkg:pypi/arize-phoenix@14.12.0
+      - pkg:pypi/arize-phoenix@14.13.0
+      - pkg:pypi/arize-phoenix@14.14.0
+      - pkg:pypi/arize-phoenix@14.15.0
+      - pkg:pypi/arize-phoenix@14.16.0
+      - pkg:pypi/arize-phoenix@14.17.0
+      - pkg:pypi/arize-phoenix@15.0.0
+      - pkg:pypi/arize-phoenix@15.1.0
+      - pkg:pypi/arize-phoenix@15.2.0
+      - pkg:pypi/arize-phoenix@15.3.0
+      - pkg:pypi/arize-phoenix@15.4.0
+    fixed_packages:
+      - pkg:pypi/arize-phoenix@15.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '10.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gfv3-m769-5xm3/GHSA-gfv3-m769-5xm3.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-134
+  - CWE-200
+references:
+  - url: https://github.com/Arize-ai/phoenix
+    reference_type:
+    reference_id:
+  - url: https://github.com/Arize-ai/phoenix/commit/e7224a685589f2ffae1fefcc68ff210bd6ad28b8
+    reference_type:
+    reference_id:
+  - url: https://github.com/Arize-ai/phoenix/pull/13197
+    reference_type:
+    reference_id:
+  - url: https://github.com/Arize-ai/phoenix/releases/tag/arize-phoenix-v15.7.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/Arize-ai/phoenix/security/advisories/GHSA-gfv3-m769-5xm3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53998
+    reference_type:
+    reference_id: CVE-2026-53998
+exploits: []
+status: Published
+date_published: '2026-11-17 20:02:29+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '9.0'
+  risk_score: '4.5'

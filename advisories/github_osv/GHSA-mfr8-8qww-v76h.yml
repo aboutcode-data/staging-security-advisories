@@ -1,0 +1,173 @@
+advisory_id: GHSA-mfr8-8qww-v76h
+datasource_id: github_osv/GHSA-mfr8-8qww-v76h
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-mfr8-8qww-v76h/GHSA-mfr8-8qww-v76h.json
+aliases:
+  - CVE-2026-119790
+summary: |
+  Next.js: Information disclosure across root params when a 'use cache' function is called through unstable_cache()
+  Next.js applications with `'use cache'` can disclose cached data across root params when the same `'use cache'` function is called both directly during rendering and through `unstable_cache()`, and that function reads a root param. Root params are route parameters of the root layout, and applications commonly use them to scope data, for example per locale.
+
+  During a cold process start, a cross-request deduplication race allowed an `unstable_cache()` call to join the in-flight fill of a concurrent direct call and receive its result, bypassing the root param check that would normally reject it. `unstable_cache()` then stored that result under a cache key without root params, so subsequent requests for other root param values received the same entry until it is revalidated or evicted. Cached data produced for one root param value is returned to requests for other values.
+
+  Exploitation requires the `unstable_cache()` request to arrive while the function's first fill after a process start is still in flight. Outside this race, the nesting already throws an error: `'use cache' inside unstable_cache() is unsupported`, and avoiding it is a complete workaround.
+impacted_packages:
+  - purl: pkg:github/vercel/next.js
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vercel/next.js
+        commit: d605874e5a4b8b6b7dca1b6e07bcabb44d0e2e5b
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/next
+    affected_versions: vers:npm/>=16.3.0|<=16.4.4
+    fixed_versions: vers:npm/16.4.5
+    affected_packages:
+      - pkg:npm/next@16.3.0
+      - pkg:npm/next@16.3.1-canary.0
+      - pkg:npm/next@16.3.1-canary.1
+      - pkg:npm/next@16.3.1-canary.2
+      - pkg:npm/next@16.3.1-canary.3
+      - pkg:npm/next@16.3.1-canary.4
+      - pkg:npm/next@16.3.1-canary.5
+      - pkg:npm/next@16.3.1-canary.7
+      - pkg:npm/next@16.3.1-canary.8
+      - pkg:npm/next@16.3.1-canary.9
+      - pkg:npm/next@16.3.1-canary.10
+      - pkg:npm/next@16.3.1-canary.11
+      - pkg:npm/next@16.3.1-canary.12
+      - pkg:npm/next@16.3.1-canary.13
+      - pkg:npm/next@16.3.1-canary.14
+      - pkg:npm/next@16.3.1-canary.15
+      - pkg:npm/next@16.3.1-canary.16
+      - pkg:npm/next@16.3.1-canary.17
+      - pkg:npm/next@16.3.1-canary.18
+      - pkg:npm/next@16.3.1-canary.19
+      - pkg:npm/next@16.3.1-canary.20
+      - pkg:npm/next@16.3.1-canary.21
+      - pkg:npm/next@16.3.1-canary.22
+      - pkg:npm/next@16.3.1-canary.23
+      - pkg:npm/next@16.3.1-canary.24
+      - pkg:npm/next@16.3.1-canary.25
+      - pkg:npm/next@16.3.1-canary.26
+      - pkg:npm/next@16.3.1
+      - pkg:npm/next@16.3.2
+      - pkg:npm/next@16.3.3
+      - pkg:npm/next@16.3.4
+      - pkg:npm/next@16.3.5
+      - pkg:npm/next@16.3.6
+      - pkg:npm/next@16.3.7
+      - pkg:npm/next@16.3.8
+      - pkg:npm/next@16.4.0-canary.0
+      - pkg:npm/next@16.4.0-canary.1
+      - pkg:npm/next@16.4.0-canary.2
+      - pkg:npm/next@16.4.0-canary.3
+      - pkg:npm/next@16.4.0-canary.4
+      - pkg:npm/next@16.4.0-canary.5
+      - pkg:npm/next@16.4.0-canary.6
+      - pkg:npm/next@16.4.0-canary.7
+      - pkg:npm/next@16.4.0-canary.8
+      - pkg:npm/next@16.4.0-canary.9
+      - pkg:npm/next@16.4.0-canary.10
+      - pkg:npm/next@16.4.0-canary.11
+      - pkg:npm/next@16.4.0-canary.12
+      - pkg:npm/next@16.4.0-canary.13
+      - pkg:npm/next@16.4.0-canary.14
+      - pkg:npm/next@16.4.0-canary.15
+      - pkg:npm/next@16.4.0-canary.16
+      - pkg:npm/next@16.4.0-canary.17
+      - pkg:npm/next@16.4.0-canary.18
+      - pkg:npm/next@16.4.0-canary.19
+      - pkg:npm/next@16.4.0-canary.20
+      - pkg:npm/next@16.4.0-canary.21
+      - pkg:npm/next@16.4.0-canary.22
+      - pkg:npm/next@16.4.0-canary.23
+      - pkg:npm/next@16.4.0-canary.24
+      - pkg:npm/next@16.4.0-canary.25
+      - pkg:npm/next@16.4.0-canary.26
+      - pkg:npm/next@16.4.0-canary.27
+      - pkg:npm/next@16.4.0-canary.28
+      - pkg:npm/next@16.4.0-canary.29
+      - pkg:npm/next@16.4.0-canary.30
+      - pkg:npm/next@16.4.0-canary.31
+      - pkg:npm/next@16.4.0-canary.32
+      - pkg:npm/next@16.4.0-canary.33
+      - pkg:npm/next@16.4.0-canary.34
+      - pkg:npm/next@16.4.0-canary.35
+      - pkg:npm/next@16.4.0-canary.36
+      - pkg:npm/next@16.4.0-canary.37
+      - pkg:npm/next@16.4.0-canary.38
+      - pkg:npm/next@16.4.0-canary.39
+      - pkg:npm/next@16.4.0-canary.40
+      - pkg:npm/next@16.4.0-canary.41
+      - pkg:npm/next@16.4.0-canary.42
+      - pkg:npm/next@16.4.0-canary.43
+      - pkg:npm/next@16.4.0-canary.44
+      - pkg:npm/next@16.4.0-canary.45
+      - pkg:npm/next@16.4.0-canary.46
+      - pkg:npm/next@16.4.0-canary.47
+      - pkg:npm/next@16.4.0-canary.48
+      - pkg:npm/next@16.4.0-canary.49
+      - pkg:npm/next@16.4.0-canary.50
+      - pkg:npm/next@16.4.0-canary.51
+      - pkg:npm/next@16.4.0-canary.52
+      - pkg:npm/next@16.4.0-canary.53
+      - pkg:npm/next@16.4.0-canary.54
+      - pkg:npm/next@16.4.0-canary.55
+      - pkg:npm/next@16.4.0-canary.56
+      - pkg:npm/next@16.4.0-canary.57
+      - pkg:npm/next@16.4.0-canary.58
+      - pkg:npm/next@16.4.0-canary.59
+      - pkg:npm/next@16.4.0-canary.60
+      - pkg:npm/next@16.4.0-canary.61
+      - pkg:npm/next@16.4.0-canary.62
+      - pkg:npm/next@16.4.0-canary.63
+      - pkg:npm/next@16.4.0
+      - pkg:npm/next@16.4.1
+      - pkg:npm/next@16.4.2
+      - pkg:npm/next@16.4.3
+      - pkg:npm/next@16.4.4
+    fixed_packages:
+      - pkg:npm/next@16.4.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-mfr8-8qww-v76h/GHSA-mfr8-8qww-v76h.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-362
+references:
+  - url: https://github.com/vercel/next.js
+    reference_type:
+    reference_id:
+  - url: https://github.com/vercel/next.js/commit/d605874e5a4b8b6b7dca1b6e07bcabb44d0e2e5b
+    reference_type:
+    reference_id:
+  - url: https://github.com/vercel/next.js/releases/tag/v16.4.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/vercel/next.js/security/advisories/GHSA-mfr8-8qww-v76h
+    reference_type:
+    reference_id:
+  - url: https://nextjs.org/blog/november-2026-security-release
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 18:51:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

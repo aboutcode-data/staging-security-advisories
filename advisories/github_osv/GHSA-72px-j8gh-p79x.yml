@@ -1,0 +1,166 @@
+advisory_id: GHSA-72px-j8gh-p79x
+datasource_id: github_osv/GHSA-72px-j8gh-p79x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-72px-j8gh-p79x/GHSA-72px-j8gh-p79x.json
+aliases:
+  - CVE-2026-129297
+summary: |
+  mail-parser: Sender IP address spoofing in get_server_ipaddress()
+  ### Patches
+
+  Fixed in **4.6.2**. Upgrade with `pip install --upgrade mail-parser`.
+
+  Candidate addresses are now selected by position, not by appearance — a bracketed address
+  the sender wrote is byte-identical to one the MTA wrote, so no amount of pattern matching
+  can tell them apart:
+
+  - the first token of the `from` clause is the HELO name, whatever its shape, and is never a
+    candidate;
+  - an explicit HELO marker inside a comment group is sender text and is excluded;
+  - a candidate must sit inside a `(` / `[` group;
+  - IPv4 and IPv6 matches are merged positionally, never family-first;
+  - the walk stops at the first trusted hop naming no address, rather than continuing into
+    sender-written headers.
+
+  The IPv6 pattern was corrected to skip the `IPv6:` tag and to prefer the longest valid form.
+
+  **Behaviour change.** `get_server_ipaddress()` now returns `None` rather than an unreliable
+  value in two cases that previously returned an address: a `from` clause consisting of a bare
+  address with no HELO marker (indistinguishable from `EHLO <that address>`), and a trusted hop
+  naming no address at all. Callers must handle `None`.
+
+  ### Workarounds
+
+  None within mail-parser. Callers who cannot upgrade should not treat the return value of
+  `get_server_ipaddress()` as trustworthy, and should derive sender attribution from an
+  authenticated signal instead — the MTA's own logs, or SPF/DKIM/DMARC results computed
+  outside this library.
+impacted_packages:
+  - purl: pkg:github/spamscope/mail-parser
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/spamscope/mail-parser
+        commit: ce3cf3559db1ff806bda598b378de9f8c2a5be96
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/mail-parser
+    affected_versions: vers:pypi/<=4.6.1
+    fixed_versions: vers:pypi/4.6.2
+    affected_packages:
+      - pkg:pypi/mail-parser@0.5.0
+      - pkg:pypi/mail-parser@1.0.0rc1
+      - pkg:pypi/mail-parser@1.0.0
+      - pkg:pypi/mail-parser@1.1.0
+      - pkg:pypi/mail-parser@1.1.1
+      - pkg:pypi/mail-parser@1.1.2
+      - pkg:pypi/mail-parser@1.1.3
+      - pkg:pypi/mail-parser@1.1.4
+      - pkg:pypi/mail-parser@1.1.5
+      - pkg:pypi/mail-parser@1.1.6
+      - pkg:pypi/mail-parser@1.1.7
+      - pkg:pypi/mail-parser@1.1.8
+      - pkg:pypi/mail-parser@1.1.9
+      - pkg:pypi/mail-parser@1.1.10
+      - pkg:pypi/mail-parser@1.2.0
+      - pkg:pypi/mail-parser@1.2.1
+      - pkg:pypi/mail-parser@1.2.2
+      - pkg:pypi/mail-parser@1.2.4
+      - pkg:pypi/mail-parser@1.2.5
+      - pkg:pypi/mail-parser@1.2.6
+      - pkg:pypi/mail-parser@2.0.0
+      - pkg:pypi/mail-parser@2.0.1
+      - pkg:pypi/mail-parser@2.1.0
+      - pkg:pypi/mail-parser@3.0.0
+      - pkg:pypi/mail-parser@3.1.0
+      - pkg:pypi/mail-parser@3.2.0
+      - pkg:pypi/mail-parser@3.2.1
+      - pkg:pypi/mail-parser@3.2.2
+      - pkg:pypi/mail-parser@3.2.3
+      - pkg:pypi/mail-parser@3.2.4
+      - pkg:pypi/mail-parser@3.2.5
+      - pkg:pypi/mail-parser@3.2.6
+      - pkg:pypi/mail-parser@3.2.7
+      - pkg:pypi/mail-parser@3.3.0
+      - pkg:pypi/mail-parser@3.3.1
+      - pkg:pypi/mail-parser@3.3.2
+      - pkg:pypi/mail-parser@3.3.3
+      - pkg:pypi/mail-parser@3.4.0
+      - pkg:pypi/mail-parser@3.4.1
+      - pkg:pypi/mail-parser@3.5.0
+      - pkg:pypi/mail-parser@3.5.1
+      - pkg:pypi/mail-parser@3.6.0
+      - pkg:pypi/mail-parser@3.6.1
+      - pkg:pypi/mail-parser@3.7.0
+      - pkg:pypi/mail-parser@3.7.1
+      - pkg:pypi/mail-parser@3.8.0
+      - pkg:pypi/mail-parser@3.8.1
+      - pkg:pypi/mail-parser@3.9.0
+      - pkg:pypi/mail-parser@3.9.1
+      - pkg:pypi/mail-parser@3.9.2
+      - pkg:pypi/mail-parser@3.9.3
+      - pkg:pypi/mail-parser@3.10.0
+      - pkg:pypi/mail-parser@3.11.0
+      - pkg:pypi/mail-parser@3.12.0
+      - pkg:pypi/mail-parser@3.13.0
+      - pkg:pypi/mail-parser@3.14.0
+      - pkg:pypi/mail-parser@3.15.0
+      - pkg:pypi/mail-parser@4.0.0
+      - pkg:pypi/mail-parser@4.1.0
+      - pkg:pypi/mail-parser@4.1.2
+      - pkg:pypi/mail-parser@4.1.3
+      - pkg:pypi/mail-parser@4.1.4
+      - pkg:pypi/mail-parser@4.2.0
+      - pkg:pypi/mail-parser@4.2.1
+      - pkg:pypi/mail-parser@4.3.0
+      - pkg:pypi/mail-parser@4.4.0
+      - pkg:pypi/mail-parser@4.5.0
+      - pkg:pypi/mail-parser@4.6.0
+      - pkg:pypi/mail-parser@4.6.1
+    fixed_packages:
+      - pkg:pypi/mail-parser@4.6.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-72px-j8gh-p79x/GHSA-72px-j8gh-p79x.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+  - CWE-345
+references:
+  - url: https://github.com/SpamScope/mail-parser
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/commit/ce3cf3559db1ff806bda598b378de9f8c2a5be96
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/pull/167
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/releases/tag/4.6.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpamScope/mail-parser/security/advisories/GHSA-72px-j8gh-p79x
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129297
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 22:11:54+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'
