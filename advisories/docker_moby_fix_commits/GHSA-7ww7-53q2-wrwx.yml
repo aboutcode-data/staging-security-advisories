@@ -1,0 +1,77 @@
+advisory_id: GHSA-7ww7-53q2-wrwx
+datasource_id: docker_moby_fix_commits/GHSA-7ww7-53q2-wrwx
+datasource_url: https://github.com/moby/moby
+aliases: []
+summary: |
+  f4507433446f34513cd892dacf8fd81ab73eeada:Dockerfile: update runc binary to v1.5.3
+
+  full diff: https://github.com/opencontainers/runc/compare/v1.5.2...v1.5.3
+
+  This is the third patch release in the 1.5.z release series of runc. It
+  includes a fix for a high-severity vulnerability (CVE-2026-119101)
+  affecting users who checkpoint and restore containers, as well as a few
+  other fixes. Users are encouraged to update.
+
+  Security
+
+  This release includes a fix for the following high-severity security issue:
+
+  - [CVE-2026-119101][] allowed a malicious image, using crafted symlinks in
+    its rootfs, to confuse the way runc names external mounts for CRIU, and so
+    make `runc restore` bind-mount an arbitrary host directory into the restored
+    container, read-write. Only users who both checkpoint and later restore
+    containers running untrusted images are affected (checkpoint/restore
+    requires root, so rootless runc is not affected). The same issue was found
+    in crun ([CVE-2026-115520][]); CRIU itself is fixed in [CVE-2026-119614][].
+
+    In addition, `runc restore` no longer makes read-only bind mounts writable,
+    even temporarily, while preparing the container mounts.
+
+  [CVE-2026-119101]: https://github.com/opencontainers/runc/security/advisories/GHSA-g2c3-j8g3-7gpw
+  [CVE-2026-115520]: https://github.com/containers/crun/security/advisories/GHSA-2mxx-58qc-p466
+  [CVE-2026-119614]: https://github.com/checkpoint-restore/criu/security/advisories/GHSA-7ww7-53q2-wrwx
+
+  Fixed
+
+  - Running a container which does not have its own mount namespace no longer
+    changes the propagation of host's `/` and of the parent mount of the
+    container rootfs (they were made private or slave).
+  - When making the container rootfs read-only (`root.readonly`), runc no longer
+    clears the `nosuid`, `nodev`, `noexec` and `nosymfollow` flags of the rootfs
+    mount (this only happened when not using a user namespace).
+  - The `defaults` mount option is no longer passed to the kernel as
+    filesystem-specific mount data, which made mounting filesystems that do not
+    accept it (such as `tmpfs`) fail.
+
+  Changed
+
+  - Updated github.com/moby/sys/capability to v0.5.0.
+  - Various CI improvements.
+
+  Signed-off-by: Sebastiaan van Stijn <github@gone.nl>
+impacted_packages:
+  - purl: pkg:github/moby/moby
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/moby/moby
+        commit: f4507433446f34513cd892dacf8fd81ab73eeada
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/moby/moby/tree/f4507433446f34513cd892dacf8fd81ab73eeada
+    reference_type: commit
+    reference_id: f4507433446f34513cd892dacf8fd81ab73eeada
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
