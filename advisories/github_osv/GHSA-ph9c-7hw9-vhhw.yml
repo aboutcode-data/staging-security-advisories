@@ -1,0 +1,258 @@
+advisory_id: GHSA-ph9c-7hw9-vhhw
+datasource_id: github_osv/GHSA-ph9c-7hw9-vhhw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ph9c-7hw9-vhhw/GHSA-ph9c-7hw9-vhhw.json
+aliases:
+  - CVE-2026-77421
+summary: |
+  JLine: ReDoS in Nano Editor Regex Search Mode
+  ### Summary
+
+  When regex search mode is enabled in the JLine3 `nano` editor, the user-supplied
+  search term is compiled directly as a Java regular expression with no timeout or
+  backtracking bound. A crafted pattern such as `(a+)+b` can hang the editor session
+  thread at high CPU, causing a denial of service for that session.
+
+  ### Details
+
+  In `builtins/src/main/java/org/jline/builtins/Nano.java`, the search implementation
+  uses `Pattern.LITERAL` only when regex mode is disabled. When regex mode is enabled,
+  the search term is compiled as a raw Java regex:
+
+  ```java
+  Pattern pat = Pattern.compile(
+          searchTerm,
+          (searchCaseSensitive ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                  | (searchRegexp ? 0 : Pattern.LITERAL));
+  ```
+
+  This regex is then applied to buffer content. Because Java's regex engine is
+  backtracking-based, nested-quantifier patterns can take exponential time on
+  non-matching input.
+
+  Affected source location:
+  - `builtins/src/main/java/org/jline/builtins/Nano.java`
+  - `doSearch(String text)`
+
+  ### PoC
+
+  1. Create a file containing a long run of `a` characters and open it in the JLine3
+     `nano` editor.
+  2. Enable regex search mode with the editor's regex toggle.
+  3. Start a search and enter the pattern `(a+)+b`.
+
+  Expected result:
+  - The editor stops responding.
+  - The session thread consumes high CPU.
+
+  Reproduction environment:
+  - JLine3 on x86_64 Linux
+  - OpenJDK 25.0.2
+
+  ### Impact
+
+  This is a denial-of-service vulnerability caused by catastrophic regex backtracking.
+  Applications embedding `org.jline:jline-builtins` and exposing the `nano` editor are
+  impacted. In local use, the user can hang their own session. In remote multi-user
+  deployments, an attacker can occupy a server worker thread indefinitely.
+
+  ### Suggested Fix
+
+  The preferred fix for the current git head is to use a linear-time regex engine for
+  regex search mode while preserving literal matching behavior when regex mode is off.
+
+  Suggested patch:
+
+  ```diff
+  diff --git a/builtins/pom.xml b/builtins/pom.xml
+  --- a/builtins/pom.xml
+  +++ b/builtins/pom.xml
+  @@
+           <dependency>
+  +            <groupId>com.google.re2j</groupId>
+  +            <artifactId>re2j</artifactId>
+  +            <version>1.8</version>
+  +        </dependency>
+  +        <dependency>
+               <groupId>org.jline</groupId>
+               <artifactId>jline-reader</artifactId>
+           </dependency>
+
+  diff --git a/builtins/src/main/java/org/jline/builtins/Nano.java b/builtins/src/main/java/org/jline/builtins/Nano.java
+  --- a/builtins/src/main/java/org/jline/builtins/Nano.java
+  +++ b/builtins/src/main/java/org/jline/builtins/Nano.java
+  @@
+  -import java.util.regex.Pattern;
+  +import com.google.re2j.Pattern;
+  ```
+
+  If a dependency change is not acceptable, a fallback mitigation is to reject dangerous
+  regex constructs or execute regex matching with a strict timeout, but that is weaker
+  than replacing the backtracking engine.
+
+  ### Credits
+
+  This issue was identified by Michał Majchrowicz and Marcin Wyczechowski, members of the AFINE Team.
+impacted_packages:
+  - purl: pkg:maven/org.jline/jline-builtins
+    affected_versions: vers:maven/>=4.0.0|<4.3.1
+    fixed_versions: vers:maven/4.3.1
+    affected_packages:
+      - pkg:maven/org.jline/jline-builtins@4.0.0
+      - pkg:maven/org.jline/jline-builtins@4.0.2
+      - pkg:maven/org.jline/jline-builtins@4.0.3
+      - pkg:maven/org.jline/jline-builtins@4.0.4
+      - pkg:maven/org.jline/jline-builtins@4.0.5
+      - pkg:maven/org.jline/jline-builtins@4.0.6
+      - pkg:maven/org.jline/jline-builtins@4.0.7
+      - pkg:maven/org.jline/jline-builtins@4.0.8
+      - pkg:maven/org.jline/jline-builtins@4.0.9
+      - pkg:maven/org.jline/jline-builtins@4.0.10
+      - pkg:maven/org.jline/jline-builtins@4.0.11
+      - pkg:maven/org.jline/jline-builtins@4.0.12
+      - pkg:maven/org.jline/jline-builtins@4.0.13
+      - pkg:maven/org.jline/jline-builtins@4.0.14
+      - pkg:maven/org.jline/jline-builtins@4.0.15
+      - pkg:maven/org.jline/jline-builtins@4.0.16
+      - pkg:maven/org.jline/jline-builtins@4.1.0
+      - pkg:maven/org.jline/jline-builtins@4.1.1
+      - pkg:maven/org.jline/jline-builtins@4.1.2
+      - pkg:maven/org.jline/jline-builtins@4.1.3
+      - pkg:maven/org.jline/jline-builtins@4.2.0
+      - pkg:maven/org.jline/jline-builtins@4.2.1
+      - pkg:maven/org.jline/jline-builtins@4.3.0
+    fixed_packages:
+      - pkg:maven/org.jline/jline-builtins@4.3.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.jline/jline-builtins
+    affected_versions: vers:maven/>=3.0.0|<3.30.15
+    fixed_versions: vers:maven/3.30.15
+    affected_packages:
+      - pkg:maven/org.jline/jline-builtins@3.0.0
+      - pkg:maven/org.jline/jline-builtins@3.2.0
+      - pkg:maven/org.jline/jline-builtins@3.3.0
+      - pkg:maven/org.jline/jline-builtins@3.3.1
+      - pkg:maven/org.jline/jline-builtins@3.4.0
+      - pkg:maven/org.jline/jline-builtins@3.5.0
+      - pkg:maven/org.jline/jline-builtins@3.5.1
+      - pkg:maven/org.jline/jline-builtins@3.5.2
+      - pkg:maven/org.jline/jline-builtins@3.6.0
+      - pkg:maven/org.jline/jline-builtins@3.6.1
+      - pkg:maven/org.jline/jline-builtins@3.6.2
+      - pkg:maven/org.jline/jline-builtins@3.7.0
+      - pkg:maven/org.jline/jline-builtins@3.7.1
+      - pkg:maven/org.jline/jline-builtins@3.8.0
+      - pkg:maven/org.jline/jline-builtins@3.8.1
+      - pkg:maven/org.jline/jline-builtins@3.8.2
+      - pkg:maven/org.jline/jline-builtins@3.9.0
+      - pkg:maven/org.jline/jline-builtins@3.10.0
+      - pkg:maven/org.jline/jline-builtins@3.11.0
+      - pkg:maven/org.jline/jline-builtins@3.12.0
+      - pkg:maven/org.jline/jline-builtins@3.12.1
+      - pkg:maven/org.jline/jline-builtins@3.13.0
+      - pkg:maven/org.jline/jline-builtins@3.13.1
+      - pkg:maven/org.jline/jline-builtins@3.13.2
+      - pkg:maven/org.jline/jline-builtins@3.13.3
+      - pkg:maven/org.jline/jline-builtins@3.14.0
+      - pkg:maven/org.jline/jline-builtins@3.14.1
+      - pkg:maven/org.jline/jline-builtins@3.15.0
+      - pkg:maven/org.jline/jline-builtins@3.16.0
+      - pkg:maven/org.jline/jline-builtins@3.17.0
+      - pkg:maven/org.jline/jline-builtins@3.17.1
+      - pkg:maven/org.jline/jline-builtins@3.18.0
+      - pkg:maven/org.jline/jline-builtins@3.19.0
+      - pkg:maven/org.jline/jline-builtins@3.20.0
+      - pkg:maven/org.jline/jline-builtins@3.21.0
+      - pkg:maven/org.jline/jline-builtins@3.22.0
+      - pkg:maven/org.jline/jline-builtins@3.23.0
+      - pkg:maven/org.jline/jline-builtins@3.24.0
+      - pkg:maven/org.jline/jline-builtins@3.24.1
+      - pkg:maven/org.jline/jline-builtins@3.25.0
+      - pkg:maven/org.jline/jline-builtins@3.25.1
+      - pkg:maven/org.jline/jline-builtins@3.26.0
+      - pkg:maven/org.jline/jline-builtins@3.26.1
+      - pkg:maven/org.jline/jline-builtins@3.26.2
+      - pkg:maven/org.jline/jline-builtins@3.26.3
+      - pkg:maven/org.jline/jline-builtins@3.27.0
+      - pkg:maven/org.jline/jline-builtins@3.27.1
+      - pkg:maven/org.jline/jline-builtins@3.28.0
+      - pkg:maven/org.jline/jline-builtins@3.29.0
+      - pkg:maven/org.jline/jline-builtins@3.30.0
+      - pkg:maven/org.jline/jline-builtins@3.30.1
+      - pkg:maven/org.jline/jline-builtins@3.30.2
+      - pkg:maven/org.jline/jline-builtins@3.30.3
+      - pkg:maven/org.jline/jline-builtins@3.30.4
+      - pkg:maven/org.jline/jline-builtins@3.30.5
+      - pkg:maven/org.jline/jline-builtins@3.30.6
+      - pkg:maven/org.jline/jline-builtins@3.30.7
+      - pkg:maven/org.jline/jline-builtins@3.30.8
+      - pkg:maven/org.jline/jline-builtins@3.30.9
+      - pkg:maven/org.jline/jline-builtins@3.30.10
+      - pkg:maven/org.jline/jline-builtins@3.30.11
+      - pkg:maven/org.jline/jline-builtins@3.30.12
+      - pkg:maven/org.jline/jline-builtins@3.30.13
+      - pkg:maven/org.jline/jline-builtins@3.30.14
+    fixed_packages:
+      - pkg:maven/org.jline/jline-builtins@3.30.15
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jline/jline3
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jline/jline3
+        commit: 341ee69ccc57b7733c1b40d6993219b64b3206ae
+        patch_text:
+      - vcs_url: https://github.com/jline/jline3
+        commit: 1d5fc3099e77938b971e197211cad2d4fbb17541
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ph9c-7hw9-vhhw/GHSA-ph9c-7hw9-vhhw.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/jline/jline3
+    reference_type:
+    reference_id:
+  - url: https://github.com/jline/jline3/commit/1d5fc3099e77938b971e197211cad2d4fbb17541
+    reference_type: other
+    reference_id: 1d5fc3099e77938b971e197211cad2d4fbb17541
+  - url: https://github.com/jline/jline3/pull/2012
+    reference_type: other
+    reference_id: 2012
+  - url: https://github.com/jline/jline3/pull/2018
+    reference_type: other
+    reference_id: 2018
+  - url: https://github.com/jline/jline3/commit/341ee69ccc57b7733c1b40d6993219b64b3206ae
+    reference_type: other
+    reference_id: 341ee69ccc57b7733c1b40d6993219b64b3206ae
+  - url: https://github.com/jline/jline3/releases/tag/4.3.1
+    reference_type: other
+    reference_id: 4.3.1
+  - url: https://github.com/jline/jline3/security/advisories/GHSA-ph9c-7hw9-vhhw
+    reference_type: other
+    reference_id: GHSA-ph9c-7hw9-vhhw
+  - url: https://github.com/jline/jline3/releases/tag/jline-3.30.15
+    reference_type: other
+    reference_id: jline-3.30.15
+exploits: []
+status: Published
+date_published: '2026-09-23 18:12:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

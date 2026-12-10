@@ -1,0 +1,195 @@
+advisory_id: GHSA-4233-jc72-56c5
+datasource_id: github_osv/GHSA-4233-jc72-56c5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4233-jc72-56c5/GHSA-4233-jc72-56c5.json
+aliases:
+  - CVE-2026-102983
+summary: |
+  Astro: Netlify Image CDN allowlist bypass enables SSRF
+  ## Summary
+
+  The `@astrojs/netlify` adapter generated regular expressions for Netlify Image CDN remote-image allowlists without anchoring them to the beginning of the URL. Netlify evaluates these expressions with `RegExp.test()`, so an allowed image origin appearing anywhere in a URL, including its path or query string, could satisfy the allowlist.
+
+  For example, an application allowing `images.example.com` could accept a source URL such as:
+
+  ```text
+  http://127.0.0.1:6379/?url=https://images.example.com/image.png
+  ```
+
+  The allowlist matched the approved origin in the query string, but Netlify parsed and fetched the URL whose actual host was `127.0.0.1`.
+
+  ## Impact
+
+  An unauthenticated attacker can bypass the configured `image.domains` or `image.remotePatterns` allowlist through the public `/.netlify/images` endpoint and cause Netlify Image CDN to make requests to attacker-selected URLs. This may allow probing or reaching internal services, depending on Netlify's network-level egress protections.
+
+  The Image CDN attempts to transform responses as images, which limits direct response exfiltration. No confidentiality or integrity impact has been demonstrated.
+
+  ## Affected versions
+
+  `@astrojs/netlify` versions from 5.2.0 through 8.2.3.
+
+  ## Patches
+
+  Fixed in `@astrojs/netlify` 8.2.4. Generated remote-image allowlist expressions are now anchored to both the beginning and end of the source URL.
+
+  ## Workarounds
+
+  Upgrade to `@astrojs/netlify` 8.2.4 or later. Before upgrading, disable Netlify Image CDN by setting `imageCDN: false` in the adapter configuration, or remove remote image allowlist entries.
+
+  ## Credits
+
+  Reported by @pacocartones.
+impacted_packages:
+  - purl: pkg:npm/%40astrojs/netlify
+    affected_versions: vers:npm/>=5.2.0|<=8.2.3
+    fixed_versions: vers:npm/8.2.4
+    affected_packages:
+      - pkg:npm/%40astrojs/netlify@5.2.0
+      - pkg:npm/%40astrojs/netlify@5.2.1
+      - pkg:npm/%40astrojs/netlify@5.3.0
+      - pkg:npm/%40astrojs/netlify@5.3.1
+      - pkg:npm/%40astrojs/netlify@5.3.2
+      - pkg:npm/%40astrojs/netlify@5.3.3
+      - pkg:npm/%40astrojs/netlify@5.3.4
+      - pkg:npm/%40astrojs/netlify@5.3.5-pre.0
+      - pkg:npm/%40astrojs/netlify@5.3.5-pre.1
+      - pkg:npm/%40astrojs/netlify@5.3.5
+      - pkg:npm/%40astrojs/netlify@5.4.0-pre.0
+      - pkg:npm/%40astrojs/netlify@5.4.0
+      - pkg:npm/%40astrojs/netlify@5.5.0
+      - pkg:npm/%40astrojs/netlify@5.5.1
+      - pkg:npm/%40astrojs/netlify@5.5.2
+      - pkg:npm/%40astrojs/netlify@5.5.3
+      - pkg:npm/%40astrojs/netlify@5.5.4
+      - pkg:npm/%40astrojs/netlify@6.0.0-beta.0
+      - pkg:npm/%40astrojs/netlify@6.0.0-beta.1
+      - pkg:npm/%40astrojs/netlify@6.0.0
+      - pkg:npm/%40astrojs/netlify@6.0.1
+      - pkg:npm/%40astrojs/netlify@6.1.0
+      - pkg:npm/%40astrojs/netlify@6.2.0
+      - pkg:npm/%40astrojs/netlify@6.2.1
+      - pkg:npm/%40astrojs/netlify@6.2.2
+      - pkg:npm/%40astrojs/netlify@6.2.3
+      - pkg:npm/%40astrojs/netlify@6.2.4
+      - pkg:npm/%40astrojs/netlify@6.2.5
+      - pkg:npm/%40astrojs/netlify@6.2.6
+      - pkg:npm/%40astrojs/netlify@6.3.0
+      - pkg:npm/%40astrojs/netlify@6.3.1
+      - pkg:npm/%40astrojs/netlify@6.3.2
+      - pkg:npm/%40astrojs/netlify@6.3.3
+      - pkg:npm/%40astrojs/netlify@6.3.4
+      - pkg:npm/%40astrojs/netlify@6.4.0
+      - pkg:npm/%40astrojs/netlify@6.4.1
+      - pkg:npm/%40astrojs/netlify@6.5.0
+      - pkg:npm/%40astrojs/netlify@6.5.1
+      - pkg:npm/%40astrojs/netlify@6.5.2
+      - pkg:npm/%40astrojs/netlify@6.5.3
+      - pkg:npm/%40astrojs/netlify@6.5.4
+      - pkg:npm/%40astrojs/netlify@6.5.5
+      - pkg:npm/%40astrojs/netlify@6.5.6
+      - pkg:npm/%40astrojs/netlify@6.5.7
+      - pkg:npm/%40astrojs/netlify@6.5.8
+      - pkg:npm/%40astrojs/netlify@6.5.9
+      - pkg:npm/%40astrojs/netlify@6.5.10
+      - pkg:npm/%40astrojs/netlify@6.5.11
+      - pkg:npm/%40astrojs/netlify@6.5.12
+      - pkg:npm/%40astrojs/netlify@6.5.13
+      - pkg:npm/%40astrojs/netlify@6.6.0
+      - pkg:npm/%40astrojs/netlify@6.6.1
+      - pkg:npm/%40astrojs/netlify@6.6.2
+      - pkg:npm/%40astrojs/netlify@6.6.3
+      - pkg:npm/%40astrojs/netlify@6.6.4
+      - pkg:npm/%40astrojs/netlify@6.6.5
+      - pkg:npm/%40astrojs/netlify@7.0.0-alpha.0
+      - pkg:npm/%40astrojs/netlify@7.0.0-alpha.3
+      - pkg:npm/%40astrojs/netlify@7.0.0-alpha.4
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.5
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.6
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.7
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.8
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.9
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.10
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.11
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.12
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.13
+      - pkg:npm/%40astrojs/netlify@7.0.0-beta.14
+      - pkg:npm/%40astrojs/netlify@7.0.0
+      - pkg:npm/%40astrojs/netlify@7.0.1
+      - pkg:npm/%40astrojs/netlify@7.0.2
+      - pkg:npm/%40astrojs/netlify@7.0.3
+      - pkg:npm/%40astrojs/netlify@7.0.4
+      - pkg:npm/%40astrojs/netlify@7.0.5
+      - pkg:npm/%40astrojs/netlify@7.0.6
+      - pkg:npm/%40astrojs/netlify@7.0.7
+      - pkg:npm/%40astrojs/netlify@7.0.8
+      - pkg:npm/%40astrojs/netlify@7.0.9
+      - pkg:npm/%40astrojs/netlify@7.0.10
+      - pkg:npm/%40astrojs/netlify@7.0.11
+      - pkg:npm/%40astrojs/netlify@7.0.12
+      - pkg:npm/%40astrojs/netlify@7.0.13
+      - pkg:npm/%40astrojs/netlify@8.0.0-alpha.0
+      - pkg:npm/%40astrojs/netlify@8.0.0-beta.1
+      - pkg:npm/%40astrojs/netlify@8.0.0
+      - pkg:npm/%40astrojs/netlify@8.1.0
+      - pkg:npm/%40astrojs/netlify@8.1.1
+      - pkg:npm/%40astrojs/netlify@8.1.2
+      - pkg:npm/%40astrojs/netlify@8.1.3
+      - pkg:npm/%40astrojs/netlify@8.2.0
+      - pkg:npm/%40astrojs/netlify@8.2.1
+      - pkg:npm/%40astrojs/netlify@8.2.2
+      - pkg:npm/%40astrojs/netlify@8.2.3
+    fixed_packages:
+      - pkg:npm/%40astrojs/netlify@8.2.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/withastro/astro
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/withastro/astro
+        commit: e362d4cf540b27730482455c8fc02efe57d16702
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4233-jc72-56c5/GHSA-4233-jc72-56c5.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-625
+  - CWE-918
+references:
+  - url: https://github.com/withastro/astro
+    reference_type:
+    reference_id:
+  - url: https://github.com/withastro/astro/commit/e362d4cf540b27730482455c8fc02efe57d16702
+    reference_type:
+    reference_id:
+  - url: https://github.com/withastro/astro/pull/17752
+    reference_type:
+    reference_id:
+  - url: https://github.com/withastro/astro/releases/tag/@astrojs/netlify@8.2.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/withastro/astro/security/advisories/GHSA-4233-jc72-56c5
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102983
+    reference_type:
+    reference_id: CVE-2026-102983
+exploits: []
+status: Published
+date_published: '2026-09-30 23:40:12+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

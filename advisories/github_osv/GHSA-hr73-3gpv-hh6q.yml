@@ -1,0 +1,92 @@
+advisory_id: GHSA-hr73-3gpv-hh6q
+datasource_id: github_osv/GHSA-hr73-3gpv-hh6q
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hr73-3gpv-hh6q/GHSA-hr73-3gpv-hh6q.json
+aliases:
+  - CVE-2026-81515
+summary: |
+  Steeltoe.Discovery.Eureka: malformed enum/bool/timestamp field aborts entire registry fetch (DoS)
+  ## Summary
+
+  Steeltoe's Eureka discovery client deserializes the registry response as a single unit. If any registered instance contains a field value that cannot be parsed (for example, an unrecognized `actionType`, a non-boolean value for `isCoordinatingDiscoveryServer`, or a non-numeric timestamp), deserialization of the entire registry fails. All Steeltoe Eureka clients connected to that registry then receive an empty or stale instance list until the malformed registration is removed.
+
+  This is a related but distinct issue from [CVE-2026-50196](https://github.com/advisories/GHSA-j8ph-6fxj-g533), which addressed only the `DataCenterInfo.name` field.
+
+  ## Impact
+
+  Any principal that can register or update a service instance in the Eureka registry can trigger a service-discovery outage for all Steeltoe applications connected to the same registry. The outage persists until the offending registration is removed.
+
+  ## Affected configuration
+
+  * Application uses `EurekaDiscoveryClient` (any deployment, including self-hosted Eureka).
+  * The registry contains at least one service instance with an unrecognized value in a field such as `actionType`, `status`, `isCoordinatingDiscoveryServer`, or timestamp fields.
+  * Mixed-platform environments — for example, Java or Spring services co-existing in the same Eureka registry — are more likely to encounter this condition.
+
+  ## Mitigations
+
+  If an immediate upgrade is not possible:
+
+  * Audit the Eureka registry for registrations containing non-standard field values, particularly those originating from non-.NET clients.
+  * Restrict write access to the Eureka registration API to trusted services.
+impacted_packages:
+  - purl: pkg:nuget/Steeltoe.Discovery.Eureka
+    affected_versions: vers:nuget/>=4.0.0|<=4.2.0
+    fixed_versions: vers:nuget/4.3.0
+    affected_packages:
+      - pkg:nuget/Steeltoe.Discovery.Eureka@4.0.0
+      - pkg:nuget/Steeltoe.Discovery.Eureka@4.1.0
+      - pkg:nuget/Steeltoe.Discovery.Eureka@4.2.0
+    fixed_packages:
+      - pkg:nuget/Steeltoe.Discovery.Eureka@4.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/steeltoeoss/steeltoe
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/steeltoeoss/steeltoe
+        commit: bc1c3763aacc1fee82ef9932f338ec08dcb00432
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hr73-3gpv-hh6q/GHSA-hr73-3gpv-hh6q.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-755
+references:
+  - url: https://github.com/SteeltoeOSS/security-advisories
+    reference_type:
+    reference_id:
+  - url: https://github.com/SteeltoeOSS/Steeltoe/releases/tag/4.3.0
+    reference_type: other
+    reference_id: 4.3.0
+  - url: https://github.com/SteeltoeOSS/Steeltoe/commit/bc1c3763aacc1fee82ef9932f338ec08dcb00432
+    reference_type: other
+    reference_id: bc1c3763aacc1fee82ef9932f338ec08dcb00432
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-81515
+    reference_type:
+    reference_id: CVE-2026-81515
+  - url: https://github.com/SteeltoeOSS/security-advisories/security/advisories/GHSA-hr73-3gpv-hh6q
+    reference_type: other
+    reference_id: GHSA-hr73-3gpv-hh6q
+  - url: https://github.com/advisories/GHSA-j8ph-6fxj-g533
+    reference_type:
+    reference_id: GHSA-j8ph-6fxj-g533
+exploits: []
+status: Published
+date_published: '2026-09-17 20:30:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

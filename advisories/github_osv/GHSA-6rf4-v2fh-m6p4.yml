@@ -1,0 +1,367 @@
+advisory_id: GHSA-6rf4-v2fh-m6p4
+datasource_id: github_osv/GHSA-6rf4-v2fh-m6p4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6rf4-v2fh-m6p4/GHSA-6rf4-v2fh-m6p4.json
+aliases:
+  - CVE-2026-59167
+summary: |
+  SunEditor: Critical XSS vulnerability - sanitizer bypass
+  ## Summary
+
+  SUNEDITOR `v2.47.10` appears to allow JavaScript execution through crafted namespaced HTML elements.
+
+  The sanitization logic does not fully remove executable event-handler attributes from certain custom/namespaced tags. As a result, an attacker may be able to inject HTML content that executes JavaScript when the rendered element is interacted with.
+
+  This behavior was observed after the changes introduced in this commit:
+
+  https://github.com/JiHong88/suneditor/commit/9ed405fb0de676e56cd0e6a13c19c103ad5948d3
+
+  ---
+
+  ## Affected Version
+
+  Confirmed vulnerable:
+
+  * SUNEDITOR =< `2.47.10`
+
+  Potentially affected:
+
+  * Previous versions, if the same sanitization logic is still present
+
+  ---
+
+  ## Proof of Concept
+
+  The following payload preserves an executable event handler:
+
+  ```html
+  <a:b src="/x"><iframe src=javascript:alert(1)></iframe></a:b>
+
+  <p><a:b src="/x" onclick="document.body.style.background='red'">click</a:b></p>
+  ```
+
+  Simplified PoC:
+
+  ```html
+  <a:b src="/x" onclick="console.log('XSS:',document.domain,document.cookie)">click</a:b>
+  ```
+
+  ```html
+  <p><a:b src="/x" onmouseover="alert('XSS — '+document.domain)">📎 Click here for solutions</a:b></p>
+  ```
+  ---
+
+  ## Steps to Reproduce
+
+  1. Open SUNEDITOR using version `2.47.10`.
+  2. Insert the payload above into the editor.
+  3. Save or render the generated content.
+  4. Click the generated element.
+  5. Observe that JavaScript is executed.
+
+  ---
+
+  ## Impact
+
+  This may allow an attacker to inject arbitrary JavaScript into rendered editor content.
+
+  Depending on how SUNEDITOR is integrated into an application, this could lead to:
+
+  * Stored XSS
+  * DOM manipulation
+  * Session theft
+  * Credential theft
+  * Account takeover actions performed in the victim’s browser context
+
+  ---
+
+  ## Technical Details
+
+  The issue appears to be related to incomplete handling of namespaced/custom HTML elements such as:
+
+  ```html
+  <a:b>
+  ```
+
+  Event-handler attributes such as `onclick` can remain attached to these crafted elements and execute when interacted with.
+
+  This suggests that the sanitization process may not consistently normalize and validate custom or namespaced elements before applying attribute filtering.
+
+  ---
+
+  ## Suggested Remediation
+
+  Possible mitigations include:
+
+  * Normalize DOM elements before sanitization.
+  * Explicitly reject or unwrap unknown/custom/namespaced tags.
+  * Strip all event-handler attributes from all elements, including unknown/custom elements.
+  * Re-validate sanitized output after browser DOM parsing.
+  * Add regression tests for namespaced/custom tag payloads.
+
+  ---
+impacted_packages:
+  - purl: pkg:npm/suneditor
+    affected_versions: vers:npm/<=2.47.10
+    fixed_versions: vers:npm/2.47.11
+    affected_packages:
+      - pkg:npm/suneditor@1.2.0
+      - pkg:npm/suneditor@1.2.1
+      - pkg:npm/suneditor@1.2.2
+      - pkg:npm/suneditor@1.2.3
+      - pkg:npm/suneditor@1.2.4
+      - pkg:npm/suneditor@1.3.0
+      - pkg:npm/suneditor@1.3.1
+      - pkg:npm/suneditor@1.4.0
+      - pkg:npm/suneditor@1.5.0
+      - pkg:npm/suneditor@1.6.0
+      - pkg:npm/suneditor@1.6.1
+      - pkg:npm/suneditor@1.6.2
+      - pkg:npm/suneditor@1.7.0
+      - pkg:npm/suneditor@1.7.2
+      - pkg:npm/suneditor@1.8.0
+      - pkg:npm/suneditor@1.8.1
+      - pkg:npm/suneditor@1.8.2
+      - pkg:npm/suneditor@1.9.0
+      - pkg:npm/suneditor@1.10.0
+      - pkg:npm/suneditor@1.10.1
+      - pkg:npm/suneditor@1.10.2
+      - pkg:npm/suneditor@1.10.3
+      - pkg:npm/suneditor@1.10.4
+      - pkg:npm/suneditor@1.11.0
+      - pkg:npm/suneditor@1.11.4
+      - pkg:npm/suneditor@2.0.11
+      - pkg:npm/suneditor@2.0.13
+      - pkg:npm/suneditor@2.0.14
+      - pkg:npm/suneditor@2.0.15
+      - pkg:npm/suneditor@2.1.0
+      - pkg:npm/suneditor@2.1.1
+      - pkg:npm/suneditor@2.2.0
+      - pkg:npm/suneditor@2.2.1
+      - pkg:npm/suneditor@2.2.2
+      - pkg:npm/suneditor@2.2.3
+      - pkg:npm/suneditor@2.2.4
+      - pkg:npm/suneditor@2.2.6
+      - pkg:npm/suneditor@2.2.7
+      - pkg:npm/suneditor@2.3.0
+      - pkg:npm/suneditor@2.3.3
+      - pkg:npm/suneditor@2.4.1
+      - pkg:npm/suneditor@2.4.2
+      - pkg:npm/suneditor@2.4.3
+      - pkg:npm/suneditor@2.5.3
+      - pkg:npm/suneditor@2.6.3
+      - pkg:npm/suneditor@2.7.0
+      - pkg:npm/suneditor@2.7.1
+      - pkg:npm/suneditor@2.8.0
+      - pkg:npm/suneditor@2.8.1
+      - pkg:npm/suneditor@2.8.2
+      - pkg:npm/suneditor@2.8.3
+      - pkg:npm/suneditor@2.8.4
+      - pkg:npm/suneditor@2.8.5
+      - pkg:npm/suneditor@2.9.0
+      - pkg:npm/suneditor@2.9.1
+      - pkg:npm/suneditor@2.9.2
+      - pkg:npm/suneditor@2.9.3
+      - pkg:npm/suneditor@2.9.4
+      - pkg:npm/suneditor@2.9.5
+      - pkg:npm/suneditor@2.9.6
+      - pkg:npm/suneditor@2.10.0
+      - pkg:npm/suneditor@2.10.1
+      - pkg:npm/suneditor@2.10.2
+      - pkg:npm/suneditor@2.11.0
+      - pkg:npm/suneditor@2.11.1
+      - pkg:npm/suneditor@2.12.0
+      - pkg:npm/suneditor@2.12.2
+      - pkg:npm/suneditor@2.12.3
+      - pkg:npm/suneditor@2.12.4
+      - pkg:npm/suneditor@2.13.0
+      - pkg:npm/suneditor@2.13.1
+      - pkg:npm/suneditor@2.14.0
+      - pkg:npm/suneditor@2.15.0
+      - pkg:npm/suneditor@2.15.1
+      - pkg:npm/suneditor@2.15.2
+      - pkg:npm/suneditor@2.15.3
+      - pkg:npm/suneditor@2.16.0
+      - pkg:npm/suneditor@2.16.1
+      - pkg:npm/suneditor@2.16.2
+      - pkg:npm/suneditor@2.16.3
+      - pkg:npm/suneditor@2.17.0
+      - pkg:npm/suneditor@2.17.1
+      - pkg:npm/suneditor@2.17.2
+      - pkg:npm/suneditor@2.17.3
+      - pkg:npm/suneditor@2.18.0
+      - pkg:npm/suneditor@2.19.0
+      - pkg:npm/suneditor@2.19.1
+      - pkg:npm/suneditor@2.20.0
+      - pkg:npm/suneditor@2.20.1
+      - pkg:npm/suneditor@2.21.0
+      - pkg:npm/suneditor@2.21.1
+      - pkg:npm/suneditor@2.21.2
+      - pkg:npm/suneditor@2.22.0
+      - pkg:npm/suneditor@2.23.0
+      - pkg:npm/suneditor@2.23.1
+      - pkg:npm/suneditor@2.23.2
+      - pkg:npm/suneditor@2.23.3
+      - pkg:npm/suneditor@2.23.4
+      - pkg:npm/suneditor@2.24.0
+      - pkg:npm/suneditor@2.25.0
+      - pkg:npm/suneditor@2.26.0
+      - pkg:npm/suneditor@2.27.0
+      - pkg:npm/suneditor@2.27.1
+      - pkg:npm/suneditor@2.28.0
+      - pkg:npm/suneditor@2.28.1
+      - pkg:npm/suneditor@2.28.2
+      - pkg:npm/suneditor@2.28.3
+      - pkg:npm/suneditor@2.28.4
+      - pkg:npm/suneditor@2.29.0
+      - pkg:npm/suneditor@2.30.0
+      - pkg:npm/suneditor@2.30.1
+      - pkg:npm/suneditor@2.30.2
+      - pkg:npm/suneditor@2.30.3
+      - pkg:npm/suneditor@2.30.4
+      - pkg:npm/suneditor@2.30.5
+      - pkg:npm/suneditor@2.30.6
+      - pkg:npm/suneditor@2.30.7
+      - pkg:npm/suneditor@2.31.0
+      - pkg:npm/suneditor@2.31.1
+      - pkg:npm/suneditor@2.31.2
+      - pkg:npm/suneditor@2.32.0
+      - pkg:npm/suneditor@2.32.1
+      - pkg:npm/suneditor@2.33.0
+      - pkg:npm/suneditor@2.33.1
+      - pkg:npm/suneditor@2.33.2
+      - pkg:npm/suneditor@2.33.3
+      - pkg:npm/suneditor@2.34.0
+      - pkg:npm/suneditor@2.34.1
+      - pkg:npm/suneditor@2.34.2
+      - pkg:npm/suneditor@2.34.3
+      - pkg:npm/suneditor@2.35.0
+      - pkg:npm/suneditor@2.35.1
+      - pkg:npm/suneditor@2.36.0
+      - pkg:npm/suneditor@2.36.1
+      - pkg:npm/suneditor@2.36.2
+      - pkg:npm/suneditor@2.36.3
+      - pkg:npm/suneditor@2.36.4
+      - pkg:npm/suneditor@2.36.5
+      - pkg:npm/suneditor@2.37.0
+      - pkg:npm/suneditor@2.37.1
+      - pkg:npm/suneditor@2.37.2
+      - pkg:npm/suneditor@2.37.3
+      - pkg:npm/suneditor@2.37.4
+      - pkg:npm/suneditor@2.38.0
+      - pkg:npm/suneditor@2.38.1
+      - pkg:npm/suneditor@2.38.2
+      - pkg:npm/suneditor@2.38.3
+      - pkg:npm/suneditor@2.38.4
+      - pkg:npm/suneditor@2.38.5
+      - pkg:npm/suneditor@2.38.6
+      - pkg:npm/suneditor@2.38.7
+      - pkg:npm/suneditor@2.38.8
+      - pkg:npm/suneditor@2.38.9
+      - pkg:npm/suneditor@2.38.10
+      - pkg:npm/suneditor@2.39.0
+      - pkg:npm/suneditor@2.40.0
+      - pkg:npm/suneditor@2.41.0
+      - pkg:npm/suneditor@2.41.1
+      - pkg:npm/suneditor@2.41.2
+      - pkg:npm/suneditor@2.41.3
+      - pkg:npm/suneditor@2.42.0
+      - pkg:npm/suneditor@2.43.0
+      - pkg:npm/suneditor@2.43.1
+      - pkg:npm/suneditor@2.43.2
+      - pkg:npm/suneditor@2.43.3
+      - pkg:npm/suneditor@2.43.4
+      - pkg:npm/suneditor@2.43.5
+      - pkg:npm/suneditor@2.43.6
+      - pkg:npm/suneditor@2.43.7
+      - pkg:npm/suneditor@2.43.8
+      - pkg:npm/suneditor@2.43.9
+      - pkg:npm/suneditor@2.43.10
+      - pkg:npm/suneditor@2.43.11
+      - pkg:npm/suneditor@2.43.12
+      - pkg:npm/suneditor@2.43.13
+      - pkg:npm/suneditor@2.43.14
+      - pkg:npm/suneditor@2.44.0
+      - pkg:npm/suneditor@2.44.1
+      - pkg:npm/suneditor@2.44.2
+      - pkg:npm/suneditor@2.44.3
+      - pkg:npm/suneditor@2.44.4
+      - pkg:npm/suneditor@2.44.5
+      - pkg:npm/suneditor@2.44.6
+      - pkg:npm/suneditor@2.44.7
+      - pkg:npm/suneditor@2.44.8
+      - pkg:npm/suneditor@2.44.9
+      - pkg:npm/suneditor@2.44.10
+      - pkg:npm/suneditor@2.44.11
+      - pkg:npm/suneditor@2.44.12
+      - pkg:npm/suneditor@2.45.0
+      - pkg:npm/suneditor@2.45.1
+      - pkg:npm/suneditor@2.46.0
+      - pkg:npm/suneditor@2.46.1
+      - pkg:npm/suneditor@2.46.2
+      - pkg:npm/suneditor@2.46.3
+      - pkg:npm/suneditor@2.47.0
+      - pkg:npm/suneditor@2.47.1
+      - pkg:npm/suneditor@2.47.2
+      - pkg:npm/suneditor@2.47.3
+      - pkg:npm/suneditor@2.47.4
+      - pkg:npm/suneditor@2.47.5
+      - pkg:npm/suneditor@2.47.6
+      - pkg:npm/suneditor@2.47.7
+      - pkg:npm/suneditor@2.47.8
+      - pkg:npm/suneditor@2.47.9
+      - pkg:npm/suneditor@2.47.10
+    fixed_packages:
+      - pkg:npm/suneditor@2.47.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jihong88/suneditor
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jihong88/suneditor
+        commit: a94ace269c7102bfb6de58a27a6547bc4eb09045
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '10.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6rf4-v2fh-m6p4/GHSA-6rf4-v2fh-m6p4.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/JiHong88/suneditor
+    reference_type:
+    reference_id:
+  - url: https://github.com/JiHong88/suneditor/issues/1646
+    reference_type: other
+    reference_id: 1646
+  - url: https://github.com/JiHong88/suneditor/releases/tag/2.47.11
+    reference_type: other
+    reference_id: 2.47.11
+  - url: https://github.com/JiHong88/suneditor/commit/a94ace269c7102bfb6de58a27a6547bc4eb09045
+    reference_type: other
+    reference_id: a94ace269c7102bfb6de58a27a6547bc4eb09045
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59167
+    reference_type:
+    reference_id: CVE-2026-59167
+  - url: https://github.com/JiHong88/suneditor/security/advisories/GHSA-6rf4-v2fh-m6p4
+    reference_type: other
+    reference_id: GHSA-6rf4-v2fh-m6p4
+exploits: []
+status: Published
+date_published: '2026-09-24 14:57:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '9.0'
+  risk_score: '4.5'

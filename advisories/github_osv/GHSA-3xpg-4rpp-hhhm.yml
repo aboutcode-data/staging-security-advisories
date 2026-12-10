@@ -1,0 +1,140 @@
+advisory_id: GHSA-3xpg-4rpp-hhhm
+datasource_id: github_osv/GHSA-3xpg-4rpp-hhhm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-3xpg-4rpp-hhhm/GHSA-3xpg-4rpp-hhhm.json
+aliases:
+  - CVE-2026-84890
+summary: |
+  undici vulnerable to Denial of Service via unbounded decompression of compressed responses
+  ### Impact
+
+  The `interceptors.decompress()` interceptor decompresses HTTP response bodies according to the untrusted `Content-Encoding` header. The number of decompression layers is capped at 5, but the total decompressed output size is not bounded and there is no option to limit it. A malicious or faulty upstream can return a small compressed payload (a compression bomb) that expands to hundreds of megabytes or gigabytes in client memory, exhausting memory and causing the Node.js process to crash or become unresponsive. Any application using the decompress interceptor to read responses from untrusted or compromised upstreams is affected.
+
+  ### Patches
+
+  Upgrade to `7.29.1` or `8.10.2`. The interceptor now accepts a `maxSize` option (default 64 MiB) and rejects responses whose decompressed output exceeds it with a `ResponseExceededMaxSizeError`.
+
+  ### Workarounds
+
+  Once upgraded, set a conservative `maxSize` on the interceptor. Before upgrading, avoid using `interceptors.decompress()` with untrusted upstreams, or apply a custom interceptor that enforces a decompressed output size limit.
+impacted_packages:
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=7.15.0|<7.29.1
+    fixed_versions: vers:npm/7.29.1
+    affected_packages:
+      - pkg:npm/undici@7.15.0
+      - pkg:npm/undici@7.16.0
+      - pkg:npm/undici@7.17.0
+      - pkg:npm/undici@7.18.0
+      - pkg:npm/undici@7.18.1
+      - pkg:npm/undici@7.18.2
+      - pkg:npm/undici@7.19.0
+      - pkg:npm/undici@7.19.1
+      - pkg:npm/undici@7.19.2
+      - pkg:npm/undici@7.20.0
+      - pkg:npm/undici@7.21.0
+      - pkg:npm/undici@7.22.0
+      - pkg:npm/undici@7.23.0
+      - pkg:npm/undici@7.24.0
+      - pkg:npm/undici@7.24.1
+      - pkg:npm/undici@7.24.2
+      - pkg:npm/undici@7.24.3
+      - pkg:npm/undici@7.24.4
+      - pkg:npm/undici@7.24.5
+      - pkg:npm/undici@7.24.6
+      - pkg:npm/undici@7.24.7
+      - pkg:npm/undici@7.24.8
+      - pkg:npm/undici@7.25.0
+      - pkg:npm/undici@7.26.0
+      - pkg:npm/undici@7.27.0
+      - pkg:npm/undici@7.27.1
+      - pkg:npm/undici@7.27.2
+      - pkg:npm/undici@7.28.0
+      - pkg:npm/undici@7.29.0
+    fixed_packages:
+      - pkg:npm/undici@7.29.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=8.0.0|<8.10.2
+    fixed_versions: vers:npm/8.10.2
+    affected_packages:
+      - pkg:npm/undici@8.0.0
+      - pkg:npm/undici@8.0.1
+      - pkg:npm/undici@8.0.2
+      - pkg:npm/undici@8.0.3
+      - pkg:npm/undici@8.1.0
+      - pkg:npm/undici@8.2.0
+      - pkg:npm/undici@8.3.0
+      - pkg:npm/undici@8.4.0
+      - pkg:npm/undici@8.4.1
+      - pkg:npm/undici@8.5.0
+      - pkg:npm/undici@8.6.0
+      - pkg:npm/undici@8.7.0
+      - pkg:npm/undici@8.8.0
+      - pkg:npm/undici@8.9.0
+      - pkg:npm/undici@8.10.0
+      - pkg:npm/undici@8.10.1
+    fixed_packages:
+      - pkg:npm/undici@8.10.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodejs/undici
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 2c7d7e1227043c644c4c32cfd1e276f4fd4fcb11
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 7aac7f12f757844763c8b8f1ab6e305e80d55838
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-3xpg-4rpp-hhhm/GHSA-3xpg-4rpp-hhhm.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-770
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/2c7d7e1227043c644c4c32cfd1e276f4fd4fcb11
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/7aac7f12f757844763c8b8f1ab6e305e80d55838
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v7.29.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v8.10.2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-84890
+    reference_type:
+    reference_id: CVE-2026-84890
+  - url: https://github.com/nodejs/undici/security/advisories/GHSA-3xpg-4rpp-hhhm
+    reference_type: other
+    reference_id: GHSA-3xpg-4rpp-hhhm
+exploits: []
+status: Published
+date_published: '2026-09-29 18:20:37+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

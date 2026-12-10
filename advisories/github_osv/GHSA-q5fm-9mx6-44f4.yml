@@ -1,0 +1,156 @@
+advisory_id: GHSA-q5fm-9mx6-44f4
+datasource_id: github_osv/GHSA-q5fm-9mx6-44f4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q5fm-9mx6-44f4/GHSA-q5fm-9mx6-44f4.json
+aliases:
+  - CVE-2026-77610
+summary: |
+  Semantic MediaWiki has a query debug output XSS (`DebugFormatter`)
+  ## Query debug output XSS
+
+  #### Failure mode
+
+  Semantic MediaWiki's query debug output (`format=debug`, or the `debug` request parameter on `Special:Ask`) is assembled by `SMW\Query\DebugFormatter` and emitted as raw HTML. Several of its sinks apply no output-context encoding, so attacker-controlled query input is reflected into the page without escaping:
+
+  - `buildHTML()` echoes the re-serialized ASK query string escaping only `[`; `<`, `>`, `"`, `'` pass through.
+  - `prettifySQL()` returns the generated SQL verbatim. Query value literals are inlined into the SQL through the database layer's quoting (SQL-escaping only, no HTML encoding), so markup in a value survives.
+  - `prettifyExplain()` echoes `EXPLAIN` output; on PostgreSQL the plan text contains the `WHERE` literals.
+
+  On `Special:Ask` the resulting string is concatenated into the page and sent through `OutputPage::addHTML`, never through the MediaWiki parser or Sanitizer. No special user right is required; an anonymous request suffices.
+
+  This is a reflected XSS: the payload is taken from the request and echoed in the same response. Exploitation requires the query condition to target a text/blob-typed property (whose value is re-serialized verbatim); the predefined `_txt` properties (`Text`, etc.) that ship on every install satisfy this, so no attacker-created content is needed. Example request:
+
+  ```
+  Special:Ask?q=[[Text::<script>alert(document.domain)</script>]]&debug=1
+  ```
+
+  #### Remediation
+
+  - Apply output-context escaping at the `DebugFormatter` boundary. The `buildHTML()` contract already assumes its inputs are HTML-safe, but its callers do not honour that; escape each entry value on emission, and the SQL and `EXPLAIN` strings before they are wrapped.
+  - Escaping only the query-string echo is insufficient: `prettifySQL()` and the "Auxilliary Tables" executed-query text carry the same attacker-controlled literals.
+
+  #### Scope
+
+  The `prettifySPARQL()` sink already encodes `<` and `>` and is not affected. The same debug path is also reachable through inline `{{#ask:...|format=debug}}`, but that output returns into parser context and is sanitized there; the reflected `Special:Ask` path is the exposed sink.
+
+  #### Relationship to GHSA-5jhc-3j2f-52rv
+
+  This issue was identified while splitting the consolidated report GHSA-5jhc-3j2f-52rv into per-vulnerability advisories. It is distinct from the four items in that report (plain table header, `sep`, `SearchByProperty` value, open redirect) and from `Special:Ask` form-input XSS (which is escaped separately).
+impacted_packages:
+  - purl: pkg:composer/mediawiki/semantic-media-wiki
+    affected_versions: vers:composer/<=7.1.0
+    fixed_versions: vers:composer/7.2.0
+    affected_packages:
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.0-beta1
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.0
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.0%2B1
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.0%2B2
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.1
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.1%2B1
+      - pkg:composer/mediawiki/semantic-media-wiki@1.9.2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.0.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.0.0-RC2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.0.0-RC3
+      - pkg:composer/mediawiki/semantic-media-wiki@2.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.1.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.1.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.1.2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.1.3
+      - pkg:composer/mediawiki/semantic-media-wiki@2.2.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.2.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.2.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.2.2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.2.3
+      - pkg:composer/mediawiki/semantic-media-wiki@2.3.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.3.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.3.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.0-RC1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.3
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.4
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.5
+      - pkg:composer/mediawiki/semantic-media-wiki@2.4.6
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.0-rc.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.0
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.1
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.2
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.3
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.4
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.5
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.6
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.7
+      - pkg:composer/mediawiki/semantic-media-wiki@2.5.8
+      - pkg:composer/mediawiki/semantic-media-wiki@3.0.0-rc.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.0.0-rc.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@3.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.0.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.0-rc.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.3
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.4
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.5
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.6
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0-rc.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0-rc.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.3
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.2
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.1
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.2
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.3
+      - pkg:composer/mediawiki/semantic-media-wiki@4.2.0
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.2
+      - pkg:composer/mediawiki/semantic-media-wiki@5.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@6.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@6.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@7.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@7.1.0
+    fixed_packages:
+      - pkg:composer/mediawiki/semantic-media-wiki@7.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q5fm-9mx6-44f4/GHSA-q5fm-9mx6-44f4.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki
+    reference_type:
+    reference_id:
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki/releases/tag/7.2.0
+    reference_type: other
+    reference_id: 7.2.0
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki/security/advisories/GHSA-q5fm-9mx6-44f4
+    reference_type: other
+    reference_id: GHSA-q5fm-9mx6-44f4
+exploits: []
+status: Published
+date_published: '2026-09-18 16:53:23+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'

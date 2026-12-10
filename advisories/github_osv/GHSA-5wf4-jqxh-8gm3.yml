@@ -1,0 +1,190 @@
+advisory_id: GHSA-5wf4-jqxh-8gm3
+datasource_id: github_osv/GHSA-5wf4-jqxh-8gm3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5wf4-jqxh-8gm3/GHSA-5wf4-jqxh-8gm3.json
+aliases:
+  - CVE-2026-77267
+summary: |
+  mcp-atlassian has an incomplete SSRF remediation
+  ### Summary
+
+  The `UserTokenMiddleware` extracts URLs from `X-Atlassian-Jira-Url` and `X-Atlassian-Confluence-Url` HTTP headers and passes them directly to API client constructors without any SSRF validation.
+
+  ### Affected Package
+
+  - **Ecosystem:** PyPI
+  - **Package:** mcp-atlassian
+  - **Affected versions:** all versions before fix commit 5cd697dfce91
+  - **Patched versions:** >= commit 5cd697dfce91
+
+  ### Details
+
+  In `main.py`, `_process_authentication_headers()` extracts URLs from ASGI headers without validation. In `dependencies.py`, `get_jira_fetcher()` creates `JiraConfig` with `url=jira_url_header` directly. There is no `validate_url` call, no IP range check, no hostname validation.
+
+  The fix adds URL validation to some paths but the header-based URL extraction in `_process_authentication_headers()` still passes raw URLs through. The derived config objects use the header URL directly and the fetcher makes HTTP requests to that URL.
+
+  ### PoC
+
+  ```python
+  jira_url_header = headers.get(b"x-atlassian-jira-url")
+  jira_url_str = jira_url_header.decode("latin-1") if jira_url_header else None
+  service_headers["X-Atlassian-Jira-Url"] = jira_url_str
+  ```
+
+  **Steps to reproduce:**
+  1. `git clone https://github.com/sooperset/mcp-atlassian /tmp/mcp-atlassian_test`
+  2. `cd /tmp/mcp-atlassian_test && git checkout 5cd697dfce91~1`
+  3. `pip install -e .`
+  4. `python3 poc.py`
+
+  **Expected output:**
+  ```
+  VULNERABILITY CONFIRMED
+  User-supplied URLs from HTTP headers passed directly to JiraConfig/JiraFetcher with no SSRF validation
+  ```
+
+  ### Impact
+
+  An attacker can set `X-Atlassian-Jira-Url: http://169.254.169.254/latest/meta-data/` to access AWS instance metadata, or target any internal service. The server makes authenticated HTTP requests to the attacker-specified URL.
+
+  ### Suggested Remediation
+
+  Validate all user-supplied URLs against an allowlist of permitted hostnames or reject private/loopback/link-local IP ranges. Consider requiring server-side configuration of allowed Atlassian instance URLs.
+impacted_packages:
+  - purl: pkg:pypi/mcp-atlassian
+    affected_versions: vers:pypi/<0.22.0
+    fixed_versions: vers:pypi/0.22.0
+    affected_packages:
+      - pkg:pypi/mcp-atlassian@0.1.1
+      - pkg:pypi/mcp-atlassian@0.1.2
+      - pkg:pypi/mcp-atlassian@0.1.3
+      - pkg:pypi/mcp-atlassian@0.1.4
+      - pkg:pypi/mcp-atlassian@0.1.6
+      - pkg:pypi/mcp-atlassian@0.1.7
+      - pkg:pypi/mcp-atlassian@0.1.8
+      - pkg:pypi/mcp-atlassian@0.1.9
+      - pkg:pypi/mcp-atlassian@0.1.10
+      - pkg:pypi/mcp-atlassian@0.1.11
+      - pkg:pypi/mcp-atlassian@0.1.12
+      - pkg:pypi/mcp-atlassian@0.1.13
+      - pkg:pypi/mcp-atlassian@0.1.14
+      - pkg:pypi/mcp-atlassian@0.1.15
+      - pkg:pypi/mcp-atlassian@0.1.16
+      - pkg:pypi/mcp-atlassian@0.2.0
+      - pkg:pypi/mcp-atlassian@0.2.1
+      - pkg:pypi/mcp-atlassian@0.2.2
+      - pkg:pypi/mcp-atlassian@0.2.3
+      - pkg:pypi/mcp-atlassian@0.2.4
+      - pkg:pypi/mcp-atlassian@0.2.5
+      - pkg:pypi/mcp-atlassian@0.2.6
+      - pkg:pypi/mcp-atlassian@0.3.0
+      - pkg:pypi/mcp-atlassian@0.3.1
+      - pkg:pypi/mcp-atlassian@0.4.0
+      - pkg:pypi/mcp-atlassian@0.5.0
+      - pkg:pypi/mcp-atlassian@0.6.0
+      - pkg:pypi/mcp-atlassian@0.6.1
+      - pkg:pypi/mcp-atlassian@0.6.2
+      - pkg:pypi/mcp-atlassian@0.6.3
+      - pkg:pypi/mcp-atlassian@0.6.4
+      - pkg:pypi/mcp-atlassian@0.6.5
+      - pkg:pypi/mcp-atlassian@0.7.0
+      - pkg:pypi/mcp-atlassian@0.7.1
+      - pkg:pypi/mcp-atlassian@0.8.0
+      - pkg:pypi/mcp-atlassian@0.8.1
+      - pkg:pypi/mcp-atlassian@0.8.2
+      - pkg:pypi/mcp-atlassian@0.8.3
+      - pkg:pypi/mcp-atlassian@0.8.4
+      - pkg:pypi/mcp-atlassian@0.9.0
+      - pkg:pypi/mcp-atlassian@0.10.0
+      - pkg:pypi/mcp-atlassian@0.10.1
+      - pkg:pypi/mcp-atlassian@0.10.2
+      - pkg:pypi/mcp-atlassian@0.10.3
+      - pkg:pypi/mcp-atlassian@0.10.4
+      - pkg:pypi/mcp-atlassian@0.10.5
+      - pkg:pypi/mcp-atlassian@0.10.6
+      - pkg:pypi/mcp-atlassian@0.11.0
+      - pkg:pypi/mcp-atlassian@0.11.1
+      - pkg:pypi/mcp-atlassian@0.11.2a2
+      - pkg:pypi/mcp-atlassian@0.11.2
+      - pkg:pypi/mcp-atlassian@0.11.3
+      - pkg:pypi/mcp-atlassian@0.11.4
+      - pkg:pypi/mcp-atlassian@0.11.5
+      - pkg:pypi/mcp-atlassian@0.11.6
+      - pkg:pypi/mcp-atlassian@0.11.7
+      - pkg:pypi/mcp-atlassian@0.11.8
+      - pkg:pypi/mcp-atlassian@0.11.9
+      - pkg:pypi/mcp-atlassian@0.11.10
+      - pkg:pypi/mcp-atlassian@0.11.11
+      - pkg:pypi/mcp-atlassian@0.11.12
+      - pkg:pypi/mcp-atlassian@0.12.0
+      - pkg:pypi/mcp-atlassian@0.13.0
+      - pkg:pypi/mcp-atlassian@0.13.1
+      - pkg:pypi/mcp-atlassian@0.14.0
+      - pkg:pypi/mcp-atlassian@0.14.1
+      - pkg:pypi/mcp-atlassian@0.14.2
+      - pkg:pypi/mcp-atlassian@0.14.3
+      - pkg:pypi/mcp-atlassian@0.15.0
+      - pkg:pypi/mcp-atlassian@0.16.0
+      - pkg:pypi/mcp-atlassian@0.16.1
+      - pkg:pypi/mcp-atlassian@0.17.0
+      - pkg:pypi/mcp-atlassian@0.18.0
+      - pkg:pypi/mcp-atlassian@0.18.1
+      - pkg:pypi/mcp-atlassian@0.19.0
+      - pkg:pypi/mcp-atlassian@0.20.0
+      - pkg:pypi/mcp-atlassian@0.20.1
+      - pkg:pypi/mcp-atlassian@0.21.0
+      - pkg:pypi/mcp-atlassian@0.21.1
+    fixed_packages:
+      - pkg:pypi/mcp-atlassian@0.22.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sooperset/mcp-atlassian
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sooperset/mcp-atlassian
+        commit: b041733473f95119dd539542a43c280737a8e460
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:H/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5wf4-jqxh-8gm3/GHSA-5wf4-jqxh-8gm3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/sooperset/mcp-atlassian
+    reference_type:
+    reference_id:
+  - url: https://github.com/sooperset/mcp-atlassian/commit/b041733473f95119dd539542a43c280737a8e460
+    reference_type:
+    reference_id:
+  - url: https://github.com/sooperset/mcp-atlassian/releases/tag/v0.22.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/sooperset/mcp-atlassian/security/advisories/GHSA-5wf4-jqxh-8gm3
+    reference_type:
+    reference_id:
+  - url: https://github.com/sooperset/mcp-atlassian/pull/1448
+    reference_type: other
+    reference_id: 1448
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77267
+    reference_type:
+    reference_id: CVE-2026-77267
+exploits: []
+status: Published
+date_published: '2026-09-22 20:36:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.5'
+  risk_score: '3.8'

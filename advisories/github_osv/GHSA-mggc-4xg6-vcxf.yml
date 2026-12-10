@@ -1,0 +1,109 @@
+advisory_id: GHSA-mggc-4xg6-vcxf
+datasource_id: github_osv/GHSA-mggc-4xg6-vcxf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-mggc-4xg6-vcxf/GHSA-mggc-4xg6-vcxf.json
+aliases:
+  - CVE-2026-85756
+summary: |
+  SSH.NET: ScpClient allows server-side RCE via default SCP path handling
+  ## Summary
+
+  Default SCP remote-path handling places caller-supplied paths into the command that runs scp on the server. On a shell-based server that command is interpreted by a shell, so an attacker-influenced path that is not quoted to suit that shell can execute as a command as the authenticated SSH user. SSH.NET provides `ScpClient.RemotePathTransformation` to control escaping behaviour (defaulting to `RemotePathTransformation.DoubleQuote`) but cannot guarantee safety for arbitrary remote command interpreters. This is inherent to running scp over a remote shell (cf. CVE-2020-15778).
+
+  ## Impact
+
+  Command execution on the SSH server as the authenticated SSH user, when an application passes an attacker-influenced remote path to ScpClient against a shell-based server.
+
+  Exploitation depends on conditions beyond the attacker's control: the remote server must be shell-based, and the attacker-influenced path must be crafted to defeat the quoting applied by the transformation in effect — that is, to use metacharacters that it does not neutralise (for example $(...) or backticks, which survive the default double-quoting on a POSIX shell). A path that does not meet these escaping rules, or a non-shell-based server, does not result in command execution.
+
+  ## Remediation
+
+  The fixed release obsoletes the constructors that silently defaulted the path transformation and adds constructors that require an explicit `IRemotePathTransformation`, so callers are required to choose one that suits their server and trust environment. For POSIX shells, the library provides `RemotePathTransformation.ShellQuote`. The legacy default (`RemotePathTransformation.DoubleQuote`) is unchanged for backwards compatibility. SCP is considered legacy and SFTP, which does not involve a remote shell, is recommended where possible (via `SftpClient`).
+impacted_packages:
+  - purl: pkg:nuget/SSH.NET
+    affected_versions: vers:nuget/<2026.0.0
+    fixed_versions: vers:nuget/2026.0.0
+    affected_packages:
+      - pkg:nuget/SSH.NET@2011.7.29
+      - pkg:nuget/SSH.NET@2011.9.28
+      - pkg:nuget/SSH.NET@2011.12.7
+      - pkg:nuget/SSH.NET@2012.3.9
+      - pkg:nuget/SSH.NET@2012.12.3
+      - pkg:nuget/SSH.NET@2012.20.12
+      - pkg:nuget/SSH.NET@2012.21.12
+      - pkg:nuget/SSH.NET@2013.1.8
+      - pkg:nuget/SSH.NET@2013.1.27
+      - pkg:nuget/SSH.NET@2013.4.7
+      - pkg:nuget/SSH.NET@2014.4.6-beta1
+      - pkg:nuget/SSH.NET@2014.4.6-beta2
+      - pkg:nuget/SSH.NET@2016.0.0-beta1
+      - pkg:nuget/SSH.NET@2016.0.0-beta2
+      - pkg:nuget/SSH.NET@2016.0.0-beta3
+      - pkg:nuget/SSH.NET@2016.0.0
+      - pkg:nuget/SSH.NET@2016.1.0-beta1
+      - pkg:nuget/SSH.NET@2016.1.0-beta2
+      - pkg:nuget/SSH.NET@2016.1.0-beta3
+      - pkg:nuget/SSH.NET@2016.1.0-beta4
+      - pkg:nuget/SSH.NET@2016.1.0
+      - pkg:nuget/SSH.NET@2020.0.0-beta1
+      - pkg:nuget/SSH.NET@2020.0.0
+      - pkg:nuget/SSH.NET@2020.0.1
+      - pkg:nuget/SSH.NET@2020.0.2
+      - pkg:nuget/SSH.NET@2023.0.0
+      - pkg:nuget/SSH.NET@2023.0.1
+      - pkg:nuget/SSH.NET@2024.0.0
+      - pkg:nuget/SSH.NET@2024.1.0
+      - pkg:nuget/SSH.NET@2024.2.0
+      - pkg:nuget/SSH.NET@2025.0.0
+      - pkg:nuget/SSH.NET@2025.1.0
+    fixed_packages:
+      - pkg:nuget/SSH.NET@2026.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sshnet/ssh.net
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sshnet/ssh.net
+        commit: c66b9f8fb06c12e71761e58a577b1e796026310f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-mggc-4xg6-vcxf/GHSA-mggc-4xg6-vcxf.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-78
+references:
+  - url: https://github.com/sshnet/SSH.NET
+    reference_type:
+    reference_id:
+  - url: https://github.com/sshnet/SSH.NET/releases/tag/2026.0.0
+    reference_type: other
+    reference_id: 2026.0.0
+  - url: https://github.com/sshnet/SSH.NET/commit/c66b9f8fb06c12e71761e58a577b1e796026310f
+    reference_type: other
+    reference_id: c66b9f8fb06c12e71761e58a577b1e796026310f
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85756
+    reference_type:
+    reference_id: CVE-2026-85756
+  - url: https://github.com/sshnet/SSH.NET/security/advisories/GHSA-mggc-4xg6-vcxf
+    reference_type: other
+    reference_id: GHSA-mggc-4xg6-vcxf
+exploits: []
+status: Published
+date_published: '2026-09-17 17:18:01+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

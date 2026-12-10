@@ -1,0 +1,738 @@
+advisory_id: GHSA-6j36-r6pr-59x4
+datasource_id: github_osv/GHSA-6j36-r6pr-59x4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6j36-r6pr-59x4/GHSA-6j36-r6pr-59x4.json
+aliases:
+  - CVE-2026-63472
+summary: "Vendure affected by external-authentication account takeover: external login linked\
+  \ to a pre-existing account by email without verification\n# External-authentication account\
+  \ takeover: external login linked to a pre-existing account by email without requiring verification\n\
+  \n**Package:** @vendure/core (vendure-ecommerce/vendure, latest master) · \n\n> [!IMPORTANT]\n\
+  > This vulnerability **only affects deployments that use external / social authentication**\n\
+  (an `AuthenticationStrategy` other than the built-in native email/password strategy) where\n\
+  that strategy can return an email address the external provider has **not verified** the\n\
+  user owns.\n\n**You are affected if all of these are true:**\n- Your store configures one\
+  \ or more external `AuthenticationStrategy` implementations\n  (custom OAuth / social login\
+  \ / SSO), **and**\n- At least one forwards an `emailAddress` to `ExternalAuthenticationService`\
+  \ without\n  guaranteeing the provider verified ownership of it (e.g. it doesn't check the\
+  \ provider's\n  `email_verified` claim, or leaves `verified` unset/false), **and**\n- Customer\
+  \ accounts exist that share an email address with those external identities.\n\n**You are\
+  \ NOT affected if:**\n- You use only the built-in native (email/password) authentication with\
+  \ no external strategies, **or**\n- Every external strategy you use only ever returns provider-verified\
+  \ emails (and sets `verified: true`).\n\n**Remediation:** Upgrade to **3.7.0**. After upgrading,\
+  \ an external login is only linked to a\npre-existing account when the email is verified;\
+  \ a custom `AuthenticationStrategy` must set\n`verified: true` only for emails the provider\
+  \ has actually verified.\n\n## Summary\n`ExternalAuthenticationService.createCustomerAndUser()`\
+  \ links a newly-presented external (OAuth/social) authentication method to a **pre-existing\
+  \ User account selected purely by email-address match**, and it does so **without requiring\
+  \ `config.verified === true`**. If any configured `AuthenticationStrategy` forwards an email\
+  \ that was not proven to belong to the external identity (the classic `email_verified` omission\
+  \ — common with custom OAuth providers, or providers/strategies that don't validate email\
+  \ ownership), an attacker can register at that provider using a victim's email address, authenticate,\
+  \ and have their external identity bound to the victim's existing Vendure account — resulting\
+  \ in account takeover.\n\n## Vulnerable code\n`packages/core/src/service/helpers/external-authentication/external-authentication.service.ts`\
+  \ — `createCustomerAndUser`:\n```ts\nconst existingUser = await this.findExistingCustomerUserByEmailAddress(ctx,\
+  \ config.emailAddress);\nif (existingUser) {\n    user = existingUser;                 //\
+  \ <-- links to the EXISTING account, by email alone\n} else {\n    user = new User({ identifier:\
+  \ config.emailAddress, verified: config.verified || false, ... });\n}\nconst authMethod =\
+  \ await this.connection.getRepository(ctx, ExternalAuthenticationMethod).save(\n    new ExternalAuthenticationMethod({\
+  \ externalIdentifier: config.externalIdentifier, strategy: config.strategy }),\n);\nuser.authenticationMethods\
+  \ = [...(user.authenticationMethods || []), authMethod];   // <-- external login attached\n\
+  await this.connection.getRepository(ctx, User).save(user);\n```\n`config.verified` is used\
+  \ only to set `User.verified` and to write a `CUSTOMER_VERIFIED` history entry (later in the\
+  \ method) — it is **never** used to gate whether the external method may be attached to an\
+  \ existing account. So an unverified external email links to the victim's account just the\
+  \ same.\n\n## Impact\nAccount takeover of any customer whose email address an attacker can\
+  \ present (unverified) via an external auth provider — read/modify the victim's orders, addresses,\
+  \ and PII, and place orders as them. The blast radius depends on the deployed `AuthenticationStrategy`(ies):\
+  \ strategies that don't strictly require a provider-verified email (or providers that don't\
+  \ guarantee email ownership) are directly exploitable.\n\n## Reproduction (conceptual)\n1.\
+  \ Victim has a native Vendure customer account `victim@example.com`.\n2. Attacker authenticates\
+  \ through an external provider configured on the store, presenting `emailAddress = victim@example.com`\
+  \ with `verified` unset/false (depending on the strategy/provider).\n3. `createCustomerAndUser`\
+  \ finds the victim's existing User by email and attaches the attacker's `ExternalAuthenticationMethod`.\n\
+  4. Attacker logs in via that external method → authenticated as the victim.\n\n## Suggested\
+  \ fix\nRefuse to bind an external authentication method to a **pre-existing** account unless\
+  \ the email is provably verified, and prefer explicit, authenticated account-linking:\n```ts\n\
+  if (existingUser) {\n    if (!config.verified) {\n        // Do not silently link an unverified\
+  \ external identity to an existing account.\n        throw new EmailAddressConflictError();\
+  \ // or require the user to link while logged in\n    }\n    user = existingUser;\n}\n```\n\
+  Document clearly that an `AuthenticationStrategy` MUST only set `verified: true` for provider-verified\
+  \ emails, and that linking to existing accounts requires it."
+impacted_packages:
+  - purl: pkg:npm/%40vendure/core
+    affected_versions: vers:npm/<3.7.0
+    fixed_versions: vers:npm/3.7.0
+    affected_packages:
+      - pkg:npm/%40vendure/core@0.1.0-alpha.1
+      - pkg:npm/%40vendure/core@0.1.0-alpha.2
+      - pkg:npm/%40vendure/core@0.1.0-alpha.3
+      - pkg:npm/%40vendure/core@0.1.0-alpha.4
+      - pkg:npm/%40vendure/core@0.1.0-alpha.5
+      - pkg:npm/%40vendure/core@0.1.0-alpha.6
+      - pkg:npm/%40vendure/core@0.1.0-alpha.7
+      - pkg:npm/%40vendure/core@0.1.0-alpha.8
+      - pkg:npm/%40vendure/core@0.1.0-alpha.9
+      - pkg:npm/%40vendure/core@0.1.0-alpha.10
+      - pkg:npm/%40vendure/core@0.1.0-alpha.11
+      - pkg:npm/%40vendure/core@0.1.0-alpha.12
+      - pkg:npm/%40vendure/core@0.1.0-alpha.13
+      - pkg:npm/%40vendure/core@0.1.0-alpha.14
+      - pkg:npm/%40vendure/core@0.1.0-alpha.15
+      - pkg:npm/%40vendure/core@0.1.0-alpha.16
+      - pkg:npm/%40vendure/core@0.1.0-alpha.18
+      - pkg:npm/%40vendure/core@0.1.2-beta.0
+      - pkg:npm/%40vendure/core@0.1.2-beta.1
+      - pkg:npm/%40vendure/core@0.1.2-beta.2
+      - pkg:npm/%40vendure/core@0.1.2-beta.3
+      - pkg:npm/%40vendure/core@0.1.2-beta.4
+      - pkg:npm/%40vendure/core@0.1.2-beta.5
+      - pkg:npm/%40vendure/core@0.1.2-beta.6
+      - pkg:npm/%40vendure/core@0.1.2-beta.7
+      - pkg:npm/%40vendure/core@0.1.2-beta.8
+      - pkg:npm/%40vendure/core@0.1.2-beta.9
+      - pkg:npm/%40vendure/core@0.1.2-beta.10
+      - pkg:npm/%40vendure/core@0.1.2-beta.11
+      - pkg:npm/%40vendure/core@0.1.2-beta.12
+      - pkg:npm/%40vendure/core@0.2.0
+      - pkg:npm/%40vendure/core@0.2.1
+      - pkg:npm/%40vendure/core@0.3.0
+      - pkg:npm/%40vendure/core@0.3.1
+      - pkg:npm/%40vendure/core@0.3.3
+      - pkg:npm/%40vendure/core@0.3.4
+      - pkg:npm/%40vendure/core@0.4.0
+      - pkg:npm/%40vendure/core@0.5.0
+      - pkg:npm/%40vendure/core@0.5.1
+      - pkg:npm/%40vendure/core@0.6.0
+      - pkg:npm/%40vendure/core@0.6.1
+      - pkg:npm/%40vendure/core@0.6.2
+      - pkg:npm/%40vendure/core@0.6.4
+      - pkg:npm/%40vendure/core@0.6.5
+      - pkg:npm/%40vendure/core@0.7.0
+      - pkg:npm/%40vendure/core@0.8.0
+      - pkg:npm/%40vendure/core@0.8.1
+      - pkg:npm/%40vendure/core@0.8.2
+      - pkg:npm/%40vendure/core@0.9.0
+      - pkg:npm/%40vendure/core@0.10.0
+      - pkg:npm/%40vendure/core@0.10.1
+      - pkg:npm/%40vendure/core@0.11.0
+      - pkg:npm/%40vendure/core@0.11.1
+      - pkg:npm/%40vendure/core@0.12.0
+      - pkg:npm/%40vendure/core@0.12.1
+      - pkg:npm/%40vendure/core@0.12.3
+      - pkg:npm/%40vendure/core@0.12.5
+      - pkg:npm/%40vendure/core@0.13.0
+      - pkg:npm/%40vendure/core@0.13.1
+      - pkg:npm/%40vendure/core@0.14.0
+      - pkg:npm/%40vendure/core@0.14.1
+      - pkg:npm/%40vendure/core@0.15.0
+      - pkg:npm/%40vendure/core@0.15.1
+      - pkg:npm/%40vendure/core@0.15.2
+      - pkg:npm/%40vendure/core@0.16.0
+      - pkg:npm/%40vendure/core@0.16.1
+      - pkg:npm/%40vendure/core@0.16.2
+      - pkg:npm/%40vendure/core@0.16.3
+      - pkg:npm/%40vendure/core@0.17.0
+      - pkg:npm/%40vendure/core@0.17.1
+      - pkg:npm/%40vendure/core@0.17.2
+      - pkg:npm/%40vendure/core@0.17.3
+      - pkg:npm/%40vendure/core@0.18.0
+      - pkg:npm/%40vendure/core@0.18.1
+      - pkg:npm/%40vendure/core@0.18.2
+      - pkg:npm/%40vendure/core@0.18.3
+      - pkg:npm/%40vendure/core@0.18.4
+      - pkg:npm/%40vendure/core@0.18.5
+      - pkg:npm/%40vendure/core@1.0.0-beta.1
+      - pkg:npm/%40vendure/core@1.0.0-beta.2
+      - pkg:npm/%40vendure/core@1.0.0-beta.3
+      - pkg:npm/%40vendure/core@1.0.0-beta.4
+      - pkg:npm/%40vendure/core@1.0.0-beta.5
+      - pkg:npm/%40vendure/core@1.0.0-beta.6
+      - pkg:npm/%40vendure/core@1.0.0-beta.7
+      - pkg:npm/%40vendure/core@1.0.0-beta.8
+      - pkg:npm/%40vendure/core@1.0.0-beta.10
+      - pkg:npm/%40vendure/core@1.0.0-beta.11
+      - pkg:npm/%40vendure/core@1.0.0-rc.0
+      - pkg:npm/%40vendure/core@1.0.0-stackblitz.0
+      - pkg:npm/%40vendure/core@1.0.0
+      - pkg:npm/%40vendure/core@1.0.1
+      - pkg:npm/%40vendure/core@1.0.2
+      - pkg:npm/%40vendure/core@1.0.3
+      - pkg:npm/%40vendure/core@1.1.0
+      - pkg:npm/%40vendure/core@1.1.1
+      - pkg:npm/%40vendure/core@1.1.2
+      - pkg:npm/%40vendure/core@1.1.3
+      - pkg:npm/%40vendure/core@1.1.4
+      - pkg:npm/%40vendure/core@1.1.5
+      - pkg:npm/%40vendure/core@1.2.0-beta.43
+      - pkg:npm/%40vendure/core@1.2.0-stackblitz.1
+      - pkg:npm/%40vendure/core@1.2.0
+      - pkg:npm/%40vendure/core@1.2.1
+      - pkg:npm/%40vendure/core@1.2.2
+      - pkg:npm/%40vendure/core@1.2.3
+      - pkg:npm/%40vendure/core@1.3.0-beta.0
+      - pkg:npm/%40vendure/core@1.3.0-beta.1
+      - pkg:npm/%40vendure/core@1.3.0
+      - pkg:npm/%40vendure/core@1.3.1
+      - pkg:npm/%40vendure/core@1.3.2
+      - pkg:npm/%40vendure/core@1.3.3
+      - pkg:npm/%40vendure/core@1.3.4
+      - pkg:npm/%40vendure/core@1.4.0-beta.0
+      - pkg:npm/%40vendure/core@1.4.0
+      - pkg:npm/%40vendure/core@1.4.1
+      - pkg:npm/%40vendure/core@1.4.2
+      - pkg:npm/%40vendure/core@1.4.3
+      - pkg:npm/%40vendure/core@1.4.4
+      - pkg:npm/%40vendure/core@1.4.5
+      - pkg:npm/%40vendure/core@1.4.6
+      - pkg:npm/%40vendure/core@1.4.7
+      - pkg:npm/%40vendure/core@1.5.0
+      - pkg:npm/%40vendure/core@1.5.1
+      - pkg:npm/%40vendure/core@1.5.2
+      - pkg:npm/%40vendure/core@1.6.0
+      - pkg:npm/%40vendure/core@1.6.1
+      - pkg:npm/%40vendure/core@1.6.2
+      - pkg:npm/%40vendure/core@1.6.3
+      - pkg:npm/%40vendure/core@1.6.4
+      - pkg:npm/%40vendure/core@1.6.5
+      - pkg:npm/%40vendure/core@1.7.0
+      - pkg:npm/%40vendure/core@1.7.1
+      - pkg:npm/%40vendure/core@1.7.2
+      - pkg:npm/%40vendure/core@1.7.3
+      - pkg:npm/%40vendure/core@1.7.4
+      - pkg:npm/%40vendure/core@1.8.0
+      - pkg:npm/%40vendure/core@1.8.1
+      - pkg:npm/%40vendure/core@1.8.2
+      - pkg:npm/%40vendure/core@1.8.3
+      - pkg:npm/%40vendure/core@1.8.4
+      - pkg:npm/%40vendure/core@1.8.5
+      - pkg:npm/%40vendure/core@1.9.0
+      - pkg:npm/%40vendure/core@1.9.1
+      - pkg:npm/%40vendure/core@1.9.2
+      - pkg:npm/%40vendure/core@1.9.3
+      - pkg:npm/%40vendure/core@1.9.4
+      - pkg:npm/%40vendure/core@1.9.5
+      - pkg:npm/%40vendure/core@1.9.6
+      - pkg:npm/%40vendure/core@1.9.7
+      - pkg:npm/%40vendure/core@2.0.0-beta.0
+      - pkg:npm/%40vendure/core@2.0.0-beta.1
+      - pkg:npm/%40vendure/core@2.0.0-beta.2
+      - pkg:npm/%40vendure/core@2.0.0-beta.3
+      - pkg:npm/%40vendure/core@2.0.0-next.0
+      - pkg:npm/%40vendure/core@2.0.0-next.1
+      - pkg:npm/%40vendure/core@2.0.0-next.2
+      - pkg:npm/%40vendure/core@2.0.0-next.3
+      - pkg:npm/%40vendure/core@2.0.0-next.4
+      - pkg:npm/%40vendure/core@2.0.0-next.5
+      - pkg:npm/%40vendure/core@2.0.0-next.7
+      - pkg:npm/%40vendure/core@2.0.0-next.8
+      - pkg:npm/%40vendure/core@2.0.0-next.9
+      - pkg:npm/%40vendure/core@2.0.0-next.10
+      - pkg:npm/%40vendure/core@2.0.0-next.11
+      - pkg:npm/%40vendure/core@2.0.0-next.12
+      - pkg:npm/%40vendure/core@2.0.0-next.13
+      - pkg:npm/%40vendure/core@2.0.0-next.15
+      - pkg:npm/%40vendure/core@2.0.0-next.16
+      - pkg:npm/%40vendure/core@2.0.0-next.17
+      - pkg:npm/%40vendure/core@2.0.0-next.18
+      - pkg:npm/%40vendure/core@2.0.0-next.19
+      - pkg:npm/%40vendure/core@2.0.0-next.20
+      - pkg:npm/%40vendure/core@2.0.0-next.21
+      - pkg:npm/%40vendure/core@2.0.0-next.22
+      - pkg:npm/%40vendure/core@2.0.0-next.23
+      - pkg:npm/%40vendure/core@2.0.0-next.24
+      - pkg:npm/%40vendure/core@2.0.0-next.25
+      - pkg:npm/%40vendure/core@2.0.0-next.26
+      - pkg:npm/%40vendure/core@2.0.0-next.27
+      - pkg:npm/%40vendure/core@2.0.0-next.28
+      - pkg:npm/%40vendure/core@2.0.0
+      - pkg:npm/%40vendure/core@2.0.1
+      - pkg:npm/%40vendure/core@2.0.2
+      - pkg:npm/%40vendure/core@2.0.3
+      - pkg:npm/%40vendure/core@2.0.4
+      - pkg:npm/%40vendure/core@2.0.5
+      - pkg:npm/%40vendure/core@2.0.6
+      - pkg:npm/%40vendure/core@2.0.7
+      - pkg:npm/%40vendure/core@2.0.8
+      - pkg:npm/%40vendure/core@2.0.9
+      - pkg:npm/%40vendure/core@2.0.10
+      - pkg:npm/%40vendure/core@2.1.0-next.0
+      - pkg:npm/%40vendure/core@2.1.0-next.1
+      - pkg:npm/%40vendure/core@2.1.0-next.2
+      - pkg:npm/%40vendure/core@2.1.0-next.3
+      - pkg:npm/%40vendure/core@2.1.0-next.4
+      - pkg:npm/%40vendure/core@2.1.0-next.5
+      - pkg:npm/%40vendure/core@2.1.0-next.6
+      - pkg:npm/%40vendure/core@2.1.0-next.7
+      - pkg:npm/%40vendure/core@2.1.0
+      - pkg:npm/%40vendure/core@2.1.1
+      - pkg:npm/%40vendure/core@2.1.2
+      - pkg:npm/%40vendure/core@2.1.3
+      - pkg:npm/%40vendure/core@2.1.4
+      - pkg:npm/%40vendure/core@2.1.5
+      - pkg:npm/%40vendure/core@2.1.6
+      - pkg:npm/%40vendure/core@2.1.7
+      - pkg:npm/%40vendure/core@2.1.8
+      - pkg:npm/%40vendure/core@2.1.9
+      - pkg:npm/%40vendure/core@2.2.0-next.0
+      - pkg:npm/%40vendure/core@2.2.0-next.1
+      - pkg:npm/%40vendure/core@2.2.0-next.2
+      - pkg:npm/%40vendure/core@2.2.0-next.3
+      - pkg:npm/%40vendure/core@2.2.0-next.4
+      - pkg:npm/%40vendure/core@2.2.0-next.5
+      - pkg:npm/%40vendure/core@2.2.0-next.6
+      - pkg:npm/%40vendure/core@2.2.0-next.7
+      - pkg:npm/%40vendure/core@2.2.0-next.8
+      - pkg:npm/%40vendure/core@2.2.0
+      - pkg:npm/%40vendure/core@2.2.1
+      - pkg:npm/%40vendure/core@2.2.2
+      - pkg:npm/%40vendure/core@2.2.3
+      - pkg:npm/%40vendure/core@2.2.4
+      - pkg:npm/%40vendure/core@2.2.5
+      - pkg:npm/%40vendure/core@2.2.6
+      - pkg:npm/%40vendure/core@2.2.7-canary.0
+      - pkg:npm/%40vendure/core@2.2.7
+      - pkg:npm/%40vendure/core@2.3.0
+      - pkg:npm/%40vendure/core@2.3.1
+      - pkg:npm/%40vendure/core@2.3.2
+      - pkg:npm/%40vendure/core@2.3.3
+      - pkg:npm/%40vendure/core@2.3.4
+      - pkg:npm/%40vendure/core@3.0.0-next.0
+      - pkg:npm/%40vendure/core@3.0.0
+      - pkg:npm/%40vendure/core@3.0.1
+      - pkg:npm/%40vendure/core@3.0.2
+      - pkg:npm/%40vendure/core@3.0.3
+      - pkg:npm/%40vendure/core@3.0.4
+      - pkg:npm/%40vendure/core@3.0.5
+      - pkg:npm/%40vendure/core@3.0.6
+      - pkg:npm/%40vendure/core@3.0.7
+      - pkg:npm/%40vendure/core@3.0.8
+      - pkg:npm/%40vendure/core@3.1.0-next.0
+      - pkg:npm/%40vendure/core@3.1.0-next.1
+      - pkg:npm/%40vendure/core@3.1.0-next.2
+      - pkg:npm/%40vendure/core@3.1.0-next.3
+      - pkg:npm/%40vendure/core@3.1.0-next.4
+      - pkg:npm/%40vendure/core@3.1.0
+      - pkg:npm/%40vendure/core@3.1.1
+      - pkg:npm/%40vendure/core@3.1.2
+      - pkg:npm/%40vendure/core@3.1.3
+      - pkg:npm/%40vendure/core@3.1.4
+      - pkg:npm/%40vendure/core@3.1.5
+      - pkg:npm/%40vendure/core@3.1.6
+      - pkg:npm/%40vendure/core@3.1.7
+      - pkg:npm/%40vendure/core@3.1.8
+      - pkg:npm/%40vendure/core@3.2.0
+      - pkg:npm/%40vendure/core@3.2.1
+      - pkg:npm/%40vendure/core@3.2.2
+      - pkg:npm/%40vendure/core@3.2.3
+      - pkg:npm/%40vendure/core@3.2.4
+      - pkg:npm/%40vendure/core@3.3.0
+      - pkg:npm/%40vendure/core@3.3.1
+      - pkg:npm/%40vendure/core@3.3.2
+      - pkg:npm/%40vendure/core@3.3.3
+      - pkg:npm/%40vendure/core@3.3.4-master-202506180847
+      - pkg:npm/%40vendure/core@3.3.4-master-202506181251
+      - pkg:npm/%40vendure/core@3.3.4-master-202506181256
+      - pkg:npm/%40vendure/core@3.3.4-master-202506181504
+      - pkg:npm/%40vendure/core@3.3.4-master-202506181834
+      - pkg:npm/%40vendure/core@3.3.4-master-202506190520
+      - pkg:npm/%40vendure/core@3.3.4-master-202506190557
+      - pkg:npm/%40vendure/core@3.3.4
+      - pkg:npm/%40vendure/core@3.3.5-master-202506190627
+      - pkg:npm/%40vendure/core@3.3.5-master-202506190846
+      - pkg:npm/%40vendure/core@3.3.5-master-202506191033
+      - pkg:npm/%40vendure/core@3.3.5-master-202506191041
+      - pkg:npm/%40vendure/core@3.3.5-master-202506201216
+      - pkg:npm/%40vendure/core@3.3.5-master-202506201217
+      - pkg:npm/%40vendure/core@3.3.5-master-202506201219
+      - pkg:npm/%40vendure/core@3.3.5-master-202506201437
+      - pkg:npm/%40vendure/core@3.3.5-master-202506202132
+      - pkg:npm/%40vendure/core@3.3.5-master-202506231131
+      - pkg:npm/%40vendure/core@3.3.5-master-202506231200
+      - pkg:npm/%40vendure/core@3.3.5-master-202506241144
+      - pkg:npm/%40vendure/core@3.3.5-master-202506241318
+      - pkg:npm/%40vendure/core@3.3.5-master-202506241446
+      - pkg:npm/%40vendure/core@3.3.5-master-202506250629
+      - pkg:npm/%40vendure/core@3.3.5-master-202506250724
+      - pkg:npm/%40vendure/core@3.3.5-master-202506250727
+      - pkg:npm/%40vendure/core@3.3.5-master-202506251305
+      - pkg:npm/%40vendure/core@3.3.5-master-202506251318
+      - pkg:npm/%40vendure/core@3.3.5-master-202506260234
+      - pkg:npm/%40vendure/core@3.3.5-master-202506270234
+      - pkg:npm/%40vendure/core@3.3.5
+      - pkg:npm/%40vendure/core@3.3.6-master-202506280232
+      - pkg:npm/%40vendure/core@3.3.6-master-202506290242
+      - pkg:npm/%40vendure/core@3.3.6-master-202507010243
+      - pkg:npm/%40vendure/core@3.3.6-master-202507010731
+      - pkg:npm/%40vendure/core@3.3.6-master-202507010922
+      - pkg:npm/%40vendure/core@3.3.6-master-202507011151
+      - pkg:npm/%40vendure/core@3.3.6-master-202507020234
+      - pkg:npm/%40vendure/core@3.3.6-master-202507020959
+      - pkg:npm/%40vendure/core@3.3.6-master-202507021511
+      - pkg:npm/%40vendure/core@3.3.6-master-202507030234
+      - pkg:npm/%40vendure/core@3.3.6-master-202507030648
+      - pkg:npm/%40vendure/core@3.3.6-master-202507030732
+      - pkg:npm/%40vendure/core@3.3.6-master-202507030835
+      - pkg:npm/%40vendure/core@3.3.6-master-202507031127
+      - pkg:npm/%40vendure/core@3.3.6-master-202507031258
+      - pkg:npm/%40vendure/core@3.3.6-master-202507031620
+      - pkg:npm/%40vendure/core@3.3.6-master-202507040234
+      - pkg:npm/%40vendure/core@3.3.6-master-202507041203
+      - pkg:npm/%40vendure/core@3.3.6-master-202507050232
+      - pkg:npm/%40vendure/core@3.3.6-master-202507080235
+      - pkg:npm/%40vendure/core@3.3.6-master-202507090236
+      - pkg:npm/%40vendure/core@3.3.6-master-202507100236
+      - pkg:npm/%40vendure/core@3.3.6-master-202507110238
+      - pkg:npm/%40vendure/core@3.3.6-master-202507120238
+      - pkg:npm/%40vendure/core@3.3.6
+      - pkg:npm/%40vendure/core@3.3.7-master-202507150240
+      - pkg:npm/%40vendure/core@3.3.7-master-202507180240
+      - pkg:npm/%40vendure/core@3.3.7
+      - pkg:npm/%40vendure/core@3.3.8-master-202507190235
+      - pkg:npm/%40vendure/core@3.3.8-master-202507220240
+      - pkg:npm/%40vendure/core@3.3.8-master-202507231129
+      - pkg:npm/%40vendure/core@3.3.8-master-202507240240
+      - pkg:npm/%40vendure/core@3.3.8-master-202507250240
+      - pkg:npm/%40vendure/core@3.3.8-master-202507260236
+      - pkg:npm/%40vendure/core@3.3.8-master-202507290247
+      - pkg:npm/%40vendure/core@3.3.8-master-202507300243
+      - pkg:npm/%40vendure/core@3.3.8-master-202507310242
+      - pkg:npm/%40vendure/core@3.3.8-master-202508010249
+      - pkg:npm/%40vendure/core@3.3.8
+      - pkg:npm/%40vendure/core@3.4.0-minor-202506250934
+      - pkg:npm/%40vendure/core@3.4.0
+      - pkg:npm/%40vendure/core@3.4.1-master-202508011655
+      - pkg:npm/%40vendure/core@3.4.1-master-202508020237
+      - pkg:npm/%40vendure/core@3.4.1-master-202508030248
+      - pkg:npm/%40vendure/core@3.4.1-master-202508040248
+      - pkg:npm/%40vendure/core@3.4.1-master-202508050244
+      - pkg:npm/%40vendure/core@3.4.1-master-202508070243
+      - pkg:npm/%40vendure/core@3.4.1-master-202508080243
+      - pkg:npm/%40vendure/core@3.4.1-master-202508120233
+      - pkg:npm/%40vendure/core@3.4.1-master-202508130234
+      - pkg:npm/%40vendure/core@3.4.1-master-202508150236
+      - pkg:npm/%40vendure/core@3.4.1-master-202508200231
+      - pkg:npm/%40vendure/core@3.4.1-master-202508210231
+      - pkg:npm/%40vendure/core@3.4.1
+      - pkg:npm/%40vendure/core@3.4.2-master-202508260231
+      - pkg:npm/%40vendure/core@3.4.2-master-202508270229
+      - pkg:npm/%40vendure/core@3.4.2-master-202508280230
+      - pkg:npm/%40vendure/core@3.4.2-master-202508290230
+      - pkg:npm/%40vendure/core@3.4.2-master-202509020230
+      - pkg:npm/%40vendure/core@3.4.2-master-202509030226
+      - pkg:npm/%40vendure/core@3.4.2-master-202509040226
+      - pkg:npm/%40vendure/core@3.4.2-master-202509050228
+      - pkg:npm/%40vendure/core@3.4.2-master-202509081248
+      - pkg:npm/%40vendure/core@3.4.2-master-202509090229
+      - pkg:npm/%40vendure/core@3.4.2-master-202509110229
+      - pkg:npm/%40vendure/core@3.4.2
+      - pkg:npm/%40vendure/core@3.4.3-master-202509120226
+      - pkg:npm/%40vendure/core@3.4.3-master-202509180227
+      - pkg:npm/%40vendure/core@3.4.3-master-202509190229
+      - pkg:npm/%40vendure/core@3.4.3-master-202509200226
+      - pkg:npm/%40vendure/core@3.4.3-master-202509230228
+      - pkg:npm/%40vendure/core@3.4.3-master-202509240228
+      - pkg:npm/%40vendure/core@3.4.3-master-202509250229
+      - pkg:npm/%40vendure/core@3.4.3-master-202509260228
+      - pkg:npm/%40vendure/core@3.4.3
+      - pkg:npm/%40vendure/core@3.4.4-master-202510030227
+      - pkg:npm/%40vendure/core@3.4.4-master-202510040224
+      - pkg:npm/%40vendure/core@3.4.4-master-202510070227
+      - pkg:npm/%40vendure/core@3.4.4
+      - pkg:npm/%40vendure/core@3.4.5-master-202510090228
+      - pkg:npm/%40vendure/core@3.5.0-minor-202509261210
+      - pkg:npm/%40vendure/core@3.5.0-minor-202510012036
+      - pkg:npm/%40vendure/core@3.5.0-minor-202510031341
+      - pkg:npm/%40vendure/core@3.5.0-minor-202510071456
+      - pkg:npm/%40vendure/core@3.5.0-minor-202510161257
+      - pkg:npm/%40vendure/core@3.5.0-minor-202510201346
+      - pkg:npm/%40vendure/core@3.5.0
+      - pkg:npm/%40vendure/core@3.5.1-master-202510230230
+      - pkg:npm/%40vendure/core@3.5.1-master-202510240229
+      - pkg:npm/%40vendure/core@3.5.1-master-202510250229
+      - pkg:npm/%40vendure/core@3.5.1-master-202510270234
+      - pkg:npm/%40vendure/core@3.5.1-master-202510280230
+      - pkg:npm/%40vendure/core@3.5.1-master-202510290233
+      - pkg:npm/%40vendure/core@3.5.1-master-202510300232
+      - pkg:npm/%40vendure/core@3.5.1-master-202510310232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511010232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511040232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511050232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511060232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511070232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511080229
+      - pkg:npm/%40vendure/core@3.5.1-master-202511110232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511120232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511130232
+      - pkg:npm/%40vendure/core@3.5.1-master-202511140232
+      - pkg:npm/%40vendure/core@3.5.1
+      - pkg:npm/%40vendure/core@3.5.2-master-202511150230
+      - pkg:npm/%40vendure/core@3.5.2-master-202511190231
+      - pkg:npm/%40vendure/core@3.5.2-master-202511220230
+      - pkg:npm/%40vendure/core@3.5.2-master-202511250233
+      - pkg:npm/%40vendure/core@3.5.2-master-202511270232
+      - pkg:npm/%40vendure/core@3.5.2-master-202511280232
+      - pkg:npm/%40vendure/core@3.5.2-master-202511290231
+      - pkg:npm/%40vendure/core@3.5.2-master-202512020233
+      - pkg:npm/%40vendure/core@3.5.2-master-202512040233
+      - pkg:npm/%40vendure/core@3.5.2-master-202512170238
+      - pkg:npm/%40vendure/core@3.5.2-master-202512180239
+      - pkg:npm/%40vendure/core@3.5.2-master-202512190240
+      - pkg:npm/%40vendure/core@3.5.2
+      - pkg:npm/%40vendure/core@3.5.3-master-202512200238
+      - pkg:npm/%40vendure/core@3.5.3-master-202512220245
+      - pkg:npm/%40vendure/core@3.5.3-master-202512300243
+      - pkg:npm/%40vendure/core@3.5.3-master-202601020244
+      - pkg:npm/%40vendure/core@3.5.3-master-202601050252
+      - pkg:npm/%40vendure/core@3.5.3-master-202601070244
+      - pkg:npm/%40vendure/core@3.5.3-master-202601091728
+      - pkg:npm/%40vendure/core@3.5.3-master-202601100240
+      - pkg:npm/%40vendure/core@3.5.3-master-202601130243
+      - pkg:npm/%40vendure/core@3.5.3-master-202601140248
+      - pkg:npm/%40vendure/core@3.5.3-master-202601160244
+      - pkg:npm/%40vendure/core@3.5.3-master-202601170239
+      - pkg:npm/%40vendure/core@3.5.3-master-202601200246
+      - pkg:npm/%40vendure/core@3.5.3-master-202601240241
+      - pkg:npm/%40vendure/core@3.5.3-master-202601270249
+      - pkg:npm/%40vendure/core@3.5.3-master-202601280247
+      - pkg:npm/%40vendure/core@3.5.3-master-202601290259
+      - pkg:npm/%40vendure/core@3.5.3-master-202601300300
+      - pkg:npm/%40vendure/core@3.5.3
+      - pkg:npm/%40vendure/core@3.5.4-master-202601310256
+      - pkg:npm/%40vendure/core@3.5.4-master-202602030303
+      - pkg:npm/%40vendure/core@3.5.4-master-202602040301
+      - pkg:npm/%40vendure/core@3.5.4-master-202602050302
+      - pkg:npm/%40vendure/core@3.5.4-master-202602070258
+      - pkg:npm/%40vendure/core@3.5.4-master-202602100307
+      - pkg:npm/%40vendure/core@3.5.4-master-202602110306
+      - pkg:npm/%40vendure/core@3.5.4-master-202602130306
+      - pkg:npm/%40vendure/core@3.5.4-master-202602140300
+      - pkg:npm/%40vendure/core@3.5.4-master-202602150306
+      - pkg:npm/%40vendure/core@3.5.4-master-202602160305
+      - pkg:npm/%40vendure/core@3.5.4-master-202602170303
+      - pkg:npm/%40vendure/core@3.5.4
+      - pkg:npm/%40vendure/core@3.5.5-master-202602180305
+      - pkg:npm/%40vendure/core@3.5.5-master-202602210258
+      - pkg:npm/%40vendure/core@3.5.5-master-202602220305
+      - pkg:npm/%40vendure/core@3.5.5-master-202602240304
+      - pkg:npm/%40vendure/core@3.5.5-master-202602260301
+      - pkg:npm/%40vendure/core@3.5.5-master-202602270301
+      - pkg:npm/%40vendure/core@3.5.5
+      - pkg:npm/%40vendure/core@3.5.6-master-202602280252
+      - pkg:npm/%40vendure/core@3.5.6-master-202603030304
+      - pkg:npm/%40vendure/core@3.5.6-master-202603050302
+      - pkg:npm/%40vendure/core@3.5.6-master-202603060301
+      - pkg:npm/%40vendure/core@3.5.6-master-202603070254
+      - pkg:npm/%40vendure/core@3.5.6-master-202603110259
+      - pkg:npm/%40vendure/core@3.5.6-master-202603120302
+      - pkg:npm/%40vendure/core@3.5.6-master-202603130301
+      - pkg:npm/%40vendure/core@3.5.6-master-202603140259
+      - pkg:npm/%40vendure/core@3.5.6-master-202603180306
+      - pkg:npm/%40vendure/core@3.5.6-master-202603210257
+      - pkg:npm/%40vendure/core@3.5.6-master-202603250305
+      - pkg:npm/%40vendure/core@3.5.6-master-202603260307
+      - pkg:npm/%40vendure/core@3.5.6-master-202603270307
+      - pkg:npm/%40vendure/core@3.5.6-master-202603280305
+      - pkg:npm/%40vendure/core@3.5.6
+      - pkg:npm/%40vendure/core@3.5.7-master-202603310307
+      - pkg:npm/%40vendure/core@3.5.7
+      - pkg:npm/%40vendure/core@3.6.0-minor-202511061550
+      - pkg:npm/%40vendure/core@3.6.0-minor-202511061555
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512161252
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512161454
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512161537
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512161549
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512162012
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512162029
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512162040
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512170238
+      - pkg:npm/%40vendure/core@3.6.0-minor-202512190240
+      - pkg:npm/%40vendure/core@3.6.0-minor-202601271334
+      - pkg:npm/%40vendure/core@3.6.0-minor-202601280247
+      - pkg:npm/%40vendure/core@3.6.0-minor-202601301732
+      - pkg:npm/%40vendure/core@3.6.0-minor-202601310256
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602050302
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602070258
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602150306
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602170303
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602180305
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602240304
+      - pkg:npm/%40vendure/core@3.6.0-minor-202602270301
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603030304
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603040259
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603050302
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603060300
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603070255
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603111203
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603120302
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603130301
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603140300
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603171314
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603171541
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603180306
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603190306
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603210257
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603240303
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603241009
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603250305
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603251348
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603260307
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603261451
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603270306
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603271527
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603280303
+      - pkg:npm/%40vendure/core@3.6.0-minor-202603310307
+      - pkg:npm/%40vendure/core@3.6.0
+      - pkg:npm/%40vendure/core@3.6.1-master-202604010307
+      - pkg:npm/%40vendure/core@3.6.1-master-202604020307
+      - pkg:npm/%40vendure/core@3.6.1-master-202604030307
+      - pkg:npm/%40vendure/core@3.6.1-master-202604080307
+      - pkg:npm/%40vendure/core@3.6.1-master-202604090307
+      - pkg:npm/%40vendure/core@3.6.1
+      - pkg:npm/%40vendure/core@3.6.2
+      - pkg:npm/%40vendure/core@3.6.3-master-202604140307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604150307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604160307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604170307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604210307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604220307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604240308
+      - pkg:npm/%40vendure/core@3.6.3-master-202604270308
+      - pkg:npm/%40vendure/core@3.6.3-master-202604290307
+      - pkg:npm/%40vendure/core@3.6.3-master-202604300307
+      - pkg:npm/%40vendure/core@3.6.3-master-202605010307
+      - pkg:npm/%40vendure/core@3.6.3-master-202605030307
+      - pkg:npm/%40vendure/core@3.6.3-master-202605050307
+      - pkg:npm/%40vendure/core@3.6.3
+      - pkg:npm/%40vendure/core@3.6.4-master-202605060307
+      - pkg:npm/%40vendure/core@3.6.4-master-202605080306
+      - pkg:npm/%40vendure/core@3.6.4-master-202605090307
+      - pkg:npm/%40vendure/core@3.6.4-master-202605120308
+      - pkg:npm/%40vendure/core@3.6.4-master-202605150308
+      - pkg:npm/%40vendure/core@3.6.4-master-202605160307
+      - pkg:npm/%40vendure/core@3.6.4-master-202605180309
+      - pkg:npm/%40vendure/core@3.6.4-master-202605190308
+      - pkg:npm/%40vendure/core@3.6.4-master-202605200308
+      - pkg:npm/%40vendure/core@3.6.4-master-202605210309
+      - pkg:npm/%40vendure/core@3.6.4-master-202605220308
+      - pkg:npm/%40vendure/core@3.6.4-master-202605261948
+      - pkg:npm/%40vendure/core@3.6.4-master-202605270309
+      - pkg:npm/%40vendure/core@3.6.4-master-202605280309
+      - pkg:npm/%40vendure/core@3.6.4-master-202605290309
+      - pkg:npm/%40vendure/core@3.6.4
+      - pkg:npm/%40vendure/core@3.6.5-master-202606020310
+      - pkg:npm/%40vendure/core@3.6.5-master-202606030310
+      - pkg:npm/%40vendure/core@3.6.5-master-202606060307
+      - pkg:npm/%40vendure/core@3.6.5-master-202606070309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606090308
+      - pkg:npm/%40vendure/core@3.6.5-master-202606100308
+      - pkg:npm/%40vendure/core@3.6.5-master-202606110309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606130308
+      - pkg:npm/%40vendure/core@3.6.5-master-202606170309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606180310
+      - pkg:npm/%40vendure/core@3.6.5-master-202606190310
+      - pkg:npm/%40vendure/core@3.6.5-master-202606200309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606240308
+      - pkg:npm/%40vendure/core@3.6.5-master-202606250308
+      - pkg:npm/%40vendure/core@3.6.5-master-202606260309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606270307
+      - pkg:npm/%40vendure/core@3.6.5-master-202606280309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606290309
+      - pkg:npm/%40vendure/core@3.6.5-master-202606300308
+      - pkg:npm/%40vendure/core@3.6.5-master-202607010309
+      - pkg:npm/%40vendure/core@3.6.5
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604010307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604020306
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604020830
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604030307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604080307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604090307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604100308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604140307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604150307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604160307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604170307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604210307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604220307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604240308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604270308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604290307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202604300307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605010307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605050307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605060307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605080306
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605090307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605120308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605150308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605160307
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605180309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605190309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605200308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605210309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605220309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605280309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202605290309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606020311
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606030311
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606090309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606100309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606110309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606130308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606170310
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606180310
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606190311
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606200309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606240309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606260311
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606270308
+      - pkg:npm/%40vendure/core@3.7.0-minor-202606300309
+      - pkg:npm/%40vendure/core@3.7.0-minor-202607010310
+    fixed_packages:
+      - pkg:npm/%40vendure/core@3.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/vendurehq/vendure
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vendurehq/vendure
+        commit: 3bb04718ea4f9395fda731bd2a4bcfc3afb0a485
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6j36-r6pr-59x4/GHSA-6j36-r6pr-59x4.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-287
+references:
+  - url: https://github.com/vendurehq/vendure
+    reference_type:
+    reference_id:
+  - url: https://github.com/vendurehq/vendure/commit/3bb04718ea4f9395fda731bd2a4bcfc3afb0a485
+    reference_type: other
+    reference_id: 3bb04718ea4f9395fda731bd2a4bcfc3afb0a485
+  - url: https://github.com/vendurehq/vendure/security/advisories/GHSA-6j36-r6pr-59x4
+    reference_type: other
+    reference_id: GHSA-6j36-r6pr-59x4
+  - url: https://github.com/vendurehq/vendure/releases/tag/v3.7.0
+    reference_type: other
+    reference_id: v3.7.0
+exploits: []
+status: Published
+date_published: '2026-09-17 14:50:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

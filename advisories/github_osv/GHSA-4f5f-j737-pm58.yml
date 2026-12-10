@@ -1,0 +1,173 @@
+advisory_id: GHSA-4f5f-j737-pm58
+datasource_id: github_osv/GHSA-4f5f-j737-pm58
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4f5f-j737-pm58/GHSA-4f5f-j737-pm58.json
+aliases:
+  - CVE-2026-62998
+summary: |
+  REDAXO: Unwhitelisted ORDER BY Column in rex_list Allows Authenticated Column Enumeration
+  ### Summary
+  The `rex_list` component reads the SQL sort column directly from the `sort` GET parameter without validating it against the set of columns declared sortable via `setColumnSortable()`. Although the value is wrapped in backticks via `escapeIdentifier()` (preventing classical SQL injection), this still allows any authenticated backend user to ORDER BY any column in the query's FROM tables, including unselected sensitive columns such as `password` from the `rex_user` table, and perform error-based column enumeration.
+
+  ### Details
+  **File:** `redaxo/src/core/lib/list.php:976-982` — `getSortColumn()` returns the raw request parameter without whitelist check:
+  ```php
+  public function getSortColumn($default = null)
+  {
+      if (rex_request('list', 'string') == $this->getName()) {
+          return rex_request('sort', 'string', $default);  // NO validation against sortable columns
+      }
+      return $default;
+  }
+  ```
+
+  **File:** `redaxo/src/core/lib/list.php:899-911` — `prepareQuery()` uses it directly in the ORDER BY clause:
+  ```php
+  protected function prepareQuery($query, array $defaultSort = [])
+  {
+      $sortColumn = $this->getSortColumn();
+      if ('' != $sortColumn) {
+          $sql = rex_sql::factory($this->db);
+          $sortColumn = $sql->escapeIdentifier($sortColumn);  // backtick-wraps, but no whitelist
+          if ($defaultSort || false === stripos($query, ' ORDER BY ')) {
+              $query .= ' ORDER BY ' . $sortColumn . ' ' . $sortType;
+          }
+      }
+  ```
+
+  The users list queries `rex_user` which contains `password`, `previous_passwords`, `password_change_required` — not in the SELECT. Specifying a non-existent column name produces a MySQL `Unknown column` exception whose message is propagated to the user, confirming or denying column existence.
+
+  ### PoC
+  **Column enumeration (error-based):**
+  ```
+  GET /redaxo/index.php?page=users&list=<list_name>&sort=nonexistent_col&sorttype=asc
+  ```
+  Response will contain: `Unknown column 'nonexistent_col' in 'order clause'`
+
+  **Sort by password hash (data ordering leak):**
+  ```
+  GET /redaxo/index.php?page=users&list=<list_name>&sort=password&sorttype=asc
+  ```
+  Users are silently reordered by their Argon2 password hash.
+
+  ### Impact
+  Authenticated backend users (non-admin) can enumerate database column names of internal tables via error messages and manipulate query ordering to include sensitive unselected columns. While this does not allow arbitrary SQL execution due to backtick escaping, it constitutes an information disclosure vulnerability enabling targeted further attacks.
+
+  ### Fix
+  Validate the `sort` request parameter against the whitelist of columns registered with `setColumnSortable()` before use in the query:
+  ```php
+  public function getSortColumn($default = null)
+  {
+      if (rex_request('list', 'string') == $this->getName()) {
+          $requested = rex_request('sort', 'string', $default);
+          if ($requested !== null && $this->hasColumnOption($requested, REX_LIST_OPT_SORT)) {
+              return $requested;
+          }
+      }
+      return $default;
+  }
+  ```
+impacted_packages:
+  - purl: pkg:composer/redaxo/source
+    affected_versions: vers:composer/<=5.21.1
+    fixed_versions: vers:composer/5.21.2
+    affected_packages:
+      - pkg:composer/redaxo/source@5.10.0-beta1
+      - pkg:composer/redaxo/source@5.10.0-beta2
+      - pkg:composer/redaxo/source@5.10.0
+      - pkg:composer/redaxo/source@5.10.1
+      - pkg:composer/redaxo/source@5.11.0-beta1
+      - pkg:composer/redaxo/source@5.11.0
+      - pkg:composer/redaxo/source@5.11.1
+      - pkg:composer/redaxo/source@5.11.2
+      - pkg:composer/redaxo/source@5.12.0-beta1
+      - pkg:composer/redaxo/source@5.12.0-beta2
+      - pkg:composer/redaxo/source@5.12.0-beta3
+      - pkg:composer/redaxo/source@5.12.0
+      - pkg:composer/redaxo/source@5.12.1
+      - pkg:composer/redaxo/source@5.13.0-beta1
+      - pkg:composer/redaxo/source@5.13.0-beta2
+      - pkg:composer/redaxo/source@5.13.0
+      - pkg:composer/redaxo/source@5.13.1
+      - pkg:composer/redaxo/source@5.13.2
+      - pkg:composer/redaxo/source@5.13.3
+      - pkg:composer/redaxo/source@5.14.0-beta1
+      - pkg:composer/redaxo/source@5.14.0-beta2
+      - pkg:composer/redaxo/source@5.14.0
+      - pkg:composer/redaxo/source@5.14.1
+      - pkg:composer/redaxo/source@5.14.2
+      - pkg:composer/redaxo/source@5.14.3
+      - pkg:composer/redaxo/source@5.15.0-beta1
+      - pkg:composer/redaxo/source@5.15.0
+      - pkg:composer/redaxo/source@5.15.1
+      - pkg:composer/redaxo/source@5.16.0-beta1
+      - pkg:composer/redaxo/source@5.16.0
+      - pkg:composer/redaxo/source@5.16.1
+      - pkg:composer/redaxo/source@5.17.0
+      - pkg:composer/redaxo/source@5.17.1
+      - pkg:composer/redaxo/source@5.18.0
+      - pkg:composer/redaxo/source@5.18.1
+      - pkg:composer/redaxo/source@5.18.2
+      - pkg:composer/redaxo/source@5.18.3
+      - pkg:composer/redaxo/source@5.19.0
+      - pkg:composer/redaxo/source@5.20.0
+      - pkg:composer/redaxo/source@5.20.1
+      - pkg:composer/redaxo/source@5.20.2
+      - pkg:composer/redaxo/source@5.21.0-beta1
+      - pkg:composer/redaxo/source@5.21.0
+      - pkg:composer/redaxo/source@5.21.1
+    fixed_packages:
+      - pkg:composer/redaxo/source@5.21.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/redaxo/core
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/redaxo/core
+        commit: c44ba5206a28427984100c994010f2aaa6703efd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4f5f-j737-pm58/GHSA-4f5f-j737-pm58.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-20
+references:
+  - url: https://github.com/redaxo/core
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/releases/tag/5.21.2
+    reference_type: other
+    reference_id: 5.21.2
+  - url: https://github.com/redaxo/core/pull/6580
+    reference_type: other
+    reference_id: 6580
+  - url: https://github.com/redaxo/core/commit/c44ba5206a28427984100c994010f2aaa6703efd
+    reference_type: other
+    reference_id: c44ba5206a28427984100c994010f2aaa6703efd
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62998
+    reference_type:
+    reference_id: CVE-2026-62998
+  - url: https://github.com/redaxo/core/security/advisories/GHSA-4f5f-j737-pm58
+    reference_type: other
+    reference_id: GHSA-4f5f-j737-pm58
+exploits: []
+status: Published
+date_published: '2026-09-24 14:57:07+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.9'
+  risk_score: '1.9'

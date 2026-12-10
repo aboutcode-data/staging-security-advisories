@@ -1,0 +1,276 @@
+advisory_id: GHSA-5q95-hrpc-m3w3
+datasource_id: github_osv/GHSA-5q95-hrpc-m3w3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5q95-hrpc-m3w3/GHSA-5q95-hrpc-m3w3.json
+aliases:
+  - CVE-2026-77420
+summary: |
+  JLine: ReDoS via `HISTORY_IGNORE` Configuration Variable
+  ### Summary
+
+  The JLine3 `HISTORY_IGNORE` variable is converted into a Java regular expression with
+  only partial escaping. As a result, regex metacharacters other than `*` and `:` are
+  passed through to the regex engine. A crafted value such as `(a+)+b` can cause
+  catastrophic backtracking each time a command line is added to history, hanging the
+  reader thread at high CPU.
+
+  ### Details
+
+  In `reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java`,
+  `matchPatterns()` converts `HISTORY_IGNORE` into a regex:
+
+  ```java
+  for (int i = 0; i < patterns.length(); i++) {
+      char ch = patterns.charAt(i);
+      if (ch == '\\') {
+          ch = patterns.charAt(++i);
+          sb.append(ch);
+      } else if (ch == ':') {
+          sb.append('|');
+      } else if (ch == '*') {
+          sb.append('.').append('*');
+      } else {
+          sb.append(ch);
+      }
+  }
+  return line.matches(sb.toString());
+  ```
+
+  This logic translates wildcard syntax but does not escape regex metacharacters such as
+  `(`, `)`, `+`, `?`, `{`, `}`, `[`, and `]`. Those characters therefore reach the Java
+  regex engine unchanged.
+
+  Affected source location:
+  - `reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java`
+  - `matchPatterns(String patterns, String line)`
+
+  ### PoC
+
+  1. Configure `HISTORY_IGNORE` to a malicious pattern, for example:
+
+  ```sh
+  set history-ignore "(a+)+b"
+  ```
+
+  2. At the JLine prompt, enter a long non-matching line:
+
+  ```text
+  aaaaaaaaaaaaaaaaaaaaaaaaaaax
+  ```
+
+  3. Press Enter.
+
+  Expected result:
+  - The prompt does not return.
+  - The reader thread consumes high CPU.
+
+  Reproduction environment:
+  - JLine3 on x86_64 Linux
+  - OpenJDK 25.0.2
+
+  ### Impact
+
+  This is a denial-of-service vulnerability caused by catastrophic regex backtracking.
+  Applications embedding `org.jline:jline-reader` are impacted if they allow
+  `HISTORY_IGNORE` to be configured through user configuration or application settings.
+  The issue is lower severity than the interactive editor findings because the attacker
+  must control configuration, but it can still reliably hang a reader session.
+
+  ### Suggested Fix
+
+  The safest fix for the current git head is to stop treating arbitrary `HISTORY_IGNORE`
+  content as a regex. Instead, escape all characters by default and translate only the
+  intended JLine wildcard syntax (`*`) and separator syntax (`:`).
+
+  Suggested patch:
+
+  ```diff
+  diff --git a/reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java b/reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java
+  --- a/reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java
+  +++ b/reader/src/main/java/org/jline/reader/impl/history/DefaultHistory.java
+  @@
+           StringBuilder sb = new StringBuilder();
+           for (int i = 0; i < patterns.length(); i++) {
+               char ch = patterns.charAt(i);
+               if (ch == '\\') {
+                   ch = patterns.charAt(++i);
+  -                sb.append(ch);
+  +                sb.append(Pattern.quote(Character.toString(ch)));
+               } else if (ch == ':') {
+                   sb.append('|');
+               } else if (ch == '*') {
+                   sb.append('.').append('*');
+               } else {
+  -                sb.append(ch);
+  +                sb.append(Pattern.quote(Character.toString(ch)));
+               }
+           }
+           return line.matches(sb.toString());
+  ```
+
+  ### Credits
+
+  This issue was identified by Michał Majchrowicz and Marcin Wyczechowski, members of the AFINE Team.
+impacted_packages:
+  - purl: pkg:maven/org.jline/jline-reader
+    affected_versions: vers:maven/>=4.0.0|<4.3.1
+    fixed_versions: vers:maven/4.3.1
+    affected_packages:
+      - pkg:maven/org.jline/jline-reader@4.0.0
+      - pkg:maven/org.jline/jline-reader@4.0.2
+      - pkg:maven/org.jline/jline-reader@4.0.3
+      - pkg:maven/org.jline/jline-reader@4.0.4
+      - pkg:maven/org.jline/jline-reader@4.0.5
+      - pkg:maven/org.jline/jline-reader@4.0.6
+      - pkg:maven/org.jline/jline-reader@4.0.7
+      - pkg:maven/org.jline/jline-reader@4.0.8
+      - pkg:maven/org.jline/jline-reader@4.0.9
+      - pkg:maven/org.jline/jline-reader@4.0.10
+      - pkg:maven/org.jline/jline-reader@4.0.11
+      - pkg:maven/org.jline/jline-reader@4.0.12
+      - pkg:maven/org.jline/jline-reader@4.0.13
+      - pkg:maven/org.jline/jline-reader@4.0.14
+      - pkg:maven/org.jline/jline-reader@4.0.15
+      - pkg:maven/org.jline/jline-reader@4.0.16
+      - pkg:maven/org.jline/jline-reader@4.1.0
+      - pkg:maven/org.jline/jline-reader@4.1.1
+      - pkg:maven/org.jline/jline-reader@4.1.2
+      - pkg:maven/org.jline/jline-reader@4.1.3
+      - pkg:maven/org.jline/jline-reader@4.2.0
+      - pkg:maven/org.jline/jline-reader@4.2.1
+      - pkg:maven/org.jline/jline-reader@4.3.0
+    fixed_packages:
+      - pkg:maven/org.jline/jline-reader@4.3.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.jline/jline-reader
+    affected_versions: vers:maven/>=3.0.0|<3.30.15
+    fixed_versions: vers:maven/3.30.15
+    affected_packages:
+      - pkg:maven/org.jline/jline-reader@3.0.0
+      - pkg:maven/org.jline/jline-reader@3.2.0
+      - pkg:maven/org.jline/jline-reader@3.3.0
+      - pkg:maven/org.jline/jline-reader@3.3.1
+      - pkg:maven/org.jline/jline-reader@3.4.0
+      - pkg:maven/org.jline/jline-reader@3.5.0
+      - pkg:maven/org.jline/jline-reader@3.5.1
+      - pkg:maven/org.jline/jline-reader@3.5.2
+      - pkg:maven/org.jline/jline-reader@3.6.0
+      - pkg:maven/org.jline/jline-reader@3.6.1
+      - pkg:maven/org.jline/jline-reader@3.6.2
+      - pkg:maven/org.jline/jline-reader@3.7.0
+      - pkg:maven/org.jline/jline-reader@3.7.1
+      - pkg:maven/org.jline/jline-reader@3.8.0
+      - pkg:maven/org.jline/jline-reader@3.8.1
+      - pkg:maven/org.jline/jline-reader@3.8.2
+      - pkg:maven/org.jline/jline-reader@3.9.0
+      - pkg:maven/org.jline/jline-reader@3.10.0
+      - pkg:maven/org.jline/jline-reader@3.11.0
+      - pkg:maven/org.jline/jline-reader@3.12.0
+      - pkg:maven/org.jline/jline-reader@3.12.1
+      - pkg:maven/org.jline/jline-reader@3.13.0
+      - pkg:maven/org.jline/jline-reader@3.13.1
+      - pkg:maven/org.jline/jline-reader@3.13.2
+      - pkg:maven/org.jline/jline-reader@3.13.3
+      - pkg:maven/org.jline/jline-reader@3.14.0
+      - pkg:maven/org.jline/jline-reader@3.14.1
+      - pkg:maven/org.jline/jline-reader@3.15.0
+      - pkg:maven/org.jline/jline-reader@3.16.0
+      - pkg:maven/org.jline/jline-reader@3.17.0
+      - pkg:maven/org.jline/jline-reader@3.17.1
+      - pkg:maven/org.jline/jline-reader@3.18.0
+      - pkg:maven/org.jline/jline-reader@3.19.0
+      - pkg:maven/org.jline/jline-reader@3.20.0
+      - pkg:maven/org.jline/jline-reader@3.21.0
+      - pkg:maven/org.jline/jline-reader@3.22.0
+      - pkg:maven/org.jline/jline-reader@3.23.0
+      - pkg:maven/org.jline/jline-reader@3.24.0
+      - pkg:maven/org.jline/jline-reader@3.24.1
+      - pkg:maven/org.jline/jline-reader@3.25.0
+      - pkg:maven/org.jline/jline-reader@3.25.1
+      - pkg:maven/org.jline/jline-reader@3.26.0
+      - pkg:maven/org.jline/jline-reader@3.26.1
+      - pkg:maven/org.jline/jline-reader@3.26.2
+      - pkg:maven/org.jline/jline-reader@3.26.3
+      - pkg:maven/org.jline/jline-reader@3.27.0
+      - pkg:maven/org.jline/jline-reader@3.27.1
+      - pkg:maven/org.jline/jline-reader@3.28.0
+      - pkg:maven/org.jline/jline-reader@3.29.0
+      - pkg:maven/org.jline/jline-reader@3.30.0
+      - pkg:maven/org.jline/jline-reader@3.30.1
+      - pkg:maven/org.jline/jline-reader@3.30.2
+      - pkg:maven/org.jline/jline-reader@3.30.3
+      - pkg:maven/org.jline/jline-reader@3.30.4
+      - pkg:maven/org.jline/jline-reader@3.30.5
+      - pkg:maven/org.jline/jline-reader@3.30.6
+      - pkg:maven/org.jline/jline-reader@3.30.7
+      - pkg:maven/org.jline/jline-reader@3.30.8
+      - pkg:maven/org.jline/jline-reader@3.30.9
+      - pkg:maven/org.jline/jline-reader@3.30.10
+      - pkg:maven/org.jline/jline-reader@3.30.11
+      - pkg:maven/org.jline/jline-reader@3.30.12
+      - pkg:maven/org.jline/jline-reader@3.30.13
+      - pkg:maven/org.jline/jline-reader@3.30.14
+    fixed_packages:
+      - pkg:maven/org.jline/jline-reader@3.30.15
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/jline/jline3
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jline/jline3
+        commit: 341ee69ccc57b7733c1b40d6993219b64b3206ae
+        patch_text:
+      - vcs_url: https://github.com/jline/jline3
+        commit: 1d5fc3099e77938b971e197211cad2d4fbb17541
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5q95-hrpc-m3w3/GHSA-5q95-hrpc-m3w3.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/jline/jline3
+    reference_type:
+    reference_id:
+  - url: https://github.com/jline/jline3/security/advisories/GHSA-5q95-hrpc-m3w3
+    reference_type:
+    reference_id:
+  - url: https://github.com/jline/jline3/commit/1d5fc3099e77938b971e197211cad2d4fbb17541
+    reference_type: other
+    reference_id: 1d5fc3099e77938b971e197211cad2d4fbb17541
+  - url: https://github.com/jline/jline3/pull/2012
+    reference_type: other
+    reference_id: 2012
+  - url: https://github.com/jline/jline3/pull/2018
+    reference_type: other
+    reference_id: 2018
+  - url: https://github.com/jline/jline3/commit/341ee69ccc57b7733c1b40d6993219b64b3206ae
+    reference_type: other
+    reference_id: 341ee69ccc57b7733c1b40d6993219b64b3206ae
+  - url: https://github.com/jline/jline3/releases/tag/4.3.1
+    reference_type: other
+    reference_id: 4.3.1
+  - url: https://github.com/jline/jline3/releases/tag/jline-3.30.15
+    reference_type: other
+    reference_id: jline-3.30.15
+exploits: []
+status: Published
+date_published: '2026-09-23 18:12:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.0'
+  risk_score: '2.5'

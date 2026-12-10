@@ -1,0 +1,87 @@
+advisory_id: packagist/league/commonmark/GHSA-f8fg-pg57-v4j8
+datasource_id: gitlab/packagist/league/commonmark/GHSA-f8fg-pg57-v4j8
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-f8fg-pg57-v4j8.yml
+aliases:
+  - GHSA-f8fg-pg57-v4j8
+summary: |
+  league/commonmark XSS: `on*` event-handler filter in `AttributesExtension` bypassed with a U+000C form feed
+  The `AttributesExtension` documents a security guarantee:
+
+  > **Note:** Attributes starting with `on` (e.g. `onclick` or `onerror`) are capable of executing
+  > JavaScript code and are therefore **never allowed by default**. You must explicitly add them to
+  > the `allow` list if you want to use them.
+  >
+  > — `docs/2.x/extensions/attributes.md`
+
+  Prefixing the attribute name with a single U+000C FORM FEED byte defeats that guarantee.
+  `{<FF>onclick="alert(1)"}` passes through `AttributesHelper::filterAttributes()` untouched and is
+  written verbatim into the output, where browsers parse it as a genuine `onclick` handler.
+
+  The same prefix defeats the `allow_unsafe_links` check, letting a `javascript:` URI through on
+  `href` / `src` even when `allow_unsafe_links` is `false`.
+
+  This bypasses the fix shipped in the **2.7.0 security release** ("Fix XSS in AttributesExtension",
+  43207253ea5f14867c77c697cd3838c446cadcea), which added `filterAttributes()` for the express
+  purpose of blocking these attributes.
+
+  Throughout this report `<FF>` denotes a literal U+000C byte (`"\x0C"` in PHP). It is invisible in
+  rendered text, so all payloads below are written with PHP escape sequences to stay unambiguous.
+impacted_packages:
+  - purl: pkg:composer/league/commonmark
+    affected_versions: vers:composer/>=2.7.0|<2.9.1
+    fixed_versions: vers:composer/2.9.1
+    affected_packages:
+      - pkg:composer/league/commonmark@2.7.0
+      - pkg:composer/league/commonmark@2.7.1
+      - pkg:composer/league/commonmark@2.8.0
+      - pkg:composer/league/commonmark@2.8.1
+      - pkg:composer/league/commonmark@2.8.2
+      - pkg:composer/league/commonmark@2.8.3
+      - pkg:composer/league/commonmark@2.9.0
+    fixed_packages:
+      - pkg:composer/league/commonmark@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/thephpleague/commonmark
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/thephpleague/commonmark
+        commit: dfcdf4554c16aa37c15e3a5ee3243ee26147c239
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-f8fg-pg57-v4j8.yml
+weaknesses:
+  - CWE-1035
+  - CWE-937
+  - CWE-86
+  - CWE-79
+references:
+  - url: https://github.com/thephpleague/commonmark/commit/dfcdf4554c16aa37c15e3a5ee3243ee26147c239
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/releases/tag/2.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/security/advisories/GHSA-f8fg-pg57-v4j8
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-f8fg-pg57-v4j8
+    reference_type:
+    reference_id: GHSA-f8fg-pg57-v4j8
+exploits: []
+status: Published
+date_published: '2026-09-01 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,70 @@
+advisory_id: GHSA-fjwv-jf2v-j499
+datasource_id: github_osv/GHSA-fjwv-jf2v-j499
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-fjwv-jf2v-j499/GHSA-fjwv-jf2v-j499.json
+aliases:
+  - CVE-2026-61681
+summary: |
+  Hatchet: SSRF via Unsigned UnsubscribeURL in SNS UnsubscribeConfirmation Handler
+  ### Summary
+    The SNS `UnsubscribeConfirmation` handler in `internal/integrations/ingestors/sns/sns.go` makes an unvalidated
+    `http.Get()` call to `payload.UnsubscribeURL` without any URL restriction. Because `UnsubscribeURL` is intentionally
+    excluded from the `BuildSignature()` signed field list, an attacker can replace this field in a legitimately
+    AWS-signed message with an arbitrary internal URL, bypassing the `VerifyPayload()` signature check entirely and
+    triggering a Server-Side Request Forgery (SSRF) against internal infrastructure — including the EC2 Instance Metadata
+    Service (IMDS) at `169.254.169.254`.
+
+   ### Impact
+
+    This is a Server-Side Request Forgery (SSRF) vulnerability. An attacker with a Hatchet account and an AWS Free Tier
+    account can:
+
+    - Reach the EC2 IMDS endpoint and retrieve IAM temporary credentials if Hatchet is deployed on AWS
+    - Port-scan and probe internal services not exposed to the internet
+    - Access internal HTTP APIs (e.g., Kubernetes API server, internal dashboards) from the Hatchet server's network
+    context
+impacted_packages:
+  - purl: pkg:github/hatchet-dev/hatchet
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/hatchet-dev/hatchet
+        commit: 2d211bce16e5022afaf95780de82dc30e0bcba98
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-fjwv-jf2v-j499/GHSA-fjwv-jf2v-j499.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/hatchet-dev/hatchet
+    reference_type:
+    reference_id:
+  - url: https://github.com/hatchet-dev/hatchet/commit/2d211bce16e5022afaf95780de82dc30e0bcba98
+    reference_type: other
+    reference_id: 2d211bce16e5022afaf95780de82dc30e0bcba98
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61681
+    reference_type:
+    reference_id: CVE-2026-61681
+  - url: https://github.com/hatchet-dev/hatchet/security/advisories/GHSA-fjwv-jf2v-j499
+    reference_type: other
+    reference_id: GHSA-fjwv-jf2v-j499
+exploits: []
+status: Published
+date_published: '2026-09-22 20:34:12+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.7'
+  risk_score: '1.9'

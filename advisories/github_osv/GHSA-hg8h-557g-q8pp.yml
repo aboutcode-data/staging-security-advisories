@@ -1,0 +1,102 @@
+advisory_id: GHSA-hg8h-557g-q8pp
+datasource_id: github_osv/GHSA-hg8h-557g-q8pp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hg8h-557g-q8pp/GHSA-hg8h-557g-q8pp.json
+aliases:
+  - CVE-2025-61682
+summary: |
+  Semantic MediaWiki vulnerable to stored XSS through wikitext via improper use of non-reserved data attributes
+  ### Summary
+  The SemanticMediaWiki extension inserts the unsanitized value of a data attribute into the DOM as HTML, allowing for stored XSS through wikitext.
+
+  ### Details
+
+  In `ext.smw.js`, the `data-subtab` attribute of all elements with the `smw-subtab` class is parsed as JSON and appended to the `innerHTML` of the element:
+  https://github.com/SemanticMediaWiki/SemanticMediaWiki/blob/62f1fa765b626e21d88999b97a3e8029db9fd385/res/smw/ext.smw.js#L37-L42
+  However, most data attributes (except for reserved ones) like `data-subtab` can be used in wikitext. Therefore, it is possible to insert arbitrary HTML and JS through wikitext.
+  The decoded (`"` will turn to `&quot;`, but it will be decoded when it is retrieved through `.dataset`) value of the `data-subtab` attribute in the payload is `"<img src='' onerror=alert(1)>"`. This is valid JSON and returns a string with `<img src='' onerror=alert(1)>` when being decoded.
+
+  ### PoC
+
+  1. Create a page with the following contents:
+  ```html
+  {{#tag:div|
+  |class=smw-subtab
+  |data-subtab=""<img src='' onerror=alert(1)>""
+  }}
+  ```
+  2. Visit the page
+
+  <img width="991" height="465" alt="image" src="https://github.com/user-attachments/assets/5d28d852-72d6-41dc-a59a-faac1610015f" />
+  <img width="497" height="69" alt="image" src="https://github.com/user-attachments/assets/02309390-0b40-46d9-b690-de8cd25dba59" />
+
+  ### Impact
+
+  Arbitrary HTML can be inserted into the DOM by any user with the `edit` right, allowing for JavaScript to be executed.
+impacted_packages:
+  - purl: pkg:composer/mediawiki/semantic-media-wiki
+    affected_versions: vers:composer/>=3.1.0|<7.0.0
+    fixed_versions: vers:composer/7.0.0
+    affected_packages:
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.3
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.4
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.5
+      - pkg:composer/mediawiki/semantic-media-wiki@3.1.6
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0-rc.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0-rc.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.0
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.1
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.2
+      - pkg:composer/mediawiki/semantic-media-wiki@3.2.3
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@4.0.2
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.1
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.2
+      - pkg:composer/mediawiki/semantic-media-wiki@4.1.3
+      - pkg:composer/mediawiki/semantic-media-wiki@4.2.0
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.1
+      - pkg:composer/mediawiki/semantic-media-wiki@5.0.2
+      - pkg:composer/mediawiki/semantic-media-wiki@5.1.0
+      - pkg:composer/mediawiki/semantic-media-wiki@6.0.0
+      - pkg:composer/mediawiki/semantic-media-wiki@6.0.1
+    fixed_packages:
+      - pkg:composer/mediawiki/semantic-media-wiki@7.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hg8h-557g-q8pp/GHSA-hg8h-557g-q8pp.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki
+    reference_type:
+    reference_id:
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki/releases/tag/7.0.0
+    reference_type: other
+    reference_id: 7.0.0
+  - url: https://github.com/SemanticMediaWiki/SemanticMediaWiki/security/advisories/GHSA-hg8h-557g-q8pp
+    reference_type: other
+    reference_id: GHSA-hg8h-557g-q8pp
+exploits: []
+status: Published
+date_published: '2026-09-18 16:07:29+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

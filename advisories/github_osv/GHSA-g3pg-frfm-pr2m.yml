@@ -1,0 +1,78 @@
+advisory_id: GHSA-g3pg-frfm-pr2m
+datasource_id: github_osv/GHSA-g3pg-frfm-pr2m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-g3pg-frfm-pr2m/GHSA-g3pg-frfm-pr2m.json
+aliases:
+  - CVE-2026-61709
+summary: |
+  OpenFGA: ListUsers returns a deliberately-excluded user when a `but not` exclusion under a type-bound wildcard is intersected (`and`) with another relation that also grants that user
+  ### Description
+
+  In OpenFGA, the ListUsers API could incorrectly return a user who should have been excluded.
+
+
+  ### Preconditions
+
+  This applies if all of the following are present:
+
+  - The authorization model contains a relation defined as an intersection (and) where at least one operand is an exclusion of the form base but not excluded: e.g. `rel1: (public_user but not blocked) and rel2`
+  - The base side of that exclusion is granted through a type-bound public wildcard (e.g. user:*).
+  - A user excluded by the but not clause is also granted, via a concrete tuple, through another operand of the intersection.
+  - Your application uses ListUsers to enumerate or enforce access
+
+  ### Fix
+
+  Upgrade to OpenFGA v1.18.1 or greater.
+
+  ### Acknowledgements
+
+  OpenFGA would like to thank @5ud0er for the detailed report.
+impacted_packages:
+  - purl: pkg:github/openfga/openfga
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/openfga/openfga
+        commit: 171806c93b86bca29e0212ceb8b6ee9c48eb9ac3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-g3pg-frfm-pr2m/GHSA-g3pg-frfm-pr2m.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-281
+references:
+  - url: https://github.com/openfga/openfga
+    reference_type:
+    reference_id:
+  - url: https://github.com/openfga/openfga/commit/171806c93b86bca29e0212ceb8b6ee9c48eb9ac3
+    reference_type: other
+    reference_id: 171806c93b86bca29e0212ceb8b6ee9c48eb9ac3
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61709
+    reference_type:
+    reference_id: CVE-2026-61709
+  - url: https://github.com/openfga/openfga/security/advisories/GHSA-g3pg-frfm-pr2m
+    reference_type: other
+    reference_id: GHSA-g3pg-frfm-pr2m
+  - url: https://github.com/openfga/openfga/releases/tag/v1.18.1
+    reference_type: other
+    reference_id: v1.18.1
+exploits: []
+status: Published
+date_published: '2026-09-16 22:15:09+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

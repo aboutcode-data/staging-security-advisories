@@ -1,0 +1,153 @@
+advisory_id: GHSA-w998-qmw9-mf4m
+datasource_id: github_osv/GHSA-w998-qmw9-mf4m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w998-qmw9-mf4m/GHSA-w998-qmw9-mf4m.json
+aliases:
+  - CVE-2026-63002
+summary: |
+  REDAXO: Stored XSS in Mediapool Sync Page via Unescaped Filesystem Filenames
+  ### Summary
+  The mediapool sync page (`sync.php`) renders filenames from the `/media` filesystem directory directly into HTML without applying `rex_escape()` (i.e., `htmlspecialchars`). Any file placed in the media directory whose filename contains HTML metacharacters will execute JavaScript in the browser of any backend user who views the sync page.
+
+  ### Details
+  In `redaxo/src/addons/mediapool/pages/sync.php`, the variable `$diffFiles` is populated from actual filesystem filenames (files in `/media/` not yet registered in the database). These filenames are then rendered without escaping:
+
+  **File:** `redaxo/src/addons/mediapool/pages/sync.php:119-120`
+  ```php
+  foreach ($diffFiles as $file) {
+      if (is_writable(rex_path::media($file))) {
+          $e = [];
+          $e['label'] = '<label>' . $file . '</label>';          // NO rex_escape!
+          $e['field'] = '<input type="checkbox" name="sync_files[]" value="' . $file . '" />'; // NO rex_escape!
+          $writable[] = $e;
+      } else {
+          $notWritable[] = $file;
+      }
+  }
+  ```
+
+  **File:** `redaxo/src/addons/mediapool/pages/sync.php:170`
+  ```php
+  $fragment->setVar('body', '<ul><li>' . implode('</li><li>', $notWritable) . '</li></ul>', false);
+  // $notWritable contains unescaped filenames
+  ```
+
+  By contrast, all other filename displays in the codebase use `rex_escape($fname)` (e.g., `media.detail.php:236`, `media.list.php`). The sync page is accessible to any backend user with the `media[sync]` permission (not exclusively admins).
+
+  ### PoC
+  1. Place a file named `<img src=x onerror=alert(document.cookie)>.txt` into the REDAXO `/media/` directory (via backup restore or server access) without adding it to the media database.
+  2. Log in as any backend user with `media[sync]` permission.
+  3. Navigate to **Mediapool → Sync**.
+  4. The XSS payload executes immediately, stealing the admin session cookie.
+
+  ### Impact
+  Stored XSS in the admin panel. An attacker who can place files in the media directory (via admin-level backup restore or server access) can achieve persistent XSS against all users who visit the sync page, including higher-privileged admins. This enables session hijacking, credential theft, and full CMS takeover.
+
+  ### Fix
+  Apply `rex_escape()` to all filename variables before inserting into HTML:
+  ```php
+  $e['label'] = '<label>' . rex_escape($file) . '</label>';
+  $e['field'] = '<input type="checkbox" name="sync_files[]" value="' . rex_escape($file) . '" />';
+  // ...
+  $fragment->setVar('body', '<ul><li>' . implode('</li><li>', array_map('rex_escape', $notWritable)) . '</li></ul>', false);
+  ```
+impacted_packages:
+  - purl: pkg:composer/redaxo/source
+    affected_versions: vers:composer/<=5.21.1
+    fixed_versions: vers:composer/5.21.2
+    affected_packages:
+      - pkg:composer/redaxo/source@5.10.0-beta1
+      - pkg:composer/redaxo/source@5.10.0-beta2
+      - pkg:composer/redaxo/source@5.10.0
+      - pkg:composer/redaxo/source@5.10.1
+      - pkg:composer/redaxo/source@5.11.0-beta1
+      - pkg:composer/redaxo/source@5.11.0
+      - pkg:composer/redaxo/source@5.11.1
+      - pkg:composer/redaxo/source@5.11.2
+      - pkg:composer/redaxo/source@5.12.0-beta1
+      - pkg:composer/redaxo/source@5.12.0-beta2
+      - pkg:composer/redaxo/source@5.12.0-beta3
+      - pkg:composer/redaxo/source@5.12.0
+      - pkg:composer/redaxo/source@5.12.1
+      - pkg:composer/redaxo/source@5.13.0-beta1
+      - pkg:composer/redaxo/source@5.13.0-beta2
+      - pkg:composer/redaxo/source@5.13.0
+      - pkg:composer/redaxo/source@5.13.1
+      - pkg:composer/redaxo/source@5.13.2
+      - pkg:composer/redaxo/source@5.13.3
+      - pkg:composer/redaxo/source@5.14.0-beta1
+      - pkg:composer/redaxo/source@5.14.0-beta2
+      - pkg:composer/redaxo/source@5.14.0
+      - pkg:composer/redaxo/source@5.14.1
+      - pkg:composer/redaxo/source@5.14.2
+      - pkg:composer/redaxo/source@5.14.3
+      - pkg:composer/redaxo/source@5.15.0-beta1
+      - pkg:composer/redaxo/source@5.15.0
+      - pkg:composer/redaxo/source@5.15.1
+      - pkg:composer/redaxo/source@5.16.0-beta1
+      - pkg:composer/redaxo/source@5.16.0
+      - pkg:composer/redaxo/source@5.16.1
+      - pkg:composer/redaxo/source@5.17.0
+      - pkg:composer/redaxo/source@5.17.1
+      - pkg:composer/redaxo/source@5.18.0
+      - pkg:composer/redaxo/source@5.18.1
+      - pkg:composer/redaxo/source@5.18.2
+      - pkg:composer/redaxo/source@5.18.3
+      - pkg:composer/redaxo/source@5.19.0
+      - pkg:composer/redaxo/source@5.20.0
+      - pkg:composer/redaxo/source@5.20.1
+      - pkg:composer/redaxo/source@5.20.2
+      - pkg:composer/redaxo/source@5.21.0-beta1
+      - pkg:composer/redaxo/source@5.21.0
+      - pkg:composer/redaxo/source@5.21.1
+    fixed_packages:
+      - pkg:composer/redaxo/source@5.21.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/redaxo/core
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/redaxo/core
+        commit: 2daaa3a30570bc76a82f63fd21fb8c9c2cd5dc7c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w998-qmw9-mf4m/GHSA-w998-qmw9-mf4m.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/redaxo/core
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/commit/2daaa3a30570bc76a82f63fd21fb8c9c2cd5dc7c
+    reference_type: other
+    reference_id: 2daaa3a30570bc76a82f63fd21fb8c9c2cd5dc7c
+  - url: https://github.com/redaxo/core/releases/tag/5.21.2
+    reference_type: other
+    reference_id: 5.21.2
+  - url: https://github.com/redaxo/core/pull/6581
+    reference_type: other
+    reference_id: 6581
+  - url: https://github.com/redaxo/core/security/advisories/GHSA-w998-qmw9-mf4m
+    reference_type: other
+    reference_id: GHSA-w998-qmw9-mf4m
+exploits: []
+status: Published
+date_published: '2026-09-23 14:06:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.3'
+  risk_score: '2.1'

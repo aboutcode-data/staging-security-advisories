@@ -1,0 +1,158 @@
+advisory_id: packagist/league/commonmark/GHSA-jjv6-8j6v-6j52
+datasource_id: gitlab/packagist/league/commonmark/GHSA-jjv6-8j6v-6j52
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-jjv6-8j6v-6j52.yml
+aliases:
+  - GHSA-jjv6-8j6v-6j52
+summary: |
+  league/commonmark: Denial of service in the SmartPunct and Attributes extensions
+  Two first-party extensions contain quadratic parsing paths. Both ship with the library but must be explicitly registered on the `Environment`; neither is included in `CommonMarkConverter`, `GithubFlavoredMarkdownConverter`, or `GithubFlavoredMarkdownExtension`. **Applications that do not register `SmartPunctExtension` or `AttributesExtension` are not affected by this advisory.**
+
+  **1. `SmartPunctExtension` — quote replacement recopies the whole text node (affected from 2.0.0).**
+
+  `ReplaceUnpairedQuotesListener` converts each unpaired `Quote` node back to a `Text` node and merges it into its neighbours via `AdjacentTextMerger`. The merge reads the left node's literal into a local variable, appends to that variable, and writes it back — and because the read aliases the node's string, every append copies the entire accumulated literal rather than only the bytes added. The listener runs this once per surviving unpaired quote against the same continuously growing text node, so the same buffer is fully re-copied a linear number of times.
+
+  A 1.2 MB document of alternating text segments and apostrophes takes 34.9 seconds to convert, against 0.069 seconds for the same input with the extension not registered.
+
+  Hardened configuration makes this *worse* rather than better: `QuoteParser` appends the `Quote` node to the AST before pushing it onto the delimiter stack, so `max_delimiters_per_line` removes the quote-pairing work while leaving every node the listener must process.
+
+  **2. `AttributesExtension` — block-level attribute runs re-scan their siblings (affected from 1.5.0).**
+
+  `AttributesListener::findTargetAndDirection()` walks the entire remaining sibling chain for every block-level `Attributes` node whose target is the following node. The backward half of that walk returns immediately for such nodes, and the forward half stops only at a sibling that is not itself an attributes node — which a contiguous run never provides — so a run of k nodes costs k(k-1)/2 steps.
+
+  An input placing each `{#a}` on its own line, with a single reference definition to keep the run contiguous, takes 28.4 seconds at 16,000 attribute blocks while producing **zero bytes of output**.
+
+  This is the block-level counterpart of GHSA-g2gp-3wwq-f4ph, patched in 2.9.0. **That fix is incomplete:** the early break it introduced is guarded on the node being an `AttributesInline`, so block-level `Attributes` nodes still re-scan. Applications that upgraded to 2.9.0 specifically to address GHSA-g2gp-3wwq-f4ph remain exposed to this variant.
+
+  **3. `AttributesExtension` — class lists are rebuilt on every merge (affected from 1.5.0).**
+
+  `AttributesHelper::mergeAttributes()` round-trips the accumulated class list through `explode` and `implode` on each merge. An `#id` attribute assigns a scalar and skips the branch entirely, but a `.class` attribute appends to an array which is then imploded to a string, written to the target node, and read back on the next iteration — so the *i*th merge pays a cost proportional to *i* three separate times.
+
+  `{.c}` repeated 32,000 times takes 33.5 seconds, against 0.26 seconds for byte-identical input using `{#a}` — a 130x gap that widens with input size. Both the inline and the block-level attribute paths are affected.
+
+  **Overall impact.** An unauthenticated attacker who can submit Markdown to an affected application can consume disproportionate CPU time with a comparatively small request, occupying PHP workers and preventing legitimate requests from completing. The impact is limited to availability: no data is disclosed, rendered output is unchanged, and no rendering restriction is bypassed.
+
+  No library-level configuration gates any of these paths. For the Attributes extension in particular, neither the `attributes/allow` allow-list nor the `on*` event-handler hardening added in 2.7.0 has any effect, because the expensive work happens while parsing and resolving the AST, before any attribute filtering or rendering takes place.
+impacted_packages:
+  - purl: pkg:composer/league/commonmark
+    affected_versions: vers:composer/>=1.5.0|<2.9.1
+    fixed_versions: vers:composer/2.9.1
+    affected_packages:
+      - pkg:composer/league/commonmark@1.5.0
+      - pkg:composer/league/commonmark@1.5.1
+      - pkg:composer/league/commonmark@1.5.2
+      - pkg:composer/league/commonmark@1.5.3
+      - pkg:composer/league/commonmark@1.5.4
+      - pkg:composer/league/commonmark@1.5.5
+      - pkg:composer/league/commonmark@1.5.6
+      - pkg:composer/league/commonmark@1.5.7
+      - pkg:composer/league/commonmark@1.5.8
+      - pkg:composer/league/commonmark@1.6.0
+      - pkg:composer/league/commonmark@1.6.1
+      - pkg:composer/league/commonmark@1.6.2
+      - pkg:composer/league/commonmark@1.6.3
+      - pkg:composer/league/commonmark@1.6.4
+      - pkg:composer/league/commonmark@1.6.5
+      - pkg:composer/league/commonmark@1.6.6
+      - pkg:composer/league/commonmark@1.6.7
+      - pkg:composer/league/commonmark@2.0.0-beta1
+      - pkg:composer/league/commonmark@2.0.0-beta2
+      - pkg:composer/league/commonmark@2.0.0-beta3
+      - pkg:composer/league/commonmark@2.0.0-rc1
+      - pkg:composer/league/commonmark@2.0.0-rc2
+      - pkg:composer/league/commonmark@2.0.0
+      - pkg:composer/league/commonmark@2.0.1
+      - pkg:composer/league/commonmark@2.0.2
+      - pkg:composer/league/commonmark@2.0.3
+      - pkg:composer/league/commonmark@2.0.4
+      - pkg:composer/league/commonmark@2.1.0
+      - pkg:composer/league/commonmark@2.1.1
+      - pkg:composer/league/commonmark@2.1.2
+      - pkg:composer/league/commonmark@2.1.3
+      - pkg:composer/league/commonmark@2.2.0
+      - pkg:composer/league/commonmark@2.2.1
+      - pkg:composer/league/commonmark@2.2.2
+      - pkg:composer/league/commonmark@2.2.3
+      - pkg:composer/league/commonmark@2.2.4
+      - pkg:composer/league/commonmark@2.2.5
+      - pkg:composer/league/commonmark@2.3.0
+      - pkg:composer/league/commonmark@2.3.1
+      - pkg:composer/league/commonmark@2.3.2
+      - pkg:composer/league/commonmark@2.3.3
+      - pkg:composer/league/commonmark@2.3.4
+      - pkg:composer/league/commonmark@2.3.5
+      - pkg:composer/league/commonmark@2.3.6
+      - pkg:composer/league/commonmark@2.3.7
+      - pkg:composer/league/commonmark@2.3.8
+      - pkg:composer/league/commonmark@2.3.9
+      - pkg:composer/league/commonmark@2.4.0
+      - pkg:composer/league/commonmark@2.4.1
+      - pkg:composer/league/commonmark@2.4.2
+      - pkg:composer/league/commonmark@2.4.3
+      - pkg:composer/league/commonmark@2.4.4
+      - pkg:composer/league/commonmark@2.5.0
+      - pkg:composer/league/commonmark@2.5.1
+      - pkg:composer/league/commonmark@2.5.2
+      - pkg:composer/league/commonmark@2.5.3
+      - pkg:composer/league/commonmark@2.6.0
+      - pkg:composer/league/commonmark@2.6.1
+      - pkg:composer/league/commonmark@2.6.2
+      - pkg:composer/league/commonmark@2.7.0
+      - pkg:composer/league/commonmark@2.7.1
+      - pkg:composer/league/commonmark@2.8.0
+      - pkg:composer/league/commonmark@2.8.1
+      - pkg:composer/league/commonmark@2.8.2
+      - pkg:composer/league/commonmark@2.8.3
+      - pkg:composer/league/commonmark@2.9.0
+    fixed_packages:
+      - pkg:composer/league/commonmark@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/thephpleague/commonmark
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/thephpleague/commonmark
+        commit: 04a5d11ef6bf2d0b927310810d6a2a85d3c184b9
+        patch_text:
+      - vcs_url: https://github.com/thephpleague/commonmark
+        commit: 2f611b599c51661b005dc45c16ceaa547546e687
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-jjv6-8j6v-6j52.yml
+weaknesses:
+  - CWE-1035
+  - CWE-937
+  - CWE-407
+  - CWE-1050
+references:
+  - url: https://github.com/thephpleague/commonmark/commit/04a5d11ef6bf2d0b927310810d6a2a85d3c184b9
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/commit/2f611b599c51661b005dc45c16ceaa547546e687
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/releases/tag/2.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/security/advisories/GHSA-jjv6-8j6v-6j52
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-jjv6-8j6v-6j52
+    reference_type:
+    reference_id: GHSA-jjv6-8j6v-6j52
+exploits: []
+status: Published
+date_published: '2026-09-01 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

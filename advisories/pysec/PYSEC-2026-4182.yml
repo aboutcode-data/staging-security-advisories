@@ -1,0 +1,109 @@
+advisory_id: PYSEC-2026-4182
+datasource_id: pysec/PYSEC-2026-4182
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+aliases:
+  - CVE-2026-61652
+  - GHSA-6cp7-3m3c-5x5c
+summary: |
+  Zapros: Streaming decoders ignored the requested chunk size, allowing a single compressed response chunk to allocate unbounded memory (decompression bomb)
+  ### Impact
+
+  Denial of service via memory exhaustion. Affects all callers who streamed compressed responses relying on the chunk size — explicit (`iter_bytes(chunk_size=...)`) or the default — to bound memory. The decoder ignored that bound, so a chunk could be far larger than requested and a single compressed response could overflow memory.
+
+  ```python
+  import gzip, zapros
+
+  # Server returns ~1 GiB of zeros gzip-compressed to ~1 MiB,
+  # with header: Content-Encoding: gzip
+  bomb = gzip.compress(b"\0" * 1_000_000_000)  # ~1 MiB on the wire
+
+  with zapros.stream("GET", "https://malicious.example/bomb") as response:
+      # Caller asks for 8 KiB chunks, expecting bounded memory:
+      for chunk in response.iter_bytes(chunk_size=8192):
+          ...  # first `chunk` is ~1 GiB, not 8 KiB -> memory exhaustion
+  ```
+
+  ### Patches
+
+  Upgrade to `0.14.0` or later. The decoders now bound the output of each decompression step to the requested `chunk_size`: gzip/deflate via `zlib`'s `max_length` + `unconsumed_tail`, brotli via `output_buffer_limit`, and zstd via a bounded `stream_writer`. Peak memory during streaming decode is now proportional to `chunk_size` for all supported encodings.
+
+  ### Workarounds
+
+  For unpatched versions:
+  - Read the still-compressed body with `Response.iter_raw()` / `Response.async_iter_raw()`, which bypass the built-in decoders, and decompress it yourself with an explicit output-size bound (e.g. `zlib`'s `max_length`), aborting once a configured limit is exceeded.
+  - Where feasible, send `Accept-Encoding: identity` to disable response compression so bodies are not decompressed client-side.
+  - Avoid decoding response bodies from untrusted servers.
+impacted_packages:
+  - purl: pkg:pypi/zapros
+    affected_versions: vers:pypi/0.2.0|0.2.1|0.2.2|0.2.3|0.3.0|0.4.0|0.5.0|0.5.1|0.6.0|0.7.0|0.8.0|0.9.0|0.10.0|0.11.0|0.11.1|0.12.0|0.13.0
+    fixed_versions: vers:pypi/0.14.0
+    affected_packages:
+      - pkg:pypi/zapros@0.2.0
+      - pkg:pypi/zapros@0.2.1
+      - pkg:pypi/zapros@0.2.2
+      - pkg:pypi/zapros@0.2.3
+      - pkg:pypi/zapros@0.3.0
+      - pkg:pypi/zapros@0.4.0
+      - pkg:pypi/zapros@0.5.0
+      - pkg:pypi/zapros@0.5.1
+      - pkg:pypi/zapros@0.6.0
+      - pkg:pypi/zapros@0.7.0
+      - pkg:pypi/zapros@0.8.0
+      - pkg:pypi/zapros@0.9.0
+      - pkg:pypi/zapros@0.10.0
+      - pkg:pypi/zapros@0.11.0
+      - pkg:pypi/zapros@0.11.1
+      - pkg:pypi/zapros@0.12.0
+      - pkg:pypi/zapros@0.13.0
+    fixed_packages:
+      - pkg:pypi/zapros@0.14.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/kap-sh/zapros
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/kap-sh/zapros
+        commit: 9b59fa65857734599c34b0b3dff4c2b62293a68d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-6cp7-3m3c-5x5c
+    reference_type:
+    reference_id:
+  - url: https://github.com/kap-sh/zapros
+    reference_type:
+    reference_id:
+  - url: https://github.com/kap-sh/zapros/commit/9b59fa65857734599c34b0b3dff4c2b62293a68d
+    reference_type:
+    reference_id:
+  - url: https://github.com/kap-sh/zapros/releases/tag/v0.14.0
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/zapros
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61652
+    reference_type:
+    reference_id: CVE-2026-61652
+  - url: https://github.com/kap-sh/zapros/security/advisories/GHSA-6cp7-3m3c-5x5c
+    reference_type: other
+    reference_id: GHSA-6cp7-3m3c-5x5c
+exploits: []
+status: Published
+date_published: '2026-10-01 16:38:38.425485+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.3'
+  risk_score: '2.1'

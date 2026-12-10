@@ -1,0 +1,158 @@
+advisory_id: GHSA-m8r3-22v6-g877
+datasource_id: github_osv/GHSA-m8r3-22v6-g877
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-m8r3-22v6-g877/GHSA-m8r3-22v6-g877.json
+aliases:
+  - CVE-2026-63000
+summary: |
+  REDAXO: Missing CSRF Protection on Package Update Action Allows Forced Addon Updates
+  ### Summary
+  The `rex_api_install_package_update` API function (`install` addon) does not override `requiresCsrfProtection()`, which defaults to `false` in the base class `rex_api_function`. Any authenticated admin can therefore be tricked via a CSRF attack into silently triggering a package update from the REDAXO package server.
+
+  ### Details
+  **File:** `redaxo/src/core/lib/api_function.php:277-280`
+  ```php
+  protected function requiresCsrfProtection()
+  {
+      return false;  // DEFAULT — subclasses must opt in
+  }
+  ```
+
+  **File:** `redaxo/src/addons/install/lib/api/api_package_update.php:8-39`
+  ```php
+  class rex_api_install_package_update extends rex_api_function
+  {
+      public function execute()
+      {
+          if (!rex::getUser()?->isAdmin()) {
+              throw new rex_api_exception('You do not have the permission!');
+          }
+          $addonkey = rex_request('addonkey', 'string');
+          $fileId = rex_request('file', 'int');
+          $installer = new rex_install_package_update();
+          // ... downloads and installs $addonkey version $fileId from redaxo.org
+      }
+      // requiresCsrfProtection() NOT overridden — defaults to false
+  }
+  ```
+
+  For comparison, `rex_api_install_package_add` and `rex_api_install_package_delete` both correctly return `true`. Only `rex_api_install_package_update` is missing this.
+
+  ### PoC
+  ```html
+  <!-- Attacker-controlled page -->
+  <img src="https://victim-redaxo.example.com/index.php?page=install/packages&rex-api-call=install_package_update&addonkey=some_addon&file=42" />
+  ```
+  When an authenticated admin visits this page, the request is automatically made with their session cookie, causing `some_addon` to be updated to version `file_id=42`.
+
+  ### Impact
+  An attacker who can lure an admin to a malicious page can force-install specific addon versions. If combined with a supply-chain compromise of a package on redaxo.org, or by targeting a downgrade to a known-vulnerable version, this becomes a remote code execution vector. Even without supply-chain compromise, it can be used to disrupt the site by forcing unwanted updates.
+
+  ### Fix
+  Add `requiresCsrfProtection()` to `rex_api_install_package_update`:
+  ```php
+  protected function requiresCsrfProtection()
+  {
+      return true;
+  }
+  ```
+impacted_packages:
+  - purl: pkg:composer/redaxo/source
+    affected_versions: vers:composer/<=5.21.1
+    fixed_versions: vers:composer/5.21.2
+    affected_packages:
+      - pkg:composer/redaxo/source@5.10.0-beta1
+      - pkg:composer/redaxo/source@5.10.0-beta2
+      - pkg:composer/redaxo/source@5.10.0
+      - pkg:composer/redaxo/source@5.10.1
+      - pkg:composer/redaxo/source@5.11.0-beta1
+      - pkg:composer/redaxo/source@5.11.0
+      - pkg:composer/redaxo/source@5.11.1
+      - pkg:composer/redaxo/source@5.11.2
+      - pkg:composer/redaxo/source@5.12.0-beta1
+      - pkg:composer/redaxo/source@5.12.0-beta2
+      - pkg:composer/redaxo/source@5.12.0-beta3
+      - pkg:composer/redaxo/source@5.12.0
+      - pkg:composer/redaxo/source@5.12.1
+      - pkg:composer/redaxo/source@5.13.0-beta1
+      - pkg:composer/redaxo/source@5.13.0-beta2
+      - pkg:composer/redaxo/source@5.13.0
+      - pkg:composer/redaxo/source@5.13.1
+      - pkg:composer/redaxo/source@5.13.2
+      - pkg:composer/redaxo/source@5.13.3
+      - pkg:composer/redaxo/source@5.14.0-beta1
+      - pkg:composer/redaxo/source@5.14.0-beta2
+      - pkg:composer/redaxo/source@5.14.0
+      - pkg:composer/redaxo/source@5.14.1
+      - pkg:composer/redaxo/source@5.14.2
+      - pkg:composer/redaxo/source@5.14.3
+      - pkg:composer/redaxo/source@5.15.0-beta1
+      - pkg:composer/redaxo/source@5.15.0
+      - pkg:composer/redaxo/source@5.15.1
+      - pkg:composer/redaxo/source@5.16.0-beta1
+      - pkg:composer/redaxo/source@5.16.0
+      - pkg:composer/redaxo/source@5.16.1
+      - pkg:composer/redaxo/source@5.17.0
+      - pkg:composer/redaxo/source@5.17.1
+      - pkg:composer/redaxo/source@5.18.0
+      - pkg:composer/redaxo/source@5.18.1
+      - pkg:composer/redaxo/source@5.18.2
+      - pkg:composer/redaxo/source@5.18.3
+      - pkg:composer/redaxo/source@5.19.0
+      - pkg:composer/redaxo/source@5.20.0
+      - pkg:composer/redaxo/source@5.20.1
+      - pkg:composer/redaxo/source@5.20.2
+      - pkg:composer/redaxo/source@5.21.0-beta1
+      - pkg:composer/redaxo/source@5.21.0
+      - pkg:composer/redaxo/source@5.21.1
+    fixed_packages:
+      - pkg:composer/redaxo/source@5.21.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/redaxo/core
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/redaxo/core
+        commit: a13abbffbad4fdea46a4edc86cdba3335ca9e8f3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:H/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-m8r3-22v6-g877/GHSA-m8r3-22v6-g877.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-352
+references:
+  - url: https://github.com/redaxo/core
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/commit/a13abbffbad4fdea46a4edc86cdba3335ca9e8f3
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/pull/6579
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/security/advisories/GHSA-m8r3-22v6-g877
+    reference_type:
+    reference_id:
+  - url: https://github.com/redaxo/core/releases/tag/5.21.2
+    reference_type: other
+    reference_id: 5.21.2
+exploits: []
+status: Published
+date_published: '2026-09-23 14:09:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.8'
+  risk_score: '2.9'

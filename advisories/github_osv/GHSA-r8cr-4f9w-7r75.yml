@@ -1,0 +1,116 @@
+advisory_id: GHSA-r8cr-4f9w-7r75
+datasource_id: github_osv/GHSA-r8cr-4f9w-7r75
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-r8cr-4f9w-7r75/GHSA-r8cr-4f9w-7r75.json
+aliases:
+  - CVE-2026-32599
+summary: |
+  Netmaker has a boolean‑based SQL Injection
+  # SQL Injection in Netmaker SQLite Database Backend
+
+  ## Summary
+
+  The `sqliteDeleteRecord` function in Netmaker's database layer constructs SQL `DELETE` statements using direct string concatenation of user-supplied input. This allows an authenticated attacker to perform **boolean-based SQL injection**.
+
+  ---
+
+  ## Details
+
+  The endpoint:
+
+
+  DELETE /api/dns/{network}/{domain}
+
+
+  passes user-controlled path parameters through the following flow:
+
+
+  logic.DeleteDNS → database.DeleteRecord → sqliteDeleteRecord
+
+
+  Depending on the configured database backend, the request eventually reaches the SQLite database implementation.
+
+  ### Vulnerable Code
+
+  The SQL query is constructed using direct string concatenation without parameterization.
+
+  ```go
+  // database/sqlite.go
+  deleteSQL := "DELETE FROM " + tableName + " WHERE key = \"" + key + "\""
+
+  The key value originates from user input ({domain} path parameter) and is embedded directly into the SQL query.
+
+  Exploitation
+
+  An authenticated attacker can inject SQL operators into the {domain} path parameter to manipulate the query logic.
+
+  Because this injection is boolean-based, attackers extract data indirectly by observing the outcome of the operation:
+
+  If the injected condition evaluates true, the DNS record is deleted.
+
+  If the condition evaluates false, the DNS record remains.
+
+  By repeating this process, an attacker can infer information such as:
+
+  Database table names
+
+  Column names
+
+  Column values
+
+  Value lengths
+
+  Impact
+
+  An authenticated attacker can exploit this vulnerability to extract data from arbitrary database tables when using the SQLite backend.
+
+  Unaffected backend:
+
+  PostgreSQL (uses parameterised queries with $1, $2 placeholders)
+
+  Patches
+
+  This vulnerability is fixed in version (fill in).
+
+  The patch replaces string concatenation with parameterised SQL queries for all user-supplied values in database operations.
+
+
+  ---
+  Credit
+
+  Artem Danilov
+  (Positive Technologies)
+
+  Daniil Satyaev (Independent)
+impacted_packages: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-r8cr-4f9w-7r75/GHSA-r8cr-4f9w-7r75.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-89
+references:
+  - url: https://github.com/gravitl/netmaker
+    reference_type:
+    reference_id:
+  - url: https://github.com/gravitl/netmaker/security/advisories/GHSA-r8cr-4f9w-7r75
+    reference_type: other
+    reference_id: GHSA-r8cr-4f9w-7r75
+  - url: https://github.com/gravitl/netmaker/releases/tag/v1.5.0
+    reference_type: other
+    reference_id: v1.5.0
+exploits: []
+status: Published
+date_published: '2026-09-15 19:48:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

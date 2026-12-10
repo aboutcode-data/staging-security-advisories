@@ -1,0 +1,207 @@
+advisory_id: GHSA-jx63-h26r-8cph
+datasource_id: github_osv/GHSA-jx63-h26r-8cph
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jx63-h26r-8cph/GHSA-jx63-h26r-8cph.json
+aliases:
+  - CVE-2026-58270
+summary: |
+  Sync-in Server has a ReDoS via Unsanitized Regex in Sync Diff `pathFilters`
+  **Affected component:** Sync-in Server v2.3.0, `POST /api/app/sync/operation/diff/:id`, vulnerable implementation of `pathFilters` in `backend/src/applications/sync/dtos/sync-operations.dto.ts`.
+
+  ## Summary
+
+  In the vulnerable version, the sync diff endpoint accepted a user-controlled regex pattern through `pathFilters` and compiled it into a `RegExp` without complexity validation. The resulting regex was then executed synchronously against relative file paths during diff generation.
+
+  A catastrophic-backtracking pattern, such as `^(a+)+b`, can block the affected Node.js event loop when evaluated against a worst-case path shape. In a single-process deployment, this can make the server unavailable to other users while the regex evaluation is running. Repeated malicious requests can sustain the denial of service.
+
+  ## Details
+
+  `SyncDiffDto` transformed user input directly into a `RegExp` without validating regex complexity:
+  ```typescript
+  // backend/src/applications/sync/dtos/sync-operations.dto.ts
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value.length > 0 ? new RegExp(value, 'i') : null))
+  pathFilters?: RegExp = null
+  ```
+  The compiled regex was then executed synchronously during sync diff traversal:
+  ```typescript
+  // backend/src/applications/sync/services/sync-manager.service.ts
+  if (ctx.syncDiff.pathFilters && ctx.syncDiff.pathFilters.test(filePath)) {
+  ```
+  Because `.test()` is synchronous, a catastrophic-backtracking pattern can block the Node.js event loop for the duration of the regex evaluation.
+
+  The impact depends on the file paths being tested. For example, the pattern `^(a+)+b` is most effective when the sync tree contains a relative path beginning with a long sequence of `a` characters and not followed by `b`.
+
+  ## PoC
+
+  **Prerequisites:** Valid non-guest account, a registered sync client, and a sync path containing at least one file or directory whose relative path triggers catastrophic backtracking for the supplied pattern.
+
+  For the payload `^(a+)+b`, an effective test case is a path containing a long name made of repeated `a` characters.
+
+  **Steps:**
+
+  1. Register a sync client: `POST /api/app/sync/register` with credentials and `clientId`.
+  2. Authenticate: `POST /api/app/sync/auth/cookie` to get a JWT with `clientId` embedded.
+  3. Create or use a sync path targeting an application-managed directory containing files.
+  4. Ensure the sync path contains a worst-case filename or directory name for the regex, for example a long sequence of `a` characters.
+  5. Send a diff request with the ReDoS pattern:
+  ```http
+  POST /api/app/sync/operation/diff/1
+  Content-Type: application/json
+  sync-in-csrf: <csrf-token>
+  Cookie: sync-in-access=<jwt>
+
+  {"secureDiff":false,"firstSync":true,"defaultFilters":[],"pathFilters":"^(a+)+b","snapshot":{}}
+  ```
+  **Evidence from live test on Sync-in Server v2.3.0, Node.js v24.16.0:**
+  ```text
+  [+] Baseline (no pathFilters): 0.019s, 15 files
+  [*] Sending ReDoS pattern: ^(a+)+b
+  [!] TIMEOUT after 20.022s - ReDoS CONFIRMED
+
+  # Server state during ReDoS:
+  $ docker stats sync-in --no-stream
+  CONTAINER   CPU %     MEM USAGE
+  sync-in     398.82%   745.2MiB / 7.709GiB
+
+  # Other endpoints did not respond during the timeout window:
+  $ curl -m 5 http://target:8080/
+  (exit code 28 - connection timeout)
+  ```
+  The container-level CPU spike indicates severe resource saturation while the endpoint was unresponsive. The request timeout demonstrates event-loop blocking during the observed window, but does not by itself prove permanent failure after the malicious request stops.
+
+  ## Impact
+
+  An authenticated user with desktop sync access can submit a malicious `pathFilters` regex that blocks the affected Node.js event loop during sync diff generation.
+
+  In a single-process deployment, this can prevent other HTTP requests, including health checks, from receiving responses while the regex evaluation is running. Repeated malicious requests can keep the service unavailable and may require administrative intervention.
+
+  ## Remediation
+
+  Validate `pathFilters` before using the resulting regex during diff traversal.
+
+  Recommended controls:
+
+  - Reject empty or non-string values.
+  - Enforce a maximum regex pattern length.
+  - Reject invalid regex syntax.
+  - Reject unsafe regex patterns using `safe-regex2` or an equivalent safety checker.
+  - Return a `BadRequestException` for invalid or unsafe patterns.
+
+  Example remediation:
+  ```typescript
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string' || value.length === 0) return null
+
+    if (value.length > MAX_PATH_FILTER_PATTERN_LENGTH) {
+      throw new BadRequestException('Path filter pattern is too long')
+    }
+
+    let pathFilter: RegExp
+    try {
+      pathFilter = new RegExp(value, 'i')
+    } catch {
+      throw new BadRequestException('Invalid path filter pattern')
+    }
+
+    if (!isSafePattern(pathFilter)) {
+      throw new BadRequestException('Unsafe path filter pattern')
+    }
+
+    return pathFilter
+  })
+  pathFilters?: RegExp = null
+  ```
+  Where `isSafePattern` uses `safe-regex2` or equivalent to reject patterns likely to cause catastrophic backtracking, including nested quantifier patterns such as `^(a+)+b`.
+
+  A regression test should assert that `^(a+)+b` is rejected before the regex is used against file paths.
+impacted_packages:
+  - purl: pkg:npm/%40sync-in/server
+    affected_versions: vers:npm/<=2.3.0
+    fixed_versions: vers:npm/2.4.0
+    affected_packages:
+      - pkg:npm/%40sync-in/server@1.3.0
+      - pkg:npm/%40sync-in/server@1.3.1
+      - pkg:npm/%40sync-in/server@1.3.2
+      - pkg:npm/%40sync-in/server@1.3.3
+      - pkg:npm/%40sync-in/server@1.3.4
+      - pkg:npm/%40sync-in/server@1.3.6
+      - pkg:npm/%40sync-in/server@1.3.7
+      - pkg:npm/%40sync-in/server@1.3.8
+      - pkg:npm/%40sync-in/server@1.3.9
+      - pkg:npm/%40sync-in/server@1.4.0
+      - pkg:npm/%40sync-in/server@1.5.0
+      - pkg:npm/%40sync-in/server@1.5.1
+      - pkg:npm/%40sync-in/server@1.5.2
+      - pkg:npm/%40sync-in/server@1.6.0
+      - pkg:npm/%40sync-in/server@1.6.1
+      - pkg:npm/%40sync-in/server@1.7.0
+      - pkg:npm/%40sync-in/server@1.8.0
+      - pkg:npm/%40sync-in/server@1.8.1
+      - pkg:npm/%40sync-in/server@1.9.0
+      - pkg:npm/%40sync-in/server@1.9.1
+      - pkg:npm/%40sync-in/server@1.9.3
+      - pkg:npm/%40sync-in/server@1.9.6
+      - pkg:npm/%40sync-in/server@1.10.0
+      - pkg:npm/%40sync-in/server@1.10.1
+      - pkg:npm/%40sync-in/server@1.11.0
+      - pkg:npm/%40sync-in/server@2.0.0
+      - pkg:npm/%40sync-in/server@2.1.0
+      - pkg:npm/%40sync-in/server@2.2.0
+      - pkg:npm/%40sync-in/server@2.2.1
+      - pkg:npm/%40sync-in/server@2.3.0
+    fixed_packages:
+      - pkg:npm/%40sync-in/server@2.4.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sync-in/server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sync-in/server
+        commit: b1dcaa1d1c1bb17ab6c31a404cc9cead7efdd979
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jx63-h26r-8cph/GHSA-jx63-h26r-8cph.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/Sync-in/server
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sync-in/server/commit/b1dcaa1d1c1bb17ab6c31a404cc9cead7efdd979
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sync-in/server/pull/228
+    reference_type:
+    reference_id:
+  - url: https://github.com/Sync-in/server/releases/tag/v2.4.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-58270
+    reference_type:
+    reference_id: CVE-2026-58270
+  - url: https://github.com/Sync-in/server/security/advisories/GHSA-jx63-h26r-8cph
+    reference_type: other
+    reference_id: GHSA-jx63-h26r-8cph
+exploits: []
+status: Published
+date_published: '2026-09-22 14:47:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

@@ -1,0 +1,61 @@
+advisory_id: GHSA-m7cq-7f2q-f9fh
+datasource_id: github_osv/GHSA-m7cq-7f2q-f9fh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-m7cq-7f2q-f9fh/GHSA-m7cq-7f2q-f9fh.json
+aliases: []
+summary: |
+  Duplicate Advisory: vm2 3.11.6 allows a sandboxed plugin to execute native code through `node:sqlite`
+  ## Duplicate Advisory
+
+  This advisory has been withdrawn because it is a duplicate of GHSA-6w8r-xxw2-g3hx. This link is maintained to preserve external references.
+
+  ## Original Description
+  vm2 versions 3.11.3 through 3.11.6 expose Node.js's host node:sqlite module to code running in NodeVM when that builtin is permitted, either explicitly or through builtin: ['*']. The module is wrapped with vm.readonly(), which prevents property assignment but leaves host-authority callables reachable; in addition, the resolver treats any request starting with 'node:' as a core-module request and the runtime strips only one 'node:' prefix, so a sandbox request for 'node:node:sqlite' resolves to the configured node:sqlite entry. Sandboxed code can therefore create an in-memory DatabaseSync with extension loading enabled and call DatabaseSync.loadExtension() on a native library bundled in the untrusted plugin package (path derived from __dirname). SQLite loads the library into the Node.js host process and invokes its native entry point, giving the sandboxed plugin arbitrary native code execution outside the sandbox with the host process's privileges. The issue is fixed in vm2 3.11.7.
+impacted_packages:
+  - purl: pkg:npm/vm2
+    affected_versions: vers:npm/>=3.11.3|<=3.11.6
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/vm2@3.11.3
+      - pkg:npm/vm2@3.11.4
+      - pkg:npm/vm2@3.11.5
+      - pkg:npm/vm2@3.11.6
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '9.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-m7cq-7f2q-f9fh/GHSA-m7cq-7f2q-f9fh.json
+  - score: '9.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-m7cq-7f2q-f9fh/GHSA-m7cq-7f2q-f9fh.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-693
+references:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-92938
+    reference_type:
+    reference_id: CVE-2026-92938
+  - url: https://github.com/patriksimek/vm2/security/advisories/GHSA-6w8r-xxw2-g3hx
+    reference_type: advisory
+    reference_id: GHSA-6w8r-xxw2-g3hx
+  - url: https://www.vulncheck.com/advisories/vm2-3.11.3-through-3.11.6-remote-code-execution-via-node-sqlite
+    reference_type: advisory
+    reference_id: vm2-3.11.3-through-3.11.6-remote-code-execution-via-node-sqlite
+exploits: []
+status: Published
+date_published: '2026-09-17 15:32:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.9'
+  risk_score: '4.5'

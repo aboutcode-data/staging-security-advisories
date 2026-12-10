@@ -1,0 +1,249 @@
+advisory_id: GHSA-xv9m-fm3w-8w5x
+datasource_id: github_osv/GHSA-xv9m-fm3w-8w5x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-xv9m-fm3w-8w5x/GHSA-xv9m-fm3w-8w5x.json
+aliases:
+  - CVE-2026-46696
+summary: |
+  October CMS: Safe Mode Sandbox Bypass via Session Store and Forwarded Builder Calls
+  A vulnerability was identified in the Twig sandbox security policy that allowed a chained bypass when `cms.safe_mode` is enabled. The Laravel session store was exposed to Twig with unrestricted method access, and raw SQL methods reachable through Eloquent's `__call` forwarding were not blocked across the full builder chain. When combined, a backend user with CMS markup editing access could read arbitrary database values via raw SQL expressions and write to the backend authentication session key, forging a backend session as another existing user.
+
+  **Scope of impact is narrow.** Safe Mode is a niche feature, primarily used for demo installations and multi-tenant or shared-editor scenarios where untrusted users are deliberately granted access to the CMS markup editor. Standard production deployments do not enable Safe Mode, because under normal October CMS guidance backend access - including markup editing - is restricted to trusted administrators, and direct PHP injection through markup is already possible without Safe Mode in that configuration.
+
+  **This issue only affects sites that meet all of the following conditions:**
+  - `cms.safe_mode` is enabled (a deliberate opt-in for demos or untrusted-editor scenarios)
+  - The site has at least one backend user with CMS markup editing access who is not intended to be trusted as a full administrator
+  - The site has at least one existing superuser account whose session the lower-privileged user can impersonate
+
+  ### Impact
+  - Arbitrary read access to database tables, including superuser persistence codes from `backend_users`, via raw SQL expressions reachable through `Eloquent\Model`, `Eloquent\Builder`, or any allowlisted class that `__call`-forwards to a query builder
+  - Forgery of a backend authentication session by writing to the `admin_auth` session key from a Twig template, allowing a markup editor to impersonate an existing superuser
+  - Requires authenticated backend access with CMS markup editing permission AND `cms.safe_mode` enabled
+  - Not exploitable when Safe Mode is disabled (direct PHP injection through markup is already possible in that configuration, so Safe Mode is the boundary this issue affects)
+
+  ### Patches
+  The vulnerability has been patched in v3.7.17 and v4.2.21. The Laravel session store is now wrapped in a proxy that exposes only an explicit subset of read/write methods and rejects writes to reserved session key prefixes (`admin_auth`, `october_auth`, `login_*`, `_token`, and other framework internals). Raw SQL and subquery methods (`selectRaw`, `whereRaw`, `orderByRaw`, `joinSub`, and related) are now blocked on `Query\Builder`, `Eloquent\Builder`, and `Eloquent\Model` so the blocklist is consistent across the `__call` forwarding chain. All sites that enable `cms.safe_mode` are encouraged to upgrade to the latest patched version.
+
+  ### Workarounds
+  If upgrading immediately is not possible:
+  - Restrict CMS markup editing access to fully trusted administrators only - the standard October CMS recommendation for any deployment
+  - Note that disabling `cms.safe_mode` is **not** a workaround; Safe Mode is the boundary this issue affects, and disabling it removes the only sandbox between markup editors and the server
+
+  ### References
+  - Reported by r00tn0b0dy
+impacted_packages:
+  - purl: pkg:composer/october/system
+    affected_versions: vers:composer/<3.7.17
+    fixed_versions: vers:composer/3.7.17
+    affected_packages:
+      - pkg:composer/october/system@1.0.319
+      - pkg:composer/october/system@1.0.320
+      - pkg:composer/october/system@1.0.321
+      - pkg:composer/october/system@1.0.322
+      - pkg:composer/october/system@1.0.323
+      - pkg:composer/october/system@1.0.324
+      - pkg:composer/october/system@1.0.325
+      - pkg:composer/october/system@1.0.326
+      - pkg:composer/october/system@1.0.327
+      - pkg:composer/october/system@1.0.328
+      - pkg:composer/october/system@1.0.329
+      - pkg:composer/october/system@1.0.330
+      - pkg:composer/october/system@1.0.331
+      - pkg:composer/october/system@1.0.332
+      - pkg:composer/october/system@1.0.333
+      - pkg:composer/october/system@1.0.334
+      - pkg:composer/october/system@1.0.335
+      - pkg:composer/october/system@1.0.336
+      - pkg:composer/october/system@1.0.337
+      - pkg:composer/october/system@1.0.338
+      - pkg:composer/october/system@1.0.339
+      - pkg:composer/october/system@1.0.340
+      - pkg:composer/october/system@1.0.341
+      - pkg:composer/october/system@1.0.342
+      - pkg:composer/october/system@1.0.343
+      - pkg:composer/october/system@1.0.344
+      - pkg:composer/october/system@1.0.345
+      - pkg:composer/october/system@1.0.346
+      - pkg:composer/october/system@1.0.347
+      - pkg:composer/october/system@1.0.348
+      - pkg:composer/october/system@1.0.349
+      - pkg:composer/october/system@1.0.350
+      - pkg:composer/october/system@1.0.351
+      - pkg:composer/october/system@1.0.352
+      - pkg:composer/october/system@1.0.353
+      - pkg:composer/october/system@1.0.354
+      - pkg:composer/october/system@1.0.355
+      - pkg:composer/october/system@1.0.356
+      - pkg:composer/october/system@1.0.357
+      - pkg:composer/october/system@1.0.358
+      - pkg:composer/october/system@1.0.359
+      - pkg:composer/october/system@1.0.360
+      - pkg:composer/october/system@1.0.361
+      - pkg:composer/october/system@1.0.362
+      - pkg:composer/october/system@1.0.363
+      - pkg:composer/october/system@1.0.364
+      - pkg:composer/october/system@1.0.365
+      - pkg:composer/october/system@1.0.366
+      - pkg:composer/october/system@1.0.367
+      - pkg:composer/october/system@1.0.368
+      - pkg:composer/october/system@1.0.369
+      - pkg:composer/october/system@1.0.370
+      - pkg:composer/october/system@1.0.371
+      - pkg:composer/october/system@1.0.372
+      - pkg:composer/october/system@1.0.373
+      - pkg:composer/october/system@1.0.374
+      - pkg:composer/october/system@1.0.375
+      - pkg:composer/october/system@1.0.376
+      - pkg:composer/october/system@1.0.377
+      - pkg:composer/october/system@1.0.378
+      - pkg:composer/october/system@1.0.379
+      - pkg:composer/october/system@1.0.380
+      - pkg:composer/october/system@1.0.381
+      - pkg:composer/october/system@1.0.382
+      - pkg:composer/october/system@1.0.383
+      - pkg:composer/october/system@1.0.384
+      - pkg:composer/october/system@1.0.385
+      - pkg:composer/october/system@1.0.386
+      - pkg:composer/october/system@1.0.387
+      - pkg:composer/october/system@1.0.388
+      - pkg:composer/october/system@1.0.389
+      - pkg:composer/october/system@1.0.390
+      - pkg:composer/october/system@1.0.391
+      - pkg:composer/october/system@1.0.392
+      - pkg:composer/october/system@1.0.393
+      - pkg:composer/october/system@1.0.394
+      - pkg:composer/october/system@1.0.395
+      - pkg:composer/october/system@1.0.396
+      - pkg:composer/october/system@1.0.397
+      - pkg:composer/october/system@1.0.398
+      - pkg:composer/october/system@1.0.399
+      - pkg:composer/october/system@1.0.400
+      - pkg:composer/october/system@1.0.401
+      - pkg:composer/october/system@1.0.402
+      - pkg:composer/october/system@1.0.403
+      - pkg:composer/october/system@1.0.404
+      - pkg:composer/october/system@1.0.405
+      - pkg:composer/october/system@1.0.406
+      - pkg:composer/october/system@1.0.407
+      - pkg:composer/october/system@1.0.408
+      - pkg:composer/october/system@1.0.409
+      - pkg:composer/october/system@1.0.410
+      - pkg:composer/october/system@1.0.411
+      - pkg:composer/october/system@1.0.412
+      - pkg:composer/october/system@1.0.413
+      - pkg:composer/october/system@1.0.414
+      - pkg:composer/october/system@1.0.415
+      - pkg:composer/october/system@1.0.416
+      - pkg:composer/october/system@1.0.417
+      - pkg:composer/october/system@1.0.418
+      - pkg:composer/october/system@1.0.419
+      - pkg:composer/october/system@1.0.420
+      - pkg:composer/october/system@1.0.421
+      - pkg:composer/october/system@1.0.422
+      - pkg:composer/october/system@1.0.423
+      - pkg:composer/october/system@1.0.424
+      - pkg:composer/october/system@1.0.425
+      - pkg:composer/october/system@1.0.426
+      - pkg:composer/october/system@1.0.427
+      - pkg:composer/october/system@1.0.428
+      - pkg:composer/october/system@1.0.429
+      - pkg:composer/october/system@1.0.430
+      - pkg:composer/october/system@1.0.431
+      - pkg:composer/october/system@1.0.432
+      - pkg:composer/october/system@1.0.433
+      - pkg:composer/october/system@1.0.434
+      - pkg:composer/october/system@1.0.435
+      - pkg:composer/october/system@1.0.436
+      - pkg:composer/october/system@1.0.437
+      - pkg:composer/october/system@1.0.438
+      - pkg:composer/october/system@1.0.439
+      - pkg:composer/october/system@1.0.440
+      - pkg:composer/october/system@1.0.441
+      - pkg:composer/october/system@1.0.442
+      - pkg:composer/october/system@1.0.443
+      - pkg:composer/october/system@1.0.444
+      - pkg:composer/october/system@1.0.445
+      - pkg:composer/october/system@1.0.446
+      - pkg:composer/october/system@1.0.447
+      - pkg:composer/october/system@1.0.448
+      - pkg:composer/october/system@1.0.449
+      - pkg:composer/october/system@1.0.450
+      - pkg:composer/october/system@1.0.451
+      - pkg:composer/october/system@1.0.452
+      - pkg:composer/october/system@1.0.453
+      - pkg:composer/october/system@1.0.454
+      - pkg:composer/october/system@1.0.455
+      - pkg:composer/october/system@1.0.456
+      - pkg:composer/october/system@1.0.457
+      - pkg:composer/october/system@1.0.458
+      - pkg:composer/october/system@1.0.459
+      - pkg:composer/october/system@1.0.460
+      - pkg:composer/october/system@1.0.461
+      - pkg:composer/october/system@1.0.462
+      - pkg:composer/october/system@1.0.463
+      - pkg:composer/october/system@1.0.464
+      - pkg:composer/october/system@1.0.465
+      - pkg:composer/october/system@1.0.466
+      - pkg:composer/october/system@1.0.467
+      - pkg:composer/october/system@1.0.468
+      - pkg:composer/october/system@1.0.469
+      - pkg:composer/october/system@1.0.470
+      - pkg:composer/october/system@1.0.471
+      - pkg:composer/october/system@1.0.472
+      - pkg:composer/october/system@1.0.473
+      - pkg:composer/october/system@1.0.474
+      - pkg:composer/october/system@1.0.475
+      - pkg:composer/october/system@1.0.476
+      - pkg:composer/october/system@1.1.0
+      - pkg:composer/october/system@1.1.1
+      - pkg:composer/october/system@1.1.2
+      - pkg:composer/october/system@1.1.3
+      - pkg:composer/october/system@1.1.4
+      - pkg:composer/october/system@1.1.5
+      - pkg:composer/october/system@1.1.6
+      - pkg:composer/october/system@1.1.9
+      - pkg:composer/october/system@1.1.10
+      - pkg:composer/october/system@1.1.11
+      - pkg:composer/october/system@1.1.12
+    fixed_packages:
+      - pkg:composer/october/system@3.7.17
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/october/system
+    affected_versions: vers:composer/>=4.0.0|<4.2.23
+    fixed_versions: vers:composer/4.2.23
+    affected_packages:
+      - pkg:composer/october/system@4.0.0
+    fixed_packages:
+      - pkg:composer/october/system@4.2.23
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:H/UI:N/S:U/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-xv9m-fm3w-8w5x/GHSA-xv9m-fm3w-8w5x.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-284
+  - CWE-269
+references:
+  - url: https://github.com/octobercms/october
+    reference_type:
+    reference_id:
+  - url: https://github.com/octobercms/october/security/advisories/GHSA-xv9m-fm3w-8w5x
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-14 16:02:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.0'
+  risk_score: '1.5'

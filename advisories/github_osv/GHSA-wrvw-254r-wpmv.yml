@@ -1,0 +1,186 @@
+advisory_id: GHSA-wrvw-254r-wpmv
+datasource_id: github_osv/GHSA-wrvw-254r-wpmv
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wrvw-254r-wpmv/GHSA-wrvw-254r-wpmv.json
+aliases:
+  - CVE-2026-100368
+summary: "CliInvoke.Specializations has command injection in PowerShell and Cmd shell wrappers\n\
+  ### Impact\nAn OS command injection vulnerability exists in the PowerShell and Cmd shell wrappers\
+  \ provided by the `CliInvoke.Specializations` package (the `PowershellProcessInvoker`/`CmdProcessInvoker`\
+  \ invokers, and the `UsePowerShell`/`UseCmd` middleware in v3 pre-release versions).\n\nThe\
+  \ wrappers re-run a caller-supplied target and arguments inside a shell command (`pwsh -Command\
+  \ ...` / `cmd /c ...`). In affected versions the wrapped command was delivered to the operating\
+  \ system as a single `ProcessStartInfo.Arguments` string. The OS command-line parser re-tokenizes\
+  \ that string before the shell parses it, so a double quote (`\"`) in the target or arguments\
+  \ breaks OS-level quoting and lets the wrapped shell reassemble a second, unintended command.\
+  \ \n\nAn attacker could exploit this to execute arbitrary commands with the privileges of\
+  \ the host process.\n\n### Patches\nThe Specializations Packages now deliver the command via\
+  \ `ProcessStartInfo.ArgumentList` (natively where supported, and polyfilled in older TFMs),\
+  \ so that the operating system passes argv verbatim and only the shell parses the command\
+  \ once. \n\nUpgrade to:\n- **2.8.5** (2.8.x line)\n- **2.9.4** (2.9.x line)\n- **2.10.5**\
+  \ (2.10.x line)\n- **3.0.0-beta.1** (3.x pre-release line)\n\n### Workarounds\nNo complete\
+  \ workaround is available. Until upgraded:\n\n- Reject or strip `\"` from any target path\
+  \ or argument passed to the PowerShell/Cmd wrappers. On 2.2.0 – 2.9.2 and 3.0.0-alpha.1 –\
+  \ alpha.4, also reject shell metacharacters (`;`, `|`, `&`, `$`, backtick, parentheses).\n\
+  - Alternatively, bypass the wrappers for untrusted input and invoke the target process directly\
+  \ so that no second shell parse of the data occurs."
+impacted_packages:
+  - purl: pkg:nuget/CliInvoke.Specializations
+    affected_versions: vers:nuget/>=3.0.0-alpha.1|<=3.0.0-alpha.4
+    fixed_versions: vers:nuget/3.0.0-beta.1
+    affected_packages:
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-alpha.1
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-alpha.4
+    fixed_packages:
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-beta.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/CliInvoke.Specializations
+    affected_versions: vers:nuget/>=3.0.0-alpha.8|<=3.0.0-alpha.10
+    fixed_versions: vers:nuget/3.0.0-beta.1
+    affected_packages:
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-alpha.8
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-alpha.10
+    fixed_packages:
+      - pkg:nuget/CliInvoke.Specializations@3.0.0-beta.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/CliInvoke.Specializations
+    affected_versions: vers:nuget/>=2.2.0|<=2.8.4
+    fixed_versions: vers:nuget/2.8.5
+    affected_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.2.0
+      - pkg:nuget/CliInvoke.Specializations@2.2.1
+      - pkg:nuget/CliInvoke.Specializations@2.3.0
+      - pkg:nuget/CliInvoke.Specializations@2.3.1
+      - pkg:nuget/CliInvoke.Specializations@2.3.2
+      - pkg:nuget/CliInvoke.Specializations@2.3.3
+      - pkg:nuget/CliInvoke.Specializations@2.3.4
+      - pkg:nuget/CliInvoke.Specializations@2.4.0
+      - pkg:nuget/CliInvoke.Specializations@2.4.1
+      - pkg:nuget/CliInvoke.Specializations@2.4.2
+      - pkg:nuget/CliInvoke.Specializations@2.4.3
+      - pkg:nuget/CliInvoke.Specializations@2.4.4
+      - pkg:nuget/CliInvoke.Specializations@2.4.5
+      - pkg:nuget/CliInvoke.Specializations@2.5.0
+      - pkg:nuget/CliInvoke.Specializations@2.5.1
+      - pkg:nuget/CliInvoke.Specializations@2.5.2
+      - pkg:nuget/CliInvoke.Specializations@2.5.3
+      - pkg:nuget/CliInvoke.Specializations@2.5.4
+      - pkg:nuget/CliInvoke.Specializations@2.6.0
+      - pkg:nuget/CliInvoke.Specializations@2.6.1
+      - pkg:nuget/CliInvoke.Specializations@2.7.0
+      - pkg:nuget/CliInvoke.Specializations@2.7.1
+      - pkg:nuget/CliInvoke.Specializations@2.8.0
+      - pkg:nuget/CliInvoke.Specializations@2.8.1
+      - pkg:nuget/CliInvoke.Specializations@2.8.2
+      - pkg:nuget/CliInvoke.Specializations@2.8.3
+      - pkg:nuget/CliInvoke.Specializations@2.8.4
+    fixed_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.8.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/CliInvoke.Specializations
+    affected_versions: vers:nuget/>=2.9.0|<=2.9.3
+    fixed_versions: vers:nuget/2.9.4
+    affected_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.9.0
+      - pkg:nuget/CliInvoke.Specializations@2.9.1
+      - pkg:nuget/CliInvoke.Specializations@2.9.2
+      - pkg:nuget/CliInvoke.Specializations@2.9.3
+    fixed_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.9.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/CliInvoke.Specializations
+    affected_versions: vers:nuget/>=2.10.0|<=2.10.4
+    fixed_versions: vers:nuget/2.10.5
+    affected_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.10.0
+      - pkg:nuget/CliInvoke.Specializations@2.10.2
+      - pkg:nuget/CliInvoke.Specializations@2.10.3
+      - pkg:nuget/CliInvoke.Specializations@2.10.4
+    fixed_packages:
+      - pkg:nuget/CliInvoke.Specializations@2.10.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:nuget/AlastairLundy.CliInvoke.Specializations
+    affected_versions: vers:nuget/>=1.0.0-rc.1|<=1.6.1.1
+    fixed_versions: vers:nuget/2.0.2
+    affected_packages:
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.0.0-rc.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.0.0
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.1.0
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.2.0
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.2.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.3.0
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.3.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.4.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.4.3
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.4.4
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.4.5
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.5.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.5.2
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.6.0
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.6.1
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@1.6.1.1
+    fixed_packages:
+      - pkg:nuget/AlastairLundy.CliInvoke.Specializations@2.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/alastairlundy/cliinvoke
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/alastairlundy/cliinvoke
+        commit: 1e98582f02eb43e345e5b97b8dd6ff9443806685
+        patch_text:
+      - vcs_url: https://github.com/alastairlundy/cliinvoke
+        commit: 2077e5239850e83dc9cc67ae6036dcd4e68a1876
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wrvw-254r-wpmv/GHSA-wrvw-254r-wpmv.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-78
+references:
+  - url: https://github.com/alastairlundy/CliInvoke
+    reference_type:
+    reference_id:
+  - url: https://github.com/alastairlundy/CliInvoke/commit/1e98582f02eb43e345e5b97b8dd6ff9443806685
+    reference_type:
+    reference_id:
+  - url: https://github.com/alastairlundy/CliInvoke/commit/2077e5239850e83dc9cc67ae6036dcd4e68a1876
+    reference_type:
+    reference_id:
+  - url: https://github.com/alastairlundy/CliInvoke/releases/tag/2.10.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/alastairlundy/CliInvoke/releases/tag/3.0.0-beta.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/alastairlundy/CliInvoke/security/advisories/GHSA-wrvw-254r-wpmv
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-100368
+    reference_type:
+    reference_id: CVE-2026-100368
+exploits: []
+status: Published
+date_published: '2026-09-25 21:41:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

@@ -1,0 +1,224 @@
+advisory_id: GHSA-q2hr-2g5m-vwhr
+datasource_id: github_osv/GHSA-q2hr-2g5m-vwhr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q2hr-2g5m-vwhr/GHSA-q2hr-2g5m-vwhr.json
+aliases:
+  - CVE-2026-102277
+summary: |
+  brace-expansion: Quadratic-time expansion of the `{a},b}` rewrite causes CPU denial of service
+  ### Summary
+
+  Expanding `{a},b}`-shaped input takes time quadratic in the number of literal `}` characters, blocking the event loop.
+
+  Bash preserves a quirk where a brace group followed by a comma set still expands (`{a},b}`). The parser implements this by rewriting the string and restarting the scan. Each pass absorbs exactly one `}` and re-scans from the beginning, so `n` trailing braces cost `n` full passes.
+
+  ### Reproduction
+
+  ```js
+  const build = n => '{a}' + '}'.repeat(n) + ',z}'
+
+  for (const n of [8000, 16000, 32000, 64000, 128000]) {
+    const t = Date.now()
+    expand(build(n))
+    console.log(n, Date.now() - t + 'ms')
+  }
+  ```
+
+  | n | input | time | results |
+  |---|---|---|---|
+  | 8,000 | 8 KB | 110 ms | 2 |
+  | 16,000 | 16 KB | 446 ms | 2 |
+  | 32,000 | 32 KB | 1.7 s | 2 |
+  | 64,000 | 64 KB | 6.9 s | 2 |
+  | 128,000 | 128 KB | **27.7 s** | 2 |
+
+  `ms/n^2` is flat at ~1.7 and each doubling of `n` costs exactly 4.0x - quadratic. 128 KB of input blocks the event loop for nearly half a minute to produce two results.
+
+  ### Mechanism
+
+  Instrumenting the rewrite branch confirms it runs exactly `n + 1` times, once per literal `}`, each re-scanning the whole string.
+
+  There is a second multiplier. The rewrite replaces the group's closing `}` with the internal `escClose` sentinel, which is `'\0CLOSE' + Math.random() + '\0'` - about 25 characters. The working string therefore *grows* by ~25 characters on every pass:
+
+  | n | input length | final string length |
+  |---|---|---|
+  | 1,000 | 1,006 | 26,006 |
+  | 8,000 | 8,006 | 208,006 |
+
+  So the input is inflated roughly 26x, and that factor multiplies both the quadratic constant and peak memory. This makes it partly a memory-pressure issue as well as a CPU one.
+
+  ### Why `max` and `maxLength` do not help
+
+  The cost is in parsing, before the result set exists. The payload yields 2 results regardless of size, so neither bound is ever reached.
+
+  ### Impact
+
+  An application passing an untrusted pattern to `expand()`, directly or through `minimatch` / `glob`, can have its event loop blocked for tens of seconds by a payload well under minimatch's 65,536-character cap. For a single-threaded Node server that is a full stall, not just a slow request.
+
+  Degraded availability rather than a crash - the process recovers once the expansion completes.
+
+  ### Affected versions
+
+  Verified affected on 1.1.18, 2.1.4, 3.0.6 and 5.0.9, all within a few percent of each other (~460-490 ms at n=16,000).
+
+  ### Patch
+
+  The rewrite loop gets an iteration bound. Past the cap the remaining string is treated as non-expanding and returned literally, consistent with the existing `max` / `maxLength` caps, which truncate rather than throw.
+
+  Note this bounds the number of passes, not the cost of each: worst-case work remains proportional to `cap x input length`. The cap is set low enough that the residual is bounded in practice, and far above what any realistic `{a},b}` input needs.
+
+  ### Severity note
+
+  Scored 5.3 Medium (`A:L`) for consistency with GHSA-3jxr-9vmj-r5cp, the other algorithmic-complexity advisory on this package (CWE-407), which uses the same vector. The stack-exhaustion advisories on this package score `A:H` because they crash the process outright; this one stalls it.
+impacted_packages:
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=4.0.0|<5.0.12
+    fixed_versions: vers:npm/5.0.12
+    affected_packages:
+      - pkg:npm/brace-expansion@4.0.0
+      - pkg:npm/brace-expansion@4.0.1
+      - pkg:npm/brace-expansion@5.0.2
+      - pkg:npm/brace-expansion@5.0.3
+      - pkg:npm/brace-expansion@5.0.4
+      - pkg:npm/brace-expansion@5.0.5
+      - pkg:npm/brace-expansion@5.0.6
+      - pkg:npm/brace-expansion@5.0.7
+      - pkg:npm/brace-expansion@5.0.8
+      - pkg:npm/brace-expansion@5.0.9
+      - pkg:npm/brace-expansion@5.0.10
+      - pkg:npm/brace-expansion@5.0.11
+    fixed_packages:
+      - pkg:npm/brace-expansion@5.0.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=3.0.0|<3.0.9
+    fixed_versions: vers:npm/3.0.9
+    affected_packages:
+      - pkg:npm/brace-expansion@3.0.0
+      - pkg:npm/brace-expansion@3.0.1
+      - pkg:npm/brace-expansion@3.0.2
+      - pkg:npm/brace-expansion@3.0.3
+      - pkg:npm/brace-expansion@3.0.4
+      - pkg:npm/brace-expansion@3.0.5
+      - pkg:npm/brace-expansion@3.0.6
+      - pkg:npm/brace-expansion@3.0.7
+      - pkg:npm/brace-expansion@3.0.8
+    fixed_packages:
+      - pkg:npm/brace-expansion@3.0.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=2.0.0|<2.1.7
+    fixed_versions: vers:npm/2.1.7
+    affected_packages:
+      - pkg:npm/brace-expansion@2.0.0
+      - pkg:npm/brace-expansion@2.0.1
+      - pkg:npm/brace-expansion@2.0.2
+      - pkg:npm/brace-expansion@2.0.3
+      - pkg:npm/brace-expansion@2.1.0
+      - pkg:npm/brace-expansion@2.1.1
+      - pkg:npm/brace-expansion@2.1.2
+      - pkg:npm/brace-expansion@2.1.3
+      - pkg:npm/brace-expansion@2.1.4
+      - pkg:npm/brace-expansion@2.1.5
+      - pkg:npm/brace-expansion@2.1.6
+    fixed_packages:
+      - pkg:npm/brace-expansion@2.1.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/<1.1.21
+    fixed_versions: vers:npm/1.1.21
+    affected_packages:
+      - pkg:npm/brace-expansion@0.0.0
+      - pkg:npm/brace-expansion@1.0.0
+      - pkg:npm/brace-expansion@1.0.1
+      - pkg:npm/brace-expansion@1.1.0
+      - pkg:npm/brace-expansion@1.1.1
+      - pkg:npm/brace-expansion@1.1.2
+      - pkg:npm/brace-expansion@1.1.3
+      - pkg:npm/brace-expansion@1.1.4
+      - pkg:npm/brace-expansion@1.1.5
+      - pkg:npm/brace-expansion@1.1.6
+      - pkg:npm/brace-expansion@1.1.7
+      - pkg:npm/brace-expansion@1.1.8
+      - pkg:npm/brace-expansion@1.1.9
+      - pkg:npm/brace-expansion@1.1.10
+      - pkg:npm/brace-expansion@1.1.11
+      - pkg:npm/brace-expansion@1.1.12
+      - pkg:npm/brace-expansion@1.1.13
+      - pkg:npm/brace-expansion@1.1.14
+      - pkg:npm/brace-expansion@1.1.15
+      - pkg:npm/brace-expansion@1.1.16
+      - pkg:npm/brace-expansion@1.1.17
+      - pkg:npm/brace-expansion@1.1.18
+      - pkg:npm/brace-expansion@1.1.19
+      - pkg:npm/brace-expansion@1.1.20
+    fixed_packages:
+      - pkg:npm/brace-expansion@1.1.21
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/juliangruber/brace-expansion
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: bdff773f98e5988616b7039cc9b508df5d640b22
+        patch_text:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: ffdfa3e3806bed17c0874b8f1439b084de354a7e
+        patch_text:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: c55e67d8d8b1c56a2474afff15c2891166b2d364
+        patch_text:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: 33a5ef17b8d800bbfa8c52b14c39043b6aac1a96
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q2hr-2g5m-vwhr/GHSA-q2hr-2g5m-vwhr.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+  - CWE-400
+references:
+  - url: https://github.com/juliangruber/brace-expansion
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/33a5ef17b8d800bbfa8c52b14c39043b6aac1a96
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/bdff773f98e5988616b7039cc9b508df5d640b22
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/c55e67d8d8b1c56a2474afff15c2891166b2d364
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/ffdfa3e3806bed17c0874b8f1439b084de354a7e
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/security/advisories/GHSA-q2hr-2g5m-vwhr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102277
+    reference_type:
+    reference_id: CVE-2026-102277
+exploits: []
+status: Published
+date_published: '2026-09-29 23:45:39+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

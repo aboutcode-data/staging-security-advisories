@@ -1,0 +1,958 @@
+advisory_id: GHSA-6wcc-39rp-hh9p
+datasource_id: github_osv/GHSA-6wcc-39rp-hh9p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/07/GHSA-6wcc-39rp-hh9p/GHSA-6wcc-39rp-hh9p.json
+aliases:
+  - CVE-2026-54658
+summary: |
+  @hypequery/clickhouse has SQL Injection in parameter escaping that allows arbitrary SQL execution
+  A SQL injection vulnerability exists in the `escapeValue()` function used for parameter substitution. `escapeValue()` dispatches on the type of the parameter value, and two of its branches failed to escape safely. An attacker who can control a parameter value can terminate the enclosing string literal and have the rest of the value parsed as SQL.
+
+  **Vector 1 - string parameters. Fixed in 2.0.2.** The string branch escaped `'` as `''` but left `\\` untouched. ClickHouse honours C-style backslash escapes as well as SQL-standard quote doubling, so a value ending in an odd number of backslashes escapes the closing quote and the next parameter lands outside the literal:
+
+  ```
+  where('a', 'eq', 'x\\')          ->   WHERE a = 'x\\' AND b = ' OR 1=1 --'
+  ```
+
+  **Vector 2 - object and array parameters. Fixed in 2.5.1, NOT in 2.0.2.** The final branch of the same function rendered non-scalar values as `` `'${JSON.stringify(value)}'` `` with no escaping at all. JSON has no reason to escape the apostrophe, so any nested string containing `'` terminates the literal:
+
+  ```
+  where('meta', 'eq', { k: \"x' OR 1=1 -- \" })
+                                  ->   WHERE meta = '{\"k\":\"x' OR 1=1 -- \"}'
+  ```
+
+  The 2.0.2 patch changed only the string branch and did not address this. Vector 2 remained exploitable in **2.0.2, 2.1.0, 2.1.1, 2.1.2, 2.1.3, 2.2.0, 2.3.0, 2.4.0 and 2.5.0** - every release this advisory previously reported as patched.
+
+  **Who is impacted.** Any application on a version below 2.5.1 that passes user-controlled input as a query parameter. Both vectors are reachable through the documented public API: `.where(column, operator, value)`, the `in` operator, and `adapter.render()` / `rawQuery()`.
+
+  **Schema type declarations do not mitigate vector 2.** `createQueryBuilder().table()` builds its state with an empty column map, so the filter validator has no declared type to check against and returns without validating. Even where a schema is supplied, only `String`, `Int32`, `Int64`, `Float64` and `Date` columns are type-checked - `Map`, `Array`, `Bool`, `UUID`, `DateTime`, `UInt*`, `Enum` and `Nullable` columns are not - and any column name containing a `.` skips validation entirely.
+
+  ## Patches
+
+  Upgrade to **2.5.1 or later**. Both vectors are closed there.
+
+  - **Vector 1** - fixed in **2.0.2** by `2dc1df7bae` (the referenced `4dfa9d77` is the same change
+    on the pull-request branch). Escapes backslashes before escaping single quotes.
+  - **Vector 2** - fixed in **2.5.1** by `2879161a81`, which routes the serialised JSON back through  `escapeValue()` so nested quotes are doubled. The same commit also rejects non-finite numbers and  invalid `Date` values instead of emitting them into the query.
+
+  For anyone auditing the history: the vector-2 fix is bundled inside `2879161a81`, whose commit message is *\"parenthesize logical groups in WHERE to preserve AND/OR precedence (#349)\"*. Commit `4a1d4e38aa` (#350), whose message *does* describe the escaping fix, changes only a `bigint` branch - the escaping fix is already present in its parent.
+
+  ## Workarounds
+
+  Upgrading is the only complete fix.
+
+  For **vector 2** only, applications on 2.0.2–2.5.0 that cannot upgrade can serialise non-scalar parameters themselves and pass the resulting string. That routes the value through the string branch, which is correctly escaped from 2.0.2 onward:
+
+  ```js
+  .where('meta', 'eq', JSON.stringify(value))   // safe on >= 2.0.2
+  ```
+
+  There is no workaround for **vector 1** other than upgrading to 2.0.2 or later.
+
+  Do not substitute application-level input validation or sanitisation for either fix. Correct escaping depends on the literal context the library constructs, so the library has to own it.
+impacted_packages:
+  - purl: pkg:npm/%40hypequery/clickhouse
+    affected_versions: vers:npm/<=2.0.2
+    fixed_versions: vers:npm/2.5.1
+    affected_packages:
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260306132943
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260306162657
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260307071018
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260307204812
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260312200725
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260331190455
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260413082745
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260415144918
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260417102637
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260417134346
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260417141314
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260422153541
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260422160509
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260423101304
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260423202852
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260424095405
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260424095643
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260424103648
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260424180936
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260426162433
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260428080059
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260428084809
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260428111101
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260428120803
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260502070316
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260503192303
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260503193419
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260504093219
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260504094344
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260506121704
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260506195711
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260506212900
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260507095122
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260507100604
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260509125318
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260509130149
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260509130455
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260509154751
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260512160054
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260512174313
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260520183507
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260520195805
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260522095550
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260524193936
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260525105713
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260525114030
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260525121401
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260525124117
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260525192129
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260526091943
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260526092422
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260526185525
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260527151400
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260527185903
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260528195737
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260601073037
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260603161950
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260604080119
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260604110619
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260607090201
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260608122345
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260609083336
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260610195459
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260611154523
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260611161528
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260611163613
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260611193758
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260611201321
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260612201515
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260613060953
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260614124139
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260619145341
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260619151139
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260619184647
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260619185843
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260623193336
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260623201441
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260627101207
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260627123117
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260627123454
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260628095226
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260628194120
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260629194632
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701053610
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701183312
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701184155
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701184450
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701190124
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260701191456
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260702073050
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260702181548
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260702192616
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703063855
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703065145
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703065234
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703065626
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703190705
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260703200609
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260704145234
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260705193909
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260706181058
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260706193938
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260707182210
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260707200923
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260707202239
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260709074925
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260709100508
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260710085750
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260710191549
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260710191628
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260710193119
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260710193204
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260712133123
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713075653
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713081830
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713140326
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713142824
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713144837
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713150141
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713183652
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713192158
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260713193617
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714084805
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714091142
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714093737
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714094233
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714100430
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714114537
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714131037
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714133142
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714134205
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260714160024
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260715083312
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260715085629
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260715102718
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717085049
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717085232
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717092814
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717101354
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717102641
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717193907
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260717195427
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718141221
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718144609
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718171200
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718194859
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718201811
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718202749
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260718203830
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719061458
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719062439
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719130627
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719145426
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719160813
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719170902
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719191848
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260719200737
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260720144153
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260720150657
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260720182301
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260720184730
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721090638
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721092210
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721092216
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721104640
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721133742
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721135540
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721144554
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260721160917
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722115402
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722115819
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722115921
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722122818
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722145601
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722154301
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722154746
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260722160453
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723074440
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723090426
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723092848
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723093335
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723094145
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723102324
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723110019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723110122
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723141104
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260723142211
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260724124623
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260724125617
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260725134821
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260725141539
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728152035
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728154039
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728193902
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728194657
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728203235
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260728203906
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730070608
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730071004
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730123930
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730154413
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730171423
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730171541
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730191217
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260730191724
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731082019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731085141
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731100832
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731102842
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731114535
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731115037
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731193005
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260731193912
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260802121825
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260802122324
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260808130228
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260809083248
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260821152515
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260821160313
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260821160456
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260821160503
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260822083804
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260822090500
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824113746
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824114732
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824122617
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824124107
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824140357
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824141945
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824152501
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824154318
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824155819
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824165023
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260824165415
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260827112455
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260827120100
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260827131338
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260827143439
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828075812
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828081318
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828082029
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828090332
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828090412
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828091456
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828100827
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828113155
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828131957
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828144512
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828144617
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260828155007
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260829182030
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260829185156
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260830185043
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260830190409
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831063443
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831114603
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831194356
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831195121
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831201150
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831201914
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831203605
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260831203913
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260901070915
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260901074327
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260901121019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260901202300
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260902184331
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260902185912
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260903090607
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260903125411
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260903152707
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260904134155
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260904135145
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260905065822
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907090427
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907125328
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907152134
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907160243
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907192313
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260907193026
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908090936
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908095140
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908184710
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908184904
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908185638
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908195444
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908200401
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260908200430
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260911110738
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260911201502
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260914155912
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260915070045
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260915132709
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260915183131
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260915190004
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260916161931
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260917065727
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260917082036
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260917122458
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260917163845
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260917164254
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260918091910
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260918094203
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260923190707
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260924183649
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260924183708
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260924185405
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260924185426
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925075758
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925082927
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925092526
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925093854
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925133752
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925134058
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925135749
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925191030
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925191208
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260925192702
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926094803
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926094832
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926103439
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926114609
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926121555
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926122112
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926122501
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926124041
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926134615
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260926135020
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260927074532
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260927175051
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260927181245
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928121547
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928135908
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928135914
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928142551
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928155649
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928160453
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928185658
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928192249
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928193329
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260928193431
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260929111129
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260929111156
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260929185602
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260929194700
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260930193432
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260930195904
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20260930204717
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261001050039
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261001095124
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261001100313
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261001100954
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002131252
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002152142
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002152407
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002152726
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002172622
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002173955
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002181204
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002181207
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002181641
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002181801
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002182533
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261002184311
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004063344
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004063402
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004072051
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004075641
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004145526
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004151347
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004153818
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261004192059
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005044211
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005050013
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005064303
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005073016
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005074642
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005084500
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005095540
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261005122143
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006105123
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006111722
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006112948
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006185046
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006190139
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006190805
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261006192732
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261007044906
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261007045036
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261007045808
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261007050805
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261007091848
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008043428
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008043749
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008044700
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008050432
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008050835
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008050901
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008063251
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008064438
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008065029
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261008065126
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009044518
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009050100
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009051931
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009053733
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009055415
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009055443
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009055659
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009061346
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009061853
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009063153
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009064241
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009064327
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009073908
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009084832
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009090622
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009092106
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009092155
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009094305
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009161229
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261009164618
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071658
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071712
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071728
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071814
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071816
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261010071841
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011073704
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011080606
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011080624
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011142244
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011143958
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011144557
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261011144755
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261012181954
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261012183212
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261013110816
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261013113411
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261013181817
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261014075225
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080029
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080116
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080141
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080224
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080228
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080718
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017080840
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017154814
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017191906
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017192918
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017193604
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017194317
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017194916
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017200014
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017200536
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017202043
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261017203134
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018051138
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018062323
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018062803
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018063451
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018070455
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018072607
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018073225
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018073906
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261018074732
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261019095858
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261020192233
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261020193426
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261020193535
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261020195030
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261020195043
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021063329
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021063352
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021063903
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021070245
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021071449
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021072239
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021073758
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021075918
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021081227
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021081256
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021081734
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021143741
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021144354
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021144834
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021150623
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021153133
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261021153214
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022015731
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022063712
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022063818
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022063821
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022063917
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022065415
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261022080558
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025062951
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025063046
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025063049
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025063304
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025064019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025065023
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025065126
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025070019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025085543
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025120557
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025121141
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025125919
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025130435
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261025131928
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026081807
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026085801
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026090052
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026095009
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026205406
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026210057
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261026210316
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027105002
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027111303
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027131137
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027134011
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027200827
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202135
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202146
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202156
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202233
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202241
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202256
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261027202409
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028055645
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028064203
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028065652
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028082244
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028084119
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028090634
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028093300
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028100323
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028111612
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028132444
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028133522
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028142031
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028161537
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261028162237
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030093940
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030093944
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094011
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094047
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094111
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094158
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094232
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094430
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094444
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030094758
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030101331
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261030133446
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134120
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134439
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134504
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134615
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134651
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134800
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134837
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031134930
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031135100
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031135246
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031135552
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261031140043
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101131750
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101131935
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101132042
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101134845
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101141245
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101141301
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261101141450
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261102071927
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261102113341
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261102122829
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261102130537
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261103104243
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261103181132
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261104194537
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261104194648
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105103015
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105103019
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105104518
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105104521
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105105406
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105105650
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105110004
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105110810
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105111536
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105120232
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105120832
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105132504
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105162329
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105162637
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105162645
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105164549
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105173949
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105174101
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105180424
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105181442
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105184859
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261105185754
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106102942
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106103531
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106104946
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106105028
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106105127
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106105151
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106105245
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106105343
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106110254
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106111800
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106113302
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106113556
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106114517
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106132243
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106132407
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261106132838
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107114535
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107114638
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107114720
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107115641
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107115915
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261107120218
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108133010
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108133316
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108151710
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108151723
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108152418
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108153300
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108192720
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261108193453
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109074025
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109103629
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109103814
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109105252
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109105323
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109112204
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109112335
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109112854
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109113838
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109115152
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109115611
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109122120
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109122257
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109131639
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109162349
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109171603
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109171622
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109171755
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109184050
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109193647
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109210324
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261109210431
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261110092255
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261110144202
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261110181609
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261111090129
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112104124
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135229
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135441
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135444
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135526
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135528
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135648
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112135713
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112140648
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112142117
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261112200030
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113080652
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113081506
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113084927
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113104615
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113132544
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113132821
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113171758
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113171948
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113172053
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261113173013
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114140310
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114142202
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114142218
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114142227
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114142445
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114142503
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114145248
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261114150057
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115064511
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115064558
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115070314
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115070544
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115070620
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115152821
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115152914
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115160110
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115173225
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115174448
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115175326
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115181415
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115182609
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115183621
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115184912
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115195654
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261115195845
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116125412
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116125439
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116171200
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116171320
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116180028
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116180431
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116181927
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116202615
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116202825
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261116202850
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261117090915
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261117115155
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261117115207
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261117160130
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261118121927
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261118171503
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261118172700
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261118175454
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261118175612
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119100154
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119100441
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119101213
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119101943
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119103251
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119104136
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119131807
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119132048
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261119145943
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261122173219
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124090056
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124093450
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124104336
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124120451
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124123634
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124123643
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124123751
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124124915
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261124184745
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261125104229
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261125120842
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261126195325
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261126195355
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261128131301
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261128131303
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261128131305
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261129065541
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261129072318
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261129072549
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261129073429
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261129073804
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130192931
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195312
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195411
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195420
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195447
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195452
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195745
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195829
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130195833
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130200021
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130201832
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130202024
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261130212029
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261201141723
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261201143610
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261201155016
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261201195853
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261201202306
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261203083318
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261203145424
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261203150058
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261204095704
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261204132015
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261204132049
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261204133015
+      - pkg:npm/%40hypequery/clickhouse@0.0.0-canary-20261208095116
+      - pkg:npm/%40hypequery/clickhouse@0.2.1
+      - pkg:npm/%40hypequery/clickhouse@0.2.2-beta.0
+      - pkg:npm/%40hypequery/clickhouse@0.2.2
+      - pkg:npm/%40hypequery/clickhouse@0.2.3
+      - pkg:npm/%40hypequery/clickhouse@0.2.4
+      - pkg:npm/%40hypequery/clickhouse@0.2.5
+      - pkg:npm/%40hypequery/clickhouse@1.0.0
+      - pkg:npm/%40hypequery/clickhouse@1.0.1
+      - pkg:npm/%40hypequery/clickhouse@1.0.2
+      - pkg:npm/%40hypequery/clickhouse@1.0.3
+      - pkg:npm/%40hypequery/clickhouse@1.0.4
+      - pkg:npm/%40hypequery/clickhouse@1.0.5
+      - pkg:npm/%40hypequery/clickhouse@1.1.0
+      - pkg:npm/%40hypequery/clickhouse@1.1.1
+      - pkg:npm/%40hypequery/clickhouse@1.1.2
+      - pkg:npm/%40hypequery/clickhouse@1.1.3
+      - pkg:npm/%40hypequery/clickhouse@1.1.4
+      - pkg:npm/%40hypequery/clickhouse@1.2.0
+      - pkg:npm/%40hypequery/clickhouse@1.2.1
+      - pkg:npm/%40hypequery/clickhouse@1.2.2-beta.0
+      - pkg:npm/%40hypequery/clickhouse@1.2.2-beta.1
+      - pkg:npm/%40hypequery/clickhouse@1.2.2-beta.2
+      - pkg:npm/%40hypequery/clickhouse@1.2.3
+      - pkg:npm/%40hypequery/clickhouse@1.2.4
+      - pkg:npm/%40hypequery/clickhouse@1.2.5
+      - pkg:npm/%40hypequery/clickhouse@1.2.6
+      - pkg:npm/%40hypequery/clickhouse@1.2.7
+      - pkg:npm/%40hypequery/clickhouse@1.2.8-beta.0
+      - pkg:npm/%40hypequery/clickhouse@1.2.8
+      - pkg:npm/%40hypequery/clickhouse@1.2.9
+      - pkg:npm/%40hypequery/clickhouse@1.2.10
+      - pkg:npm/%40hypequery/clickhouse@1.3.0
+      - pkg:npm/%40hypequery/clickhouse@1.3.1-beta.0
+      - pkg:npm/%40hypequery/clickhouse@1.3.2
+      - pkg:npm/%40hypequery/clickhouse@1.3.3
+      - pkg:npm/%40hypequery/clickhouse@1.3.4
+      - pkg:npm/%40hypequery/clickhouse@1.4.0-beta.1
+      - pkg:npm/%40hypequery/clickhouse@1.4.0-beta.2
+      - pkg:npm/%40hypequery/clickhouse@1.4.0
+      - pkg:npm/%40hypequery/clickhouse@1.5.0
+      - pkg:npm/%40hypequery/clickhouse@1.6.0
+      - pkg:npm/%40hypequery/clickhouse@1.6.1
+      - pkg:npm/%40hypequery/clickhouse@1.6.2
+      - pkg:npm/%40hypequery/clickhouse@2.0.0
+      - pkg:npm/%40hypequery/clickhouse@2.0.1
+      - pkg:npm/%40hypequery/clickhouse@2.0.2
+    fixed_packages:
+      - pkg:npm/%40hypequery/clickhouse@2.5.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/hypequery/hypequery
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/hypequery/hypequery
+        commit: 4dfa9d77d70a08b970e722268b75ca7d13db0bdf
+        patch_text:
+      - vcs_url: https://github.com/hypequery/hypequery
+        commit: 2dc1df7bae
+        patch_text:
+      - vcs_url: https://github.com/hypequery/hypequery
+        commit: 2879161a810fed2c2222f785816ff05510976960
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/07/GHSA-6wcc-39rp-hh9p/GHSA-6wcc-39rp-hh9p.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-89
+references:
+  - url: https://github.com/hypequery/hypequery
+    reference_type:
+    reference_id:
+  - url: https://github.com/hypequery/hypequery/blob/main/packages/clickhouse/CHANGELOG.md#202
+    reference_type:
+    reference_id:
+  - url: https://github.com/hypequery/hypequery/commit/4dfa9d77d70a08b970e722268b75ca7d13db0bdf
+    reference_type:
+    reference_id:
+  - url: https://github.com/hypequery/hypequery/releases/tag/@hypequery/clickhouse@2.0.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/hypequery/hypequery/security/advisories/GHSA-6wcc-39rp-hh9p
+    reference_type:
+    reference_id:
+  - url: https://github.com/hypequery/hypequery/commit/2879161a810fed2c2222f785816ff05510976960
+    reference_type: other
+    reference_id: 2879161a810fed2c2222f785816ff05510976960
+  - url: https://github.com/hypequery/hypequery/commit/2dc1df7bae
+    reference_type: other
+    reference_id: 2dc1df7bae
+  - url: https://github.com/hypequery/hypequery/pull/349
+    reference_type: other
+    reference_id: 349
+  - url: https://github.com/hypequery/hypequery/releases/tag/@hypequery/clickhouse@2.5.1
+    reference_type: other
+    reference_id: clickhouse@2.5.1
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-54658
+    reference_type:
+    reference_id: CVE-2026-54658
+exploits: []
+status: Published
+date_published: '2026-07-28 22:19:23+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.8'
+  risk_score: '4.4'

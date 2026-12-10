@@ -1,0 +1,116 @@
+advisory_id: GHSA-h7vf-4x9w-h99v
+datasource_id: github_osv/GHSA-h7vf-4x9w-h99v
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-h7vf-4x9w-h99v/GHSA-h7vf-4x9w-h99v.json
+aliases:
+  - CVE-2026-85732
+summary: |
+  oras-go: Blind SSRF via unvalidated Link header URL in pagination allows internal network probing
+  ## Summary
+
+  oras-go's pagination helper `parseLink()` in `registry/remote/utils.go` follows the `Link` response header from a registry without validating the URL's host or scheme. When a malicious registry returns a `Link` header containing an absolute URL pointing to an arbitrary host (e.g., a cloud metadata endpoint), the client makes GET requests to that host from the victim's network.
+
+  This affects all pagination-based listing operations: Tags, Referrers, and Repositories (catalog).
+
+  ## Root Cause
+
+  `parseLink()` at `registry/remote/utils.go:54` calls `resp.Request.URL.Parse(link)` which, for absolute URLs, returns the absolute URL unchanged. The result is passed directly to the next pagination loop iteration where `http.NewRequestWithContext()` creates a GET request to the attacker-specified URL. No host comparison, scheme validation, or IP filtering exists between `parseLink` output and the HTTP request.
+
+  ## Affected Code Paths
+
+  - `registry/remote/repository.go:Tags()` calls `parseLink()` for next page URL
+  - `registry/remote/repository.go:Referrers()` calls `parseLink()` for next page URL
+  - `registry/remote/registry.go:Repositories()` calls `parseLink()` for next page URL
+
+  ## Impact
+
+  **Blind SSRF from the victim's network.** A malicious registry operator can force any oras-go client that lists tags, referrers, or repositories to issue GET requests to arbitrary internal endpoints:
+
+  - Cloud instance metadata endpoints for service discovery and IAM role enumeration
+  - Internal HTTP services for port scanning and triggering side effects
+  - If the victim's credential store maps credentials for the SSRF target host, those credentials are attached to the request (auth.Client looks up creds by request host)
+
+  The attacker cannot read the response body (it's parsed as JSON and fails), making this a blind SSRF. However, timing and error differences can confirm internal service existence.
+
+  ## Attack Chain
+
+  1. Victim calls `repo.Tags()` / `repo.Referrers()` / `registry.Repositories()` against attacker-controlled registry
+  2. Registry returns a valid first page + malicious Link header pointing to an internal endpoint
+  3. `parseLink()` extracts the absolute URL with zero validation
+  4. Pagination loop makes GET request to the internal endpoint from victim's network
+
+  ## PoC
+
+  <details>
+  <summary>Expand PoC</summary>
+
+  ```go
+  // Malicious registry handler for /v2/repo/tags/list:
+  func handler(w http.ResponseWriter, r *http.Request) {
+      // Link header points to cloud metadata or internal service
+      w.Header().Set("Link", `<http://internal-service:8080/admin>; rel="next"`)
+      w.Header().Set("Content-Type", "application/json")
+      json.NewEncoder(w).Encode(map[string][]string{"tags": {"v1"}})
+  }
+
+  // Victim code:
+  repo, _ := remote.NewRepository("attacker-registry.io/repo")
+  repo.Tags(ctx, "", func(tags []string) error { return nil })
+  // Result: GET http://internal-service:8080/admin is made from victim's network
+  ```
+
+  </details>
+
+  ## Suggested Fix
+
+  Validate that the URL returned by `parseLink()` has the same host and scheme as the original request before using it for the next pagination request. Reject cross-host or scheme-downgrade URLs.
+
+  Reported by **zx (Jace)**
+impacted_packages:
+  - purl: pkg:github/oras-project/oras-go
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/oras-project/oras-go
+        commit: 31da1963f8c327dd089cd29faeae95cf0fc50842
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-h7vf-4x9w-h99v/GHSA-h7vf-4x9w-h99v.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/oras-project/oras-go
+    reference_type:
+    reference_id:
+  - url: https://github.com/oras-project/oras-go/releases/tag/v2.6.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/oras-project/oras-go/commit/31da1963f8c327dd089cd29faeae95cf0fc50842
+    reference_type: other
+    reference_id: 31da1963f8c327dd089cd29faeae95cf0fc50842
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85732
+    reference_type:
+    reference_id: CVE-2026-85732
+  - url: https://github.com/oras-project/oras-go/security/advisories/GHSA-h7vf-4x9w-h99v
+    reference_type: other
+    reference_id: GHSA-h7vf-4x9w-h99v
+exploits: []
+status: Published
+date_published: '2026-09-17 17:16:02+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.2'
+  risk_score: '2.1'

@@ -1,0 +1,537 @@
+advisory_id: GHSA-cjx3-73hr-rpw7
+datasource_id: github_osv/GHSA-cjx3-73hr-rpw7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cjx3-73hr-rpw7/GHSA-cjx3-73hr-rpw7.json
+aliases:
+  - CVE-2026-61741
+summary: "http4s-scala-xml has an XML External Entity (XXE) processing issue\nhttp4s-scala-xml\
+  \ provides `EntityDecoder[F, scala.xml.Elem]` instances that parse XML message bodies. These\
+  \ decoders used a `javax.xml.parsers.SAXParserFactory` obtained from `SAXParserFactory.newInstance`\
+  \ without any security configuration.  With the JDK's default settings, the parser resolves\
+  \ DOCTYPE declarations, external general and parameter entities, and external DTDs.\n\nAn\
+  \ application that uses these decoders to parse untrusted XML is vulnerable to XML External\
+  \ Entity (XXE) attacks.  An attacker can craft a request that:\n\n- discloses local files\
+  \ readable by the service process,\n- performs server-side request forgery (SSRF) against\
+  \ internal network resources, and/or\n- causes denial of service through entity expansion.\n\
+  \n### Impact\n\nAny service that derives an XML `EntityDecoder` from this library and parses\
+  \ attacker-controlled input is affected.\n\n### Patches\n\nThe default SAXParserFactory is\
+  \ now hardened: \n- secure processing is enabled\n- `DOCTYPE` declarations are disallowed\n\
+  - external general/parameter entities and external DTD loading are disabled\n- DTD URIs are\
+  \ not resolved\n- XInclude is disabled.\n\nThese defaults match `scala.xml.XMLLoader`'s defaults\
+  \ since 2.0.0.\n\n### Workarounds\n\nBefore upgrading, override `ElemInstances#saxFactory`\
+  \ with a hardened factory.\n\n```scala\n  val secured = new ElemInstances {\n    override\
+  \ protected val saxFactory = {\n      val f = javax.xml.parsers.SAXParserFactory.newInstance\n\
+  \      f.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true)\n    \
+  \  // etc.\n      f\n    }\n  }\n  import secured._\n```"
+impacted_packages:
+  - purl: pkg:maven/org.http4s/http4s-scala-xml_2.12
+    affected_versions: vers:maven/<=0.24.0
+    fixed_versions: vers:maven/0.24.1
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.10.0-M10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.0a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.1a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.2a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.3a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.4a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.5a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.6a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.7a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.8a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.9a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.10a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.11a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.12a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.13a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.14a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.15a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.15.16a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-RC2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0-RC3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-RC2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a-RC3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.0a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.1a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.2a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.3a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.4a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.5a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.16.6a
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-RC2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0-RC3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.17.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0-M9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.17
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.18
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.19
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.20
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.21
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.22
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.23
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.24
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.25
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.18.26
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.19.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.19.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.19.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.19.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.19.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-M7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.17
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.18
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.19
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.20
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.21
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.22
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.20.23
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-RC2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-RC3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-RC4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0-RC5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.17
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.18
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.19
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.20
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.21
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.22
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.23
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.24
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.25
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.26
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.27
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.28
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.29
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.30
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.31
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.32
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.33
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.21.34
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22-53-01128f5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22-96-55d3184
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22-129-24d065b
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22-143-49b5a8d
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.22.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.23.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.24.0
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.12@0.24.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-scala-xml_2.13
+    affected_versions: vers:maven/<=0.24.0
+    fixed_versions: vers:maven/0.24.1
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.10.0-M10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-RC2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-RC3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-RC4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0-RC5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.17
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.18
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.19
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.20
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.21
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.22
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.23
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.24
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.25
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.26
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.27
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.28
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.29
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.30
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.31
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.32
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.33
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.21.34
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22-53-01128f5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22-96-55d3184
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22-129-24d065b
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22-143-49b5a8d
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.22.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.0
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.11
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.12
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.23.15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.24.0
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@0.24.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-scala-xml_2.13
+    affected_versions: vers:maven/>=1.0.0-M1|<=1.0.0-M38.1
+    fixed_versions: vers:maven/1.0.0-M39
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M2
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M3
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M4
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M5
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M6
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M7
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M8
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M9
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M10
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M13
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M14
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M15
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M16
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M17
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M18
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M19
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M20
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M21
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M22
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M23
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M24
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M25
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M27
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M28
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M29
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M30
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M31
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M32
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M33
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M34
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M35
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M38
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M38.1
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_2.13@1.0.0-M39
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-scala-xml_3
+    affected_versions: vers:maven/<=0.24.0
+    fixed_versions: vers:maven/0.24.1
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.0
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.2
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.3
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.4
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.5
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.6
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.7
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.8
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.9
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.10
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.11
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.12
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.13
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.14
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.22.15
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.0
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.2
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.3
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.4
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.5
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.6
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.7
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.8
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.9
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.10
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.11
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.12
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.13
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.14
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.23.15
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.24.0
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_3@0.24.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-scala-xml_3
+    affected_versions: vers:maven/>=1.0.0-M1|<=1.0.0-M38.1
+    fixed_versions: vers:maven/1.0.0-M39
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M1
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M22
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M23
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M24
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M25
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M27
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M28
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M29
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M30
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M31
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M32
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M33
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M34
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M35
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M38
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M38.1
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-scala-xml_3@1.0.0-M39
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/http4s/http4s-scala-xml
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/http4s/http4s-scala-xml
+        commit: 326f965a2c45fc2ddbc22545dcf551b0f719f4c8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-cjx3-73hr-rpw7/GHSA-cjx3-73hr-rpw7.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-611
+references:
+  - url: https://github.com/http4s/http4s-scala-xml
+    reference_type:
+    reference_id:
+  - url: https://github.com/http4s/http4s-scala-xml/commit/326f965a2c45fc2ddbc22545dcf551b0f719f4c8
+    reference_type:
+    reference_id:
+  - url: https://github.com/http4s/http4s-scala-xml/releases/tag/v0.24.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/http4s/http4s-scala-xml/releases/tag/v1.0.0-M39
+    reference_type:
+    reference_id:
+  - url: https://github.com/http4s/http4s-scala-xml/security/advisories/GHSA-cjx3-73hr-rpw7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61741
+    reference_type:
+    reference_id: CVE-2026-61741
+exploits: []
+status: Published
+date_published: '2026-09-24 19:35:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.4'
+  risk_score: '4.2'

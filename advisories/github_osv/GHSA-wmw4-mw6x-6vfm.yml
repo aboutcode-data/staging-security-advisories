@@ -1,0 +1,112 @@
+advisory_id: GHSA-wmw4-mw6x-6vfm
+datasource_id: github_osv/GHSA-wmw4-mw6x-6vfm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wmw4-mw6x-6vfm/GHSA-wmw4-mw6x-6vfm.json
+aliases:
+  - CVE-2026-61685
+summary: |
+  ReactPress has SQL injection via dynamic column names in TypeORM query builders
+  ## Summary
+
+  ReactPress API list endpoints build TypeORM `QueryBuilder` conditions using
+  unsanitized HTTP query parameter *names* as SQL column identifiers
+  (e.g. `` `article.${key}` ``). TypeORM parameterizes values but not column
+  names, allowing unauthenticated attackers to inject SQL through crafted
+  query string keys.
+
+  ## Impact
+
+  An unauthenticated remote attacker can perform blind SQL injection against
+  the application database, potentially exfiltrating sensitive data (users,
+  settings, API keys, article content, etc.).
+
+  ## Affected endpoints (unauthenticated GET)
+
+  - `GET /api/article`
+  - `GET /api/comment`
+  - `GET /api/file`
+  - `GET /api/page`
+  - `GET /api/Knowledge`
+
+  ## Affected code
+
+  Vulnerable pattern in `findAll()` methods, including but not limited to:
+
+  - `server/src/modules/article/article.service.ts`
+  - `server/src/modules/comment/comment.service.ts`
+  - `server/src/modules/file/file.service.ts`
+  - `server/src/modules/page/page.service.ts`
+  - `server/src/modules/knowledge/knowledge.service.ts`
+
+  ## Remediation
+
+  - Whitelist allowed filter column names before interpolating into SQL.
+  - Upgrade to `@fecommunity/reactpress` >= 3.7.0.
+
+  ## Credit
+
+  Reported by lsr365400.
+impacted_packages:
+  - purl: pkg:npm/%40fecommunity/reactpress
+    affected_versions: vers:npm/<=3.6.0
+    fixed_versions: vers:npm/3.7.0
+    affected_packages:
+      - pkg:npm/%40fecommunity/reactpress@2.0.0-beta.0
+      - pkg:npm/%40fecommunity/reactpress@2.0.0-beta-4-beta.1
+      - pkg:npm/%40fecommunity/reactpress@3.0.0
+      - pkg:npm/%40fecommunity/reactpress@3.0.1
+      - pkg:npm/%40fecommunity/reactpress@3.0.2
+      - pkg:npm/%40fecommunity/reactpress@3.0.3
+      - pkg:npm/%40fecommunity/reactpress@3.0.4
+      - pkg:npm/%40fecommunity/reactpress@3.6.0
+    fixed_packages:
+      - pkg:npm/%40fecommunity/reactpress@3.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fecommunity/reactpress
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fecommunity/reactpress
+        commit: 78ecb70af1c021455c05fdcbe137212c70e310d6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-wmw4-mw6x-6vfm/GHSA-wmw4-mw6x-6vfm.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-89
+references:
+  - url: https://github.com/fecommunity/reactpress
+    reference_type:
+    reference_id:
+  - url: https://github.com/fecommunity/reactpress/commit/78ecb70af1c021455c05fdcbe137212c70e310d6
+    reference_type: other
+    reference_id: 78ecb70af1c021455c05fdcbe137212c70e310d6
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61685
+    reference_type:
+    reference_id: CVE-2026-61685
+  - url: https://github.com/fecommunity/reactpress/security/advisories/GHSA-wmw4-mw6x-6vfm
+    reference_type: other
+    reference_id: GHSA-wmw4-mw6x-6vfm
+  - url: https://github.com/fecommunity/reactpress/releases/tag/v3.7.0
+    reference_type: other
+    reference_id: v3.7.0
+exploits: []
+status: Published
+date_published: '2026-09-23 21:51:59+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

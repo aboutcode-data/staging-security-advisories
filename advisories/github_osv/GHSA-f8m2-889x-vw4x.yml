@@ -1,0 +1,99 @@
+advisory_id: GHSA-f8m2-889x-vw4x
+datasource_id: github_osv/GHSA-f8m2-889x-vw4x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-f8m2-889x-vw4x/GHSA-f8m2-889x-vw4x.json
+aliases:
+  - CVE-2026-85717
+summary: |
+  AsyncHttpClient re-sends client-wide realm credentials to a cross-origin redirect target
+  ### Impact
+  A client configured with a client-wide realm (a Realm set on the config builder rather than on an individual request) and following redirects could re-send those credentials to a redirect target on a different origin. The redirect code strips the per-exchange realm, but when the target answered 401 the credentials were re-derived from the client config, handing Basic or Digest credentials, or a Negotiate or NTLM token, to an attacker controlled origin. This is a residual of the earlier cross-origin credential leak advisories, whose strip this bypassed.
+
+  ### Affected versions
+  * 3.x: 3.0.9 through 3.0.11
+  * 2.x: 2.14.5 through 2.16.0
+
+  Releases below those floors are covered by the earlier advisories GHSA-cmxv-58fp-fm3g and GHSA-fmxf-pm6p-7xgm: the cross-origin strip that this issue bypasses did not exist yet, so the leak there is the original one rather than this residual.
+
+  ### Patches
+  Fixed in 3.0.12 on the 3.x line and in 2.16.1 on the 2.x line. The realm is taken from the per-exchange state that the redirect already cleared, rather than being re-derived from the client configuration.
+
+  ### Workarounds
+  Set the Realm on the individual request instead of on the client configuration. A per-request realm is stripped correctly on a cross-origin redirect while still authenticating same-origin, so this is a complete workaround with no loss of function. Turning off follow-redirects also avoids it. Note that setStripAuthorizationOnRedirect(true) is not a workaround: it forces the strip, but the configuration fallback re-derived the realm regardless.
+
+  ### Details
+  The interceptor read the realm as the request's realm or, failing that, the client configuration's realm, which re-attached the config realm after the redirect strip had cleared it. It now reads the realm held on the response future. See also GHSA-cmxv-58fp-fm3g and GHSA-fmxf-pm6p-7xgm.
+impacted_packages:
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=3.0.9|<=3.0.11
+    fixed_versions: vers:maven/3.0.12
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.9
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.10
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.11
+    fixed_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=2.14.5|<=2.16.0
+    fixed_versions: vers:maven/2.16.1
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@2.14.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.15.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.0
+    fixed_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/asynchttpclient/async-http-client
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/asynchttpclient/async-http-client
+        commit: b66757bec34def2e9867bb2b77bd848b1112abb4
+        patch_text:
+      - vcs_url: https://github.com/asynchttpclient/async-http-client
+        commit: 43db7bba81430cbd61ec2dc2c7be464e0ff6a0ff
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-f8m2-889x-vw4x/GHSA-f8m2-889x-vw4x.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-522
+references:
+  - url: https://github.com/AsyncHttpClient/async-http-client
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/pull/2224
+    reference_type: other
+    reference_id: 2224
+  - url: https://github.com/AsyncHttpClient/async-http-client/commit/43db7bba81430cbd61ec2dc2c7be464e0ff6a0ff
+    reference_type: other
+    reference_id: 43db7bba81430cbd61ec2dc2c7be464e0ff6a0ff
+  - url: https://github.com/AsyncHttpClient/async-http-client/commit/b66757bec34def2e9867bb2b77bd848b1112abb4
+    reference_type: other
+    reference_id: b66757bec34def2e9867bb2b77bd848b1112abb4
+  - url: https://github.com/AsyncHttpClient/async-http-client/security/advisories/GHSA-f8m2-889x-vw4x
+    reference_type: other
+    reference_id: GHSA-f8m2-889x-vw4x
+exploits: []
+status: Published
+date_published: '2026-09-17 17:19:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

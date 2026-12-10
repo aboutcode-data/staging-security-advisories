@@ -1,0 +1,519 @@
+advisory_id: GHSA-fx6f-382r-j72c
+datasource_id: github_osv/GHSA-fx6f-382r-j72c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-fx6f-382r-j72c/GHSA-fx6f-382r-j72c.json
+aliases:
+  - CVE-2026-57439
+summary: |
+  CyberChef: Prototype pollution in Series Chart operation
+  On 5 June 2026 CyberChef received a security vulnerability report from @hyuunnn detailing a vulnerability in the Series Chart operation, where malicious input could result in prototype pollution of the data structures outputted from the operation.
+  Other operations following Series Chart could have their behaviour manipulated by the attacker-controlled prototype, for example, injecting malicious content into their HTML output.
+
+  In this case, a demonstration was provided that chained the Series Chart operation with the Parse UDP operation to cause attacker controlled JavaScript to be executed.
+
+  ## Details
+  When the Series Chart operation parses user-supplied CSV, it accepts `__proto__` as a key and uses it to pollute the object.
+  The objToTbale function in src/core/lib/Protocol.mjs, used in a number of IP parsing operations, renders data items within `<td>` tags without escaping.
+  These bugs can be chained to produce an XSS vulnerability.
+
+  **Proof of Concept**
+  [https://gchq.github.io/CyberChef/#recipe=Series_chart('CRLF','Comma','',1,'')Parse_UDP('Raw')&input=X19wcm90b19fLDxpbWcgc3JjPXggb25lcnJvcj1hbGVydChkb2N1bWVudC5kb21haW4pPiwx](https://gchq.github.io/CyberChef/#recipe=Series_chart('CRLF','Comma','',1,'')Parse_UDP('Raw')&input=X19wcm90b19fLDxpbWcgc3JjPXggb25lcnJvcj1hbGVydChkb2N1bWVudC5kb21haW4pPiwx)
+
+  Encoded input data is:
+  ```
+  __proto__,<img src=x onerror=alert(document.domain)>,1
+  ```
+
+  ### Impact
+  Objects with attacker controlled prototypes could be processed by CyberChef operations. This enabled control of the output of some operations, and in particular, the ability to insert malicious JavaScript into the output of the Parse UDP operation.
+
+  ### Patches
+  This has been patched in release v11.2.0.
+
+  ### Workarounds
+  No workarounds are available. Users must upgrade to CyberChef v11.2.0.
+impacted_packages:
+  - purl: pkg:npm/cyberchef
+    affected_versions: vers:npm/<11.2.0
+    fixed_versions: vers:npm/11.2.0
+    affected_packages:
+      - pkg:npm/cyberchef@4.0.0
+      - pkg:npm/cyberchef@5.2.3
+      - pkg:npm/cyberchef@5.2.4
+      - pkg:npm/cyberchef@5.3.0
+      - pkg:npm/cyberchef@5.3.1
+      - pkg:npm/cyberchef@5.3.2
+      - pkg:npm/cyberchef@5.3.3
+      - pkg:npm/cyberchef@5.3.4
+      - pkg:npm/cyberchef@5.3.5
+      - pkg:npm/cyberchef@5.4.0
+      - pkg:npm/cyberchef@5.4.1
+      - pkg:npm/cyberchef@5.5.0
+      - pkg:npm/cyberchef@5.6.0
+      - pkg:npm/cyberchef@5.7.0
+      - pkg:npm/cyberchef@5.7.1
+      - pkg:npm/cyberchef@5.7.2
+      - pkg:npm/cyberchef@5.7.3
+      - pkg:npm/cyberchef@5.8.0
+      - pkg:npm/cyberchef@5.9.0
+      - pkg:npm/cyberchef@5.9.1
+      - pkg:npm/cyberchef@5.9.2
+      - pkg:npm/cyberchef@5.10.0
+      - pkg:npm/cyberchef@5.10.1
+      - pkg:npm/cyberchef@5.10.2
+      - pkg:npm/cyberchef@5.10.3
+      - pkg:npm/cyberchef@5.10.4
+      - pkg:npm/cyberchef@5.10.5
+      - pkg:npm/cyberchef@5.10.6
+      - pkg:npm/cyberchef@5.10.7
+      - pkg:npm/cyberchef@5.11.0
+      - pkg:npm/cyberchef@5.11.1
+      - pkg:npm/cyberchef@5.11.2
+      - pkg:npm/cyberchef@5.11.3
+      - pkg:npm/cyberchef@5.11.4
+      - pkg:npm/cyberchef@5.11.5
+      - pkg:npm/cyberchef@5.11.6
+      - pkg:npm/cyberchef@5.11.7
+      - pkg:npm/cyberchef@5.12.0
+      - pkg:npm/cyberchef@5.12.1
+      - pkg:npm/cyberchef@5.12.2
+      - pkg:npm/cyberchef@5.12.3
+      - pkg:npm/cyberchef@5.12.4
+      - pkg:npm/cyberchef@5.13.0
+      - pkg:npm/cyberchef@5.13.1
+      - pkg:npm/cyberchef@5.14.0
+      - pkg:npm/cyberchef@5.15.0
+      - pkg:npm/cyberchef@5.16.0
+      - pkg:npm/cyberchef@5.16.1
+      - pkg:npm/cyberchef@5.16.2
+      - pkg:npm/cyberchef@5.16.3
+      - pkg:npm/cyberchef@5.17.0
+      - pkg:npm/cyberchef@5.19.3
+      - pkg:npm/cyberchef@5.20.0
+      - pkg:npm/cyberchef@6.0.0
+      - pkg:npm/cyberchef@6.0.1
+      - pkg:npm/cyberchef@6.0.2
+      - pkg:npm/cyberchef@6.1.0
+      - pkg:npm/cyberchef@6.2.0
+      - pkg:npm/cyberchef@6.2.1
+      - pkg:npm/cyberchef@6.3.0
+      - pkg:npm/cyberchef@6.3.1
+      - pkg:npm/cyberchef@6.3.2
+      - pkg:npm/cyberchef@6.4.0
+      - pkg:npm/cyberchef@6.4.1
+      - pkg:npm/cyberchef@6.4.2
+      - pkg:npm/cyberchef@6.4.3
+      - pkg:npm/cyberchef@6.4.4
+      - pkg:npm/cyberchef@6.4.5
+      - pkg:npm/cyberchef@6.4.6
+      - pkg:npm/cyberchef@6.5.0
+      - pkg:npm/cyberchef@6.6.0
+      - pkg:npm/cyberchef@6.6.1
+      - pkg:npm/cyberchef@6.6.2
+      - pkg:npm/cyberchef@6.6.3
+      - pkg:npm/cyberchef@6.7.0
+      - pkg:npm/cyberchef@6.7.1
+      - pkg:npm/cyberchef@6.7.2
+      - pkg:npm/cyberchef@6.8.0
+      - pkg:npm/cyberchef@7.0.0
+      - pkg:npm/cyberchef@7.1.0
+      - pkg:npm/cyberchef@7.2.0
+      - pkg:npm/cyberchef@7.2.1
+      - pkg:npm/cyberchef@7.2.2
+      - pkg:npm/cyberchef@7.2.3
+      - pkg:npm/cyberchef@7.3.0
+      - pkg:npm/cyberchef@7.4.0
+      - pkg:npm/cyberchef@7.5.0
+      - pkg:npm/cyberchef@7.5.1
+      - pkg:npm/cyberchef@7.5.2
+      - pkg:npm/cyberchef@7.5.3
+      - pkg:npm/cyberchef@7.5.4
+      - pkg:npm/cyberchef@7.5.5
+      - pkg:npm/cyberchef@7.5.6
+      - pkg:npm/cyberchef@7.6.0
+      - pkg:npm/cyberchef@7.6.1
+      - pkg:npm/cyberchef@7.6.2
+      - pkg:npm/cyberchef@7.6.3
+      - pkg:npm/cyberchef@7.7.0
+      - pkg:npm/cyberchef@7.7.1
+      - pkg:npm/cyberchef@7.7.2
+      - pkg:npm/cyberchef@7.7.3
+      - pkg:npm/cyberchef@7.7.4
+      - pkg:npm/cyberchef@7.7.5
+      - pkg:npm/cyberchef@7.7.6
+      - pkg:npm/cyberchef@7.7.7
+      - pkg:npm/cyberchef@7.7.8
+      - pkg:npm/cyberchef@7.8.0
+      - pkg:npm/cyberchef@7.8.1
+      - pkg:npm/cyberchef@7.9.0
+      - pkg:npm/cyberchef@7.10.0
+      - pkg:npm/cyberchef@7.10.1
+      - pkg:npm/cyberchef@7.10.2
+      - pkg:npm/cyberchef@7.10.3
+      - pkg:npm/cyberchef@7.11.0
+      - pkg:npm/cyberchef@7.11.1
+      - pkg:npm/cyberchef@8.8.0
+      - pkg:npm/cyberchef@8.8.1
+      - pkg:npm/cyberchef@8.8.2
+      - pkg:npm/cyberchef@8.8.4
+      - pkg:npm/cyberchef@8.8.5
+      - pkg:npm/cyberchef@8.8.6
+      - pkg:npm/cyberchef@8.8.7
+      - pkg:npm/cyberchef@8.8.8
+      - pkg:npm/cyberchef@8.9.0
+      - pkg:npm/cyberchef@8.9.1
+      - pkg:npm/cyberchef@8.9.2
+      - pkg:npm/cyberchef@8.10.0
+      - pkg:npm/cyberchef@8.10.1
+      - pkg:npm/cyberchef@8.10.2
+      - pkg:npm/cyberchef@8.11.1
+      - pkg:npm/cyberchef@8.11.2
+      - pkg:npm/cyberchef@8.12.0
+      - pkg:npm/cyberchef@8.12.1
+      - pkg:npm/cyberchef@8.12.2
+      - pkg:npm/cyberchef@8.12.3
+      - pkg:npm/cyberchef@8.12.4
+      - pkg:npm/cyberchef@8.13.0
+      - pkg:npm/cyberchef@8.14.0
+      - pkg:npm/cyberchef@8.15.0
+      - pkg:npm/cyberchef@8.15.1
+      - pkg:npm/cyberchef@8.16.0
+      - pkg:npm/cyberchef@8.16.1
+      - pkg:npm/cyberchef@8.17.0
+      - pkg:npm/cyberchef@8.17.2
+      - pkg:npm/cyberchef@8.18.0
+      - pkg:npm/cyberchef@8.18.1
+      - pkg:npm/cyberchef@8.19.0
+      - pkg:npm/cyberchef@8.19.5
+      - pkg:npm/cyberchef@8.19.6
+      - pkg:npm/cyberchef@8.19.7
+      - pkg:npm/cyberchef@8.20.0
+      - pkg:npm/cyberchef@8.21.0
+      - pkg:npm/cyberchef@8.22.0
+      - pkg:npm/cyberchef@8.22.1
+      - pkg:npm/cyberchef@8.23.0
+      - pkg:npm/cyberchef@8.23.1
+      - pkg:npm/cyberchef@8.23.2
+      - pkg:npm/cyberchef@8.23.3
+      - pkg:npm/cyberchef@8.23.4
+      - pkg:npm/cyberchef@8.24.0
+      - pkg:npm/cyberchef@8.24.1
+      - pkg:npm/cyberchef@8.24.2
+      - pkg:npm/cyberchef@8.24.3
+      - pkg:npm/cyberchef@8.25.0
+      - pkg:npm/cyberchef@8.26.0
+      - pkg:npm/cyberchef@8.26.1
+      - pkg:npm/cyberchef@8.26.2
+      - pkg:npm/cyberchef@8.26.3
+      - pkg:npm/cyberchef@8.27.0
+      - pkg:npm/cyberchef@8.27.1
+      - pkg:npm/cyberchef@8.27.2
+      - pkg:npm/cyberchef@8.28.0
+      - pkg:npm/cyberchef@8.29.0
+      - pkg:npm/cyberchef@8.29.1
+      - pkg:npm/cyberchef@8.30.0
+      - pkg:npm/cyberchef@8.30.1
+      - pkg:npm/cyberchef@8.31.0
+      - pkg:npm/cyberchef@8.31.1
+      - pkg:npm/cyberchef@8.31.3
+      - pkg:npm/cyberchef@8.31.4
+      - pkg:npm/cyberchef@8.31.5
+      - pkg:npm/cyberchef@8.31.6
+      - pkg:npm/cyberchef@8.31.7
+      - pkg:npm/cyberchef@8.31.8
+      - pkg:npm/cyberchef@8.32.0
+      - pkg:npm/cyberchef@8.32.1
+      - pkg:npm/cyberchef@8.33.0
+      - pkg:npm/cyberchef@8.33.1
+      - pkg:npm/cyberchef@8.34.0
+      - pkg:npm/cyberchef@8.34.1
+      - pkg:npm/cyberchef@8.34.2
+      - pkg:npm/cyberchef@8.34.3
+      - pkg:npm/cyberchef@8.35.0
+      - pkg:npm/cyberchef@8.36.0
+      - pkg:npm/cyberchef@8.36.1
+      - pkg:npm/cyberchef@8.37.0
+      - pkg:npm/cyberchef@8.38.0
+      - pkg:npm/cyberchef@8.38.1
+      - pkg:npm/cyberchef@8.38.2
+      - pkg:npm/cyberchef@9.0.0
+      - pkg:npm/cyberchef@9.0.1
+      - pkg:npm/cyberchef@9.0.2
+      - pkg:npm/cyberchef@9.0.3
+      - pkg:npm/cyberchef@9.0.4
+      - pkg:npm/cyberchef@9.0.5
+      - pkg:npm/cyberchef@9.0.6
+      - pkg:npm/cyberchef@9.0.7
+      - pkg:npm/cyberchef@9.0.8
+      - pkg:npm/cyberchef@9.0.9
+      - pkg:npm/cyberchef@9.0.10
+      - pkg:npm/cyberchef@9.1.0
+      - pkg:npm/cyberchef@9.2.0
+      - pkg:npm/cyberchef@9.2.1
+      - pkg:npm/cyberchef@9.2.3
+      - pkg:npm/cyberchef@9.3.0
+      - pkg:npm/cyberchef@9.4.0
+      - pkg:npm/cyberchef@9.4.1
+      - pkg:npm/cyberchef@9.5.0
+      - pkg:npm/cyberchef@9.6.0
+      - pkg:npm/cyberchef@9.7.0
+      - pkg:npm/cyberchef@9.7.1
+      - pkg:npm/cyberchef@9.7.2
+      - pkg:npm/cyberchef@9.7.3
+      - pkg:npm/cyberchef@9.7.4
+      - pkg:npm/cyberchef@9.7.6
+      - pkg:npm/cyberchef@9.7.7
+      - pkg:npm/cyberchef@9.7.8
+      - pkg:npm/cyberchef@9.7.9
+      - pkg:npm/cyberchef@9.7.10
+      - pkg:npm/cyberchef@9.7.11
+      - pkg:npm/cyberchef@9.7.12
+      - pkg:npm/cyberchef@9.7.13
+      - pkg:npm/cyberchef@9.7.14
+      - pkg:npm/cyberchef@9.7.15
+      - pkg:npm/cyberchef@9.7.16
+      - pkg:npm/cyberchef@9.7.17
+      - pkg:npm/cyberchef@9.7.18
+      - pkg:npm/cyberchef@9.7.19
+      - pkg:npm/cyberchef@9.7.20
+      - pkg:npm/cyberchef@9.8.0
+      - pkg:npm/cyberchef@9.9.0
+      - pkg:npm/cyberchef@9.10.0
+      - pkg:npm/cyberchef@9.11.0
+      - pkg:npm/cyberchef@9.11.1
+      - pkg:npm/cyberchef@9.11.2
+      - pkg:npm/cyberchef@9.11.3
+      - pkg:npm/cyberchef@9.11.4
+      - pkg:npm/cyberchef@9.11.5
+      - pkg:npm/cyberchef@9.11.6
+      - pkg:npm/cyberchef@9.11.7
+      - pkg:npm/cyberchef@9.11.8
+      - pkg:npm/cyberchef@9.11.9
+      - pkg:npm/cyberchef@9.11.10
+      - pkg:npm/cyberchef@9.11.11
+      - pkg:npm/cyberchef@9.11.12
+      - pkg:npm/cyberchef@9.11.13
+      - pkg:npm/cyberchef@9.11.14
+      - pkg:npm/cyberchef@9.11.15
+      - pkg:npm/cyberchef@9.11.16
+      - pkg:npm/cyberchef@9.11.17
+      - pkg:npm/cyberchef@9.11.19
+      - pkg:npm/cyberchef@9.11.20
+      - pkg:npm/cyberchef@9.12.0
+      - pkg:npm/cyberchef@9.13.1
+      - pkg:npm/cyberchef@9.13.2
+      - pkg:npm/cyberchef@9.14.0
+      - pkg:npm/cyberchef@9.15.0
+      - pkg:npm/cyberchef@9.15.1
+      - pkg:npm/cyberchef@9.16.0
+      - pkg:npm/cyberchef@9.16.1
+      - pkg:npm/cyberchef@9.16.2
+      - pkg:npm/cyberchef@9.16.3
+      - pkg:npm/cyberchef@9.16.4
+      - pkg:npm/cyberchef@9.17.0
+      - pkg:npm/cyberchef@9.18.0
+      - pkg:npm/cyberchef@9.18.2
+      - pkg:npm/cyberchef@9.19.0
+      - pkg:npm/cyberchef@9.19.1
+      - pkg:npm/cyberchef@9.20.2
+      - pkg:npm/cyberchef@9.20.3
+      - pkg:npm/cyberchef@9.20.4
+      - pkg:npm/cyberchef@9.20.5
+      - pkg:npm/cyberchef@9.20.6
+      - pkg:npm/cyberchef@9.20.7
+      - pkg:npm/cyberchef@9.21.0
+      - pkg:npm/cyberchef@9.21.5
+      - pkg:npm/cyberchef@9.21.6
+      - pkg:npm/cyberchef@9.22.0
+      - pkg:npm/cyberchef@9.22.1
+      - pkg:npm/cyberchef@9.22.2
+      - pkg:npm/cyberchef@9.22.3
+      - pkg:npm/cyberchef@9.22.4
+      - pkg:npm/cyberchef@9.23.0
+      - pkg:npm/cyberchef@9.23.1
+      - pkg:npm/cyberchef@9.24.0
+      - pkg:npm/cyberchef@9.24.1
+      - pkg:npm/cyberchef@9.24.2
+      - pkg:npm/cyberchef@9.24.3
+      - pkg:npm/cyberchef@9.24.5
+      - pkg:npm/cyberchef@9.24.6
+      - pkg:npm/cyberchef@9.24.7
+      - pkg:npm/cyberchef@9.24.8
+      - pkg:npm/cyberchef@9.25.0
+      - pkg:npm/cyberchef@9.26.0
+      - pkg:npm/cyberchef@9.26.1
+      - pkg:npm/cyberchef@9.26.2
+      - pkg:npm/cyberchef@9.26.3
+      - pkg:npm/cyberchef@9.27.0
+      - pkg:npm/cyberchef@9.27.1
+      - pkg:npm/cyberchef@9.27.2
+      - pkg:npm/cyberchef@9.27.4
+      - pkg:npm/cyberchef@9.27.5
+      - pkg:npm/cyberchef@9.27.6
+      - pkg:npm/cyberchef@9.28.0
+      - pkg:npm/cyberchef@9.30.0
+      - pkg:npm/cyberchef@9.32.0
+      - pkg:npm/cyberchef@9.32.1
+      - pkg:npm/cyberchef@9.32.2
+      - pkg:npm/cyberchef@9.32.3
+      - pkg:npm/cyberchef@9.33.0
+      - pkg:npm/cyberchef@9.33.1
+      - pkg:npm/cyberchef@9.34.0
+      - pkg:npm/cyberchef@9.34.1
+      - pkg:npm/cyberchef@9.34.2
+      - pkg:npm/cyberchef@9.35.0
+      - pkg:npm/cyberchef@9.36.0
+      - pkg:npm/cyberchef@9.36.1
+      - pkg:npm/cyberchef@9.37.0
+      - pkg:npm/cyberchef@9.37.1
+      - pkg:npm/cyberchef@9.37.2
+      - pkg:npm/cyberchef@9.37.3
+      - pkg:npm/cyberchef@9.38.0
+      - pkg:npm/cyberchef@9.38.1
+      - pkg:npm/cyberchef@9.38.2
+      - pkg:npm/cyberchef@9.38.4
+      - pkg:npm/cyberchef@9.38.5
+      - pkg:npm/cyberchef@9.38.6
+      - pkg:npm/cyberchef@9.38.7
+      - pkg:npm/cyberchef@9.38.8
+      - pkg:npm/cyberchef@9.38.9
+      - pkg:npm/cyberchef@9.39.0
+      - pkg:npm/cyberchef@9.39.1
+      - pkg:npm/cyberchef@9.39.2
+      - pkg:npm/cyberchef@9.39.3
+      - pkg:npm/cyberchef@9.39.4
+      - pkg:npm/cyberchef@9.39.5
+      - pkg:npm/cyberchef@9.39.6
+      - pkg:npm/cyberchef@9.40.0
+      - pkg:npm/cyberchef@9.41.0
+      - pkg:npm/cyberchef@9.42.0
+      - pkg:npm/cyberchef@9.43.0
+      - pkg:npm/cyberchef@9.44.0
+      - pkg:npm/cyberchef@9.45.0
+      - pkg:npm/cyberchef@9.46.0
+      - pkg:npm/cyberchef@9.46.1
+      - pkg:npm/cyberchef@9.46.2
+      - pkg:npm/cyberchef@9.46.3
+      - pkg:npm/cyberchef@9.46.4
+      - pkg:npm/cyberchef@9.46.5
+      - pkg:npm/cyberchef@9.46.6
+      - pkg:npm/cyberchef@9.46.7
+      - pkg:npm/cyberchef@9.47.0
+      - pkg:npm/cyberchef@9.47.1
+      - pkg:npm/cyberchef@9.47.2
+      - pkg:npm/cyberchef@9.47.3
+      - pkg:npm/cyberchef@9.47.4
+      - pkg:npm/cyberchef@9.47.5
+      - pkg:npm/cyberchef@9.48.0
+      - pkg:npm/cyberchef@9.49.0
+      - pkg:npm/cyberchef@9.49.1
+      - pkg:npm/cyberchef@9.49.2
+      - pkg:npm/cyberchef@9.50.0
+      - pkg:npm/cyberchef@9.50.1
+      - pkg:npm/cyberchef@9.50.2
+      - pkg:npm/cyberchef@9.50.3
+      - pkg:npm/cyberchef@9.50.4
+      - pkg:npm/cyberchef@9.50.5
+      - pkg:npm/cyberchef@9.50.6
+      - pkg:npm/cyberchef@9.50.7
+      - pkg:npm/cyberchef@9.50.8
+      - pkg:npm/cyberchef@9.50.9
+      - pkg:npm/cyberchef@9.50.10
+      - pkg:npm/cyberchef@9.50.11
+      - pkg:npm/cyberchef@9.50.12
+      - pkg:npm/cyberchef@9.52.0
+      - pkg:npm/cyberchef@9.52.1
+      - pkg:npm/cyberchef@9.53.0
+      - pkg:npm/cyberchef@9.54.0
+      - pkg:npm/cyberchef@9.55.0
+      - pkg:npm/cyberchef@10.0.0
+      - pkg:npm/cyberchef@10.0.1
+      - pkg:npm/cyberchef@10.1.0
+      - pkg:npm/cyberchef@10.2.0
+      - pkg:npm/cyberchef@10.3.0
+      - pkg:npm/cyberchef@10.4.0
+      - pkg:npm/cyberchef@10.5.2
+      - pkg:npm/cyberchef@10.6.0
+      - pkg:npm/cyberchef@10.7.0
+      - pkg:npm/cyberchef@10.8.0
+      - pkg:npm/cyberchef@10.8.2
+      - pkg:npm/cyberchef@10.9.0
+      - pkg:npm/cyberchef@10.10.0
+      - pkg:npm/cyberchef@10.13.0
+      - pkg:npm/cyberchef@10.14.0
+      - pkg:npm/cyberchef@10.15.0
+      - pkg:npm/cyberchef@10.15.1
+      - pkg:npm/cyberchef@10.16.0
+      - pkg:npm/cyberchef@10.17.0
+      - pkg:npm/cyberchef@10.18.3
+      - pkg:npm/cyberchef@10.18.5
+      - pkg:npm/cyberchef@10.18.6
+      - pkg:npm/cyberchef@10.18.8
+      - pkg:npm/cyberchef@10.18.9
+      - pkg:npm/cyberchef@10.19.0
+      - pkg:npm/cyberchef@10.19.2
+      - pkg:npm/cyberchef@10.19.4
+      - pkg:npm/cyberchef@10.22.0
+      - pkg:npm/cyberchef@10.22.1
+      - pkg:npm/cyberchef@10.23.0
+      - pkg:npm/cyberchef@10.24.0
+      - pkg:npm/cyberchef@11.0.0
+      - pkg:npm/cyberchef@11.1.0
+    fixed_packages:
+      - pkg:npm/cyberchef@11.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/gchq/cyberchef
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/gchq/cyberchef
+        commit: 85db3be5d0096859b810f0e8d3e151d5dc9b948f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-fx6f-382r-j72c/GHSA-fx6f-382r-j72c.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+  - CWE-79
+references:
+  - url: https://github.com/gchq/CyberChef
+    reference_type:
+    reference_id:
+  - url: https://github.com/gchq/CyberChef/issues/2568
+    reference_type: other
+    reference_id: 2568
+  - url: https://github.com/gchq/CyberChef/pull/2569
+    reference_type: other
+    reference_id: 2569
+  - url: https://github.com/gchq/CyberChef/commit/85db3be5d0096859b810f0e8d3e151d5dc9b948f
+    reference_type: other
+    reference_id: 85db3be5d0096859b810f0e8d3e151d5dc9b948f
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-57439
+    reference_type:
+    reference_id: CVE-2026-57439
+  - url: https://github.com/gchq/CyberChef/security/advisories/GHSA-fx6f-382r-j72c
+    reference_type: other
+    reference_id: GHSA-fx6f-382r-j72c
+  - url: https://github.com/gchq/CyberChef/releases/tag/v11.2.0
+    reference_type: other
+    reference_id: v11.2.0
+exploits: []
+status: Published
+date_published: '2026-09-24 19:24:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.5'
+  risk_score: '2.2'

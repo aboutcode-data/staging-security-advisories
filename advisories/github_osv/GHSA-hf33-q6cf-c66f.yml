@@ -1,0 +1,96 @@
+advisory_id: GHSA-hf33-q6cf-c66f
+datasource_id: github_osv/GHSA-hf33-q6cf-c66f
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hf33-q6cf-c66f/GHSA-hf33-q6cf-c66f.json
+aliases:
+  - CVE-2026-61630
+summary: |
+  nginx ignition has TOTP Reuse During Validity Window
+  ### Summary
+  Any user that has enabled the OTP 2FA can have their TOTP reused during the standard 30 second validity window.
+
+  ### Details
+  The https://github.com/pquerna/otp package [doesn't include](https://github.com/pquerna/otp/issues/61) checking for already used TOTPs within its the validity window. This requires each application that uses the package to implement their own method of tracking and verifying that codes can't be reused.
+
+  Section 6.5.1 within the [Authentication](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x15-V6-Authentication.md) section of the OWASP ASVS recommends multiple checks, some of which involving TOTPs:
+
+  > Verify that lookup secrets, out-of-band authentication requests or codes, and time-based one-time passwords (TOTPs) are only successfully usable once.
+
+  The OWASP WSTG also references this as one of their [checks](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/04-Authentication_Testing/11-Testing_Multi-Factor_Authentication) to look for:
+
+  > Can the OTPs be used more than once?
+
+  ### PoC
+
+  https://github.com/user-attachments/assets/86a43374-39bf-4d61-8f6d-5cc440c99a1e
+
+  ### Impact
+  Any user who uses 2FA could be impacted if their traffic is able to be captured, they're phished/social engineered, or other methods of attack. This disrupts one layer of the defense-in-depth model surrounding 2FA.
+
+  ### Similar CVEs
+  - [CVE-2025-6014](https://nvd.nist.gov/vuln/detail/CVE-2025-6014)
+  - [CVE-2025-55003](https://nvd.nist.gov/vuln/detail/CVE-2025-55003)
+  - [CVE-2026-33473](https://github.com/go-vikunja/vikunja/security/advisories/GHSA-p747-qc5p-773r)
+
+  ### Remediation
+  Store a deny-list of TOTP codes for their validity windows and check submitted codes against it to ensure none are being reused. After their validity window has closed, the 2FA code can be removed from the list.
+impacted_packages:
+  - purl: pkg:github/lucasdillmann/nginx-ignition
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lucasdillmann/nginx-ignition
+        commit: 8d35e1eb5dd6a40fef94a45511fe08b0603af107
+        patch_text:
+      - vcs_url: https://github.com/lucasdillmann/nginx-ignition
+        commit: 1cbfae0296f1b186158f5a294ec484060e00102e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hf33-q6cf-c66f/GHSA-hf33-q6cf-c66f.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-287
+references:
+  - url: https://github.com/lucasdillmann/nginx-ignition
+    reference_type:
+    reference_id:
+  - url: https://github.com/lucasdillmann/nginx-ignition/pull/104
+    reference_type:
+    reference_id:
+  - url: https://github.com/lucasdillmann/nginx-ignition/releases/tag/2.35.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/pquerna/otp/issues/61
+    reference_type:
+    reference_id:
+  - url: https://github.com/lucasdillmann/nginx-ignition/commit/1cbfae0296f1b186158f5a294ec484060e00102e
+    reference_type: other
+    reference_id: 1cbfae0296f1b186158f5a294ec484060e00102e
+  - url: https://github.com/lucasdillmann/nginx-ignition/commit/8d35e1eb5dd6a40fef94a45511fe08b0603af107
+    reference_type: other
+    reference_id: 8d35e1eb5dd6a40fef94a45511fe08b0603af107
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61630
+    reference_type:
+    reference_id: CVE-2026-61630
+  - url: https://github.com/lucasdillmann/nginx-ignition/security/advisories/GHSA-hf33-q6cf-c66f
+    reference_type: other
+    reference_id: GHSA-hf33-q6cf-c66f
+exploits: []
+status: Published
+date_published: '2026-09-21 21:47:40+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.8'
+  risk_score: '1.9'

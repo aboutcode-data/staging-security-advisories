@@ -1,0 +1,484 @@
+advisory_id: GHSA-gq9p-f254-h286
+datasource_id: github_osv/GHSA-gq9p-f254-h286
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-gq9p-f254-h286/GHSA-gq9p-f254-h286.json
+aliases:
+  - CVE-2026-88975
+summary: |
+  Http4s: Ember HTTP/2 buffers a frame's declared payload before checking SETTINGS_MAX_FRAME_SIZE
+  ### Summary
+  An unauthenticated peer can make Ember's HTTP/2 read loop hold 16 MiB of a single frame in memory on a connection where Ember advertised a 16 KiB limit. The declared length is readable from the frame's first 9 bytes, but it is not compared against SETTINGS_MAX_FRAME_SIZE until the whole payload has been read into a contiguous buffer. That is 1024x amplification per connection, bounded by the protocol's 24-bit length field rather than by any setting, and at the default maxConnections of 1024 it puts about 16 GiB of heap in reach.
+
+  ### Details
+  H2Frame.RawFrame.fromByteVector (ember-core/.../h2/H2Frame.scala:66-69) reads the length, then refuses to produce a frame until 9 + length bytes are present:
+
+  ```
+  val length = (bv(2) & 0xff) | ((bv(1) & 0xff) << 8) | ((bv(0) & 0xff) << 16)
+  if (bv.length >= 9 + length) {
+  ```
+
+  readNextFrame in H2Connection.readLoop (H2Connection.scala:246-266) reads that None as "need more" and concatenates further socket reads into one accumulator until it is satisfied.
+
+  The only check of an inbound frame against the connection's own SETTINGS_MAX_FRAME_SIZE is in processFrame at H2Connection.scala:534, which cannot run until the frame is assembled. So the value that condemns the frame sits in the accumulator from byte 9 onward and is never consulted. A peer that declares 16777215 and dribbles the payload without finishing gets the same buffering with no reaction at all, since an incomplete frame never reaches processFrame.
+
+  RFC 9113 4.2 requires treating an oversized frame as a connection error and explicitly permits responding without reading the rest of the payload.
+
+  ### Impact
+  Uncontrolled resource consumption leading to unauthenticated remote denial of service by memory exhaustion.
+
+  - ember-server built .withHttp2: any peer able to open an HTTP/2 connection can trigger it. No authentication and no valid request, since the frame is rejected before it is associated with a stream, and the incomplete variant is never rejected.
+  - ember-client built .withHttp2 against a hostile origin: readLoop is shared, so the client side is symmetric. Reasoned from the shared code path, not reproduced.
+  - Not affected: HTTP/2 off, which is the default on both builders.
+
+  The overshoot is not configurable. It comes from the protocol's length field, not from Ember's limit, so tuning SETTINGS_MAX_FRAME_SIZE down does not reduce exposure, and withIdleTimeout does not apply because the read loop is making steady progress. Workarounds: leave HTTP/2 off, or terminate it at a proxy that enforces frame size and speak HTTP/1.1 to Ember.
+impacted_packages:
+  - purl: pkg:maven/org.http4s/http4s-ember-core_2.13
+    affected_versions: vers:maven/<=0.23.36
+    fixed_versions: vers:maven/0.23.37
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.10.0-M10
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-M2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-M3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-M4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-M5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-M6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-RC2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-RC3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-RC4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0-RC5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.16
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.17
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.18
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.19
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.20
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.21
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.22
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.23
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.24
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.25
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.26
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.27
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.28
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.29
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.30
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.31
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.32
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.33
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.21.34
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M7
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22-53-01128f5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22-96-55d3184
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22-129-24d065b
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22-143-49b5a8d
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.10
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.22.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.10
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.16
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.17
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.18
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.19-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.19-RC2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.19-RC3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.19
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.20
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.21
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.22
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.23
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.24
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.25
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.26
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.27
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.28
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.29
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.30
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.31
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.32
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.33
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.34
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.35
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.36
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@0.23.37
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-ember-core_2.12
+    affected_versions: vers:maven/<=0.23.36
+    fixed_versions: vers:maven/0.23.37
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.10.0-M10
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-M2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-M3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-M4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-M5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-M6
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-RC2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-RC3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-RC4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0-RC5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.16
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.17
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.18
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.19
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.20
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.21
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.22
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.23
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.24
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.25
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.26
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.27
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.28
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.29
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.30
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.31
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.32
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.33
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.21.34
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M6
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M7
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22-53-01128f5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22-96-55d3184
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22-129-24d065b
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22-143-49b5a8d
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.10
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.22.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.0
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.4
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.5
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.6
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.7
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.8
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.9
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.10
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.11
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.12
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.13
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.14
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.15
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.16
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.17
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.18
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.19-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.19-RC2
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.19-RC3
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.19
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.20
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.21
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.22
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.23
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.24
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.25
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.26
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.27
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.28
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.29
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.30
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.31
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.32
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.33
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.34
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.35
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.36
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.12@0.23.37
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-ember-core_3
+    affected_versions: vers:maven/<=0.23.36
+    fixed_versions: vers:maven/0.23.37
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.0-M8
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.0
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.2
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.3
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.4
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.5
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.6
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.7
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.8
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.9
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.10
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.11
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.12
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.13
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.14
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.22.15
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.0-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.0
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.2
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.3
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.4
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.5
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.6
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.7
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.8
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.9
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.10
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.11
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.12
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.13
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.14
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.15
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.16
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.17
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.18
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.19-RC1
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.19-RC2
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.19-RC3
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.19
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.20
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.21
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.22
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.23
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.24
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.25
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.26
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.27
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.28
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.29
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.30
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.31
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.32
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.33
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.34
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.35
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.36
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_3@0.23.37
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-ember-core_2.13
+    affected_versions: vers:maven/>=1.0.0-M1|<=1.0.0-M47
+    fixed_versions: vers:maven/1.0.0-M48
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M2
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M3
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M4
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M5
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M6
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M7
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M8
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M9
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M10
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M11
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M13
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M14
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M15
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M16
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M17
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M18
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M19
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M20
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M21
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M22
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M23
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M24
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M25
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M27
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M28
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M29
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M30
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M31
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M32
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M33
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M34
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M35
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M36
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M37
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M38
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M39
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M40
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M41
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M42
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M43
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M44
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M45
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M46
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M47
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_2.13@1.0.0-M48
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.http4s/http4s-ember-core_3
+    affected_versions: vers:maven/>=1.0.0-M1|<=1.0.0-M47
+    fixed_versions: vers:maven/1.0.0-M48
+    affected_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M1
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M22
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M23
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M24
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M25
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M27
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M28
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M29
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M30
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M31
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M32
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M33
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M34
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M35
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M36
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M37
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M38
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M39
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M40
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M41
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M42
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M43
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M44
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M45
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M46
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M47
+    fixed_packages:
+      - pkg:maven/org.http4s/http4s-ember-core_3@1.0.0-M48
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/http4s/http4s
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/http4s/http4s
+        commit: 87cf334fa3f608ef7d3eb359e71e037ba3336d29
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-gq9p-f254-h286/GHSA-gq9p-f254-h286.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/http4s/http4s
+    reference_type:
+    reference_id:
+  - url: https://github.com/http4s/http4s/commit/87cf334fa3f608ef7d3eb359e71e037ba3336d29
+    reference_type: other
+    reference_id: 87cf334fa3f608ef7d3eb359e71e037ba3336d29
+  - url: https://github.com/http4s/http4s/security/advisories/GHSA-gq9p-f254-h286
+    reference_type: other
+    reference_id: GHSA-gq9p-f254-h286
+  - url: https://github.com/http4s/http4s/releases/tag/v0.23.37
+    reference_type: other
+    reference_id: v0.23.37
+  - url: https://github.com/http4s/http4s/releases/tag/v1.0.0-M48
+    reference_type: other
+    reference_id: v1.0.0-M48
+exploits: []
+status: Published
+date_published: '2026-09-15 20:01:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

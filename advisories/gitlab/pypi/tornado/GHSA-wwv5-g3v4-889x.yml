@@ -1,0 +1,81 @@
+advisory_id: pypi/tornado/GHSA-wwv5-g3v4-889x
+datasource_id: gitlab/pypi/tornado/GHSA-wwv5-g3v4-889x
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/tornado/GHSA-wwv5-g3v4-889x.yml
+aliases:
+  - GHSA-wwv5-g3v4-889x
+summary: |
+  Tornado: Incomplete fix for CVE-2026-35536: cookie attribute injection re-opened via the legacy case-insensitive `**kwargs` path in `set_cookie`
+  The CVE-2026-35536 fix added a validation loop that rejects `[\x00-\x20\x3b\x7f]`, but only for the
+  hardcoded **lowercase** keys `name`/`domain`/`path`/`samesite`. The still-live deprecated `**kwargs` path
+  writes attacker-supplied attribute values straight into the `Morsel` with no validation, and because
+  `Morsel.__setitem__` is case-insensitive, a capitalized kwarg (`Domain=`, `Path=`, `SameSite=`, `Max-Age=`)
+  routes to the same reserved attribute while bypassing the loop — re-opening `;`-delimited attribute injection.
+
+  ```python
+  self.set_cookie("sid", "abc", Domain="evil.com; Secure; SameSite=None")
+impacted_packages:
+  - purl: pkg:github/tornadoweb/tornado
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/tornadoweb/tornado
+        commit: da284767eae8e1f0484f123b8c3225f6465b09c7
+        patch_text:
+      - vcs_url: https://github.com/tornadoweb/tornado
+        commit: 6ef836e43e1278530041376adb32504daa977b91
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/tornado
+    affected_versions: vers:pypi/>=6.5.5|<6.5.8
+    fixed_versions: vers:pypi/6.5.8
+    affected_packages:
+      - pkg:pypi/tornado@6.5.5
+      - pkg:pypi/tornado@6.5.6
+      - pkg:pypi/tornado@6.5.7
+    fixed_packages:
+      - pkg:pypi/tornado@6.5.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/tornado/GHSA-wwv5-g3v4-889x.yml
+weaknesses:
+  - CWE-74
+  - CWE-937
+  - CWE-1035
+references:
+  - url: https://github.com/tornadoweb/tornado/commit/6ef836e43e1278530041376adb32504daa977b91
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/commit/da284767eae8e1f0484f123b8c3225f6465b09c7
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/pull/3704
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/pull/3706
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/releases/tag/v6.5.8
+    reference_type:
+    reference_id:
+  - url: https://github.com/tornadoweb/tornado/security/advisories/GHSA-wwv5-g3v4-889x
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-wwv5-g3v4-889x
+    reference_type:
+    reference_id: GHSA-wwv5-g3v4-889x
+exploits: []
+status: Published
+date_published: '2026-09-01 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

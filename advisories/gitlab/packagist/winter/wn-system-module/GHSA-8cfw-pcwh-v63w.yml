@@ -1,0 +1,76 @@
+advisory_id: packagist/winter/wn-system-module/GHSA-8cfw-pcwh-v63w
+datasource_id: gitlab/packagist/winter/wn-system-module/GHSA-8cfw-pcwh-v63w
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-system-module/GHSA-8cfw-pcwh-v63w.yml
+aliases:
+  - GHSA-8cfw-pcwh-v63w
+summary: |
+  Winter: Authenticated Twig sandbox escape in CMS SecurityPolicy (bypass of CVE-2024-54149)
+  Affected versions of Winter CMS allow authenticated backend users with CMS template-editing permissions to escape the Twig sandbox ("safe mode") that is meant to restrict what template code can do. Using any of the following permissions, an attacker can read and modify arbitrary database records, execute arbitrary SQL (including DDL such as `DROP TABLE`), exfiltrate sensitive data such as backend administrator credentials, and achieve remote code execution by injecting PHP into a CMS page, layout, or partial code section:
+
+  - **`cms.manage_pages`**
+  - **`cms.manage_layouts`**
+  - **`cms.manage_partials`**
+
+  This is an incomplete-fix follow-up to CVE-2024-54149 (GHSA-xhw3-4j3m-hq53). That fix added a blocklist of dangerous methods to `System\Twig\SecurityPolicy`, but the blocklist missed a large number of equivalent methods and did not account for the way Eloquent models forward calls to the query builder. As a result the sandbox could be bypassed through — among others — `saveQuietly()`/`deleteQuietly()`, `increment()`/`decrement()`, `newQuery()`, `getConnection()`, `getConnectionResolver()`, relation and pivot methods, and higher-order collection methods that execute callables.
+
+  To actively exploit this issue, an attacker would need an authenticated backend account with one of the permissions listed above. These permissions are intended for trusted developers/administrators, and the sandbox is the additional protection layer this advisory is concerned with.
+impacted_packages:
+  - purl: pkg:composer/winter/wn-system-module
+    affected_versions: vers:composer/>=1.2.7|<1.2.13
+    fixed_versions: vers:composer/1.2.13
+    affected_packages:
+      - pkg:composer/winter/wn-system-module@1.2.7
+      - pkg:composer/winter/wn-system-module@1.2.8
+      - pkg:composer/winter/wn-system-module@1.2.9
+      - pkg:composer/winter/wn-system-module@1.2.10
+      - pkg:composer/winter/wn-system-module@1.2.11
+      - pkg:composer/winter/wn-system-module@1.2.12
+    fixed_packages:
+      - pkg:composer/winter/wn-system-module@1.2.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/wintercms/winter
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/wintercms/winter
+        commit: 725bbcda232466f7f71381c271c6916573d576e6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-system-module/GHSA-8cfw-pcwh-v63w.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-693
+references:
+  - url: https://github.com/wintercms/winter/commit/725bbcda232466f7f71381c271c6916573d576e6
+    reference_type:
+    reference_id:
+  - url: https://github.com/wintercms/winter/security/advisories/GHSA-8cfw-pcwh-v63w
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-8cfw-pcwh-v63w
+    reference_type:
+    reference_id: GHSA-8cfw-pcwh-v63w
+  - url: https://github.com/advisories/GHSA-xhw3-4j3m-hq53
+    reference_type:
+    reference_id: GHSA-xhw3-4j3m-hq53
+  - url: https://github.com/wintercms/winter/releases/tag/v1.2.13
+    reference_type: other
+    reference_id: v1.2.13
+exploits: []
+status: Published
+date_published: '2026-08-20 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

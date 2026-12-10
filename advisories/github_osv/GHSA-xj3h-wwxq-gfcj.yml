@@ -1,0 +1,121 @@
+advisory_id: GHSA-xj3h-wwxq-gfcj
+datasource_id: github_osv/GHSA-xj3h-wwxq-gfcj
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-xj3h-wwxq-gfcj/GHSA-xj3h-wwxq-gfcj.json
+aliases:
+  - CVE-2026-77633
+summary: |
+  Cloudreve: Storage-quota TOCTOU race allows quota bypass and storage-based denial of service
+  ## Summary
+
+  Cloudreve v4 splits the storage-quota **check** (reading the user's `used` bytes and comparing them to `MaxStorage`) and the **charge** (incrementing `users.storage`) into two non-atomic steps in the `PrepareUpload` code path. This creates a Time-of-Check to Time-of-Use (TOCTOU) race condition. Any authenticated user — including an unprivileged account in the default `User` group — can concurrently issue several upload-session requests that all read the same stale `used` snapshot, each pass the check, and then each contribute their declared `size` to `users.storage`. The end result is that the total approved capacity exceeds the group's `MaxStorage` many times over.
+
+  The same primitive is trivially amplifiable into a storage-based denial of service. During `PrepareUpload`, Cloudreve reserves the declared size against `users.storage` before any bytes are written, so an attacker can push the reserved amount far beyond the host's physical disk (tested: a 1 GiB-quota account reserved 17 GiB in a single 20-way burst), and can then materialise the reservation by completing chunked uploads to actually write the excess bytes to disk. Amplification to the host's free space fills the disk and denies uploads for every user of the instance.
+
+  Exploitation requires only a valid session with `Files.Write` permission. No administrator configuration, no non-default storage policy, and no elevated privileges are needed. The default deployment (local storage policy, default `User` group) is affected.
+
+  ## Technical details
+
+  `PrepareUpload` in `pkg/filemanager/fs/dbfs/upload.go` splits quota enforcement across two stages:
+
+  **Stage A — the check (snapshot compare, no lock)** — `pkg/filemanager/fs/dbfs/validator.go`:
+
+  ```go
+  func (f *DBFS) validateUserCapacity(ctx context.Context, size int64, u *ent.User) error {
+      capacity, err := f.Capacity(ctx, u)              // reads "used"
+      if err != nil { return ... }
+      return f.validateUserCapacityRaw(ctx, size, capacity)
+  }
+
+  func (f *DBFS) validateUserCapacityRaw(ctx context.Context, size int64, capacity *fs.Capacity) error {
+      if capacity.Used + size > capacity.Total {       // snapshot compare only; no lock, no reservation
+          return fs.ErrInsufficientCapacity
+      }
+      return nil
+  }
+  ```
+
+  `capacity.Used` comes from the in-memory `*ent.User` that was hydrated once at the beginning of the request — `pkg/filemanager/fs/dbfs/dbfs.go`:
+
+  ```go
+  func (f *DBFS) Capacity(ctx context.Context, u *ent.User) (*fs.Capacity, error) {
+      ...
+      res.Used  = f.user.Storage            // captured at request start
+      res.Total = requesterGroup.MaxStorage
+      return res, nil
+  }
+  ```
+
+  No SELECT is issued at check time, no row lock is taken on the user row, and pending upload sessions are not counted.
+
+  **Stage B — the charge (single unconditional UPDATE, outside the tx)** — `pkg/filemanager/fs/dbfs/upload.go` → `inventory/tx.go` → `inventory/user.go`:
+
+  ```go
+  // PrepareUpload: check (A) ...  then, many statements later ...
+  if err := f.validateUserCapacity(ctx, req.Props.Size, ancestor.Owner()); err != nil {
+      return nil, err
+  }
+  ...
+  if err := inventory.CommitWithStorageDiff(ctx, dbTx, f.l, f.userClient); err != nil { ... }  // charge (B)
+
+  // inventory/user.go
+  c.client.User.Update().Where(user.ID(uid)).AddStorage(diff).Exec(ctx)  // SQL: storage = storage + diff
+  ```
+
+  Between A and B the code performs storage-policy load-balancing, save-path generation, encryption-metadata generation, transaction start, placeholder-file/entity creation, and metadata upsert. This leaves a wide race window. `N` concurrent `PrepareUpload` requests each read the same stale `Used` snapshot at A, each pass their independent quota check, and then each add their own `size` to `users.storage` at B. The committed total is up to `N × size` above `MaxStorage`.
+
+  Three defensive controls that would each independently close the race are missing:
+
+  1. The check and the charge are not enclosed in the same transaction with a `SELECT ... FOR UPDATE` on the user row.
+  2. The charge is a plain `storage = storage + :size` UPDATE, not an atomic conditional update of the form `UPDATE users SET storage = storage + :size WHERE id = :uid AND storage + :size <= :max_storage`.
+  3. `Used` is computed only from committed entities. Concurrent pending upload sessions (which have already been reserved by the accounting model) are not counted, so races among sessions that haven't yet completed are invisible to each other.
+impacted_packages:
+  - purl: pkg:github/cloudreve/cloudreve
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/cloudreve/cloudreve
+        commit: 7329602751c00bb4136fe9ad8b364d0df70773df
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-xj3h-wwxq-gfcj/GHSA-xj3h-wwxq-gfcj.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-362
+  - CWE-770
+  - CWE-367
+references:
+  - url: https://github.com/cloudreve/cloudreve
+    reference_type:
+    reference_id:
+  - url: https://github.com/cloudreve/cloudreve/releases/tag/4.18.0
+    reference_type: other
+    reference_id: 4.18.0
+  - url: https://github.com/cloudreve/cloudreve/commit/7329602751c00bb4136fe9ad8b364d0df70773df
+    reference_type: other
+    reference_id: 7329602751c00bb4136fe9ad8b364d0df70773df
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77633
+    reference_type:
+    reference_id: CVE-2026-77633
+  - url: https://github.com/cloudreve/cloudreve/security/advisories/GHSA-xj3h-wwxq-gfcj
+    reference_type: other
+    reference_id: GHSA-xj3h-wwxq-gfcj
+exploits: []
+status: Published
+date_published: '2026-09-22 20:40:33+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.4'
+  risk_score: '3.2'

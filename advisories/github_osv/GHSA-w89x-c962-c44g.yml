@@ -1,0 +1,82 @@
+advisory_id: GHSA-w89x-c962-c44g
+datasource_id: github_osv/GHSA-w89x-c962-c44g
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w89x-c962-c44g/GHSA-w89x-c962-c44g.json
+aliases:
+  - CVE-2026-77637
+summary: |
+  Cloudreve: Privilege Scope Bypass: State-Mutating Admin Operations Accessible via Read-Only OAuth Scope
+  ### Summary
+  There is a privilege scope bypass in Cloudreve's admin API where two endpoints that mutate server state are missing the write-scope enforcement that their neighboring endpoints correctly apply. Specifically, the WOPI configuration fetch endpoint and the SMTP test/mail endpoint can both be triggered by an OAuth token that only has Admin.Read authorization — no Admin.Write needed. This breaks the intended OAuth scope boundary in a way that's subtle enough to have slipped through but meaningful enough to matter in a real deployment.
+
+  ### Details
+  The root cause is an inconsistency in how the admin tool routes are wired up in `routers/router.go`. The admin route group sets a baseline of `ScopeAdminRead` for everything underneath it (around line 868), and most write-capable endpoints inside the `tool` sub-group correctly layer on an additional `RequiredScopes(types.ScopeAdminWrite)` check on top of that. For example, the thumbnail executable setter (line 929) and the entity URL cache deletion (line 937) both do this properly.
+
+  The two endpoints that don't follow this pattern are `tool.GET('wopi')` (line 925) and `tool.POST('mail')` (line 933). Despite `POST /mail` clearly triggering an outbound email and `GET /wopi` fetching or probing WOPI service connectivity, neither has the `ScopeAdminWrite` guard. What that means in practice is that any OAuth application granted only Admin.Read — a scope that should be limited to inspecting configuration, not changing anything — can silently invoke both of these operations. The developer looking at the route definitions would reasonably assume all the write-adjacent tool endpoints were protected, because the ones right above and below them are. It's the kind of gap that's easy to miss in a code review.
+
+  ### PoC
+  ```bash
+  # OAuth app with ONLY Admin.Read scope can send emails:
+  curl -s -X POST -H 'Content-Type: application/json' \
+    -H 'Authorization: Bearer <ADMIN_READ_ONLY_TOKEN>' \
+    'https://cloudreve.example.com/api/v4/admin/tool/mail' \
+    -d '{"settings":{"smtpHost":"smtp.gmail.com","smtpPort":"587",...},"to":"victim@example.com"}'
+  # Expected: 403 Forbidden (if Admin.Write was required)
+  # Actual: 200 OK, email is sent
+  ```
+
+  ### Impact
+  An OAuth application or API key scoped to Admin.Read can send arbitrary emails through the server's configured SMTP account and probe internal WOPI service endpoints — both actions that should require elevated write authorization. In multi-party deployments where Admin.Read tokens are issued more liberally (e.g., to monitoring integrations or third-party plugins), a compromised or malicious token holder gains capabilities well beyond what the scope contract implies. Scope separation in OAuth 2.0 is a security boundary, not just a convention, and its violation here could factor into broader attack chains.
+
+  ### Fix
+  Add `middleware.RequiredScopes(types.ScopeAdminWrite)` as the first handler argument to both the `tool.GET('wopi')` and `tool.POST('mail')` route definitions in `routers/router.go`. This brings them in line with `tool.POST('thumbExecutable')` at line 929 and `tool.DELETE('entityUrlCache')` at line 937, which already follow the correct pattern. No logic changes are needed — it's purely an additive middleware insertion.
+
+  **If possible, please apply for a CVE number when publishing. I would greatly appreciate it.**
+impacted_packages:
+  - purl: pkg:github/cloudreve/cloudreve
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/cloudreve/cloudreve
+        commit: bce08f88e9d8f881e78fd18e7a6598b31922c492
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w89x-c962-c44g/GHSA-w89x-c962-c44g.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/cloudreve/cloudreve
+    reference_type:
+    reference_id:
+  - url: https://github.com/cloudreve/cloudreve/releases/tag/4.18.0
+    reference_type: other
+    reference_id: 4.18.0
+  - url: https://github.com/cloudreve/cloudreve/commit/bce08f88e9d8f881e78fd18e7a6598b31922c492
+    reference_type: other
+    reference_id: bce08f88e9d8f881e78fd18e7a6598b31922c492
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77637
+    reference_type:
+    reference_id: CVE-2026-77637
+  - url: https://github.com/cloudreve/cloudreve/security/advisories/GHSA-w89x-c962-c44g
+    reference_type: other
+    reference_id: GHSA-w89x-c962-c44g
+exploits: []
+status: Published
+date_published: '2026-09-22 20:40:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.4'
+  risk_score: '1.7'

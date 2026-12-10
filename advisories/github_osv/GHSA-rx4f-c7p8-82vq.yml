@@ -1,0 +1,164 @@
+advisory_id: GHSA-rx4f-c7p8-82vq
+datasource_id: github_osv/GHSA-rx4f-c7p8-82vq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-rx4f-c7p8-82vq/GHSA-rx4f-c7p8-82vq.json
+aliases:
+  - CVE-2026-85014
+summary: |
+  undici vulnerable to Denial of Service via WebSocketStream unclean close
+  ## Impact
+
+  undici's `WebSocketStream` crashes the client process when a WebSocket connection is closed abruptly without a close handshake. On such an unclean close, the internal socket-close handler calls `abort()` on the writable stream even when the application holds a writer lock. Per the WHATWG Streams standard, aborting a locked stream returns a promise that rejects with a `TypeError`, and the handler discards that promise. The unobserved rejection surfaces as an `unhandledRejection` and, under Node.js's default behavior, terminates the process.
+
+  A malicious or compromised WebSocket server can crash a client with a single connection teardown (a TCP reset, a proxy teardown, or a protocol-violating frame). Affected applications are those using the `WebSocketStream` API and writing through a writer, which is the standard way to write.
+
+  All releases from undici 7.0.0 are affected. WebSocketStream was introduced in 7.0.0.
+
+  ## Patches
+
+  Upgrade to undici v7.29.1 or v8.10.2.
+
+  ## Workarounds
+
+  No workaround is available.
+impacted_packages:
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=7.0.0|<7.29.1
+    fixed_versions: vers:npm/7.29.1
+    affected_packages:
+      - pkg:npm/undici@7.0.0
+      - pkg:npm/undici@7.1.0
+      - pkg:npm/undici@7.1.1
+      - pkg:npm/undici@7.2.0
+      - pkg:npm/undici@7.2.1
+      - pkg:npm/undici@7.2.2
+      - pkg:npm/undici@7.2.3
+      - pkg:npm/undici@7.3.0
+      - pkg:npm/undici@7.4.0
+      - pkg:npm/undici@7.5.0
+      - pkg:npm/undici@7.6.0
+      - pkg:npm/undici@7.7.0
+      - pkg:npm/undici@7.8.0
+      - pkg:npm/undici@7.9.0
+      - pkg:npm/undici@7.10.0
+      - pkg:npm/undici@7.11.0
+      - pkg:npm/undici@7.12.0
+      - pkg:npm/undici@7.13.0
+      - pkg:npm/undici@7.14.0
+      - pkg:npm/undici@7.15.0
+      - pkg:npm/undici@7.16.0
+      - pkg:npm/undici@7.17.0
+      - pkg:npm/undici@7.18.0
+      - pkg:npm/undici@7.18.1
+      - pkg:npm/undici@7.18.2
+      - pkg:npm/undici@7.19.0
+      - pkg:npm/undici@7.19.1
+      - pkg:npm/undici@7.19.2
+      - pkg:npm/undici@7.20.0
+      - pkg:npm/undici@7.21.0
+      - pkg:npm/undici@7.22.0
+      - pkg:npm/undici@7.23.0
+      - pkg:npm/undici@7.24.0
+      - pkg:npm/undici@7.24.1
+      - pkg:npm/undici@7.24.2
+      - pkg:npm/undici@7.24.3
+      - pkg:npm/undici@7.24.4
+      - pkg:npm/undici@7.24.5
+      - pkg:npm/undici@7.24.6
+      - pkg:npm/undici@7.24.7
+      - pkg:npm/undici@7.24.8
+      - pkg:npm/undici@7.25.0
+      - pkg:npm/undici@7.26.0
+      - pkg:npm/undici@7.27.0
+      - pkg:npm/undici@7.27.1
+      - pkg:npm/undici@7.27.2
+      - pkg:npm/undici@7.28.0
+      - pkg:npm/undici@7.29.0
+    fixed_packages:
+      - pkg:npm/undici@7.29.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=8.0.0|<8.10.2
+    fixed_versions: vers:npm/8.10.2
+    affected_packages:
+      - pkg:npm/undici@8.0.0
+      - pkg:npm/undici@8.0.1
+      - pkg:npm/undici@8.0.2
+      - pkg:npm/undici@8.0.3
+      - pkg:npm/undici@8.1.0
+      - pkg:npm/undici@8.2.0
+      - pkg:npm/undici@8.3.0
+      - pkg:npm/undici@8.4.0
+      - pkg:npm/undici@8.4.1
+      - pkg:npm/undici@8.5.0
+      - pkg:npm/undici@8.6.0
+      - pkg:npm/undici@8.7.0
+      - pkg:npm/undici@8.8.0
+      - pkg:npm/undici@8.9.0
+      - pkg:npm/undici@8.10.0
+      - pkg:npm/undici@8.10.1
+    fixed_packages:
+      - pkg:npm/undici@8.10.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodejs/undici
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 1858656ebb1e919311c1f31613dfd581b7214349
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 662d0ea671fe64139e79533c913fce412765e1d7
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-rx4f-c7p8-82vq/GHSA-rx4f-c7p8-82vq.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+  - CWE-754
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/1858656ebb1e919311c1f31613dfd581b7214349
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/662d0ea671fe64139e79533c913fce412765e1d7
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v7.29.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v8.10.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/security/advisories/GHSA-rx4f-c7p8-82vq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85014
+    reference_type:
+    reference_id: CVE-2026-85014
+exploits: []
+status: Published
+date_published: '2026-09-29 18:10:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

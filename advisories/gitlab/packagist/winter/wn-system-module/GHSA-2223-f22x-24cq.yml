@@ -1,0 +1,109 @@
+advisory_id: packagist/winter/wn-system-module/GHSA-2223-f22x-24cq
+datasource_id: gitlab/packagist/winter/wn-system-module/GHSA-2223-f22x-24cq
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-system-module/GHSA-2223-f22x-24cq.yml
+aliases:
+  - GHSA-2223-f22x-24cq
+summary: |
+  Winter: Local File Inclusion through =include directives in JavaScript asset compilation
+  Affected versions of Winter CMS allow authenticated backend users with the `cms.manage_assets` permission ("Manage website assets - images, JavaScript files, CSS files") to disclose arbitrary files readable by the PHP process by placing an `=include` / `=require` directive in a theme JavaScript asset.
+
+  `Winter\Storm\Parse\Assetic\Filter\JavascriptImporter` processes `=include` / `=require` directives found in comment blocks of JavaScript assets passed through `System\Classes\CombineAssets`. The directive target was resolved relative to the including file's own directory with `realpath()` and inlined into the combined output with no confinement check, so a directive such as `=include ../../../.env` escaped the theme's asset tree and inlined an arbitrary server-readable file. The only restriction was that the target had to have a file extension, since extension-less names had `.js` appended to them.
+
+  Because the combined output is served through the `combine/{file}` route, which performs no authentication or authorization checks, the disclosed contents then became readable by **unauthenticated** visitors at a stable URL as soon as the asset was referenced by any template.
+
+  The leaked content includes any file the web process can read, most importantly the application `.env` file (disclosing `APP_KEY` and database credentials). Text files were disclosed intact; binary content was mangled by the minification pipeline.
+
+  This is the JavaScript-importer counterpart of GHSA-58fp-mcx6-7qf9 (Local File Inclusion through LESS `@import` directives) and of CVE-2023-52085 / GHSA-2x7r-93ww-cxrq — the same vulnerability class reached through a different asset combiner filter.
+
+  To actively exploit this issue, an attacker would need an authenticated backend account with the `cms.manage_assets` permission. By default this permission is assigned to the built-in Developer role. The Winter CMS maintainers strongly recommend that the `cms.manage_assets` permission only be reserved to trusted administrators and developers in general, as it grants direct write access to files that are combined and served publicly.
+impacted_packages:
+  - purl: pkg:composer/winter/wn-system-module
+    affected_versions: vers:composer/<1.2.13
+    fixed_versions: vers:composer/1.2.13
+    affected_packages:
+      - pkg:composer/winter/wn-system-module@1.0.473
+      - pkg:composer/winter/wn-system-module@1.0.474
+      - pkg:composer/winter/wn-system-module@1.0.475
+      - pkg:composer/winter/wn-system-module@1.1.2
+      - pkg:composer/winter/wn-system-module@1.1.3
+      - pkg:composer/winter/wn-system-module@1.1.4
+      - pkg:composer/winter/wn-system-module@1.1.5
+      - pkg:composer/winter/wn-system-module@1.1.6
+      - pkg:composer/winter/wn-system-module@1.1.7
+      - pkg:composer/winter/wn-system-module@1.1.8
+      - pkg:composer/winter/wn-system-module@1.1.9
+      - pkg:composer/winter/wn-system-module@1.1.10
+      - pkg:composer/winter/wn-system-module@1.1.11
+      - pkg:composer/winter/wn-system-module@1.2.0
+      - pkg:composer/winter/wn-system-module@1.2.1
+      - pkg:composer/winter/wn-system-module@1.2.2
+      - pkg:composer/winter/wn-system-module@1.2.3
+      - pkg:composer/winter/wn-system-module@1.2.4
+      - pkg:composer/winter/wn-system-module@1.2.5
+      - pkg:composer/winter/wn-system-module@1.2.6
+      - pkg:composer/winter/wn-system-module@1.2.7
+      - pkg:composer/winter/wn-system-module@1.2.8
+      - pkg:composer/winter/wn-system-module@1.2.9
+      - pkg:composer/winter/wn-system-module@1.2.10
+      - pkg:composer/winter/wn-system-module@1.2.11
+      - pkg:composer/winter/wn-system-module@1.2.12
+    fixed_packages:
+      - pkg:composer/winter/wn-system-module@1.2.13
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/wintercms/winter
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/wintercms/winter
+        commit: e09c8d3526f3583cb6c3476a021b885088ecd4bd
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/wintercms/storm
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/wintercms/storm
+        commit: fd673f4f32140c97c68b1ed705764b819747fbdf
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/winter/wn-system-module/GHSA-2223-f22x-24cq.yml
+weaknesses:
+  - CWE-22
+  - CWE-200
+  - CWE-937
+  - CWE-1035
+references:
+  - url: https://github.com/wintercms/winter/commit/e09c8d3526f3583cb6c3476a021b885088ecd4bd
+    reference_type: other
+    reference_id: e09c8d3526f3583cb6c3476a021b885088ecd4bd
+  - url: https://github.com/wintercms/storm/commit/fd673f4f32140c97c68b1ed705764b819747fbdf
+    reference_type: other
+    reference_id: fd673f4f32140c97c68b1ed705764b819747fbdf
+  - url: https://github.com/advisories/GHSA-2223-f22x-24cq
+    reference_type:
+    reference_id: GHSA-2223-f22x-24cq
+  - url: https://github.com/wintercms/winter/security/advisories/GHSA-2223-f22x-24cq
+    reference_type: advisory
+    reference_id: GHSA-2223-f22x-24cq
+  - url: https://github.com/wintercms/winter/releases/tag/v1.2.13
+    reference_type: other
+    reference_id: v1.2.13
+exploits: []
+status: Published
+date_published: '2026-08-20 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

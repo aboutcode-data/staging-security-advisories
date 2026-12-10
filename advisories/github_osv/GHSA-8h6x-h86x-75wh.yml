@@ -1,0 +1,103 @@
+advisory_id: GHSA-8h6x-h86x-75wh
+datasource_id: github_osv/GHSA-8h6x-h86x-75wh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8h6x-h86x-75wh/GHSA-8h6x-h86x-75wh.json
+aliases:
+  - CVE-2026-77322
+summary: |
+  SIPGO: DoS via unvalidated WebSocket frame length
+  ### Summary
+
+  The WebSocket transport allocates a buffer from the frame payload length before validating its size, which can lead to an unauthenticated DoS.
+
+  ### Details
+
+  `WSConnection.Read` allocates a buffer from the declared WebSocket frame length before reading the payload (https://github.com/emiago/sipgo/blob/v1.4.0/sip/transport_ws.go#L400):
+
+  ```go
+  data := make([]byte, header.Length)   // header.Length is client-controlled, up to 2^63-1 (int64)
+  ```
+
+  - `NextFrame()` reads only the frame header and never checks the length: `wsutil.NewReader` is created with no [`MaxFrameSize`](https://pkg.go.dev/github.com/gobwas/ws@v1.3.2/wsutil#Reader.MaxFrameSize) (`0` = unlimited). `ParseMaxMessageLength` applies only downstream, not here.
+  - A value above the max slice size (e.g. `2^63-1`) panics `make`. sipgo does not recover from this panic, so it crashes the whole server process.
+
+  ### PoC
+
+  Tested on emiago/sipgo v1.4.0 (latest).
+
+  After a normal WebSocket handshake, send one masked text frame consisting of the header only (no payload), declaring a huge length. The allocation runs as soon as the header is read.
+
+  ```
+  0x81                                            FIN + text opcode
+  0xFF                                            MASK bit + length marker 127 (8-byte length follows)
+  0x7F FF FF FF FF FF FF FF                        declared length = 2^63-1  ->  make panics (crash)
+  <4-byte masking key>
+  (no payload)
+  ```
+
+  This crashes the server process:
+
+  ```
+  panic: runtime error: makeslice: len out of range
+
+  goroutine 23 [running]:
+  github.com/emiago/sipgo/sip.(*WSConnection).Read(...)
+          /path/to/pkg/mod/github.com/emiago/sipgo@v1.4.0/sip/transport_ws.go:400 +0x2df
+  github.com/emiago/sipgo/sip.(*TransportWS).readConnection(...)
+          /path/to/pkg/mod/github.com/emiago/sipgo@v1.4.0/sip/transport_ws.go:194 +0x266
+  created by github.com/emiago/sipgo/sip.(*TransportWS).initConnection in goroutine 21
+          /path/to/pkg/mod/github.com/emiago/sipgo@v1.4.0/sip/transport_ws.go:167 +0x268
+  ```
+
+  ### Suggested Fix
+
+  Set [`MaxFrameSize`](https://pkg.go.dev/github.com/gobwas/ws@v1.3.2/wsutil#Reader.MaxFrameSize) on the `wsutil.NewReader`.
+
+  ### Impact
+
+  Unauthenticated DoS. Any service using `sipgo` with a WS/WSS transport can be crashed by a single frame (panic), or forced to run out of memory.
+impacted_packages:
+  - purl: pkg:github/emiago/sipgo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/emiago/sipgo
+        commit: 769e4bc958376e2363566c8f7042202b410becdc
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8h6x-h86x-75wh/GHSA-8h6x-h86x-75wh.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/emiago/sipgo
+    reference_type:
+    reference_id:
+  - url: https://github.com/emiago/sipgo/commit/769e4bc958376e2363566c8f7042202b410becdc
+    reference_type: other
+    reference_id: 769e4bc958376e2363566c8f7042202b410becdc
+  - url: https://github.com/emiago/sipgo/security/advisories/GHSA-8h6x-h86x-75wh
+    reference_type: other
+    reference_id: GHSA-8h6x-h86x-75wh
+  - url: https://github.com/emiago/sipgo/releases/tag/v1.4.3
+    reference_type: other
+    reference_id: v1.4.3
+exploits: []
+status: Published
+date_published: '2026-09-22 20:34:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

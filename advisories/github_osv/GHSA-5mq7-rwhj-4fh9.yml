@@ -1,0 +1,92 @@
+advisory_id: GHSA-5mq7-rwhj-4fh9
+datasource_id: github_osv/GHSA-5mq7-rwhj-4fh9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5mq7-rwhj-4fh9/GHSA-5mq7-rwhj-4fh9.json
+aliases:
+  - CVE-2026-81868
+summary: |
+  Steeltoe: Header-forwarded client cert lacks proof of private-key possession
+  ### Summary
+
+  When Steeltoe's certificate-based authorization (`UseCertificateAuthorization`) is configured, the default configuration of the middleware relies on the `X-Client-Cert` HTTP header to identify the client certificate, without verifying private-key possession. This header is not stripped by common Cloud Foundry routers (like Gorouter or Envoy) on inbound requests.
+
+  ### Impact
+
+  An attacker who obtains the public certificate of an application instance in the target organization or space can spoof the `X-Client-Cert` header. This allows the attacker to bypass `SameOrg` and `SameSpace` authorization policies, granting unauthorized access to protected endpoints for the duration of the certificate's validity period.
+
+  ### Affected configuration
+
+  - The application uses `AddOrgAndSpacePolicies()` and `UseCertificateAuthorization()` for inter-service authorization.
+  - Inbound requests are not restricted to a known trusted proxy source IP.
+  - The application's endpoints are network-accessible to the attacker (e.g., exposed to the internet via a public Cloud Foundry route, or the attacker has access to the internal Cloud Foundry network).
+
+  ### Mitigations
+
+  If an immediate upgrade to a patched version is not possible:
+
+  - Restrict `UseCertificateForwarding` to trusted proxy source IPs using `ForwardedHeadersOptions.KnownProxies` and `KnownNetworks`.
+  - Change the forwarding header to `X-Forwarded-Client-Cert` so that Cloud Foundry Gorouter and Envoy header stripping mechanisms apply to inbound untrusted requests.
+  - Add a secondary authorization layer (e.g., a shared secret or mutual TLS at the proxy layer) for sensitive endpoints.
+  - Ensure the application is not bound to a public route unless explicitly required. Use Cloud Foundry internal routes (e.g., `.apps.internal`) and container-to-container network policies to strictly limit network access to intended internal clients.
+impacted_packages:
+  - purl: pkg:nuget/Steeltoe.Security.Authorization.Certificate
+    affected_versions: vers:nuget/<=4.2.0
+    fixed_versions: vers:nuget/4.3.0
+    affected_packages:
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.0.0-beta1
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.0.0-rc1
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.0.0
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.1.0
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.2.0
+    fixed_packages:
+      - pkg:nuget/Steeltoe.Security.Authorization.Certificate@4.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/steeltoeoss/steeltoe
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/steeltoeoss/steeltoe
+        commit: b626ef3d60aaf19c68eeeed5ee81045406c8c6d0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5mq7-rwhj-4fh9/GHSA-5mq7-rwhj-4fh9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-288
+  - CWE-295
+references:
+  - url: https://github.com/SteeltoeOSS/security-advisories
+    reference_type:
+    reference_id:
+  - url: https://github.com/SteeltoeOSS/Steeltoe/releases/tag/4.3.0
+    reference_type: other
+    reference_id: 4.3.0
+  - url: https://github.com/SteeltoeOSS/Steeltoe/commit/b626ef3d60aaf19c68eeeed5ee81045406c8c6d0
+    reference_type: other
+    reference_id: b626ef3d60aaf19c68eeeed5ee81045406c8c6d0
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-81868
+    reference_type:
+    reference_id: CVE-2026-81868
+  - url: https://github.com/SteeltoeOSS/security-advisories/security/advisories/GHSA-5mq7-rwhj-4fh9
+    reference_type: other
+    reference_id: GHSA-5mq7-rwhj-4fh9
+exploits: []
+status: Published
+date_published: '2026-09-17 20:30:58+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

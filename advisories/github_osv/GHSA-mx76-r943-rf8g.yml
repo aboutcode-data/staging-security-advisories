@@ -4,22 +4,32 @@ datasource_url: https://github.com/github/advisory-database/blob/main/advisories
 aliases:
   - CVE-2026-8149
 summary: |
-  Bouncy Castle has a vulnerability in program files gcm128w, gcm512w
-  A vulnerability in Legion of the Bouncy Castle Inc. BC-FJA BC-FIPS on Linux, X86_64, AVX, AVX-512f.
-
-  This vulnerability is associated with program files gcm128w, gcm512w.
-
-  This issue affects BC-FJA: from 2.1.0 through 2.1.2.
+  Bouncy Castle LTS native GCM chunking can cause bad-tag exception on decryption
+  In Bouncy Castle LTS for Java, the AES/GCM native implementation used on Intel CPUs with AES PAA instruction sets (AVX / VAES / VAESF variants) can intermittently produce an incorrect authentication tag verification result during decryption when the ciphertext is fed in via a mix of `update()` calls followed by `doFinal()`. It is possible to work around it by either using `doFinal()` only (as the BCJSSE does) or by configuring the module to run in pure Java mode, by setting the system property "org.bouncycastle.native.cpu_variant" to java.
 impacted_packages:
-  - purl: pkg:maven/org.bouncycastle/bc-fips
-    affected_versions: vers:maven/>=2.1.0|<=2.1.2
-    fixed_versions:
+  - purl: pkg:maven/org.bouncycastle/bcprov-lts8on
+    affected_versions: vers:maven/>=2.73.0|<=2.73.10
+    fixed_versions: vers:maven/2.73.11
+    affected_packages:
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.0
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.1
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.2
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.3
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.4
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.5
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.6
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.7
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.8
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.9
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.10
+    fixed_packages:
+      - pkg:maven/org.bouncycastle/bcprov-lts8on@2.73.11
     fixed_in_commits: []
     introduced_in_commits: []
 severities:
   - score: '5.1'
     scoring_system: cvssv4
-    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:N/AU:X/R:X/V:X/RE:M/U:Amber
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
     published_at:
     url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/05/GHSA-mx76-r943-rf8g/GHSA-mx76-r943-rf8g.json
   - score: MODERATE
@@ -29,10 +39,20 @@ severities:
     url:
 weaknesses:
   - CWE-1068
+  - CWE-354
 references:
-  - url: https://github.com/bcgit/bc-java/wiki/CVE%E2%80%902026%E2%80%908149
-    reference_type:
-    reference_id:
   - url: https://nvd.nist.gov/vuln/detail/CVE-2026-8149
     reference_type:
     reference_id: CVE-2026-8149
+  - url: https://github.com/bcgit/bc-java/wiki/CVE%E2%80%902026%E2%80%908149
+    reference_type: advisory
+    reference_id: CVE%E2%80%902026%E2%80%908149
+exploits: []
+status: Published
+date_published: '2026-05-08 09:31:30+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.6'
+  risk_score: '2.3'

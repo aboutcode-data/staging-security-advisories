@@ -1,0 +1,142 @@
+advisory_id: GHSA-89m4-43j5-vhhx
+datasource_id: github_osv/GHSA-89m4-43j5-vhhx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-89m4-43j5-vhhx/GHSA-89m4-43j5-vhhx.json
+aliases:
+  - CVE-2026-86071
+summary: |
+  Junrar: LocalFolderExtractor mkdir escape allows directory creation outside extraction root
+  ## Summary
+
+  `LocalFolderExtractor` validates only the final canonical file path before extraction. However, `makeFile()` creates intermediate directories one path segment at a time without checking whether each created directory remains inside the destination folder.
+
+  A malicious RAR entry can make the final file path resolve inside the extraction destination, while causing intermediate `mkdir()` calls to create attacker-chosen directories outside the extraction root.
+
+  This is an extraction root escape via unchecked intermediate directory creation. The default impact is directory creation outside the intended destination, not unconditional arbitrary file content write.
+
+  ## Affected Code
+
+  - `src/main/java/com/github/junrar/LocalFolderExtractor.java`
+    - `createFile()` checks only the final canonical path.
+    - `makeFile()` calls `dir.mkdir()` for each intermediate segment without containment checks.
+
+  Relevant code flow:
+
+  ```java
+  private File createFile(final FileHeader fh, final File destination) throws IOException {
+      String name = invariantSeparatorsPathString(fh.getFileName());
+      File f = new File(destination, name);
+      String dirCanonPath = f.getCanonicalPath();
+      if (!dirCanonPath.startsWith(destination.getCanonicalPath() + File.separator)) {
+          throw new IllegalStateException(...);
+      }
+      if (!f.exists()) {
+          f = makeFile(destination, name);
+      }
+      return f;
+  }
+
+  private File makeFile(final File destination, final String name) throws IOException {
+      final String[] dirs = name.split("/");
+      String path = "";
+      for (int i = 0; i < dirs.length - 1; i++) {
+          path = path + File.separator + dirs[i];
+          File dir = new File(destination, path);
+          dir.mkdir();
+      }
+      path = path + File.separator + dirs[dirs.length - 1];
+      final File f = new File(destination, path);
+      f.createNewFile();
+      return f;
+  }
+  ```
+
+  ## Impact
+
+  An attacker who can supply a malicious RAR archive can create directories outside the intended extraction directory.
+
+  This violates the expected extraction boundary and can be used for filesystem pollution or file-vs-directory squatting. For example, an attacker can create a directory at a path where a later security-sensitive file is expected, causing future writes to that path to fail.
+impacted_packages:
+  - purl: pkg:maven/com.github.junrar/junrar
+    affected_versions: vers:maven/<=7.6.0
+    fixed_versions: vers:maven/7.6.1
+    affected_packages:
+      - pkg:maven/com.github.junrar/junrar@0.7
+      - pkg:maven/com.github.junrar/junrar@1.0.0
+      - pkg:maven/com.github.junrar/junrar@1.0.1
+      - pkg:maven/com.github.junrar/junrar@2.0.0
+      - pkg:maven/com.github.junrar/junrar@3.0.0
+      - pkg:maven/com.github.junrar/junrar@3.1.0
+      - pkg:maven/com.github.junrar/junrar@4.0.0
+      - pkg:maven/com.github.junrar/junrar@5.0.0
+      - pkg:maven/com.github.junrar/junrar@6.0.0
+      - pkg:maven/com.github.junrar/junrar@6.0.1
+      - pkg:maven/com.github.junrar/junrar@7.0.0
+      - pkg:maven/com.github.junrar/junrar@7.1.0
+      - pkg:maven/com.github.junrar/junrar@7.2.0
+      - pkg:maven/com.github.junrar/junrar@7.3.0
+      - pkg:maven/com.github.junrar/junrar@7.4.0
+      - pkg:maven/com.github.junrar/junrar@7.4.1
+      - pkg:maven/com.github.junrar/junrar@7.5.0
+      - pkg:maven/com.github.junrar/junrar@7.5.1
+      - pkg:maven/com.github.junrar/junrar@7.5.2
+      - pkg:maven/com.github.junrar/junrar@7.5.3
+      - pkg:maven/com.github.junrar/junrar@7.5.4
+      - pkg:maven/com.github.junrar/junrar@7.5.5
+      - pkg:maven/com.github.junrar/junrar@7.5.6
+      - pkg:maven/com.github.junrar/junrar@7.5.7
+      - pkg:maven/com.github.junrar/junrar@7.5.8
+      - pkg:maven/com.github.junrar/junrar@7.5.9
+      - pkg:maven/com.github.junrar/junrar@7.5.10
+      - pkg:maven/com.github.junrar/junrar@7.6.0
+    fixed_packages:
+      - pkg:maven/com.github.junrar/junrar@7.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/junrar/junrar
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/junrar/junrar
+        commit: e6e333b195a1e3ad271a18fd79d8ac1eb5289343
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-89m4-43j5-vhhx/GHSA-89m4-43j5-vhhx.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/junrar/junrar
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86071
+    reference_type:
+    reference_id: CVE-2026-86071
+  - url: https://github.com/junrar/junrar/commit/e6e333b195a1e3ad271a18fd79d8ac1eb5289343
+    reference_type: other
+    reference_id: e6e333b195a1e3ad271a18fd79d8ac1eb5289343
+  - url: https://github.com/junrar/junrar/security/advisories/GHSA-89m4-43j5-vhhx
+    reference_type: other
+    reference_id: GHSA-89m4-43j5-vhhx
+  - url: https://github.com/junrar/junrar/releases/tag/v7.6.1
+    reference_type: other
+    reference_id: v7.6.1
+exploits: []
+status: Published
+date_published: '2026-09-17 16:30:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

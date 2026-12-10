@@ -1,0 +1,70 @@
+advisory_id: GHSA-5p54-whvp-x327
+datasource_id: github_osv/GHSA-5p54-whvp-x327
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5p54-whvp-x327/GHSA-5p54-whvp-x327.json
+aliases:
+  - CVE-2026-63405
+summary: |
+  AnyCable: Pusher REST API Does Not Verify Request Body MD5 Enabling Signed-Request Replay with Arbitrary Body
+  ### Summary
+  The Pusher-compatible REST API includes `body_md5` in the HMAC signature string but never computes or verifies the MD5 of the received HTTP body, allowing anyone who observes a signed request to replay it with an entirely different body.
+
+  ### Details
+  In `pusher/http.go`, the `Handler` function extracts `body_md5` from the URL query string (line 169) and includes it verbatim in `stringToSign` (line 175). It then verifies `HMAC(stringToSign, secret) == auth_signature`. After verification succeeds, `handleEvents` reads and parses `r.Body` (lines 201-212) without ever computing `md5(body)` and comparing it against the `body_md5` that was signed. The Pusher protocol specification explicitly requires the server to verify this digest to prevent body-substitution attacks. There is also no `auth_timestamp` staleness check, so replays are valid indefinitely.
+
+  ### PoC
+  1. Capture a legitimate signed POST to `/apps/<app_id>/events?auth_key=K&auth_timestamp=T&auth_version=1.0&body_md5=LEGIT_MD5&auth_signature=SIG` carrying body `{"name":"safe-event","channel":"ch","data":"..."}` (e.g., from TLS-terminating load-balancer logs).
+  2. Send a new request with the same query string parameters but a different body:
+     `{"name":"injected-event","channel":"admin","data":"malicious-payload"}`
+  3. The server accepts the request (HMAC over `stringToSign` matches the original) and broadcasts the injected event to all subscribers of `admin`.
+
+  ### Impact
+  An attacker who can read any single signed Pusher API request (from logs, a shared proxy, or a network tap) can broadcast arbitrary events to any channel indefinitely, potentially forging server-side events, corrupting application state, or delivering phishing messages to WebSocket clients.
+
+  ### Fix
+  After reading `r.Body`, compute `hex(md5(body))` and compare it to the `body_md5` query parameter using a constant-time comparison before proceeding. Additionally, reject requests whose `auth_timestamp` is more than 600 seconds from the current time.
+impacted_packages:
+  - purl: pkg:github/anycable/anycable
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/anycable/anycable
+        commit: d2cbadec792f038f4695c84a65c0d957b0fde72c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5p54-whvp-x327/GHSA-5p54-whvp-x327.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-345
+references:
+  - url: https://github.com/anycable/anycable
+    reference_type:
+    reference_id:
+  - url: https://github.com/anycable/anycable/commit/d2cbadec792f038f4695c84a65c0d957b0fde72c
+    reference_type: other
+    reference_id: d2cbadec792f038f4695c84a65c0d957b0fde72c
+  - url: https://github.com/anycable/anycable/security/advisories/GHSA-5p54-whvp-x327
+    reference_type: other
+    reference_id: GHSA-5p54-whvp-x327
+  - url: https://github.com/anycable/anycable/releases/tag/v1.6.15
+    reference_type: other
+    reference_id: v1.6.15
+exploits: []
+status: Published
+date_published: '2026-09-18 17:16:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

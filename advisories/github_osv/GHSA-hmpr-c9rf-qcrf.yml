@@ -1,0 +1,60 @@
+advisory_id: GHSA-hmpr-c9rf-qcrf
+datasource_id: github_osv/GHSA-hmpr-c9rf-qcrf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hmpr-c9rf-qcrf/GHSA-hmpr-c9rf-qcrf.json
+aliases: []
+summary: |
+  Duplicate Advisory: Incomplete nodejs.* symbol filtering lets sandbox override host WebStream state checks
+  ## Duplicate Advisory
+
+  This advisory has been withdrawn because it is a duplicate of GHSA-jf8q-945g-9q4c. This link is maintained to preserve external references.
+
+  ## Original Description
+  vm2 versions 3.11.4 through 3.11.6 incompletely filter Node.js registered internal symbols across the sandbox boundary. The extraction filters in lib/setup-sandbox.js and the cross-realm symbol checks and write traps in lib/bridge.js use a fixed list of known dangerous registered symbols that omits nodejs.stream.disturbed and nodejs.stream.errored, which are exposed on host WebStream prototypes on newer Node.js releases (validated on Node.js v25.8.0). When the embedder exposes a host WebStream object and the host stream/web module to the sandbox, sandbox code can obtain the real host symbols via Object.getOwnPropertySymbols(streamWeb.ReadableStream.prototype) and use them as write keys on host stream objects, corrupting host-visible stream state — for example making stream.Readable.isDisturbed() return false for an already-consumed stream. This can bypass host logic that relies on Node's public stream-state helpers to enforce one-shot body consumption, reject errored streams, or decide whether a stream is safe to hand to another component. It is not a host code-execution primitive in the reported proof of vulnerability. This is an incomplete fix for the earlier nodejs.* symbol filtering issue. Fixed in vm2 3.11.7.
+impacted_packages:
+  - purl: pkg:npm/vm2
+    affected_versions: vers:npm/>=3.11.4|<=3.11.6
+    fixed_versions:
+    affected_packages:
+      - pkg:npm/vm2@3.11.4
+      - pkg:npm/vm2@3.11.5
+      - pkg:npm/vm2@3.11.6
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hmpr-c9rf-qcrf/GHSA-hmpr-c9rf-qcrf.json
+  - score: '8.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:H/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hmpr-c9rf-qcrf/GHSA-hmpr-c9rf-qcrf.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-669
+references:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-92952
+    reference_type:
+    reference_id: CVE-2026-92952
+  - url: https://github.com/patriksimek/vm2/security/advisories/GHSA-jf8q-945g-9q4c
+    reference_type: advisory
+    reference_id: GHSA-jf8q-945g-9q4c
+  - url: https://www.vulncheck.com/advisories/vm2-3.11.4-through-3.11.6-sandbox-symbol-filtering-bypass
+    reference_type: advisory
+    reference_id: vm2-3.11.4-through-3.11.6-sandbox-symbol-filtering-bypass
+exploits: []
+status: Published
+date_published: '2026-09-17 15:32:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.0'
+  risk_score: '4.0'

@@ -1,0 +1,83 @@
+advisory_id: pypi/stigmem-node/GHSA-5p3m-vhh6-9236
+datasource_id: gitlab/pypi/stigmem-node/GHSA-5p3m-vhh6-9236
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/stigmem-node/GHSA-5p3m-vhh6-9236.yml
+aliases:
+  - GHSA-5p3m-vhh6-9236
+summary: |
+  stigmem-node has blind SSRF via unvalidated webhook subscription delivery_address
+  Stigmem allows an authenticated user to create a webhook subscription with a user-controlled `delivery_address`. That value is stored and later used directly by the subscription delivery worker as the destination of a server-side HTTP POST request.
+
+  The codebase already contains an outbound SSRF guard, `assert_safe_url()`, which blocks loopback, private, link-local, and metadata-style destinations. However, the subscription webhook delivery path does not appear to apply this guard either when the subscription is created or immediately before delivery.
+
+  As a result, an authenticated user can configure a webhook destination such as `http://127.0.0.1:9999/ssrf`, trigger a matching fact-change event, and cause the Stigmem server to issue a server-side HTTP request to an internal loopback address.
+impacted_packages:
+  - purl: pkg:pypi/stigmem-node
+    affected_versions: vers:pypi/<0.9.0a11
+    fixed_versions: vers:pypi/0.9.0a11
+    affected_packages:
+      - pkg:pypi/stigmem-node@0.9.0a1
+      - pkg:pypi/stigmem-node@0.9.0a2
+      - pkg:pypi/stigmem-node@0.9.0a3
+      - pkg:pypi/stigmem-node@0.9.0a4
+      - pkg:pypi/stigmem-node@0.9.0a5
+      - pkg:pypi/stigmem-node@0.9.0a6
+      - pkg:pypi/stigmem-node@0.9.0a7
+      - pkg:pypi/stigmem-node@0.9.0a8
+      - pkg:pypi/stigmem-node@0.9.0a9
+      - pkg:pypi/stigmem-node@0.9.0a10
+    fixed_packages:
+      - pkg:pypi/stigmem-node@0.9.0a11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/eidetic-labs/stigmem
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/eidetic-labs/stigmem
+        commit: 11637401d50629fef040382aee5af4571842c152
+        patch_text:
+      - vcs_url: https://github.com/eidetic-labs/stigmem
+        commit: 2ff5be29291d1c042e00d57c5f9ef93650cc90e0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/stigmem-node/GHSA-5p3m-vhh6-9236.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-20
+  - CWE-918
+references:
+  - url: https://github.com/eidetic-labs/stigmem/commit/11637401d50629fef040382aee5af4571842c152
+    reference_type:
+    reference_id:
+  - url: https://github.com/eidetic-labs/stigmem/commit/2ff5be29291d1c042e00d57c5f9ef93650cc90e0
+    reference_type:
+    reference_id:
+  - url: https://github.com/eidetic-labs/stigmem/pull/726
+    reference_type:
+    reference_id:
+  - url: https://github.com/eidetic-labs/stigmem/releases/tag/v0.9.0a11
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-5p3m-vhh6-9236
+    reference_type:
+    reference_id: GHSA-5p3m-vhh6-9236
+  - url: https://github.com/eidetic-labs/stigmem/security/advisories/GHSA-5p3m-vhh6-9236
+    reference_type: advisory
+    reference_id: GHSA-5p3m-vhh6-9236
+exploits: []
+status: Published
+date_published: '2026-08-20 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

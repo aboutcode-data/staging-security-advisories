@@ -1,0 +1,166 @@
+advisory_id: GHSA-j43x-5hjq-rgxf
+datasource_id: github_osv/GHSA-j43x-5hjq-rgxf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-j43x-5hjq-rgxf/GHSA-j43x-5hjq-rgxf.json
+aliases:
+  - CVE-2026-54892
+summary: |
+  Plug: quadratic-time decoding of nested query/body parameters enables denial of service
+  ### Summary
+
+  Plug's nested-parameter decoder (`Plug.Conn.Query`) parses URL-encoded keys in time quadratic in their bracket-nesting depth. Any unauthenticated remote attacker that can reach a Plug-based HTTP endpoint can pin a BEAM scheduler for minutes with a single small request.
+
+  ### Details
+
+  For a key like `a[a][a]...=1`, `Plug.Conn.Query.split_keys/6` (in `lib/plug/conn/query.ex`) builds an accumulator of `:binary.part` prefixes (`a`, `a[a]`, `a[a][a]`, …) that grow ~3 bytes per level. `Plug.Conn.Query.insert_keys/3` then does one `Map.put` per level keyed on that growing prefix, hashing the full byte range each time, and `Plug.Conn.Query.finalize_pointer/2` repeats the prefix-keyed walk to materialize the structure. Total cost is `O(N²)` in nesting depth.
+
+  The same code path handles query strings, `application/x-www-form-urlencoded` bodies, and multipart field names via `Plug.Conn.Query.decode/4` and `decode_each/2`. The default `Plug.Parsers.URLENCODED` cap is 1 MB (~333,000 nesting levels), but `Plug.Parsers` accepts urlencoded payloads up to its overall body limit (20 MB by default), so an attacker can scale the per-request work well beyond the urlencoded-specific cap. The decoder shows ~4× scaling per 2× input (16k levels ≈ 195 ms on a single scheduler).
+
+  ### PoC
+
+  1. POST `a[a][a]...[a]=1` as `application/x-www-form-urlencoded` to any endpoint of a Plug-based app. Even at the 1 MB urlencoded-parser default the payload carries ~333,000 nesting levels; with the broader `Plug.Parsers` body limit (20 MB default) a single request can carry millions.
+  2. Launch one such request per scheduler concurrently. Each pins a scheduler for minutes; legitimate traffic stalls once all schedulers are busy.
+
+  ### Impact
+
+  A single low-bandwidth sender can render any internet-reachable Plug-based service (most Phoenix and standalone Elixir/Erlang web stacks) unresponsive. No credentials, specific endpoint, or prior knowledge of the application is required.
+
+  ### References
+
+  * Introduction commit: https://github.com/elixir-plug/plug/commit/712b875d3442c765d8d37e546ffd5ad9f8afcc55
+  * Patch commit: https://github.com/elixir-plug/plug/commit/b4aa8a0665ce2726a6d5af44467fb4f59595b107
+impacted_packages:
+  - purl: pkg:hex/plug
+    affected_versions: vers:hex/>=1.15.0|<1.15.5
+    fixed_versions: vers:hex/1.15.5
+    affected_packages:
+      - pkg:hex/plug@1.15.0
+      - pkg:hex/plug@1.15.1
+      - pkg:hex/plug@1.15.2
+      - pkg:hex/plug@1.15.3
+      - pkg:hex/plug@1.15.4
+    fixed_packages:
+      - pkg:hex/plug@1.15.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:hex/plug
+    affected_versions: vers:hex/>=1.16.0|<1.16.4
+    fixed_versions: vers:hex/1.16.4
+    affected_packages:
+      - pkg:hex/plug@1.16.0
+      - pkg:hex/plug@1.16.1
+      - pkg:hex/plug@1.16.2
+      - pkg:hex/plug@1.16.3
+    fixed_packages:
+      - pkg:hex/plug@1.16.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:hex/plug
+    affected_versions: vers:hex/>=1.17.0|<1.17.2
+    fixed_versions: vers:hex/1.17.2
+    affected_packages:
+      - pkg:hex/plug@1.17.0
+      - pkg:hex/plug@1.17.1
+    fixed_packages:
+      - pkg:hex/plug@1.17.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:hex/plug
+    affected_versions: vers:hex/>=1.18.0|<1.18.3
+    fixed_versions: vers:hex/1.18.3
+    affected_packages:
+      - pkg:hex/plug@1.18.0
+      - pkg:hex/plug@1.18.1
+      - pkg:hex/plug@1.18.2
+    fixed_packages:
+      - pkg:hex/plug@1.18.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:hex/plug
+    affected_versions: vers:hex/>=1.19.0|<1.19.3
+    fixed_versions: vers:hex/1.19.3
+    affected_packages:
+      - pkg:hex/plug@1.19.0
+      - pkg:hex/plug@1.19.1
+      - pkg:hex/plug@1.19.2
+    fixed_packages:
+      - pkg:hex/plug@1.19.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/elixir-plug/plug
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/elixir-plug/plug
+        commit: 9c5d37c440eaae92869eed7c014c47266744fadb
+        patch_text:
+      - vcs_url: https://github.com/elixir-plug/plug
+        commit: a61124aa625d819a218fb07f90afbac8aa85eb0e
+        patch_text:
+      - vcs_url: https://github.com/elixir-plug/plug
+        commit: c317d08fdcf96e17931f7419275b2b8c4bf3e951
+        patch_text:
+      - vcs_url: https://github.com/elixir-plug/plug
+        commit: d4e5568392a4b29e545b91e12e87d6098f976145
+        patch_text:
+      - vcs_url: https://github.com/elixir-plug/plug
+        commit: d737eb236f17e31a36290e39f9ef3cd86a1343bd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-j43x-5hjq-rgxf/GHSA-j43x-5hjq-rgxf.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+references:
+  - url: https://github.com/elixir-plug/plug
+    reference_type:
+    reference_id:
+  - url: https://github.com/elixir-plug/plug/blob/v1.19.3/CHANGELOG.md#v1193-2026-06-23
+    reference_type:
+    reference_id:
+  - url: https://github.com/elixir-plug/plug/commit/9c5d37c440eaae92869eed7c014c47266744fadb
+    reference_type: other
+    reference_id: 9c5d37c440eaae92869eed7c014c47266744fadb
+  - url: https://github.com/elixir-plug/plug/commit/a61124aa625d819a218fb07f90afbac8aa85eb0e
+    reference_type: other
+    reference_id: a61124aa625d819a218fb07f90afbac8aa85eb0e
+  - url: https://github.com/elixir-plug/plug/commit/c317d08fdcf96e17931f7419275b2b8c4bf3e951
+    reference_type: other
+    reference_id: c317d08fdcf96e17931f7419275b2b8c4bf3e951
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-54892
+    reference_type:
+    reference_id: CVE-2026-54892
+  - url: https://cna.erlef.org/cves/CVE-2026-54892.html
+    reference_type: other
+    reference_id: CVE-2026-54892.html
+  - url: https://github.com/elixir-plug/plug/commit/d4e5568392a4b29e545b91e12e87d6098f976145
+    reference_type: other
+    reference_id: d4e5568392a4b29e545b91e12e87d6098f976145
+  - url: https://github.com/elixir-plug/plug/commit/d737eb236f17e31a36290e39f9ef3cd86a1343bd
+    reference_type: other
+    reference_id: d737eb236f17e31a36290e39f9ef3cd86a1343bd
+  - url: https://osv.dev/vulnerability/EEF-CVE-2026-54892
+    reference_type: other
+    reference_id: EEF-CVE-2026-54892
+  - url: https://github.com/elixir-plug/plug/security/advisories/GHSA-j43x-5hjq-rgxf
+    reference_type: advisory
+    reference_id: GHSA-j43x-5hjq-rgxf
+exploits: []
+status: Published
+date_published: '2026-09-23 14:00:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'

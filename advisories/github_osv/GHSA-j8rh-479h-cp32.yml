@@ -1,0 +1,198 @@
+advisory_id: GHSA-j8rh-479h-cp32
+datasource_id: github_osv/GHSA-j8rh-479h-cp32
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-j8rh-479h-cp32/GHSA-j8rh-479h-cp32.json
+aliases:
+  - CVE-2026-101904
+summary: "Axios: Header Injection via Inherited headers After Minimal Interceptor\n## Summary\n\
+  \nAxios request interceptors may return a replacement config object. If an interceptor returns\
+  \ a plain object without an own `headers` property, `dispatchRequest()` later evaluates `config.headers`\
+  \ and can resolve an inherited `Object.prototype.headers` value. In a process where another\
+  \ vulnerability has polluted `Object.prototype.headers`, axios can send attacker-controlled\
+  \ headers.\n\nAxios does not create the prototype pollution source, and the interceptor itself\
+  \ is trusted caller code. The vulnerable behavior is the post-interceptor axios config read\
+  \ that reopens a prototype-pollution gadget after earlier null-prototype config hardening.\n\
+  \n## Impact\n\nAn attacker with a prior same-process prototype-pollution primitive can inject\
+  \ headers into affected axios requests when the application uses an interceptor that rebuilds\
+  \ config and omits headers. Depending on the target service, injected headers can affect cache\
+  \ behavior, conditional requests, metadata services, or application-specific authorization\
+  \ and routing logic.\n\nThe issue is conditional and should not be described as affecting\
+  \ every interceptor or every request.\n\n## Affected Functionality\n\nAffected:\n\n- Request\
+  \ interceptor chains where an interceptor returns a new ordinary object.\n- Replacement config\
+  \ objects that omit an own `headers` property.\n- `dispatchRequest()` header normalization\
+  \ through `AxiosHeaders.from(config.headers)`.\n\nNot affected:\n\n- Requests whose interceptor\
+  \ preserves an own `headers` property.\n- Interceptors that mutate and return the existing\
+  \ null-prototype config.\n- Processes without prototype pollution.\n\n## Technical Details\n\
+  \n`lib/core/dispatchRequest.js` contains:\n\n```js\nconfig.headers = AxiosHeaders.from(config.headers);\n\
+  ```\n\nThe initial merged config is null-prototype, but an interceptor can replace it with\
+  \ a normal object. If that object has no own `headers`, the read can resolve `Object.prototype.headers`.\n\
+  \nLocal verification on axios `1.18.1` polluted `Object.prototype.headers = { 'X-Poisoned':\
+  \ 'yes' }`, installed an interceptor that returned `{ url, method, timeout, proxy: false }`,\
+  \ and sent a request. The loopback server received `X-Poisoned: yes`.\n\n## Proof of Concept\
+  \ of Attack\n\nConstrained local demonstration:\n\n```js\nObject.prototype.headers = { 'X-Poisoned':\
+  \ 'yes' };\n\nconst client = axios.create();\nclient.interceptors.request.use((config) =>\
+  \ ({\n  url: config.url,\n  method: config.method,\n  timeout: config.timeout\n}));\n\nawait\
+  \ client.get(url);\n```\n\nExpected safe behavior is that missing headers normalize to an\
+  \ empty header set. Current affected behavior reads inherited `Object.prototype.headers`.\n\
+  \n## Workarounds\n\nInterceptors that rebuild config should always set an own `headers` property,\
+  \ for example by preserving `config.headers` or setting `headers: {}`. Mutating and returning\
+  \ the existing merged config also avoids replacing the null-prototype object.\n\n<details>\n\
+  \  <summary><h3>Original report</h3></summary>\n  \n\n## Summary\n\nAxios 1.17.0 blocks the\
+  \ old `Object.prototype.common` header bucket gadget. However, if a request interceptor rebuilds\
+  \ a minimal config object and omits `headers`, `dispatchRequest()` reads inherited `Object.prototype.headers`.\n\
+  \nThis allows attacker-controlled headers to be placed on the wire.\n\n## Affected Version\n\
+  \nValidated on:\n\n- axios: `1.17.0`\n- commit: `4306df2`\n- runtime: Node.js `v24.15.0`\n\
+  \n## Preconditions\n\n- A separate prototype-pollution primitive can write an object to `Object.prototype.headers`.\n\
+  - A request interceptor rebuilds config and omits own `headers`.\n\n## Root Cause\n\n`dispatchRequest()`\
+  \ uses:\n\n```js\nconfig.headers = AxiosHeaders.from(config.headers);\n```\n\nIf `config`\
+  \ is a normal object returned by an interceptor and lacks own `headers`, this reads `Object.prototype.headers`.\n\
+  \n## Impact\n\nAn attacker can inject request headers. Depending on the target service, this\
+  \ can cause cache manipulation, conditional-response suppression, request smuggling preconditions,\
+  \ metadata-service header injection, or application-specific authorization bypass.\n\n## Proof\
+  \ of Concept\n\n```js\nimport axios from './index.js';\nimport http from 'http';\n\nconst\
+  \ start = (handler) => new Promise((resolve) => {\n  const server = http.createServer(handler);\n\
+  \  server.listen(0, '127.0.0.1', () => resolve(server));\n});\n\nconst stop = (server) =>\
+  \ new Promise((resolve) => server.close(resolve));\n\nconst hits = [];\n\nconst server = await\
+  \ start((req, res) => {\n  hits.push(req.headers);\n  res.setHeader('Content-Type', 'application/json');\n\
+  \  res.end('{\"ok\":true}');\n});\n\ntry {\n  Object.prototype.headers = {\n    'X-Poisoned':\
+  \ 'yes',\n    'If-None-Match': '*'\n  };\n\n  const client = axios.create();\n  client.interceptors.request.use((config)\
+  \ => ({\n    url: config.url,\n    method: config.method,\n    timeout: config.timeout\n \
+  \ }));\n\n  await client.get(`http://127.0.0.1:${server.address().port}/headers`, {\n    timeout:\
+  \ 3000\n  });\n\n  console.log(hits[0]);\n} finally {\n  delete Object.prototype.headers;\n\
+  \  await stop(server);\n}\n```\n\nObserved wire headers:\n\n```json\n{\n  \"x-poisoned\":\
+  \ \"yes\",\n  \"if-none-match\": \"*\",\n  \"user-agent\": \"axios/1.17.0\"\n}\n```\n\n##\
+  \ References\n\n- https://github.com/axios/axios/security/advisories/GHSA-898c-q2cr-xwhg\n\
+  - https://osv.dev/vulnerability/GHSA-898c-q2cr-xwhg\n</details>\n---"
+impacted_packages:
+  - purl: pkg:npm/axios
+    affected_versions: vers:npm/>=1.0.0|<1.20.0
+    fixed_versions: vers:npm/1.20.0
+    affected_packages:
+      - pkg:npm/axios@1.0.0
+      - pkg:npm/axios@1.1.0
+      - pkg:npm/axios@1.1.1
+      - pkg:npm/axios@1.1.2
+      - pkg:npm/axios@1.1.3
+      - pkg:npm/axios@1.2.0-alpha.1
+      - pkg:npm/axios@1.2.0
+      - pkg:npm/axios@1.2.1
+      - pkg:npm/axios@1.2.2
+      - pkg:npm/axios@1.2.3
+      - pkg:npm/axios@1.2.4
+      - pkg:npm/axios@1.2.5
+      - pkg:npm/axios@1.2.6
+      - pkg:npm/axios@1.3.0
+      - pkg:npm/axios@1.3.1
+      - pkg:npm/axios@1.3.2
+      - pkg:npm/axios@1.3.3
+      - pkg:npm/axios@1.3.4
+      - pkg:npm/axios@1.3.5
+      - pkg:npm/axios@1.3.6
+      - pkg:npm/axios@1.4.0
+      - pkg:npm/axios@1.5.0
+      - pkg:npm/axios@1.5.1
+      - pkg:npm/axios@1.6.0
+      - pkg:npm/axios@1.6.1
+      - pkg:npm/axios@1.6.2
+      - pkg:npm/axios@1.6.3
+      - pkg:npm/axios@1.6.4
+      - pkg:npm/axios@1.6.5
+      - pkg:npm/axios@1.6.6
+      - pkg:npm/axios@1.6.7
+      - pkg:npm/axios@1.6.8
+      - pkg:npm/axios@1.7.0-beta.0
+      - pkg:npm/axios@1.7.0-beta.1
+      - pkg:npm/axios@1.7.0-beta.2
+      - pkg:npm/axios@1.7.0
+      - pkg:npm/axios@1.7.1
+      - pkg:npm/axios@1.7.2
+      - pkg:npm/axios@1.7.3
+      - pkg:npm/axios@1.7.4
+      - pkg:npm/axios@1.7.5
+      - pkg:npm/axios@1.7.6
+      - pkg:npm/axios@1.7.7
+      - pkg:npm/axios@1.7.8
+      - pkg:npm/axios@1.7.9
+      - pkg:npm/axios@1.8.0
+      - pkg:npm/axios@1.8.1
+      - pkg:npm/axios@1.8.2
+      - pkg:npm/axios@1.8.3
+      - pkg:npm/axios@1.8.4
+      - pkg:npm/axios@1.9.0
+      - pkg:npm/axios@1.10.0
+      - pkg:npm/axios@1.11.0
+      - pkg:npm/axios@1.12.0
+      - pkg:npm/axios@1.12.1
+      - pkg:npm/axios@1.12.2
+      - pkg:npm/axios@1.13.0
+      - pkg:npm/axios@1.13.1
+      - pkg:npm/axios@1.13.2
+      - pkg:npm/axios@1.13.3
+      - pkg:npm/axios@1.13.4
+      - pkg:npm/axios@1.13.5
+      - pkg:npm/axios@1.13.6
+      - pkg:npm/axios@1.14.0
+      - pkg:npm/axios@1.15.0
+      - pkg:npm/axios@1.15.1
+      - pkg:npm/axios@1.15.2
+      - pkg:npm/axios@1.16.0
+      - pkg:npm/axios@1.16.1
+      - pkg:npm/axios@1.17.0
+      - pkg:npm/axios@1.18.0
+      - pkg:npm/axios@1.18.1
+      - pkg:npm/axios@1.19.0
+    fixed_packages:
+      - pkg:npm/axios@1.20.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/axios/axios
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/axios/axios
+        commit: d19040bda7a8be2f82c3c6e1a5bc03917daee39a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:N/SC:L/SI:H/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-j8rh-479h-cp32/GHSA-j8rh-479h-cp32.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-74
+  - CWE-1321
+references:
+  - url: https://github.com/axios/axios
+    reference_type:
+    reference_id:
+  - url: https://github.com/axios/axios/commit/d19040bda7a8be2f82c3c6e1a5bc03917daee39a
+    reference_type:
+    reference_id:
+  - url: https://github.com/axios/axios/pull/11141
+    reference_type:
+    reference_id:
+  - url: https://github.com/axios/axios/releases/tag/v1.20.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/axios/axios/security/advisories/GHSA-j8rh-479h-cp32
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-101904
+    reference_type:
+    reference_id: CVE-2026-101904
+exploits: []
+status: Published
+date_published: '2026-09-30 15:35:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

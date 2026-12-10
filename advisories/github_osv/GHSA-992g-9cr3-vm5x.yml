@@ -1,0 +1,69 @@
+advisory_id: GHSA-992g-9cr3-vm5x
+datasource_id: github_osv/GHSA-992g-9cr3-vm5x
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-992g-9cr3-vm5x/GHSA-992g-9cr3-vm5x.json
+aliases:
+  - CVE-2026-88978
+summary: |
+  Hatchet DurableTask WorkerStatus gRPC resolves caller-supplied durable-task UUIDs via ListSatisfiedEntries with no tenant_id filter
+  # Cross-tenant disclosure risk on `DurableTask` bidi RPC
+
+  This is a low-severity, low-risk cross-tenant data exposure vuln caused by blindly accepting a durable task id, in addition to a list of node and branch ids that identify records in that task's event log, and returning them to the caller via the `handleWorkerStatus` polling path.
+
+  # Impact
+
+  This advisory requires an attacker to successfully guess a durable task's external uuid belonging to another tenant. External ids are generated uuid v4s (`uuid.New()` in Go), so exploitation requires prior knowledge of a target task UUID through an out-of-band channel. Thus, while the following environments are impacted, there is an extremely low probability it would be exploited.
+
+  ### Who is impacted. Any Hatchet deployment that hosts more than one tenant on the same instance:
+
+  * Hatchet Cloud (multi-tenant SaaS)
+  * Self-hosted Hatchet with multiple internal teams / business units sharing one instance
+  * Any deployment where a single tenant's API token can be obtained by an attacker
+
+  Single-tenant self-hosted deployments are unaffected in practice (the "victim" and "attacker" tenants would be the same).
+impacted_packages:
+  - purl: pkg:github/hatchet-dev/hatchet
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/hatchet-dev/hatchet
+        commit: 15bc7923d3a8ebfeb0d88c19160dd24828921e85
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-992g-9cr3-vm5x/GHSA-992g-9cr3-vm5x.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-639
+references:
+  - url: https://github.com/hatchet-dev/hatchet
+    reference_type:
+    reference_id:
+  - url: https://github.com/hatchet-dev/hatchet/commit/15bc7923d3a8ebfeb0d88c19160dd24828921e85
+    reference_type: other
+    reference_id: 15bc7923d3a8ebfeb0d88c19160dd24828921e85
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-88978
+    reference_type:
+    reference_id: CVE-2026-88978
+  - url: https://github.com/hatchet-dev/hatchet/security/advisories/GHSA-992g-9cr3-vm5x
+    reference_type: other
+    reference_id: GHSA-992g-9cr3-vm5x
+exploits: []
+status: Published
+date_published: '2026-09-22 20:40:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.9'
+  risk_score: '1.9'

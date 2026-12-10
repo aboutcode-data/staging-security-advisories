@@ -1,0 +1,200 @@
+advisory_id: GHSA-8gr3-5j6f-25gp
+datasource_id: github_osv/GHSA-8gr3-5j6f-25gp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8gr3-5j6f-25gp/GHSA-8gr3-5j6f-25gp.json
+aliases:
+  - CVE-2026-75510
+summary: |
+  Novu: Stored XSS in In-App Inbox via notification redirect.url javascript: scheme
+  ## Summary
+
+  The `@novu/js` In-App Inbox renderer passes a notification's `redirect.url` to `window.open()` with no URL-scheme validation. The value originates from a notification's call-to-action and is delivered to the recipient verbatim.
+
+  An authenticated organization member (or any holder of the environment API key) creates a v1 in-app workflow whose step CTA stores `cta.data = { url: "javascript:<payload>", target: "_self" }`. The v1 message-template `cta.data` field is a Mongoose `Mixed` type, so the arbitrary `target` key is accepted and persisted. The server-side inbox mapper copies `cta.data.url` and `cta.data.target` into the notification's `redirect` object with no scheme check. Novu's v2 control schema validates redirect URLs against `redirectUrlRegex` (which rejects `javascript:`), proving the intended invariant; the v1 path and the client renderer do not enforce it.
+
+  When the recipient clicks the notification, the inbox calls `window.open(url, "_self", "noopener noreferrer")`. In Chromium browsers a `javascript:` URL opened with `target="_self"` executes in the current document origin (the default `_blank` is browser-blocked, so the attacker sets `_self`).
+
+  Result: a low-privilege content author runs arbitrary JavaScript in the browser of every recipient who clicks, in the origin that hosts the inbox (the customer application or the self-hosted Novu dashboard, neither of which sends a CSP).
+
+  ## Affected
+
+  novuhq/novu self-hosted and cloud, API <= v3.15.0; `@novu/js` <= 3.15.0 and `@novu/react` (Inbox component). Confirmed live-exploitable on v3.15.0 (Docker community compose, default config, default roles).
+  Condition: an in-app (Inbox) channel is in use, the standard product configuration.
+  Recipient must use a Chromium-based browser (Chrome, Edge); the `javascript:` execution does not occur where the browser blocks `javascript:` in `window.open`.
+
+  ## Root cause
+
+  packages/js/src/ui/context/InboxContext.tsx:108: `window.open(url, target ?? DEFAULT_TARGET, DEFAULT_REFERRER)` is reached for any URL not starting with `/`, with no scheme allowlist, so `javascript:` is passed through.
+  packages/js/src/ui/components/Notification/DefaultNotification.tsx:103: the notification click handler calls `navigate(redirect.url, redirect.target)`, feeding the stored values into the sink.
+  apps/api/src/app/inbox/utils/notification-mapper.ts:85-89: maps `cta.data.url` and `cta.data.target` into `redirect` with no validation of either field.
+  libs/dal/src/repositories/message-template/message-template.schema.ts:41: `data: Schema.Types.Mixed` accepts the arbitrary `target` key (not present in the typed interface).
+  libs/application-generic/src/usecases/compile-in-app-template/compile-in-app-template.usecase.ts:35-36: the v1 render path handlebars-compiles `cta.data.url` and performs no scheme check.
+  libs/application-generic/src/schemas/control/in-app-control.schema.ts:24-27: the v2 control schema enforces `url: z.string().regex(redirectUrlRegex)` which rejects `javascript:`, the guard absent from the v1 path and the renderer.
+
+  ## Reproduction
+
+  novuhq/novu v3.15.0 Docker community compose, default config. Attacker holds an environment API key (or a member session); victim opens the inbox in Chromium.
+
+  1. Create a v1 in-app workflow with a redirect CTA carrying a `javascript:` URL and `target=_self`:
+  ```
+  POST /v1/workflows   Authorization: ApiKey <key>
+  {"name":"poc","notificationGroupId":"<ng>","active":true,
+   "steps":[{"template":{"type":"in_app","content":"click me",
+     "cta":{"type":"redirect","data":{
+       "url":"javascript:window.top.__X=document.domain;void 0","target":"_self"}}}}]}
+  ```
+  2. Trigger it to a subscriber, then read the feed with a subscriber token minted from the public application identifier (no secret):
+  ```
+  POST /v1/inbox/session {"applicationIdentifier":"<appId>","subscriberId":"<sub>"}
+  GET  /v1/inbox/notifications   Authorization: Bearer <subscriber-jwt>
+  -> redirect: {"url":"javascript:window.top.__X=document.domain;void 0","target":"_self"}
+  ```
+  3. The subscriber clicks the notification in the `@novu/js` / `@novu/react` Inbox.
+
+  Live-verified: the stored `javascript:` URL is returned verbatim by the inbox feed, and the exact shipped `navigate()` logic invoked from a real click runs `window.open(url,"_self",...)`, executing the payload in the `http://<dashboard>:4000` origin (no CSP); `window.top.__X` was set to the page origin. On the self-hosted dashboard the test inbox bell uses `subscriberId = user.externalId` (apps/dashboard/src/components/inbox-button.tsx:102), so a member targets another member's id and the executing payload reads `localStorage['self-hosted-jwt']` (apps/dashboard/src/utils/self-hosted/jwt-manager.tsx:4), the dashboard session token.
+
+  ## Impact
+
+  - Stored XSS in the recipient's browser, cross-principal (content author to end-user subscriber), persistent, replicated to every recipient of the workflow.
+  - On the self-hosted dashboard origin (no CSP), theft of `localStorage['self-hosted-jwt']` yields takeover of another member or admin account.
+  - In a customer application embedding the inbox, session and token theft and authenticated actions in that origin.
+  - Triggered by the lowest privilege that can author a workflow, default config, one recipient click.
+
+  ## Credit
+
+  Jan Kahmen, [turingpoint](https://turingpoint.de) (jan@turingpoint.de)
+impacted_packages:
+  - purl: pkg:npm/%40novu/js
+    affected_versions: vers:npm/<=3.17.0
+    fixed_versions: vers:npm/3.18.0
+    affected_packages:
+      - pkg:npm/%40novu/js@2.0.0-alpha.0
+      - pkg:npm/%40novu/js@2.0.0-alpha.1
+      - pkg:npm/%40novu/js@2.0.0-alpha.2
+      - pkg:npm/%40novu/js@2.0.0-canary.0
+      - pkg:npm/%40novu/js@2.0.0-canary.1
+      - pkg:npm/%40novu/js@2.0.0-canary.2
+      - pkg:npm/%40novu/js@2.0.0
+      - pkg:npm/%40novu/js@2.0.1
+      - pkg:npm/%40novu/js@2.1.0
+      - pkg:npm/%40novu/js@2.1.1
+      - pkg:npm/%40novu/js@2.1.2
+      - pkg:npm/%40novu/js@2.2.0
+      - pkg:npm/%40novu/js@2.2.1
+      - pkg:npm/%40novu/js@2.3.0
+      - pkg:npm/%40novu/js@2.3.1
+      - pkg:npm/%40novu/js@2.4.0
+      - pkg:npm/%40novu/js@2.5.0
+      - pkg:npm/%40novu/js@2.6.0
+      - pkg:npm/%40novu/js@2.6.1
+      - pkg:npm/%40novu/js@2.6.3
+      - pkg:npm/%40novu/js@2.6.4
+      - pkg:npm/%40novu/js@2.6.5
+      - pkg:npm/%40novu/js@2.6.6
+      - pkg:npm/%40novu/js@3.0.0-canary.0
+      - pkg:npm/%40novu/js@3.0.0-canary.1
+      - pkg:npm/%40novu/js@3.0.0-canary.2
+      - pkg:npm/%40novu/js@3.0.0
+      - pkg:npm/%40novu/js@3.0.1
+      - pkg:npm/%40novu/js@3.0.3
+      - pkg:npm/%40novu/js@3.1.0
+      - pkg:npm/%40novu/js@3.2.0
+      - pkg:npm/%40novu/js@3.3.0
+      - pkg:npm/%40novu/js@3.3.1
+      - pkg:npm/%40novu/js@3.4.0
+      - pkg:npm/%40novu/js@3.5.0-rc.1
+      - pkg:npm/%40novu/js@3.5.0-rc.2
+      - pkg:npm/%40novu/js@3.5.0-rc.3
+      - pkg:npm/%40novu/js@3.5.0
+      - pkg:npm/%40novu/js@3.5.1-nightly.20250610
+      - pkg:npm/%40novu/js@3.6.0-nightly.20250627
+      - pkg:npm/%40novu/js@3.6.0-nightly.20250720
+      - pkg:npm/%40novu/js@3.6.0
+      - pkg:npm/%40novu/js@3.7.0
+      - pkg:npm/%40novu/js@3.7.1-nightly.20250723
+      - pkg:npm/%40novu/js@3.7.1
+      - pkg:npm/%40novu/js@3.8.0
+      - pkg:npm/%40novu/js@3.8.1-nightly.20250813.014483f9e1
+      - pkg:npm/%40novu/js@3.8.1-nightly.20250813.b0350eac88
+      - pkg:npm/%40novu/js@3.8.1-nightly.20250813.c22578f1f8
+      - pkg:npm/%40novu/js@3.8.1
+      - pkg:npm/%40novu/js@3.8.2
+      - pkg:npm/%40novu/js@3.9.1
+      - pkg:npm/%40novu/js@3.9.2
+      - pkg:npm/%40novu/js@3.9.3
+      - pkg:npm/%40novu/js@3.10.0
+      - pkg:npm/%40novu/js@3.10.1
+      - pkg:npm/%40novu/js@3.11.0-rc.1
+      - pkg:npm/%40novu/js@3.11.0
+      - pkg:npm/%40novu/js@3.11.1
+      - pkg:npm/%40novu/js@3.11.2-nightly.20251224.97b30e30dd
+      - pkg:npm/%40novu/js@3.11.2-nightly.20251224.bd7e795b82
+      - pkg:npm/%40novu/js@3.11.2-nightly.20251224.eb609546a3
+      - pkg:npm/%40novu/js@3.11.2
+      - pkg:npm/%40novu/js@3.12.0-rc.1
+      - pkg:npm/%40novu/js@3.12.0-rc.2
+      - pkg:npm/%40novu/js@3.12.0
+      - pkg:npm/%40novu/js@3.13.0-nightly.20260127.b5d91bd556
+      - pkg:npm/%40novu/js@3.13.0
+      - pkg:npm/%40novu/js@3.14.0
+      - pkg:npm/%40novu/js@3.14.1-rc.4ba98f00f2
+      - pkg:npm/%40novu/js@3.14.1
+      - pkg:npm/%40novu/js@3.15.0-rc.cd43306f31
+      - pkg:npm/%40novu/js@3.15.0
+      - pkg:npm/%40novu/js@3.16.0
+      - pkg:npm/%40novu/js@3.17.0-rc.d0046861c6
+      - pkg:npm/%40novu/js@3.17.0
+    fixed_packages:
+      - pkg:npm/%40novu/js@3.18.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/novuhq/novu
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/novuhq/novu
+        commit: f105f3d41a4405a75f803634d49f15a967524d8a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8gr3-5j6f-25gp/GHSA-8gr3-5j6f-25gp.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-79
+references:
+  - url: https://github.com/novuhq/novu
+    reference_type:
+    reference_id:
+  - url: https://github.com/novuhq/novu/pull/11453
+    reference_type: other
+    reference_id: 11453
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-75510
+    reference_type:
+    reference_id: CVE-2026-75510
+  - url: https://github.com/novuhq/novu/commit/f105f3d41a4405a75f803634d49f15a967524d8a
+    reference_type: other
+    reference_id: f105f3d41a4405a75f803634d49f15a967524d8a
+  - url: https://github.com/novuhq/novu/security/advisories/GHSA-8gr3-5j6f-25gp
+    reference_type: other
+    reference_id: GHSA-8gr3-5j6f-25gp
+  - url: https://github.com/novuhq/novu/releases/tag/v3.18.0
+    reference_type: other
+    reference_id: v3.18.0
+exploits: []
+status: Published
+date_published: '2026-09-22 20:34:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.6'
+  risk_score: '2.3'

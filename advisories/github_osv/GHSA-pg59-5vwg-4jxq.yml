@@ -1,0 +1,91 @@
+advisory_id: GHSA-pg59-5vwg-4jxq
+datasource_id: github_osv/GHSA-pg59-5vwg-4jxq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-pg59-5vwg-4jxq/GHSA-pg59-5vwg-4jxq.json
+aliases:
+  - CVE-2026-58268
+summary: |
+  SIPGO: DoS via unvalidated Content-Length in the stream parser
+  ### Summary
+
+  The stream parser allocates the SIP body buffer from the `Content-Length` header before validating its size, which can lead to an unauthenticated DoS.
+
+  ### Details
+
+  `ParserStream.parseSingle` allocates the body buffer from the declared `Content-Length` with no size check (https://github.com/emiago/sipgo/blob/v1.4.0/sip/parser_stream.go#L195):
+
+  ```go
+  body := make([]byte, contentLength)   // contentLength is client-controlled, up to 2^32-1 (uint32)
+  ```
+
+  The `ParseMaxMessageLength` (65535) check is in the caller `ParseNext` (https://github.com/emiago/sipgo/blob/v1.4.0/sip/parser_stream.go#L132), and only runs after `parseSingle` has already allocated the buffer.
+
+  ### PoC
+
+  Tested on emiago/sipgo v1.4.0 (latest).
+
+  Send a single message with a large `Content-Length` and no body to a SIP server:
+
+  ```
+  INVITE sip:victim@example.com SIP/2.0
+  Via: SIP/2.0/TCP attacker.example;branch=z9hG4bK1
+  From: <sip:attacker@attacker.example>;tag=1
+  To: <sip:victim@example.com>
+  Call-ID: 1@attacker.example
+  CSeq: 1 INVITE
+  Content-Length: 4000000000                     // <- a large Content-Length
+
+  ```
+
+  ### Suggested Fix
+
+  Validate `contentLength` against `ParseMaxMessageLength` before the allocation.
+
+  ### Impact
+
+  Unauthenticated DoS. Any service using `sipgo` with a stream transport (TCP/TLS/WS/WSS) can be forced to run out of memory.
+impacted_packages:
+  - purl: pkg:github/emiago/sipgo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/emiago/sipgo
+        commit: a7be60a07f48c06b3cdd5a7d35eb820b3df5736c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-pg59-5vwg-4jxq/GHSA-pg59-5vwg-4jxq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/emiago/sipgo
+    reference_type:
+    reference_id:
+  - url: https://github.com/emiago/sipgo/commit/a7be60a07f48c06b3cdd5a7d35eb820b3df5736c
+    reference_type: other
+    reference_id: a7be60a07f48c06b3cdd5a7d35eb820b3df5736c
+  - url: https://github.com/emiago/sipgo/security/advisories/GHSA-pg59-5vwg-4jxq
+    reference_type: other
+    reference_id: GHSA-pg59-5vwg-4jxq
+  - url: https://github.com/emiago/sipgo/releases/tag/v1.4.1
+    reference_type: other
+    reference_id: v1.4.1
+exploits: []
+status: Published
+date_published: '2026-09-22 19:57:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

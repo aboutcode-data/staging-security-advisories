@@ -1,0 +1,100 @@
+advisory_id: GHSA-q4c5-2j6f-r476
+datasource_id: github_osv/GHSA-q4c5-2j6f-r476
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q4c5-2j6f-r476/GHSA-q4c5-2j6f-r476.json
+aliases:
+  - CVE-2026-83805
+summary: |
+  Nautobot: Authorization bypass in approval workflow REST API allows self-approval and unauthorized activation of scheduled jobs
+  ### Impact
+  This is an authorization bypass that escalates into unauthorized server-side job execution.
+
+  1. Primary impact - self-approval: The approver checks (approver-group membership, `change` permission on the object under review, one-response-per-user) are enforced only in the `approve`/`deny` actions on `ApprovalWorkflowStage`. The generic `ApprovalWorkflowStageResponse` create endpoint enforces none of them, so a user holding only `extras.add_approvalworkflowstageresponse` can `POST` approved responses directly and drive a stage past its `min_approvers` threshold with no legitimate approver involved. The serializer also exposes `user` and `state` as writable, letting the attacker attribute responses to arbitrary users.
+
+  2. Escalated impact  job activation: Because the approval workflow gates a `ScheduledJob`, self-approval does not stop at the approval record. Stage approval cascades through `ApprovalWorkflow.save()` to `on_workflow_approved()`, which sets the target job to enabled/active.
+
+  ### Patches
+
+  Fixed in Nautobot v3.1.8
+
+  ### Workarounds
+  Restrict the `extras.add_approvalworkflowstageresponse` permission so that no untrusted user holds it; approval responses should only ever be created via the stage `approve`/`deny` actions. There is no configuration flag that disables the generic create endpoint prior to the patch.
+impacted_packages:
+  - purl: pkg:pypi/nautobot
+    affected_versions: vers:pypi/>=3.0.0|<3.1.8
+    fixed_versions: vers:pypi/3.1.8
+    affected_packages:
+      - pkg:pypi/nautobot@3.0.0
+      - pkg:pypi/nautobot@3.0.1
+      - pkg:pypi/nautobot@3.0.2
+      - pkg:pypi/nautobot@3.0.3
+      - pkg:pypi/nautobot@3.0.4
+      - pkg:pypi/nautobot@3.0.5
+      - pkg:pypi/nautobot@3.0.6
+      - pkg:pypi/nautobot@3.0.7
+      - pkg:pypi/nautobot@3.0.8
+      - pkg:pypi/nautobot@3.0.9
+      - pkg:pypi/nautobot@3.0.10
+      - pkg:pypi/nautobot@3.0.11
+      - pkg:pypi/nautobot@3.1.0a1
+      - pkg:pypi/nautobot@3.1.0a2
+      - pkg:pypi/nautobot@3.1.0a3
+      - pkg:pypi/nautobot@3.1.0a4
+      - pkg:pypi/nautobot@3.1.0a5
+      - pkg:pypi/nautobot@3.1.0
+      - pkg:pypi/nautobot@3.1.1
+      - pkg:pypi/nautobot@3.1.2
+      - pkg:pypi/nautobot@3.1.3
+      - pkg:pypi/nautobot@3.1.4
+      - pkg:pypi/nautobot@3.1.5
+      - pkg:pypi/nautobot@3.1.6
+      - pkg:pypi/nautobot@3.1.7
+    fixed_packages:
+      - pkg:pypi/nautobot@3.1.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nautobot/nautobot
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nautobot/nautobot
+        commit: 8682707d0391cbfd7694e3276127b78dc9cf29d8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-q4c5-2j6f-r476/GHSA-q4c5-2j6f-r476.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-285
+  - CWE-639
+references:
+  - url: https://github.com/nautobot/nautobot
+    reference_type:
+    reference_id:
+  - url: https://github.com/nautobot/nautobot/commit/8682707d0391cbfd7694e3276127b78dc9cf29d8
+    reference_type: other
+    reference_id: 8682707d0391cbfd7694e3276127b78dc9cf29d8
+  - url: https://github.com/nautobot/nautobot/security/advisories/GHSA-q4c5-2j6f-r476
+    reference_type: other
+    reference_id: GHSA-q4c5-2j6f-r476
+  - url: https://github.com/nautobot/nautobot/releases/tag/v3.1.8
+    reference_type: other
+    reference_id: v3.1.8
+exploits: []
+status: Published
+date_published: '2026-09-22 20:37:33+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.8'
+  risk_score: '2.9'

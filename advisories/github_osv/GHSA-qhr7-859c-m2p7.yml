@@ -1,0 +1,197 @@
+advisory_id: GHSA-qhr7-859c-m2p7
+datasource_id: github_osv/GHSA-qhr7-859c-m2p7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-qhr7-859c-m2p7/GHSA-qhr7-859c-m2p7.json
+aliases:
+  - CVE-2026-102278
+summary: |
+  brace-expansion: DoS via uncontrolled recursion on nested brace groups causing stack exhaustion
+  ### Summary
+
+  `expand_()` recurses once per level of brace *nesting*. Deeply nested input exhausts the native stack and crashes the process.
+
+  This is distinct from CVE-2026-14257 / GHSA-mh99-v99m-4gvg, which made the *tail* iterative (recursion on `m.post`, driven by how many groups are chained). Nesting depth drives a different recursion that the tail fix never touched, so the documented constant-stack-depth guarantee only ever covered chained input, not nested input.
+
+  It is also distinct from GHSA-6j4f-fj2g-mc7p, which fixed recursion in `parseCommaParts()`. Both payloads below still crash with that fix applied.
+
+  ### Two recursion sites
+
+  **Comma members.** Each alternative of a brace set is expanded by a recursive call, so nesting a set inside every alternative recurses once per level:
+
+  ```js
+  expand('{a,'.repeat(4000) + 'z' + '}'.repeat(4000))
+  // RangeError: Maximum call stack size exceeded
+  ```
+
+  Crashes at depth 3,907 - about **15.6 KB** of input.
+
+  **Single set.** A brace set whose body parses to a single part is expanded by a recursive call before being re-wrapped (`x{{a,b}}y` -> `x{a}y x{b}y`), which recurses once per nesting level:
+
+  ```js
+  expand('{'.repeat(3200) + 'a,b' + '}'.repeat(3200))
+  // RangeError: Maximum call stack size exceeded
+  ```
+
+  Crashes at depth 3,125 - about **6.25 KB** of input. This is the cheapest stack-exhaustion payload known against this package: roughly a quarter the input of GHSA-6j4f-fj2g-mc7p (29 KB), and about a tenth of minimatch's `MAX_PATTERN_LENGTH` (65,536).
+
+  ### Why `max` and `maxLength` do not help
+
+  Both crashes happen while recursing into sub-expansions, before the result set grows. The payloads produce almost no output - the single-set case yields 2 results - so neither bound is ever the limiter. `expand(payload, { max: 1, maxLength: 1 })` still overflows.
+
+  ### Impact
+
+  Any application passing an untrusted string to `expand()`, directly or through `minimatch` / `glob` as a user-supplied glob pattern, can be crashed. In Node a `RangeError` the application does not catch terminates the process, so a server globbing user input is exposed to remote unauthenticated denial of service.
+
+  Availability only. No code execution, no data exposure.
+
+  ### Affected versions
+
+  Verified affected on 1.1.18, 2.1.4, 3.0.6 and 5.0.9, at near-identical depths on every line (single set: 3,125 on all four; comma members: 3,907-4,102). Not a regression from any recent fix - the gap predates them.
+
+  ### Patch
+
+  A `maxDepth` bound (default `EXPANSION_MAX_DEPTH`) is threaded through `expand_()`. Past the cap a group is treated as non-expanding and returned literally, which is how the parser already handles a group that cannot expand. This matches the existing `max` / `maxLength` caps, which truncate rather than throw, so `expand()` continues never to throw on any input.
+
+  The default sits far above any realistic nesting depth and well below the crash threshold.
+impacted_packages:
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=4.0.0|<5.0.11
+    fixed_versions: vers:npm/5.0.11
+    affected_packages:
+      - pkg:npm/brace-expansion@4.0.0
+      - pkg:npm/brace-expansion@4.0.1
+      - pkg:npm/brace-expansion@5.0.2
+      - pkg:npm/brace-expansion@5.0.3
+      - pkg:npm/brace-expansion@5.0.4
+      - pkg:npm/brace-expansion@5.0.5
+      - pkg:npm/brace-expansion@5.0.6
+      - pkg:npm/brace-expansion@5.0.7
+      - pkg:npm/brace-expansion@5.0.8
+      - pkg:npm/brace-expansion@5.0.9
+      - pkg:npm/brace-expansion@5.0.10
+    fixed_packages:
+      - pkg:npm/brace-expansion@5.0.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=3.0.0|<3.0.8
+    fixed_versions: vers:npm/3.0.8
+    affected_packages:
+      - pkg:npm/brace-expansion@3.0.0
+      - pkg:npm/brace-expansion@3.0.1
+      - pkg:npm/brace-expansion@3.0.2
+      - pkg:npm/brace-expansion@3.0.3
+      - pkg:npm/brace-expansion@3.0.4
+      - pkg:npm/brace-expansion@3.0.5
+      - pkg:npm/brace-expansion@3.0.6
+      - pkg:npm/brace-expansion@3.0.7
+    fixed_packages:
+      - pkg:npm/brace-expansion@3.0.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/>=2.0.0|<2.1.6
+    fixed_versions: vers:npm/2.1.6
+    affected_packages:
+      - pkg:npm/brace-expansion@2.0.0
+      - pkg:npm/brace-expansion@2.0.1
+      - pkg:npm/brace-expansion@2.0.2
+      - pkg:npm/brace-expansion@2.0.3
+      - pkg:npm/brace-expansion@2.1.0
+      - pkg:npm/brace-expansion@2.1.1
+      - pkg:npm/brace-expansion@2.1.2
+      - pkg:npm/brace-expansion@2.1.3
+      - pkg:npm/brace-expansion@2.1.4
+      - pkg:npm/brace-expansion@2.1.5
+    fixed_packages:
+      - pkg:npm/brace-expansion@2.1.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/brace-expansion
+    affected_versions: vers:npm/<1.1.20
+    fixed_versions: vers:npm/1.1.20
+    affected_packages:
+      - pkg:npm/brace-expansion@0.0.0
+      - pkg:npm/brace-expansion@1.0.0
+      - pkg:npm/brace-expansion@1.0.1
+      - pkg:npm/brace-expansion@1.1.0
+      - pkg:npm/brace-expansion@1.1.1
+      - pkg:npm/brace-expansion@1.1.2
+      - pkg:npm/brace-expansion@1.1.3
+      - pkg:npm/brace-expansion@1.1.4
+      - pkg:npm/brace-expansion@1.1.5
+      - pkg:npm/brace-expansion@1.1.6
+      - pkg:npm/brace-expansion@1.1.7
+      - pkg:npm/brace-expansion@1.1.8
+      - pkg:npm/brace-expansion@1.1.9
+      - pkg:npm/brace-expansion@1.1.10
+      - pkg:npm/brace-expansion@1.1.11
+      - pkg:npm/brace-expansion@1.1.12
+      - pkg:npm/brace-expansion@1.1.13
+      - pkg:npm/brace-expansion@1.1.14
+      - pkg:npm/brace-expansion@1.1.15
+      - pkg:npm/brace-expansion@1.1.16
+      - pkg:npm/brace-expansion@1.1.17
+      - pkg:npm/brace-expansion@1.1.18
+      - pkg:npm/brace-expansion@1.1.19
+    fixed_packages:
+      - pkg:npm/brace-expansion@1.1.20
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/juliangruber/brace-expansion
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: 935d78f32f335b2ff76578e5c5e877d31ae9888c
+        patch_text:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: 1efee7c397c191da6287a78ec19512476a966a7b
+        patch_text:
+      - vcs_url: https://github.com/juliangruber/brace-expansion
+        commit: de84f144e9816f30e25fc8179e2e1249ab6df0db
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-qhr7-859c-m2p7/GHSA-qhr7-859c-m2p7.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-674
+  - CWE-400
+references:
+  - url: https://github.com/juliangruber/brace-expansion
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/1efee7c397c191da6287a78ec19512476a966a7b
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/935d78f32f335b2ff76578e5c5e877d31ae9888c
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/commit/de84f144e9816f30e25fc8179e2e1249ab6df0db
+    reference_type:
+    reference_id:
+  - url: https://github.com/juliangruber/brace-expansion/security/advisories/GHSA-qhr7-859c-m2p7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102278
+    reference_type:
+    reference_id: CVE-2026-102278
+exploits: []
+status: Published
+date_published: '2026-09-29 23:45:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

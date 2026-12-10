@@ -1,0 +1,82 @@
+advisory_id: GHSA-r9c8-gcjp-xfwh
+datasource_id: github_osv/GHSA-r9c8-gcjp-xfwh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-r9c8-gcjp-xfwh/GHSA-r9c8-gcjp-xfwh.json
+aliases:
+  - CVE-2026-77410
+summary: |
+  RabbitMQ amqp091-go: Resource Exhaustion (OOM) via Unbounded Body Buffer Allocation
+  **Summary**
+  A flaw in the `recvContent` function allows a malicious AMQP server to trigger an Out-of-Memory (OOM) error, forcing the host operating system or container runtime to immediately terminate the client process.
+
+  **Vulnerability Details**
+  When receiving message content payloads, the client processes the expected size from the content header framework. The `recvContent` function attempts to optimize performance by pre-allocating memory for the message body based on the `ch.header.Size` field, which is a 64-bit unsigned integer (`uint64`).
+
+  ```go
+  // channel.go:495-496
+  if cap(ch.body) == 0 {
+      ch.body = make([]byte, 0, ch.header.Size)  // unbounded
+  }
+  ```
+
+  The underlying library fails to validate or cap this requested size against any upper boundary—such as the maximum frame size negotiated during connection establishment (`FrameMax`). If a server specifies an extreme body size (e.g., `2^62` bytes), the Go runtime attempts to allocate an exabyte-scale slice capacity. This immediately exhausts available system memory, causing the operating system's OOM killer to terminate the application.
+
+  **Attack Vector / Exploitation Scenario**
+
+  - Message Delivery Phase: A malicious or compromised AMQP broker sends a standard `basic.deliver` frame containing a content header with an intentionally inflated `body-size` variable.
+  - Authentication Requirement: No special privileges or authentication bypasses are required; the crash occurs seamlessly during normal message consumption.
+
+  **Impact**
+
+  - Availability: High. Exploded memory consumption results in an instant process termination, destroying application state and availability for all threads sharing the environment.
+impacted_packages:
+  - purl: pkg:github/rabbitmq/amqp091-go
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/rabbitmq/amqp091-go
+        commit: 91b65fa0096a99a580cf51a31b24028ff1c60382
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-r9c8-gcjp-xfwh/GHSA-r9c8-gcjp-xfwh.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/rabbitmq/amqp091-go
+    reference_type:
+    reference_id:
+  - url: https://github.com/rabbitmq/amqp091-go/releases/tag/v1.13.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/rabbitmq/amqp091-go/pull/346
+    reference_type: other
+    reference_id: 346
+  - url: https://github.com/rabbitmq/amqp091-go/commit/91b65fa0096a99a580cf51a31b24028ff1c60382
+    reference_type: other
+    reference_id: 91b65fa0096a99a580cf51a31b24028ff1c60382
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77410
+    reference_type:
+    reference_id: CVE-2026-77410
+  - url: https://github.com/rabbitmq/amqp091-go/security/advisories/GHSA-r9c8-gcjp-xfwh
+    reference_type: other
+    reference_id: GHSA-r9c8-gcjp-xfwh
+exploits: []
+status: Published
+date_published: '2026-09-17 17:04:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.0'
+  risk_score: '4.0'

@@ -1,0 +1,135 @@
+advisory_id: GHSA-c6fg-446q-cg94
+datasource_id: github_osv/GHSA-c6fg-446q-cg94
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c6fg-446q-cg94/GHSA-c6fg-446q-cg94.json
+aliases: []
+summary: |
+  adm-zip: getDataAsync() bypasses the maxOutputLength size guard enforced by the synchronous getData() path
+  ### Summary
+  adm-zip enforces a `maxOutputLength` guard against decompression bombs on its synchronous `getData()` path, but the equivalent asynchronous `getDataAsync()` path does not enforce it — it accumulates and returns the entire decompressed output regardless of the entry's declared size. An application that checks an entry's declared size before deciding to process it, then reads the entry via `getDataAsync()` (a completely ordinary, often-recommended choice for I/O in Node.js), gets none of the protection it believes it has.
+
+
+  ### Details
+
+  - `methods/inflater.js:3-10` passes `{maxOutputLength: expectedLength}` to `inflateRawSync`, which Node enforces.
+  - `methods/inflater.js:12-31` passes the same option to `createInflateRaw` but never enforces it on the streaming path — it just accumulates every chunk and allocates a final Buffer of whatever size resulted.
+
+
+  ### PoC
+
+  ```js
+  const AdmZip = require('adm-zip');
+  const zip = new AdmZip();
+  zip.addFile('p', Buffer.alloc(64 * 1024 * 1024, 0x41)); // 64 MiB
+  const raw = Buffer.from(zip.toBuffer());
+  // patch the local + central declared uncompressed size to 1 byte
+  raw.writeUInt32LE(1, localHeaderSizeOffset);
+  raw.writeUInt32LE(1, centralHeaderSizeOffset);
+  const entry = new AdmZip(raw).getEntry('p');
+
+  entry.getData();
+  // throws: ERR_BUFFER_TOO_LARGE: Cannot create a Buffer larger than 1 bytes
+
+  entry.getDataAsync((data, error) => { ... });
+  // returns the full 67,108,864-byte buffer, error is undefined
+  ```
+
+  ### Impact
+  An application that validates a declared size before reading an entry, then uses the async API, gets no protection against a high-ratio DEFLATE payload. Repeated or larger requests could contribute to memory exhaustion.
+impacted_packages:
+  - purl: pkg:npm/adm-zip
+    affected_versions: vers:npm/<=0.6.0
+    fixed_versions: vers:npm/0.6.1
+    affected_packages:
+      - pkg:npm/adm-zip@0.1.1
+      - pkg:npm/adm-zip@0.1.2
+      - pkg:npm/adm-zip@0.1.3
+      - pkg:npm/adm-zip@0.1.4
+      - pkg:npm/adm-zip@0.1.5
+      - pkg:npm/adm-zip@0.1.6
+      - pkg:npm/adm-zip@0.1.7
+      - pkg:npm/adm-zip@0.1.8
+      - pkg:npm/adm-zip@0.1.9
+      - pkg:npm/adm-zip@0.2.0
+      - pkg:npm/adm-zip@0.2.1
+      - pkg:npm/adm-zip@0.4.3
+      - pkg:npm/adm-zip@0.4.4
+      - pkg:npm/adm-zip@0.4.5
+      - pkg:npm/adm-zip@0.4.6
+      - pkg:npm/adm-zip@0.4.7
+      - pkg:npm/adm-zip@0.4.8
+      - pkg:npm/adm-zip@0.4.9
+      - pkg:npm/adm-zip@0.4.10
+      - pkg:npm/adm-zip@0.4.11
+      - pkg:npm/adm-zip@0.4.13
+      - pkg:npm/adm-zip@0.4.14
+      - pkg:npm/adm-zip@0.4.16
+      - pkg:npm/adm-zip@0.5.0
+      - pkg:npm/adm-zip@0.5.1
+      - pkg:npm/adm-zip@0.5.2
+      - pkg:npm/adm-zip@0.5.3
+      - pkg:npm/adm-zip@0.5.4
+      - pkg:npm/adm-zip@0.5.5
+      - pkg:npm/adm-zip@0.5.6
+      - pkg:npm/adm-zip@0.5.7
+      - pkg:npm/adm-zip@0.5.8
+      - pkg:npm/adm-zip@0.5.9
+      - pkg:npm/adm-zip@0.5.10
+      - pkg:npm/adm-zip@0.5.11
+      - pkg:npm/adm-zip@0.5.12
+      - pkg:npm/adm-zip@0.5.13
+      - pkg:npm/adm-zip@0.5.14
+      - pkg:npm/adm-zip@0.5.15
+      - pkg:npm/adm-zip@0.5.16
+      - pkg:npm/adm-zip@0.5.17
+      - pkg:npm/adm-zip@0.5.18
+      - pkg:npm/adm-zip@0.6.0
+    fixed_packages:
+      - pkg:npm/adm-zip@0.6.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/cthackers/adm-zip
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/cthackers/adm-zip
+        commit: 491600683dacb6cb9fe0718a0eeb9cb5eb49afa6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c6fg-446q-cg94/GHSA-c6fg-446q-cg94.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+  - CWE-770
+references:
+  - url: https://github.com/cthackers/adm-zip
+    reference_type:
+    reference_id:
+  - url: https://github.com/cthackers/adm-zip/security/advisories/GHSA-c6fg-446q-cg94
+    reference_type:
+    reference_id:
+  - url: https://github.com/cthackers/adm-zip/commit/491600683dacb6cb9fe0718a0eeb9cb5eb49afa6
+    reference_type: other
+    reference_id: 491600683dacb6cb9fe0718a0eeb9cb5eb49afa6
+  - url: https://github.com/cthackers/adm-zip/releases/tag/v0.6.1
+    reference_type: other
+    reference_id: v0.6.1
+exploits: []
+status: Published
+date_published: '2026-09-29 23:10:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

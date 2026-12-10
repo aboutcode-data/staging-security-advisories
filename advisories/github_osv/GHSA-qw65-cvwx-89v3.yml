@@ -1,0 +1,137 @@
+advisory_id: GHSA-qw65-cvwx-89v3
+datasource_id: github_osv/GHSA-qw65-cvwx-89v3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-qw65-cvwx-89v3/GHSA-qw65-cvwx-89v3.json
+aliases:
+  - CVE-2026-84292
+summary: |
+  fast-uri vulnerable to authority injection via an unvalidated port in serialize
+  ### Impact
+
+  `fast-uri` serializes the `port` component of a URI without validating it. When recomposing the authority, `fast-uri` escapes the userinfo and host components but concatenates the port verbatim, so a `port` value that is not a sequence of digits can inject authority delimiters. For example, serializing a component whose `port` is `@127.0.0.1:8124` produces `http://trusted.example:@127.0.0.1:8124/app`, demoting the intended host to userinfo and pointing the authority at an attacker-controlled host. Both `fast-uri` and Node's `URL` read the result back as the attacker's host with no error, so re-validating the built URI does not catch it.
+
+  This affects applications that build URIs from parts and assign untrusted data to the `port` component (for example a fixed host from configuration and a port taken from user input or a service record). The same path is reachable through `serialize()`, `normalize()`, and `equal()` in their object forms. A `port` obtained from `parse()` is always digits and is not affected.
+
+  ### Patches
+
+  This vulnerability has been patched in fast-uri `4.1.4`, `3.1.7`, and `2.4.6`. `recomposeAuthority` now rejects any port that is not `*DIGIT` per RFC 3986. All users should upgrade.
+
+  ### Workarounds
+
+  If upgrading is not immediately possible, validate the `port` value against the RFC 3986 grammar (digits only) before passing a component to `serialize()`, `normalize()`, or `equal()`, and reject anything else, for example `if (!/^\d*$/.test(String(port))) throw new Error('invalid port')`.
+impacted_packages:
+  - purl: pkg:npm/fast-uri
+    affected_versions: vers:npm/<2.4.6
+    fixed_versions: vers:npm/2.4.6
+    affected_packages:
+      - pkg:npm/fast-uri@0.0.1
+      - pkg:npm/fast-uri@0.0.2
+      - pkg:npm/fast-uri@1.0.0
+      - pkg:npm/fast-uri@1.0.1
+      - pkg:npm/fast-uri@2.0.0
+      - pkg:npm/fast-uri@2.1.0
+      - pkg:npm/fast-uri@2.2.0
+      - pkg:npm/fast-uri@2.3.0
+      - pkg:npm/fast-uri@2.3.1
+      - pkg:npm/fast-uri@2.4.0
+      - pkg:npm/fast-uri@2.4.1
+      - pkg:npm/fast-uri@2.4.2
+      - pkg:npm/fast-uri@2.4.3
+      - pkg:npm/fast-uri@2.4.4
+      - pkg:npm/fast-uri@2.4.5
+    fixed_packages:
+      - pkg:npm/fast-uri@2.4.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/fast-uri
+    affected_versions: vers:npm/>=3.0.0|<3.1.7
+    fixed_versions: vers:npm/3.1.7
+    affected_packages:
+      - pkg:npm/fast-uri@3.0.0
+      - pkg:npm/fast-uri@3.0.1
+      - pkg:npm/fast-uri@3.0.2
+      - pkg:npm/fast-uri@3.0.3
+      - pkg:npm/fast-uri@3.0.4
+      - pkg:npm/fast-uri@3.0.5
+      - pkg:npm/fast-uri@3.0.6
+      - pkg:npm/fast-uri@3.1.0
+      - pkg:npm/fast-uri@3.1.1
+      - pkg:npm/fast-uri@3.1.2
+      - pkg:npm/fast-uri@3.1.3
+      - pkg:npm/fast-uri@3.1.4
+      - pkg:npm/fast-uri@3.1.5
+      - pkg:npm/fast-uri@3.1.6
+    fixed_packages:
+      - pkg:npm/fast-uri@3.1.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/fast-uri
+    affected_versions: vers:npm/>=4.0.0|<4.1.4
+    fixed_versions: vers:npm/4.1.4
+    affected_packages:
+      - pkg:npm/fast-uri@4.0.0
+      - pkg:npm/fast-uri@4.0.1
+      - pkg:npm/fast-uri@4.1.0
+      - pkg:npm/fast-uri@4.1.1
+      - pkg:npm/fast-uri@4.1.2
+      - pkg:npm/fast-uri@4.1.3
+    fixed_packages:
+      - pkg:npm/fast-uri@4.1.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fastify/fast-uri
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fastify/fast-uri
+        commit: 820e8478dd7da3d09f187bfaf35d50b71f67b8b4
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-qw65-cvwx-89v3/GHSA-qw65-cvwx-89v3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri/commit/820e8478dd7da3d09f187bfaf35d50b71f67b8b4
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri/releases/tag/v2.4.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri/releases/tag/v3.1.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri/releases/tag/v4.1.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fast-uri/security/advisories/GHSA-qw65-cvwx-89v3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-84292
+    reference_type:
+    reference_id: CVE-2026-84292
+exploits: []
+status: Published
+date_published: '2026-09-28 21:24:39+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

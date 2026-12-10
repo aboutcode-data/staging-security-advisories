@@ -1,0 +1,153 @@
+advisory_id: GHSA-gfw4-49f9-cp25
+datasource_id: github_osv/GHSA-gfw4-49f9-cp25
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-gfw4-49f9-cp25/GHSA-gfw4-49f9-cp25.json
+aliases:
+  - CVE-2026-62370
+summary: |
+  KubeEdge: Unbounded allocation in viaduct packer enables authenticated remote DoS against CloudHub
+  ## Summary
+
+  KubeEdge CloudHub uses the viaduct packer to decode messages received from connected peers. The packer reads a 32-bit payload length from the message header and previously allocated a buffer of that size without enforcing an upper bound.
+
+  An authenticated peer that can establish a viaduct connection to CloudHub can send a crafted message header containing an excessively large payload length. This may cause CloudHub to allocate a large amount of memory and can result in memory exhaustion, process termination, or denial of service.
+
+  ## Impact
+
+  A successfully authenticated malicious or compromised edge node may repeatedly send crafted viaduct message headers to increase CloudHub memory consumption.
+
+  Depending on available memory and deployment limits, exploitation may cause:
+
+  * Increased CloudHub memory usage
+  * Out-of-memory termination
+  * CloudHub restart loops
+  * Temporary disruption of cloud-edge communication
+
+  Authentication to the viaduct endpoint is required. This issue does not provide unauthenticated access or direct code execution.
+
+  ## Root cause
+
+  The viaduct packer trusted the payload length encoded in the message header and allocated the payload buffer before validating whether the declared length was within an acceptable range.
+
+  ## Fix
+
+  The fix introduces a maximum viaduct payload size of 32 MiB.
+
+  The updated implementation:
+
+  * Rejects oversized payload lengths in the reader before memory allocation
+  * Enforces the same maximum size in the writer
+  * Adds regression tests covering oversized and valid payloads
+
+  Fixes have been prepared for the following patch releases:
+
+  * KubeEdge v1.23.1
+  * KubeEdge v1.22.2
+  * KubeEdge v1.21.2
+
+  These versions should not be listed as released until the coordinated release process is complete.
+
+  ## Workarounds
+
+  Before patched versions are available, operators should:
+
+  * Restrict access to the CloudHub endpoint to trusted edge nodes and networks
+  * Protect and rotate edge-node credentials
+  * Revoke credentials belonging to decommissioned or potentially compromised nodes
+  * Apply memory limits and restart policies to the CloudHub workload
+  * Monitor CloudHub memory consumption and unexpected connection activity
+
+  ## Affected component
+
+  * `pkg/viaduct/pkg/packer`
+  * CloudHub viaduct message-processing path
+
+  ## Credits
+
+  KubeEdge thanks Sang-Hoon Choi ([KoreaSecurity](https://github.com/KoreaSecurity), Sejong University)
+  for responsibly reporting this issue and for coordinating with the KubeEdge
+  maintainers through the security disclosure process.
+impacted_packages:
+  - purl: pkg:github/kubeedge/kubeedge
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: 725a73ca35a65d91aa6338e52b8faaab6058f528
+        patch_text:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: cc79621943fff9d3f62638d9403ef0cfeda3d0e7
+        patch_text:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: 0fe1ea18e5d7fde29633286ddf1c7e71cb39606f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-gfw4-49f9-cp25/GHSA-gfw4-49f9-cp25.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/kubeedge/kubeedge
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/commit/0fe1ea18e5d7fde29633286ddf1c7e71cb39606f
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/commit/725a73ca35a65d91aa6338e52b8faaab6058f528
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/commit/cc79621943fff9d3f62638d9403ef0cfeda3d0e7
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/security/advisories/GHSA-gfw4-49f9-cp25
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/pull/7028
+    reference_type: other
+    reference_id: 7028
+  - url: https://github.com/kubeedge/kubeedge/pull/7029
+    reference_type: other
+    reference_id: 7029
+  - url: https://github.com/kubeedge/kubeedge/pull/7030
+    reference_type: other
+    reference_id: 7030
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.21.md
+    reference_type: other
+    reference_id: CHANGELOG-1.21.md
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.22.md
+    reference_type: other
+    reference_id: CHANGELOG-1.22.md
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.23.md
+    reference_type: other
+    reference_id: CHANGELOG-1.23.md
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62370
+    reference_type:
+    reference_id: CVE-2026-62370
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.21.2
+    reference_type: other
+    reference_id: v1.21.2
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.22.2
+    reference_type: other
+    reference_id: v1.22.2
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.23.1
+    reference_type: other
+    reference_id: v1.23.1
+exploits: []
+status: Published
+date_published: '2026-09-22 20:37:01+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

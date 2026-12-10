@@ -1,0 +1,90 @@
+advisory_id: GHSA-9wh6-9hq7-9688
+datasource_id: github_osv/GHSA-9wh6-9hq7-9688
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-9wh6-9hq7-9688/GHSA-9wh6-9hq7-9688.json
+aliases:
+  - CVE-2026-82407
+summary: "Klever-Go: Validator registration accepts an unvalidated BLS public key → consensus\
+  \ liveness DoS\n**Location:** `core/kapp/validators/validators.go:201` (`Register`), (`genesis/checking/nodesSetupChecker.go:73`).\
+  \ `core/consensus/slot/bls/subslotStartSlot.go:165` `core/consensus/.../headerSignatureVerify.go:123`\
+  \ (`Create(...)`).\n\n### Description\n\nKlever uses a BDN (Boneh-Drijvers-Neven) BLS multi-signature\
+  \ over BLS12-381 to finalize blocks (`crypto/signing/mcl/multisig/bls.go`, herumi/bls-go-binary).\
+  \ The library is initialized with only `bls.Init(bls.BLS12_381)` and no order-verification\
+  \ flags, so `Deserialize` does not enforce prime-order-subgroup membership  subgroup safety\
+  \ relies on explicit `IsValidOrder()` calls in the wrappers.\n\nRuntime validator registration\
+  \ (`validators.Register`) stores the submitted 96-byte `BLSPublicKey` via `SetBLSPublicKey`\
+  \ with **no curve check, no subgroup check, and no proof-of-possession** (`CreateValidatorContract`\
+  \ carries the key but no signature proving key ownership; grep confirms no `proofOfPossession`/`VerifyProof`/`BLSSignature`\
+  \ verification anywhere in `core/kapp/validators/`). `CheckPublicKeyValid` — which does `IsValid\
+  \ && IsValidOrder && !IsZero` — runs only at genesis, not on runtime registration/update.\n\
+  \n### POC\n\nAttack: \n(1) stake the minimum to register a validator, submitting a 96-byte\
+  \ `BLSPublicKey` that is not a valid G2 point (arbitrary bytes). Registration succeeds. \n\
+  (2) Once the validator is eligible and selected into a consensus group, every in-group node\
+  \  including the honest leader (`group[0]`)  calls `MultiSigner().Reset(groupPubKeys, selfIndex)`\
+  \ at slot start, which deserializes all group keys via `PublicKeyFromByteArray` → herumi `Deserialize`\
+  \ **deterministically fails** on the malformed key → `SetSlotCanceled(true)`. The verify side\
+  \ (`Create(consensusPubKeys)`) fails identically. No block is produced for that round. \n\n\
+  \n\n### Impact\n\nEvery consensus round whose group contains the malformed-key validator is\
+  \ a missed slot. One eligible bad-key validator poisons roughly a `groupSize / eligibleSet`\
+  \ fraction of rounds → sustained liveness degradation. **Where the consensus group equals\
+  \ the eligible set (small or early-stage networks), this is a full chain halt.** Cost is the\
+  \ minimum validator stake, permissionless, and repeatable; no fork flag gates the missing\
+  \ validation. \n\nRated **High** (Byzantine liveness; Critical on small validator sets). The\
+  \ severity scales down to a fractional missed-slot / throughput-degradation attack on a large\
+  \ validator set where the bad validator is only occasionally in the active group.\n\n### Recommendation\n\
+  \nEnforce `CheckPublicKeyValid` (curve + prime-order subgroup + non-zero) on the submitted\
+  \ BLS key at runtime validator registration and config-update, and ideally require a proof-of-possession\
+  \ (a BLS signature over the validator's own key/identity) at registration to prove key ownership\
+  \ and well-formedness. Gate the stricter validation behind an epoch fork flag for reprocessing\
+  \ consistency."
+impacted_packages:
+  - purl: pkg:github/klever-io/klever-go
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/klever-io/klever-go
+        commit: 642da967893884d635986fed3c43bdc679cbfe8f
+        patch_text:
+      - vcs_url: https://github.com/klever-io/klever-go
+        commit: 11606a90ccc289f93d0175994733229b332d9cff
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.0'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-9wh6-9hq7-9688/GHSA-9wh6-9hq7-9688.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+references:
+  - url: https://github.com/klever-io/klever-go
+    reference_type:
+    reference_id:
+  - url: https://github.com/klever-io/klever-go/commit/11606a90ccc289f93d0175994733229b332d9cff
+    reference_type: other
+    reference_id: 11606a90ccc289f93d0175994733229b332d9cff
+  - url: https://github.com/klever-io/klever-go/commit/642da967893884d635986fed3c43bdc679cbfe8f
+    reference_type: other
+    reference_id: 642da967893884d635986fed3c43bdc679cbfe8f
+  - url: https://github.com/klever-io/klever-go/security/advisories/GHSA-9wh6-9hq7-9688
+    reference_type: other
+    reference_id: GHSA-9wh6-9hq7-9688
+  - url: https://github.com/klever-io/klever-go/releases/tag/v1.7.20
+    reference_type: other
+    reference_id: v1.7.20
+exploits: []
+status: Published
+date_published: '2026-09-23 21:24:08+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.3'
+  risk_score: '3.1'

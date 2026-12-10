@@ -1,0 +1,128 @@
+advisory_id: GHSA-hp3v-5vw7-fx9w
+datasource_id: github_osv/GHSA-hp3v-5vw7-fx9w
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hp3v-5vw7-fx9w/GHSA-hp3v-5vw7-fx9w.json
+aliases:
+  - CVE-2026-76825
+summary: |
+  RestrictedPython vulnerable to sandbox escape via string.Formatter field resolution
+  ### Impact
+  RestrictedPython could allow a sandbox escape when a policy exposes the standard library `string` module, or otherwise exposes `string.Formatter`, to restricted code.
+
+  `string.Formatter` field resolution methods such as `get_field` can perform attribute and item traversal internally and return live object references. This can bypass RestrictedPython's normal attribute guards and may allow access to sensitive objects such as function globals, builtins, file access, or code execution primitives.
+
+  Users are impacted if they run untrusted code with RestrictedPython and expose `string.Formatter`, directly or indirectly, for example through a custom import policy or globals.
+
+  ### Patches
+  The problem has been patched by blocking access to `string.Formatter` and unsafe `string.Formatter` traversal methods in `safer_getattr`.
+
+  Users should upgrade to the patched release once available. Affected and patched version numbers should be filled in when the release is published.
+
+  ### Workarounds
+  Do not expose the standard library `string` module or `string.Formatter` to restricted code.
+
+  If a custom import hook is used, deny imports of `string` or provide only a restricted wrapper that does not expose `Formatter`. If custom globals are supplied, ensure neither `string.Formatter` nor `Formatter` instances are available to restricted code.
+impacted_packages:
+  - purl: pkg:pypi/restrictedpython
+    affected_versions: vers:pypi/<8.4
+    fixed_versions: vers:pypi/8.4
+    affected_packages:
+      - pkg:pypi/restrictedpython@3.4.2
+      - pkg:pypi/restrictedpython@3.4.3
+      - pkg:pypi/restrictedpython@3.5.0
+      - pkg:pypi/restrictedpython@3.5.1
+      - pkg:pypi/restrictedpython@3.5.2
+      - pkg:pypi/restrictedpython@3.6.0a1
+      - pkg:pypi/restrictedpython@3.6.0
+      - pkg:pypi/restrictedpython@4.0a1
+      - pkg:pypi/restrictedpython@4.0a2
+      - pkg:pypi/restrictedpython@4.0a3
+      - pkg:pypi/restrictedpython@4.0b1
+      - pkg:pypi/restrictedpython@4.0b2
+      - pkg:pypi/restrictedpython@4.0b3
+      - pkg:pypi/restrictedpython@4.0b4
+      - pkg:pypi/restrictedpython@4.0b5
+      - pkg:pypi/restrictedpython@4.0b6
+      - pkg:pypi/restrictedpython@4.0b7
+      - pkg:pypi/restrictedpython@4.0b8
+      - pkg:pypi/restrictedpython@4.0
+      - pkg:pypi/restrictedpython@5.0
+      - pkg:pypi/restrictedpython@5.1
+      - pkg:pypi/restrictedpython@5.2a1.dev0
+      - pkg:pypi/restrictedpython@5.2
+      - pkg:pypi/restrictedpython@5.3a1.dev0
+      - pkg:pypi/restrictedpython@5.3
+      - pkg:pypi/restrictedpython@5.4
+      - pkg:pypi/restrictedpython@6.0a1.dev0
+      - pkg:pypi/restrictedpython@6.0
+      - pkg:pypi/restrictedpython@6.1
+      - pkg:pypi/restrictedpython@6.2
+      - pkg:pypi/restrictedpython@7.0a1.dev0
+      - pkg:pypi/restrictedpython@7.0a1.dev1
+      - pkg:pypi/restrictedpython@7.0a2.dev0
+      - pkg:pypi/restrictedpython@7.0
+      - pkg:pypi/restrictedpython@7.1
+      - pkg:pypi/restrictedpython@7.2a1.dev0
+      - pkg:pypi/restrictedpython@7.2
+      - pkg:pypi/restrictedpython@7.3
+      - pkg:pypi/restrictedpython@7.4
+      - pkg:pypi/restrictedpython@8.0
+      - pkg:pypi/restrictedpython@8.1a1.dev0
+      - pkg:pypi/restrictedpython@8.1
+      - pkg:pypi/restrictedpython@8.2
+      - pkg:pypi/restrictedpython@8.3a1.dev0
+      - pkg:pypi/restrictedpython@8.3
+    fixed_packages:
+      - pkg:pypi/restrictedpython@8.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/zopefoundation/restrictedpython
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/zopefoundation/restrictedpython
+        commit: 3b47440070b91f8807c2b2998aca99e94783639a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-hp3v-5vw7-fx9w/GHSA-hp3v-5vw7-fx9w.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-470
+  - CWE-693
+  - CWE-200
+  - CWE-680
+references:
+  - url: https://github.com/zopefoundation/RestrictedPython
+    reference_type:
+    reference_id:
+  - url: https://github.com/zopefoundation/RestrictedPython/commit/3b47440070b91f8807c2b2998aca99e94783639a
+    reference_type: other
+    reference_id: 3b47440070b91f8807c2b2998aca99e94783639a
+  - url: https://github.com/zopefoundation/RestrictedPython/releases/tag/8.4
+    reference_type: other
+    reference_id: '8.4'
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-76825
+    reference_type:
+    reference_id: CVE-2026-76825
+  - url: https://github.com/zopefoundation/RestrictedPython/security/advisories/GHSA-hp3v-5vw7-fx9w
+    reference_type: other
+    reference_id: GHSA-hp3v-5vw7-fx9w
+exploits: []
+status: Published
+date_published: '2026-09-17 16:30:22+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

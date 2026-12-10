@@ -1,0 +1,125 @@
+advisory_id: GHSA-5jpj-293f-rhvj
+datasource_id: github_osv/GHSA-5jpj-293f-rhvj
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5jpj-293f-rhvj/GHSA-5jpj-293f-rhvj.json
+aliases:
+  - CVE-2026-62371
+summary: |
+  KubeEdge: Command Injection in NodeUpgradeJob - RCE on edge nodes via v1alpha2 API
+  ## Impact
+
+  The KubeEdge NodeUpgradeJob handler constructed the `keadm upgrade edge` command by concatenating the user-controlled `spec.version` and `spec.image` fields into a shell command.
+
+  An authenticated user with permission to create or update `NodeUpgradeJob` resources through the v1alpha2 API could include shell metacharacters in either field. When the upgrade job was processed, the injected command could be executed on the targeted edge node with the privileges available to the upgrade process.
+
+  Successful exploitation could result in arbitrary command execution and compromise the confidentiality, integrity, and availability of the affected edge node.
+
+  ## Patches
+
+  The fix removes shell-based command construction and invokes `keadm` using a structured argument list through `exec.Command`.
+
+  The version and image values are passed as separate literal arguments and are no longer interpreted by a command shell.
+
+  The fixed versions:
+
+  * KubeEdge v1.23.1
+  * KubeEdge v1.22.2
+  * KubeEdge v1.21.2
+
+  ## Workarounds
+
+  Until a patched version is available:
+
+  * restrict permission to create or update `NodeUpgradeJob` resources to trusted administrators;
+  * do not allow untrusted users or tenants to control the `spec.version` or `spec.image` fields;
+  * avoid using NodeUpgradeJob-based edge upgrades in environments where these fields may be influenced by untrusted users.
+
+  ## Credits
+
+  KubeEdge thanks Sang-Hoon Choi ([KoreaSecurity](https://github.com/KoreaSecurity), Sejong University)
+  for responsibly reporting this issue and for coordinating with the KubeEdge
+  maintainers through the security disclosure process.
+impacted_packages:
+  - purl: pkg:github/kubeedge/kubeedge
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: b72db7f8a0f7be23261b4349eab33024b2007df0
+        patch_text:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: 552af457a4c7ce80ea1678ab5889f475b36ea103
+        patch_text:
+      - vcs_url: https://github.com/kubeedge/kubeedge
+        commit: 657b745bebcdd7a221eb34c0aac13231ef12c37f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-5jpj-293f-rhvj/GHSA-5jpj-293f-rhvj.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-78
+references:
+  - url: https://github.com/kubeedge/kubeedge
+    reference_type:
+    reference_id:
+  - url: https://github.com/kubeedge/kubeedge/commit/552af457a4c7ce80ea1678ab5889f475b36ea103
+    reference_type: other
+    reference_id: 552af457a4c7ce80ea1678ab5889f475b36ea103
+  - url: https://github.com/kubeedge/kubeedge/commit/657b745bebcdd7a221eb34c0aac13231ef12c37f
+    reference_type: other
+    reference_id: 657b745bebcdd7a221eb34c0aac13231ef12c37f
+  - url: https://github.com/kubeedge/kubeedge/pull/7028
+    reference_type: other
+    reference_id: 7028
+  - url: https://github.com/kubeedge/kubeedge/pull/7029
+    reference_type: other
+    reference_id: 7029
+  - url: https://github.com/kubeedge/kubeedge/pull/7030
+    reference_type: other
+    reference_id: 7030
+  - url: https://github.com/kubeedge/kubeedge/commit/b72db7f8a0f7be23261b4349eab33024b2007df0
+    reference_type: other
+    reference_id: b72db7f8a0f7be23261b4349eab33024b2007df0
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.21.md
+    reference_type: other
+    reference_id: CHANGELOG-1.21.md
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.22.md
+    reference_type: other
+    reference_id: CHANGELOG-1.22.md
+  - url: https://github.com/kubeedge/kubeedge/blob/master/CHANGELOG/CHANGELOG-1.23.md
+    reference_type: other
+    reference_id: CHANGELOG-1.23.md
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62371
+    reference_type:
+    reference_id: CVE-2026-62371
+  - url: https://github.com/kubeedge/kubeedge/security/advisories/GHSA-5jpj-293f-rhvj
+    reference_type: other
+    reference_id: GHSA-5jpj-293f-rhvj
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.21.2
+    reference_type: other
+    reference_id: v1.21.2
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.22.2
+    reference_type: other
+    reference_id: v1.22.2
+  - url: https://github.com/kubeedge/kubeedge/releases/tag/v1.23.1
+    reference_type: other
+    reference_id: v1.23.1
+exploits: []
+status: Published
+date_published: '2026-09-22 20:37:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'

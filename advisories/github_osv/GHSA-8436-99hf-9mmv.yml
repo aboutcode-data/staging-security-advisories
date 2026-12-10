@@ -1,0 +1,159 @@
+advisory_id: GHSA-8436-99hf-9mmv
+datasource_id: github_osv/GHSA-8436-99hf-9mmv
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8436-99hf-9mmv/GHSA-8436-99hf-9mmv.json
+aliases:
+  - CVE-2026-85008
+summary: |
+  undici vulnerable to caching and replay of unsafe HTTP method responses
+  ### Impact
+
+  undici's `interceptors.cache()` documents that it caches only safe HTTP methods. However, its internal skip-list is built by subtracting the configured methods from the safe-methods set, so an unsafe method (`POST`, `PUT`, `PATCH`, `DELETE`) never lands in the skip-list and is looked up against the cache store. Combined with the storage gate (`canCacheResponse`) having no method check, a heuristically-cacheable response (for example a `404`) with an explicit `Cache-Control: max-age=...` to an unsafe method is stored and replayed on a subsequent identical request. The application's state-changing request never reaches the origin, and undici serves a fabricated response from the cache instead. This occurs with the default configuration (`methods: ['GET']`), which the public API does not allow widening to unsafe methods, so no application misuse is required; an untrusted origin can trigger it purely through its own response headers.
+
+  ### Patches
+
+  Upgrade to `7.29.1` or `8.10.2`. The cache interceptor no longer reads from or writes to the cache for unsafe HTTP methods, while still invalidating existing cache entries on successful unsafe requests.
+
+  ### Workarounds
+
+  None.
+impacted_packages:
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=7.0.0|<7.29.1
+    fixed_versions: vers:npm/7.29.1
+    affected_packages:
+      - pkg:npm/undici@7.0.0
+      - pkg:npm/undici@7.1.0
+      - pkg:npm/undici@7.1.1
+      - pkg:npm/undici@7.2.0
+      - pkg:npm/undici@7.2.1
+      - pkg:npm/undici@7.2.2
+      - pkg:npm/undici@7.2.3
+      - pkg:npm/undici@7.3.0
+      - pkg:npm/undici@7.4.0
+      - pkg:npm/undici@7.5.0
+      - pkg:npm/undici@7.6.0
+      - pkg:npm/undici@7.7.0
+      - pkg:npm/undici@7.8.0
+      - pkg:npm/undici@7.9.0
+      - pkg:npm/undici@7.10.0
+      - pkg:npm/undici@7.11.0
+      - pkg:npm/undici@7.12.0
+      - pkg:npm/undici@7.13.0
+      - pkg:npm/undici@7.14.0
+      - pkg:npm/undici@7.15.0
+      - pkg:npm/undici@7.16.0
+      - pkg:npm/undici@7.17.0
+      - pkg:npm/undici@7.18.0
+      - pkg:npm/undici@7.18.1
+      - pkg:npm/undici@7.18.2
+      - pkg:npm/undici@7.19.0
+      - pkg:npm/undici@7.19.1
+      - pkg:npm/undici@7.19.2
+      - pkg:npm/undici@7.20.0
+      - pkg:npm/undici@7.21.0
+      - pkg:npm/undici@7.22.0
+      - pkg:npm/undici@7.23.0
+      - pkg:npm/undici@7.24.0
+      - pkg:npm/undici@7.24.1
+      - pkg:npm/undici@7.24.2
+      - pkg:npm/undici@7.24.3
+      - pkg:npm/undici@7.24.4
+      - pkg:npm/undici@7.24.5
+      - pkg:npm/undici@7.24.6
+      - pkg:npm/undici@7.24.7
+      - pkg:npm/undici@7.24.8
+      - pkg:npm/undici@7.25.0
+      - pkg:npm/undici@7.26.0
+      - pkg:npm/undici@7.27.0
+      - pkg:npm/undici@7.27.1
+      - pkg:npm/undici@7.27.2
+      - pkg:npm/undici@7.28.0
+      - pkg:npm/undici@7.29.0
+    fixed_packages:
+      - pkg:npm/undici@7.29.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/undici
+    affected_versions: vers:npm/>=8.0.0|<8.10.2
+    fixed_versions: vers:npm/8.10.2
+    affected_packages:
+      - pkg:npm/undici@8.0.0
+      - pkg:npm/undici@8.0.1
+      - pkg:npm/undici@8.0.2
+      - pkg:npm/undici@8.0.3
+      - pkg:npm/undici@8.1.0
+      - pkg:npm/undici@8.2.0
+      - pkg:npm/undici@8.3.0
+      - pkg:npm/undici@8.4.0
+      - pkg:npm/undici@8.4.1
+      - pkg:npm/undici@8.5.0
+      - pkg:npm/undici@8.6.0
+      - pkg:npm/undici@8.7.0
+      - pkg:npm/undici@8.8.0
+      - pkg:npm/undici@8.9.0
+      - pkg:npm/undici@8.10.0
+      - pkg:npm/undici@8.10.1
+    fixed_packages:
+      - pkg:npm/undici@8.10.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodejs/undici
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: 2be07bf97b3022e0324142d31f99f6e019d815e3
+        patch_text:
+      - vcs_url: https://github.com/nodejs/undici
+        commit: b61d9432bac7caac51273ad209862e4c0bf935ae
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8436-99hf-9mmv/GHSA-8436-99hf-9mmv.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-345
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/2be07bf97b3022e0324142d31f99f6e019d815e3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/commit/b61d9432bac7caac51273ad209862e4c0bf935ae
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v7.29.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/releases/tag/v8.10.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodejs/undici/security/advisories/GHSA-8436-99hf-9mmv
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85008
+    reference_type:
+    reference_id: CVE-2026-85008
+exploits: []
+status: Published
+date_published: '2026-09-29 18:16:28+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'
