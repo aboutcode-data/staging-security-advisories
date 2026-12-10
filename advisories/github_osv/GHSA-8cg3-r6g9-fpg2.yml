@@ -1,0 +1,88 @@
+advisory_id: GHSA-8cg3-r6g9-fpg2
+datasource_id: github_osv/GHSA-8cg3-r6g9-fpg2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-8cg3-r6g9-fpg2/GHSA-8cg3-r6g9-fpg2.json
+aliases:
+  - CVE-2026-59831
+summary: |
+  GitHub CLI gh codespace jupyter may allow code execution via unvalidated URLs from malicious Codespaces
+  ### Summary
+
+  A security vulnerability has been identified in GitHub CLI that could allow remote code execution when users connect to a malicious Codespace using the `gh codespace jupyter` command. The command opens JupyterLab by launching a URL in the user's browser, but that URL is supplied by a process running inside the Codespace and the CLI opens it without validating it.
+
+  The browser launcher accepts `vscode://` and `vscode-insiders://` links, so a malicious Codespace can return a crafted `vscode://` URL. The CLI opens the link, the operating system hands it to VS Code, and VS Code acts on it, which can lead to code execution on the user's workstation.
+
+  This is a variant of [CVE-2024-52308](https://github.com/advisories/GHSA-p2h2-3vg9-4p87). That remediation validated the SSH connection details for `gh codespace ssh` and `gh codespace logs`, but did not cover the equivalent Jupyter code path.
+
+  ### Details
+
+  The vulnerability stems from the way GitHub CLI handles the server URL returned when starting a remote JupyterLab server:
+
+  1. A user runs `gh codespace jupyter -c <name>`, expecting a normal `https://` JupyterLab page.
+  2. The CLI retrieves a server URL from a process inside the Codespace and opens it in the user's browser without confirming that it is a web address.
+  3. A malicious Codespace returns a `vscode://` link in place of the expected JupyterLab address. The operating system passes the link to VS Code.
+  4. VS Code acts on the link. With a single trust prompt, this can result in code execution on the user's workstation.
+
+  The CLI trusts the URL provided by the Codespace and opens it as-is, without confirming that it is a loopback JupyterLab web address. The equivalent SSH commands received this validation in the CVE-2024-52308 fix, but the Jupyter command was not covered.
+
+  In `v2.96.0`, the GitHub CLI validates the Jupyter server URL before opening it, accepting only loopback `http` and `https` addresses.
+
+  ### Impact
+
+  Any user who runs `gh codespace jupyter` against an untrusted Codespace.
+
+  Successful exploitation requires the victim to accept one VS Code "open URL" or Workspace Trust prompt.
+
+  ## Remediation and Mitigation
+
+  1. Upgrade `gh` to `v2.96.0`.
+  2. Exercise caution when using `gh codespace jupyter` with untrusted Codespaces. Prefer Codespaces created from trusted sources, and prefer default or pre-built devcontainers.
+impacted_packages:
+  - purl: pkg:github/cli/cli
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/cli/cli
+        commit: b300f2ec7ec9dc9addc39b2ad88c54097ded7ca0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-8cg3-r6g9-fpg2/GHSA-8cg3-r6g9-fpg2.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+  - CWE-829
+references:
+  - url: https://github.com/cli/cli
+    reference_type:
+    reference_id:
+  - url: https://github.com/cli/cli/commit/b300f2ec7ec9dc9addc39b2ad88c54097ded7ca0
+    reference_type:
+    reference_id:
+  - url: https://github.com/cli/cli/releases/tag/v2.96.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/cli/cli/security/advisories/GHSA-8cg3-r6g9-fpg2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59831
+    reference_type:
+    reference_id: CVE-2026-59831
+exploits: []
+status: Published
+date_published: '2026-11-24 22:26:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.0'
+  risk_score: '2.0'

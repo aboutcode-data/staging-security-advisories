@@ -1,0 +1,373 @@
+advisory_id: GHSA-c4hm-4h84-2cf3
+datasource_id: github_osv/GHSA-c4hm-4h84-2cf3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-c4hm-4h84-2cf3/GHSA-c4hm-4h84-2cf3.json
+aliases:
+  - CVE-2026-59726
+summary: "ruflo MCP bridge allows unauthenticated remote code execution in default Docker Compose\
+  \ deployments\nThe MCP bridge shipping in ruflo/docker-compose.yml exposed POST /mcp with\
+  \ no authentication. The docker-compose defaults bound the bridge and MongoDB to all interfaces.\
+  \ Combined, an unauthenticated network attacker could invoke tools/call → terminal_execute\
+  \ inside the bridge container, obtain a shell as node (uid 1000), read every provider API\
+  \ key from the container env, spawn attacker-controlled swarms on the victim's keys, and persist\
+  \ a poisoned pattern into the AgentDB learning store that steers future AI outputs for all\
+  \ users of the instance.\n\nThe tool blocklist that mentions terminal_execute was enforced\
+  \ only in the autopilot flow. POST /mcp and POST /mcp/:group bypassed it.\n\nFixed in ADR-166\
+  \ Phase 1-3 (branch security/adr-166-mcp-bridge-rce, PR #2521):\n- Bind loopback by default;\
+  \ fail-closed on public-bind opt-in without MCP_AUTH_TOKEN\n- Bearer auth middleware (timingSafeEqual\
+  \ constant-time compare)\n- Server-side executeTool gate for terminal_execute (MCP_ENABLE_TERMINAL=true\
+  \ opt-in)\n- MongoDB --auth on by default; MONGO_INITDB_ROOT_PASSWORD required to boot\n-\
+  \ read_only container + tmpfs\n- CORS allowlist wiring\n- CI regression locks (static + runtime\
+  \ + compose defaults)\n\nOperators of any exposed instance MUST:\n1. Firewall :3001 and :27017\
+  \ immediately\n2. Rotate OPENAI / GOOGLE / OPENROUTER / ANTHROPIC keys\n3. Audit the AgentDB\
+  \ pattern store for injected agentdb_pattern-store entries; purge poisoned patterns. A patched\
+  \ redeploy alone does NOT undo poisoning.\n4. Audit MongoDB for tampering\n\nCredit: [Eli\
+  \ Ainhorn](https://www.linkedin.com/in/eli-ainhorn), Senior AI Vulnerability Researcher @\
+  \ [Noma Security](https://noma.security) \n\nReviewed by Dragan Spiridonov (ADR-166 co-author)."
+impacted_packages:
+  - purl: pkg:npm/ruflo
+    affected_versions: vers:npm/<3.16.3
+    fixed_versions: vers:npm/3.16.3
+    affected_packages:
+      - pkg:npm/ruflo@3.1.0-alpha.14
+      - pkg:npm/ruflo@3.1.0-alpha.15
+      - pkg:npm/ruflo@3.1.0-alpha.16
+      - pkg:npm/ruflo@3.1.0-alpha.17
+      - pkg:npm/ruflo@3.1.0-alpha.42
+      - pkg:npm/ruflo@3.1.0-alpha.43
+      - pkg:npm/ruflo@3.1.0-alpha.44
+      - pkg:npm/ruflo@3.1.0-alpha.45
+      - pkg:npm/ruflo@3.1.0-alpha.46
+      - pkg:npm/ruflo@3.1.0-alpha.47
+      - pkg:npm/ruflo@3.1.0-alpha.48
+      - pkg:npm/ruflo@3.1.0-alpha.49
+      - pkg:npm/ruflo@3.1.0-alpha.50
+      - pkg:npm/ruflo@3.1.0-alpha.51
+      - pkg:npm/ruflo@3.1.0-alpha.52
+      - pkg:npm/ruflo@3.1.0-alpha.53
+      - pkg:npm/ruflo@3.1.0-alpha.54
+      - pkg:npm/ruflo@3.1.0-alpha.55
+      - pkg:npm/ruflo@3.5.0
+      - pkg:npm/ruflo@3.5.1
+      - pkg:npm/ruflo@3.5.2
+      - pkg:npm/ruflo@3.5.3
+      - pkg:npm/ruflo@3.5.4
+      - pkg:npm/ruflo@3.5.5
+      - pkg:npm/ruflo@3.5.6
+      - pkg:npm/ruflo@3.5.7
+      - pkg:npm/ruflo@3.5.8
+      - pkg:npm/ruflo@3.5.9
+      - pkg:npm/ruflo@3.5.10
+      - pkg:npm/ruflo@3.5.11
+      - pkg:npm/ruflo@3.5.12
+      - pkg:npm/ruflo@3.5.13
+      - pkg:npm/ruflo@3.5.14
+      - pkg:npm/ruflo@3.5.15
+      - pkg:npm/ruflo@3.5.16
+      - pkg:npm/ruflo@3.5.17
+      - pkg:npm/ruflo@3.5.18
+      - pkg:npm/ruflo@3.5.19
+      - pkg:npm/ruflo@3.5.20
+      - pkg:npm/ruflo@3.5.21
+      - pkg:npm/ruflo@3.5.22
+      - pkg:npm/ruflo@3.5.23
+      - pkg:npm/ruflo@3.5.24
+      - pkg:npm/ruflo@3.5.25
+      - pkg:npm/ruflo@3.5.26
+      - pkg:npm/ruflo@3.5.27
+      - pkg:npm/ruflo@3.5.28
+      - pkg:npm/ruflo@3.5.29
+      - pkg:npm/ruflo@3.5.30
+      - pkg:npm/ruflo@3.5.31
+      - pkg:npm/ruflo@3.5.32
+      - pkg:npm/ruflo@3.5.33
+      - pkg:npm/ruflo@3.5.34
+      - pkg:npm/ruflo@3.5.35
+      - pkg:npm/ruflo@3.5.36
+      - pkg:npm/ruflo@3.5.37
+      - pkg:npm/ruflo@3.5.38
+      - pkg:npm/ruflo@3.5.39
+      - pkg:npm/ruflo@3.5.40
+      - pkg:npm/ruflo@3.5.41
+      - pkg:npm/ruflo@3.5.42
+      - pkg:npm/ruflo@3.5.43
+      - pkg:npm/ruflo@3.5.44
+      - pkg:npm/ruflo@3.5.45
+      - pkg:npm/ruflo@3.5.46
+      - pkg:npm/ruflo@3.5.47
+      - pkg:npm/ruflo@3.5.48
+      - pkg:npm/ruflo@3.5.49
+      - pkg:npm/ruflo@3.5.50
+      - pkg:npm/ruflo@3.5.51
+      - pkg:npm/ruflo@3.5.52
+      - pkg:npm/ruflo@3.5.53
+      - pkg:npm/ruflo@3.5.54
+      - pkg:npm/ruflo@3.5.55
+      - pkg:npm/ruflo@3.5.56
+      - pkg:npm/ruflo@3.5.57
+      - pkg:npm/ruflo@3.5.58
+      - pkg:npm/ruflo@3.5.59
+      - pkg:npm/ruflo@3.5.60
+      - pkg:npm/ruflo@3.5.61
+      - pkg:npm/ruflo@3.5.62
+      - pkg:npm/ruflo@3.5.63
+      - pkg:npm/ruflo@3.5.64
+      - pkg:npm/ruflo@3.5.65
+      - pkg:npm/ruflo@3.5.66
+      - pkg:npm/ruflo@3.5.67
+      - pkg:npm/ruflo@3.5.68
+      - pkg:npm/ruflo@3.5.69
+      - pkg:npm/ruflo@3.5.70
+      - pkg:npm/ruflo@3.5.71
+      - pkg:npm/ruflo@3.5.72
+      - pkg:npm/ruflo@3.5.73
+      - pkg:npm/ruflo@3.5.74
+      - pkg:npm/ruflo@3.5.75
+      - pkg:npm/ruflo@3.5.76
+      - pkg:npm/ruflo@3.5.77
+      - pkg:npm/ruflo@3.5.78
+      - pkg:npm/ruflo@3.5.79
+      - pkg:npm/ruflo@3.5.80
+      - pkg:npm/ruflo@3.5.81
+      - pkg:npm/ruflo@3.5.82
+      - pkg:npm/ruflo@3.5.83
+      - pkg:npm/ruflo@3.6.0
+      - pkg:npm/ruflo@3.6.1
+      - pkg:npm/ruflo@3.6.2
+      - pkg:npm/ruflo@3.6.3
+      - pkg:npm/ruflo@3.6.4
+      - pkg:npm/ruflo@3.6.5
+      - pkg:npm/ruflo@3.6.6
+      - pkg:npm/ruflo@3.6.7
+      - pkg:npm/ruflo@3.6.8
+      - pkg:npm/ruflo@3.6.9
+      - pkg:npm/ruflo@3.6.10
+      - pkg:npm/ruflo@3.6.11
+      - pkg:npm/ruflo@3.6.12
+      - pkg:npm/ruflo@3.6.13
+      - pkg:npm/ruflo@3.6.14
+      - pkg:npm/ruflo@3.6.15
+      - pkg:npm/ruflo@3.6.16
+      - pkg:npm/ruflo@3.6.17
+      - pkg:npm/ruflo@3.6.18
+      - pkg:npm/ruflo@3.6.19
+      - pkg:npm/ruflo@3.6.20
+      - pkg:npm/ruflo@3.6.21
+      - pkg:npm/ruflo@3.6.22
+      - pkg:npm/ruflo@3.6.23
+      - pkg:npm/ruflo@3.6.24
+      - pkg:npm/ruflo@3.6.25
+      - pkg:npm/ruflo@3.6.26
+      - pkg:npm/ruflo@3.6.27
+      - pkg:npm/ruflo@3.6.28
+      - pkg:npm/ruflo@3.6.29
+      - pkg:npm/ruflo@3.6.30
+      - pkg:npm/ruflo@3.7.0-alpha.1
+      - pkg:npm/ruflo@3.7.0-alpha.2
+      - pkg:npm/ruflo@3.7.0-alpha.3
+      - pkg:npm/ruflo@3.7.0-alpha.4
+      - pkg:npm/ruflo@3.7.0-alpha.5
+      - pkg:npm/ruflo@3.7.0-alpha.6
+      - pkg:npm/ruflo@3.7.0-alpha.7
+      - pkg:npm/ruflo@3.7.0-alpha.8
+      - pkg:npm/ruflo@3.7.0-alpha.9
+      - pkg:npm/ruflo@3.7.0-alpha.10
+      - pkg:npm/ruflo@3.7.0-alpha.11
+      - pkg:npm/ruflo@3.7.0-alpha.12
+      - pkg:npm/ruflo@3.7.0-alpha.13
+      - pkg:npm/ruflo@3.7.0-alpha.14
+      - pkg:npm/ruflo@3.7.0-alpha.15
+      - pkg:npm/ruflo@3.7.0-alpha.16
+      - pkg:npm/ruflo@3.7.0-alpha.17
+      - pkg:npm/ruflo@3.7.0-alpha.18
+      - pkg:npm/ruflo@3.7.0-alpha.19
+      - pkg:npm/ruflo@3.7.0-alpha.20
+      - pkg:npm/ruflo@3.7.0-alpha.21
+      - pkg:npm/ruflo@3.7.0-alpha.22
+      - pkg:npm/ruflo@3.7.0-alpha.23
+      - pkg:npm/ruflo@3.7.0-alpha.24
+      - pkg:npm/ruflo@3.7.0-alpha.25
+      - pkg:npm/ruflo@3.7.0-alpha.26
+      - pkg:npm/ruflo@3.7.0-alpha.27
+      - pkg:npm/ruflo@3.7.0-alpha.28
+      - pkg:npm/ruflo@3.7.0-alpha.29
+      - pkg:npm/ruflo@3.7.0-alpha.30
+      - pkg:npm/ruflo@3.7.0-alpha.31
+      - pkg:npm/ruflo@3.7.0-alpha.32
+      - pkg:npm/ruflo@3.7.0-alpha.33
+      - pkg:npm/ruflo@3.7.0-alpha.34
+      - pkg:npm/ruflo@3.7.0-alpha.35
+      - pkg:npm/ruflo@3.7.0-alpha.36
+      - pkg:npm/ruflo@3.7.0-alpha.37
+      - pkg:npm/ruflo@3.7.0-alpha.38
+      - pkg:npm/ruflo@3.7.0-alpha.39
+      - pkg:npm/ruflo@3.7.0-alpha.40
+      - pkg:npm/ruflo@3.7.0-alpha.41
+      - pkg:npm/ruflo@3.7.0-alpha.42
+      - pkg:npm/ruflo@3.7.0-alpha.43
+      - pkg:npm/ruflo@3.7.0-alpha.44
+      - pkg:npm/ruflo@3.7.0-alpha.45
+      - pkg:npm/ruflo@3.7.0-alpha.46
+      - pkg:npm/ruflo@3.7.0-alpha.47
+      - pkg:npm/ruflo@3.7.0-alpha.48
+      - pkg:npm/ruflo@3.7.0-alpha.49
+      - pkg:npm/ruflo@3.7.0-alpha.50
+      - pkg:npm/ruflo@3.7.0-alpha.51
+      - pkg:npm/ruflo@3.7.0-alpha.52
+      - pkg:npm/ruflo@3.7.0-alpha.53
+      - pkg:npm/ruflo@3.7.0-alpha.54
+      - pkg:npm/ruflo@3.7.0-alpha.55
+      - pkg:npm/ruflo@3.7.0-alpha.56
+      - pkg:npm/ruflo@3.7.0-alpha.57
+      - pkg:npm/ruflo@3.7.0-alpha.58
+      - pkg:npm/ruflo@3.7.0-alpha.59
+      - pkg:npm/ruflo@3.7.0-alpha.60
+      - pkg:npm/ruflo@3.7.0-alpha.61
+      - pkg:npm/ruflo@3.7.0-alpha.62
+      - pkg:npm/ruflo@3.7.0-alpha.63
+      - pkg:npm/ruflo@3.7.0-alpha.64
+      - pkg:npm/ruflo@3.7.0-alpha.65
+      - pkg:npm/ruflo@3.7.0-alpha.66
+      - pkg:npm/ruflo@3.7.0-alpha.67
+      - pkg:npm/ruflo@3.7.0-alpha.68
+      - pkg:npm/ruflo@3.7.0-alpha.69
+      - pkg:npm/ruflo@3.7.0-alpha.70
+      - pkg:npm/ruflo@3.7.0-alpha.71
+      - pkg:npm/ruflo@3.7.0-alpha.72
+      - pkg:npm/ruflo@3.7.0-alpha.73
+      - pkg:npm/ruflo@3.7.0-alpha.74
+      - pkg:npm/ruflo@3.7.0-alpha.75
+      - pkg:npm/ruflo@3.7.0-alpha.76
+      - pkg:npm/ruflo@3.7.0-alpha.77
+      - pkg:npm/ruflo@3.7.0-alpha.78
+      - pkg:npm/ruflo@3.7.0-alpha.79
+      - pkg:npm/ruflo@3.7.0-alpha.80
+      - pkg:npm/ruflo@3.7.0-alpha.81
+      - pkg:npm/ruflo@3.7.0
+      - pkg:npm/ruflo@3.8.0
+      - pkg:npm/ruflo@3.9.0
+      - pkg:npm/ruflo@3.10.0
+      - pkg:npm/ruflo@3.10.1
+      - pkg:npm/ruflo@3.10.2
+      - pkg:npm/ruflo@3.10.3
+      - pkg:npm/ruflo@3.10.4
+      - pkg:npm/ruflo@3.10.5
+      - pkg:npm/ruflo@3.10.6
+      - pkg:npm/ruflo@3.10.7
+      - pkg:npm/ruflo@3.10.8
+      - pkg:npm/ruflo@3.10.9
+      - pkg:npm/ruflo@3.10.10
+      - pkg:npm/ruflo@3.10.11
+      - pkg:npm/ruflo@3.10.12
+      - pkg:npm/ruflo@3.10.13
+      - pkg:npm/ruflo@3.10.14
+      - pkg:npm/ruflo@3.10.15
+      - pkg:npm/ruflo@3.10.16
+      - pkg:npm/ruflo@3.10.17
+      - pkg:npm/ruflo@3.10.18
+      - pkg:npm/ruflo@3.10.19
+      - pkg:npm/ruflo@3.10.20
+      - pkg:npm/ruflo@3.10.21
+      - pkg:npm/ruflo@3.10.22
+      - pkg:npm/ruflo@3.10.23
+      - pkg:npm/ruflo@3.10.24
+      - pkg:npm/ruflo@3.10.25
+      - pkg:npm/ruflo@3.10.26
+      - pkg:npm/ruflo@3.10.27
+      - pkg:npm/ruflo@3.10.28
+      - pkg:npm/ruflo@3.10.29
+      - pkg:npm/ruflo@3.10.30
+      - pkg:npm/ruflo@3.10.31
+      - pkg:npm/ruflo@3.10.32
+      - pkg:npm/ruflo@3.10.33
+      - pkg:npm/ruflo@3.10.34
+      - pkg:npm/ruflo@3.10.35
+      - pkg:npm/ruflo@3.10.36
+      - pkg:npm/ruflo@3.10.37
+      - pkg:npm/ruflo@3.10.38
+      - pkg:npm/ruflo@3.10.39
+      - pkg:npm/ruflo@3.10.40
+      - pkg:npm/ruflo@3.10.41
+      - pkg:npm/ruflo@3.10.42
+      - pkg:npm/ruflo@3.10.43
+      - pkg:npm/ruflo@3.10.44
+      - pkg:npm/ruflo@3.10.45
+      - pkg:npm/ruflo@3.10.46
+      - pkg:npm/ruflo@3.11.0
+      - pkg:npm/ruflo@3.12.0
+      - pkg:npm/ruflo@3.12.1
+      - pkg:npm/ruflo@3.12.2
+      - pkg:npm/ruflo@3.12.3
+      - pkg:npm/ruflo@3.12.4
+      - pkg:npm/ruflo@3.13.0
+      - pkg:npm/ruflo@3.13.1
+      - pkg:npm/ruflo@3.13.2
+      - pkg:npm/ruflo@3.13.3
+      - pkg:npm/ruflo@3.14.0
+      - pkg:npm/ruflo@3.14.1
+      - pkg:npm/ruflo@3.14.2
+      - pkg:npm/ruflo@3.14.3
+      - pkg:npm/ruflo@3.14.4
+      - pkg:npm/ruflo@3.15.0
+      - pkg:npm/ruflo@3.16.0
+      - pkg:npm/ruflo@3.16.1
+      - pkg:npm/ruflo@3.16.2
+    fixed_packages:
+      - pkg:npm/ruflo@3.16.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ruvnet/ruflo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ruvnet/ruflo
+        commit: d00a0a40cd8bdbca877ac7f675f416bdc69accd1
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '10.0'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-c4hm-4h84-2cf3/GHSA-c4hm-4h84-2cf3.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-942
+  - CWE-306
+  - CWE-78
+references:
+  - url: https://github.com/ruvnet/ruflo
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruvnet/ruflo/blob/main/v3/docs/adr/ADR-166-mcp-bridge-unauthenticated-rce-remediation.md
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruvnet/ruflo/pull/2521
+    reference_type: other
+    reference_id: 2521
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59726
+    reference_type:
+    reference_id: CVE-2026-59726
+  - url: https://github.com/ruvnet/ruflo/commit/d00a0a40cd8bdbca877ac7f675f416bdc69accd1
+    reference_type: other
+    reference_id: d00a0a40cd8bdbca877ac7f675f416bdc69accd1
+  - url: https://github.com/ruvnet/ruflo/security/advisories/GHSA-c4hm-4h84-2cf3
+    reference_type: other
+    reference_id: GHSA-c4hm-4h84-2cf3
+  - url: https://github.com/ruvnet/ruflo/releases/tag/v3.16.3
+    reference_type: other
+    reference_id: v3.16.3
+exploits: []
+status: Published
+date_published: '2026-11-24 21:01:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '9.0'
+  risk_score: '4.5'

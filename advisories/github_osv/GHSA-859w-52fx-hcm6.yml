@@ -1,0 +1,133 @@
+advisory_id: GHSA-859w-52fx-hcm6
+datasource_id: github_osv/GHSA-859w-52fx-hcm6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-859w-52fx-hcm6/GHSA-859w-52fx-hcm6.json
+aliases:
+  - CVE-2026-64855
+summary: |
+  soapbar: verify_envelope_bsp accepts an unauthenticated embedded certificate (signature forgery / authentication bypass)
+  ### Impact
+
+  `verify_envelope_bsp()` derived its trust anchor from the message it was
+  verifying. It read the X.509 certificate out of the caller-untrusted
+  `wsse:BinarySecurityToken`, validated **only** that certificate's not-before /
+  not-after dates, and then verified the signature against that same certificate.
+  There was no CA-chain validation, no issuer/subject allowlist, and no pinning.
+
+  A successful `verify_envelope_bsp()` therefore proved only that the envelope was
+  signed by *whoever supplied the embedded certificate* — never that it was signed
+  by a *trusted* party. An attacker who mints their own certificate, signs a
+  forged envelope, and embeds that certificate in the token passes verification.
+  Any consumer that treats a successful BSP verification as authentication can be
+  impersonated (signature forgery / authentication bypass).
+
+  `verify_envelope()` (which pins a caller-supplied `x509_cert`) was **not**
+  affected — the flaw was specific to the BSP variant whose trust anchor came
+  from the message.
+
+  ### Affected versions
+
+  soapbar `< 0.13.0` (all published versions exposing `verify_envelope_bsp`).
+
+  ### Patches
+
+  Fixed in **0.13.0**. `verify_envelope_bsp` now fails closed unless the caller
+  anchors trust:
+
+  - `trusted_certs=[...]` — pin the expected signer certificate(s); the embedded
+    certificate must equal one of them.
+  - `ca_certs=[...]` — accept certificates directly issued by trusted CA(s).
+
+  With neither supplied, verification raises instead of trusting the message's own
+  certificate. The trust anchor is checked before the signature is relied upon.
+  `verify_cert_trust=False` restores the old (insecure) behaviour explicitly.
+
+  ### Workarounds
+
+  Before upgrading:
+
+  - Do not treat a successful `verify_envelope_bsp()` as authentication.
+  - Prefer `verify_envelope(..., x509_cert=<pinned cert>)`, which pins the
+    expected certificate.
+  - If BSP is required, validate the embedded certificate against your own trust
+    store before acting on the verification result.
+impacted_packages:
+  - purl: pkg:pypi/soapbar
+    affected_versions: vers:pypi/<0.13.0
+    fixed_versions: vers:pypi/0.13.0
+    affected_packages:
+      - pkg:pypi/soapbar@0.5.0
+      - pkg:pypi/soapbar@0.5.1
+      - pkg:pypi/soapbar@0.5.2
+      - pkg:pypi/soapbar@0.5.3
+      - pkg:pypi/soapbar@0.5.4
+      - pkg:pypi/soapbar@0.5.5
+      - pkg:pypi/soapbar@0.6.0
+      - pkg:pypi/soapbar@0.6.1
+      - pkg:pypi/soapbar@0.6.2
+      - pkg:pypi/soapbar@0.6.3
+      - pkg:pypi/soapbar@0.6.4
+      - pkg:pypi/soapbar@0.7.0
+      - pkg:pypi/soapbar@0.8.0
+      - pkg:pypi/soapbar@0.8.1
+      - pkg:pypi/soapbar@0.9.0
+      - pkg:pypi/soapbar@0.10.0
+      - pkg:pypi/soapbar@0.11.0
+      - pkg:pypi/soapbar@0.11.1
+      - pkg:pypi/soapbar@0.12.0
+      - pkg:pypi/soapbar@0.12.1
+    fixed_packages:
+      - pkg:pypi/soapbar@0.13.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/hitoshyamamoto/soapbar
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/hitoshyamamoto/soapbar
+        commit: 8daaf221c1a681e6656a580b01f89f155ad97200
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-859w-52fx-hcm6/GHSA-859w-52fx-hcm6.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-295
+  - CWE-347
+references:
+  - url: https://github.com/hitoshyamamoto/soapbar
+    reference_type:
+    reference_id:
+  - url: https://github.com/hitoshyamamoto/soapbar/commit/8daaf221c1a681e6656a580b01f89f155ad97200
+    reference_type:
+    reference_id:
+  - url: https://github.com/hitoshyamamoto/soapbar/pull/71
+    reference_type:
+    reference_id:
+  - url: https://github.com/hitoshyamamoto/soapbar/releases/tag/v0.13.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/hitoshyamamoto/soapbar/security/advisories/GHSA-859w-52fx-hcm6
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-64855
+    reference_type:
+    reference_id: CVE-2026-64855
+exploits: []
+status: Published
+date_published: '2026-11-24 22:41:44+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'
