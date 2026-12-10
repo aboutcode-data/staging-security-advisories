@@ -1,0 +1,120 @@
+advisory_id: gems/net-ssh/GHSA-hjwv-j52r-xcg7
+datasource_id: ruby_advisory_db/gems/net-ssh/GHSA-hjwv-j52r-xcg7
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/net-ssh/GHSA-hjwv-j52r-xcg7.yml
+aliases:
+  - GHSA-hjwv-j52r-xcg7
+summary: |
+  net-ssh - @revoked known_hosts entries are treated as valid pinned host keys — revoked host key accepted
+  Net::SSH's known_hosts parser (Net::SSH::KnownHosts#keys_for) reads
+  the OpenSSH @marker field but only special-cases @cert-authority.
+  A line marked @revoked, which is the standard OpenSSH way to
+  permanently retire a compromised host key, falls into the default
+  branch and is loaded as a regular, trusted HostKeyEntries::PubKey
+  pin. Every built-in host-key verifier (:always, :accept_new, and
+  the default :accept_new_or_local_tunnel) then matches a server
+  that presents exactly that revoked key and accepts it, even under
+  the strictest verifier. A revoked key is one the operator already
+  knows is compromised, and here it authenticates the host anyway.
+  The revocation entry quietly turns into an authorization entry.
+  OpenSSH's hostfile.c/check_host_key returns HOST_REVOKED for the
+  same line and ssh(1) aborts with "Host key ... was revoked", and
+  ssh_config(5) says keys on a @revoked line "must always be refused".
+
+  ## Impact
+
+  Host authentication bypass that opens a full SSH MITM. The attacker
+  can read and inject session plaintext (commands, output, uploaded
+  data), capture credentials sent over password auth, and take over
+  deploy-tool command channels, since Capistrano, Kamal, and sshkit
+  all sit on net-ssh. A server the operator explicitly distrusted
+  is accepted as the real host, so everything the user does over
+  that connection is exposed.
+impacted_packages:
+  - purl: pkg:gem/net-ssh
+    affected_versions: vers:gem/>=6.3.0.beta1
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/net-ssh@6.3.0.beta1
+      - pkg:gem/net-ssh@7.0.0.beta1
+      - pkg:gem/net-ssh@7.0.0
+      - pkg:gem/net-ssh@7.0.1
+      - pkg:gem/net-ssh@7.1.0.beta1
+      - pkg:gem/net-ssh@7.1.0.beta2
+      - pkg:gem/net-ssh@7.1.0
+      - pkg:gem/net-ssh@7.2.0.beta1
+      - pkg:gem/net-ssh@7.2.0.rc1
+      - pkg:gem/net-ssh@7.2.0
+      - pkg:gem/net-ssh@7.2.1.rc1
+      - pkg:gem/net-ssh@7.2.1
+      - pkg:gem/net-ssh@7.2.2.rc1
+      - pkg:gem/net-ssh@7.2.3
+      - pkg:gem/net-ssh@7.3.0.rc1
+      - pkg:gem/net-ssh@7.3.0
+      - pkg:gem/net-ssh@7.3.1.rc1
+      - pkg:gem/net-ssh@7.3.1
+      - pkg:gem/net-ssh@7.3.2.rc1
+      - pkg:gem/net-ssh@7.3.2
+      - pkg:gem/net-ssh@7.3.3
+      - pkg:gem/net-ssh@7.3.4
+      - pkg:gem/net-ssh@7.3.5
+      - pkg:gem/net-ssh@7.3.6
+      - pkg:gem/net-ssh@7.3.7
+      - pkg:gem/net-ssh@7.3.8
+      - pkg:gem/net-ssh@7.3.9
+      - pkg:gem/net-ssh@7.3.10
+      - pkg:gem/net-ssh@8.0.0.beta3
+      - pkg:gem/net-ssh@8.0.0.rc1
+      - pkg:gem/net-ssh@8.0.0.rc2
+      - pkg:gem/net-ssh@8.0.0.rc3
+      - pkg:gem/net-ssh@8.0.0.rc4
+      - pkg:gem/net-ssh@8.0.0.rc5
+      - pkg:gem/net-ssh@8.0.0
+      - pkg:gem/net-ssh@8.0.1
+      - pkg:gem/net-ssh@8.0.2
+      - pkg:gem/net-ssh@8.0.3
+      - pkg:gem/net-ssh@8.0.4
+      - pkg:gem/net-ssh@8.1.0
+      - pkg:gem/net-ssh@8.1.1
+      - pkg:gem/net-ssh@8.1.2
+      - pkg:gem/net-ssh@8.2.0
+      - pkg:gem/net-ssh@8.2.1
+      - pkg:gem/net-ssh@8.3.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/net-ssh
+    affected_versions:
+    fixed_versions: vers:gem/>=8.1.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/net-ssh@8.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/net-ssh
+    affected_versions:
+    fixed_versions: vers:gem/>=7.3.9|<7.4
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/net-ssh@7.3.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/net-ssh/net-ssh/security/advisories/GHSA-hjwv-j52r-xcg7
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-06 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

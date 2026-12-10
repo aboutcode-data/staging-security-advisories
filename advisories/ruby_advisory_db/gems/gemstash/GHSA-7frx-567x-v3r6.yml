@@ -1,0 +1,84 @@
+advisory_id: gems/gemstash/GHSA-7frx-567x-v3r6
+datasource_id: ruby_advisory_db/gems/gemstash/GHSA-7frx-567x-v3r6
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/gemstash/GHSA-7frx-567x-v3r6.yml
+aliases:
+  - GHSA-7frx-567x-v3r6
+summary: |
+  Private dependencies API returns private gem metadata without authentication when :protected_fetch is enabled
+  ## Summary
+
+  With :protected_fetch: true, Gemstash requires a fetch API key to
+  download private gems (/private/gems/<name>-<version>.gem), gemspecs
+  (/private/quick/Marshal.4.8/...) and the specs indexes
+  (/private/specs.4.8.gz and friends). The private dependencies API
+  doesn't check it. GET /private/api/v1/dependencies?gems=... and GET
+  /private/api/v1/dependencies.json?gems=... return the versions,
+  platforms and runtime dependencies of any private gem to an
+  unauthenticated client.
+
+  ## Impact
+
+  Any client that can reach the server can enumerate the private catalog
+  without a key. The client asks for a gem name and gets every indexed
+  version, its platform, and the names and requirements of its runtime
+  dependencies. Each response names further gems to ask about, so
+  following them maps out the private gems and their internal dependencies.
+  That's useful reconnaissance for dependency-confusion or typosquatting
+  attacks against the organization. Gem contents and gemspecs stay protected.
+
+  This doesn't fall under the SECURITY.md exclusion for unauthenticated
+  downloads while :protected_fetch is off: it happens with :protected_fetch on.
+impacted_packages:
+  - purl: pkg:gem/gemstash
+    affected_versions:
+    fixed_versions: vers:gem/>=2.9.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/gemstash@2.9.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/gemstash
+    affected_versions: vers:gem/>=1.1.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/gemstash@1.1.0
+      - pkg:gem/gemstash@2.0.0
+      - pkg:gem/gemstash@2.1.0
+      - pkg:gem/gemstash@2.2.0
+      - pkg:gem/gemstash@2.2.1
+      - pkg:gem/gemstash@2.2.2
+      - pkg:gem/gemstash@2.3.0
+      - pkg:gem/gemstash@2.3.1
+      - pkg:gem/gemstash@2.3.2
+      - pkg:gem/gemstash@2.4.0
+      - pkg:gem/gemstash@2.5.0
+      - pkg:gem/gemstash@2.6.0
+      - pkg:gem/gemstash@2.7.0
+      - pkg:gem/gemstash@2.7.1
+      - pkg:gem/gemstash@2.8.0
+      - pkg:gem/gemstash@2.8.1
+      - pkg:gem/gemstash@2.8.2
+      - pkg:gem/gemstash@2.9.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/rubygems/gemstash/security/advisories/GHSA-7frx-567x-v3r6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-19 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

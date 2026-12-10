@@ -1,0 +1,186 @@
+advisory_id: GHSA-9657-8vc2-7g2p
+datasource_id: github_osv/GHSA-9657-8vc2-7g2p
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-9657-8vc2-7g2p/GHSA-9657-8vc2-7g2p.json
+aliases:
+  - CVE-2026-115463
+summary: |
+  Poweradmin: The email second factor is an mt_rand() six-digit code verified with no attempt limit or lockout, so an attacker holding the password can brute-force it within the validity window
+  ### Summary
+
+  The email second factor is an mt_rand() six-digit code verified with no attempt limit or lockout
+
+  The email second factor is a six-digit code drawn from `mt_rand()` and verified with no attempt limit, so an attacker who already has the password can brute-force it inside its validity window.
+
+  `lib/Domain/Service/MfaService.php`, in `generateEmailVerificationCode()`:
+
+  ```php
+  $numericCode = mt_rand(100000, 999999);
+  ```
+
+  That is a 900,000-value space, and `mt_rand()` is a Mersenne Twister rather than a CSPRNG, so it is not appropriate for a security token in the first place. PHP provides `random_int()` for exactly this.
+
+  The bigger problem is that nothing limits guesses. `lib/Application/Controller/MfaVerifyController.php` calls:
+
+  ```php
+  $isValid = $this->mfaService->verifyCode($userId, $code);
+  ```
+
+  and on failure the only action taken is:
+
+  ```php
+  $this->logger->warning('[MfaVerifyController] Verification failed for user ID: {user_id}', ['user_id' => $userId]);
+  ```
+
+  I grepped that controller for any counter, lockout, throttle or rate limit and found nothing beyond log statements. So an attacker holding valid credentials submits codes until one lands. Against 900,000 values with no ceiling on attempts, the only thing standing in the way is the code's validity window and however fast requests can be issued.
+
+  That defeats the purpose of the second factor: it is meant to hold even when the password is known, and here it reduces to a race the attacker is likely to win with sustained requests.
+
+  Two separate fixes, and I would treat the second as the urgent one:
+
+  1. Generate the code with `random_int(100000, 999999)` so it is not predictable from RNG state.
+  2. Enforce a failed-attempt counter tied to the user and the pending MFA session, invalidating the code and requiring a fresh one after a small number of wrong guesses, plus a per-account and per-IP rate limit on the verify endpoint.
+
+  Scope: source-verified at `master`. I confirmed the generator, the verify call site, the log-only failure handling and the absence of any throttling construct in that controller. I did not stand up a Poweradmin instance and run a brute-force against a live code, so the rate at which the space can be covered in practice is not something I measured. If throttling is applied at a layer I did not look at, such as a web-server or reverse-proxy rule shipped with your deployment docs, then the second half of this weakens considerably and I would want to know that.
+
+  I used AI assistance while reading the code and preparing this report.
+
+  ---
+
+  Confirmed, and thanks for the detail. I've widened the affected range: this reaches back to 4.0.0, where MFA was first added, and 4.4.0 still ships it, so the original <= 4.3.4 was too narrow. The 3.x line has no MFA at all and is unaffected. Fixes are in for 4.2.x, 4.3.x, 4.4.x and the development branch.
+
+  To answer your question about other layers, there is nothing. No middleware runs in front of that controller, so what you found missing in the controller is the whole picture.
+
+  I've adjusted the score down from 9.1 to 7.4. Walking 900,000 values inside the code's ten minute life needs sustained request rates, and MFA is off by default, so there are real preconditions beyond knowing the password. It is still a second factor that does not hold, which is the point of the report.
+
+  The mt_rand swap is in as well, though I would treat that as hardening rather than the bug. Recovering the generator state from these codes is not practical in this setup. The missing attempt limit was the actual problem.
+impacted_packages:
+  - purl: pkg:github/poweradmin/poweradmin
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/poweradmin/poweradmin
+        commit: 021e5fea029cf8787247517cde752f9a6af1647c
+        patch_text:
+      - vcs_url: https://github.com/poweradmin/poweradmin
+        commit: 541e31fec32f0eae0d93a13de125a06ee19ecd92
+        patch_text:
+      - vcs_url: https://github.com/poweradmin/poweradmin
+        commit: d1c1f23ee27d4607efb616e2d935158b4fc21b61
+        patch_text:
+      - vcs_url: https://github.com/poweradmin/poweradmin
+        commit: ce3ccace7e80f1c1424f1bb1d9ce63a33ee90f19
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:composer/poweradmin/poweradmin
+    affected_versions: vers:composer/>=4.0.0|<4.2.6
+    fixed_versions: vers:composer/4.2.6
+    affected_packages:
+      - pkg:composer/poweradmin/poweradmin@4.0.0
+      - pkg:composer/poweradmin/poweradmin@4.0.1
+      - pkg:composer/poweradmin/poweradmin@4.0.2
+      - pkg:composer/poweradmin/poweradmin@4.0.3
+      - pkg:composer/poweradmin/poweradmin@4.0.4
+      - pkg:composer/poweradmin/poweradmin@4.0.5
+      - pkg:composer/poweradmin/poweradmin@4.0.6
+      - pkg:composer/poweradmin/poweradmin@4.0.7
+      - pkg:composer/poweradmin/poweradmin@4.0.9
+      - pkg:composer/poweradmin/poweradmin@4.0.10
+      - pkg:composer/poweradmin/poweradmin@4.0.11
+      - pkg:composer/poweradmin/poweradmin@4.0.12
+      - pkg:composer/poweradmin/poweradmin@4.1.0
+      - pkg:composer/poweradmin/poweradmin@4.1.1
+      - pkg:composer/poweradmin/poweradmin@4.1.2
+      - pkg:composer/poweradmin/poweradmin@4.1.3
+      - pkg:composer/poweradmin/poweradmin@4.1.4
+      - pkg:composer/poweradmin/poweradmin@4.1.5
+      - pkg:composer/poweradmin/poweradmin@4.2.0
+      - pkg:composer/poweradmin/poweradmin@4.2.1
+      - pkg:composer/poweradmin/poweradmin@4.2.2
+      - pkg:composer/poweradmin/poweradmin@4.2.3
+      - pkg:composer/poweradmin/poweradmin@4.2.4
+      - pkg:composer/poweradmin/poweradmin@4.2.5
+    fixed_packages:
+      - pkg:composer/poweradmin/poweradmin@4.2.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/poweradmin/poweradmin
+    affected_versions: vers:composer/>=4.3.0|<4.3.5
+    fixed_versions: vers:composer/4.3.5
+    affected_packages:
+      - pkg:composer/poweradmin/poweradmin@4.3.0
+      - pkg:composer/poweradmin/poweradmin@4.3.1
+      - pkg:composer/poweradmin/poweradmin@4.3.2
+      - pkg:composer/poweradmin/poweradmin@4.3.3
+      - pkg:composer/poweradmin/poweradmin@4.3.4
+    fixed_packages:
+      - pkg:composer/poweradmin/poweradmin@4.3.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/poweradmin/poweradmin
+    affected_versions: vers:composer/>=4.4.0|<4.4.1
+    fixed_versions: vers:composer/4.4.1
+    affected_packages:
+      - pkg:composer/poweradmin/poweradmin@4.4.0
+    fixed_packages:
+      - pkg:composer/poweradmin/poweradmin@4.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-9657-8vc2-7g2p/GHSA-9657-8vc2-7g2p.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-338
+  - CWE-307
+references:
+  - url: https://github.com/poweradmin/poweradmin
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/commit/021e5fea029cf8787247517cde752f9a6af1647c
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/commit/541e31fec32f0eae0d93a13de125a06ee19ecd92
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/commit/ce3ccace7e80f1c1424f1bb1d9ce63a33ee90f19
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/commit/d1c1f23ee27d4607efb616e2d935158b4fc21b61
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/releases/tag/v4.2.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/releases/tag/v4.3.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/releases/tag/v4.4.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/releases/tag/v4.5.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/poweradmin/poweradmin/security/advisories/GHSA-9657-8vc2-7g2p
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115463
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-20 14:52:33+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.7'
+  risk_score: '3.4'

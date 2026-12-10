@@ -1,0 +1,193 @@
+advisory_id: GHSA-3g82-77xr-68x5
+datasource_id: github_osv/GHSA-3g82-77xr-68x5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3g82-77xr-68x5/GHSA-3g82-77xr-68x5.json
+aliases:
+  - CVE-2026-63386
+summary: |
+  js-toml allows uncontrolled recursion in `load()` leading `RangeError` (stack exhaustion) on deeply nested input
+  ## Summary
+
+  `load()` parses untrusted TOML using a recursive-descent parser (Chevrotain) and a
+  recursive tree-walking interpreter. Neither the parser nor the interpreter enforces a
+  maximum nesting / key depth. A small, attacker-controlled document with deep nesting
+  (arrays, inline tables) or a long dotted key drives recursion past the V8 call-stack
+  limit, and `load()` throws an **uncaught `RangeError: Maximum call stack size exceeded`**.
+
+  This is a problem for two reasons:
+
+  1. **Denial of Service.** A tiny payload (≈2 KB) reliably aborts parsing. In any
+     service that parses user-supplied TOML, an unhandled `RangeError` can crash the
+     worker/process (500 / restart loop).
+  2. **Error-contract violation.** The library signals invalid input via
+     `SyntaxParseError` (see `src/load/exception.ts`; the entire test suite asserts
+     `SyntaxParseError`). Consumers that follow this contract —
+
+     ```js
+     try { load(input); }
+     catch (e) {
+       if (e instanceof SyntaxParseError) return badRequest();
+       throw e; // unexpected -> propagates
+     }
+     ```
+
+     — will **re-throw** the `RangeError` instead of treating the input as malformed,
+     turning malformed input into an unexpected fatal error.
+
+  ## Impact
+
+  - Unauthenticated attacker who can supply a TOML string to an application using
+    `js-toml` can force `load()` to throw a non-`SyntaxParseError` error.
+  - If the error is not caught by a generic handler, the Node.js process terminates
+    (availability impact).
+  - Even when caught generically, the documented/expected error type contract is broken,
+    which can bypass input-validation branches that key off `SyntaxParseError`.
+
+  No confidentiality or integrity impact. The error is thrown synchronously and is
+  catchable, so a consumer that catches *all* exceptions is not crashed — this is why the
+  severity is assessed Low–Medium rather than High.
+
+  ## Affected code / root cause
+
+  There is no depth bound anywhere in the parse pipeline. Recursion occurs in (at least)
+  two independent places:
+
+  1. **Parser (recursive descent).** `src/load/parser.ts` — `array` / `inlineTable`
+     rules recurse through `value` for each nesting level.
+  2. **Interpreter (tree walk).** `src/load/interpreter.ts` —
+     `assignValue`, `createTable`, `getOrCreateArray` recurse per dotted-key segment, and
+     `cleanInternalProperties` recurses per object depth.
+
+  Because there is no configurable or hard limit, the recursion depth is bounded only by
+  the V8 stack, and overflow surfaces as a raw `RangeError`.
+
+  ## Steps to reproduce (PoC)
+
+  Environment used: Node.js v20, `js-toml@1.1.2`.
+
+  ```js
+  import { load, SyntaxParseError } from 'js-toml';
+
+  function probe(label, toml) {
+    try {
+      load(toml);
+      console.log(`[OK]            ${label}`);
+    } catch (e) {
+      const expected = e instanceof SyntaxParseError;
+      console.log(`[${e.constructor.name}${expected ? '' : ' (UNEXPECTED)'}] ${label}: ${String(e.message).split('\n')[0]}`);
+    }
+  }
+
+  // 1) Deeply nested arrays  (~2 KB payload)
+  probe('nested array depth 1000', 'x = ' + '['.repeat(1000) + ']'.repeat(1000));
+
+  // 2) Deeply nested inline tables
+  let v = '1';
+  for (let i = 0; i < 1000; i++) v = `{ a = ${v} }`;
+  probe('nested inline table depth 1000', 'x = ' + v);
+
+  // 3) Deep dotted key (interpreter recursion)
+  const key = Array.from({ length: 5000 }, (_, i) => 'a' + i).join('.');
+  probe('dotted key depth 5000', `${key} = 1`);
+  ```
+
+  ### Observed output
+
+  ```
+  [RangeError (UNEXPECTED)] nested array depth 1000: Maximum call stack size exceeded
+  [RangeError (UNEXPECTED)] nested inline table depth 1000: Maximum call stack size exceeded
+  [RangeError (UNEXPECTED)] dotted key depth 5000: Maximum call stack size exceeded
+  ```
+
+  Each case throws `RangeError`, **not** `SyntaxParseError`. Overflow occurs in single-digit
+  milliseconds, so it is not a CPU-exhaustion issue — it is an immediate, deterministic abort.
+
+  Notes on thresholds (machine-dependent; exact numbers vary by stack size):
+  - Nested arrays / inline tables overflow at roughly **depth ~1000** (parser recursion).
+  - Dotted keys overflow at roughly **depth ~5000** (interpreter recursion); depth 1000 still succeeds.
+
+  ## Suggested remediation
+
+  Enforce an explicit, documented maximum nesting/key depth and surface violations as
+  `SyntaxParseError` (consistent with all other invalid-input handling). For example:
+
+  - Track current depth in the parser/interpreter and throw `SyntaxParseError`
+    (e.g. `"Maximum nesting depth exceeded"`) once a configurable limit (e.g. 100–1000)
+    is reached, **before** the native stack overflows.
+  - As a defensive backstop, wrap the top-level `load()` body so that a thrown
+    `RangeError` from stack exhaustion is converted into a `SyntaxParseError`, guaranteeing
+    the documented error contract holds for all malformed input.
+
+  A configurable limit (with a safe default) is preferable so legitimate deep documents can
+  opt into a higher bound.
+
+  ## Disclosure
+
+  Reported privately via GitHub Security Advisory. Happy to provide additional reproducers
+  or test against a candidate patch.
+impacted_packages:
+  - purl: pkg:github/sunnyadn/js-toml
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sunnyadn/js-toml
+        commit: 4e10acf1f99ff3cb443c58b8f0a57664e41e87c6
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/js-toml
+    affected_versions: vers:npm/<1.1.3
+    fixed_versions: vers:npm/1.1.3
+    affected_packages:
+      - pkg:npm/js-toml@0.1.0
+      - pkg:npm/js-toml@0.1.1
+      - pkg:npm/js-toml@1.0.0
+      - pkg:npm/js-toml@1.0.1
+      - pkg:npm/js-toml@1.0.2
+      - pkg:npm/js-toml@1.0.3
+      - pkg:npm/js-toml@1.1.0
+      - pkg:npm/js-toml@1.1.1
+      - pkg:npm/js-toml@1.1.2
+    fixed_packages:
+      - pkg:npm/js-toml@1.1.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3g82-77xr-68x5/GHSA-3g82-77xr-68x5.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-674
+  - CWE-400
+references:
+  - url: https://github.com/sunnyadn/js-toml
+    reference_type:
+    reference_id:
+  - url: https://github.com/sunnyadn/js-toml/commit/4e10acf1f99ff3cb443c58b8f0a57664e41e87c6
+    reference_type: other
+    reference_id: 4e10acf1f99ff3cb443c58b8f0a57664e41e87c6
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-63386
+    reference_type:
+    reference_id: CVE-2026-63386
+  - url: https://github.com/sunnyadn/js-toml/security/advisories/GHSA-3g82-77xr-68x5
+    reference_type: other
+    reference_id: GHSA-3g82-77xr-68x5
+  - url: https://github.com/sunnyadn/js-toml/releases/tag/v1.1.3
+    reference_type: other
+    reference_id: v1.1.3
+exploits: []
+status: Published
+date_published: '2026-11-20 14:40:45+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

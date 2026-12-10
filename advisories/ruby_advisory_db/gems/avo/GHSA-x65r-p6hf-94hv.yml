@@ -1,0 +1,605 @@
+advisory_id: gems/avo/GHSA-x65r-p6hf-94hv
+datasource_id: ruby_advisory_db/gems/avo/GHSA-x65r-p6hf-94hv
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/avo/GHSA-x65r-p6hf-94hv.yml
+aliases:
+  - GHSA-x65r-p6hf-94hv
+summary: |
+  Missing authorization on Avo association show endpoint exposes related records
+  ## SUMAMRY
+
+  GET /resources/:resource_name/:id/:related_name/:related_id shows
+  one record through its parent, for example /resources/users/42/orders/7.
+  That route checked no policy: not the related resource's show?, not
+  its policy scope, and not the parent's view_<association>?. A signed-in
+  Avo user who could open a parent record could open every record
+  associated with it, including records the related resource's policy
+  denied them. has_one fields on show pages load their content through
+  the same route.
+
+  This affects apps that authorize with a policy client: avo-authorization
+  on Avo 4, avo-pro on Avo 3. Without one, Avo runs no policies, by design.
+
+  The route has lacked this check since avo 2.12.0.
+
+  ## Impact
+
+  The prerequisite is an authenticated Avo session with a configured
+  authorization provider (for example Pundit policies, the documented
+  and expected production setup where explicit_authorization defaults
+  to true). Within that setup, an attacker needs only scope access to
+  a parent record, which is the normal baseline for any authenticated
+  user (for example their own user record). From there they can request
+  the show view of any record associated with that parent, even when
+  the related resource's show? policy would otherwise deny access.
+  The demonstrated capability is unauthorized read of all show-visible
+  fields of the related record. The severity of the exposure depends
+  on the sensitivity of fields configured on the related resource (for
+  example tokens, financial fields, or personal data), since those
+  fields are rendered in the show view. This is a read-only exposure;
+  it does not by itself allow modification of data.
+impacted_packages:
+  - purl: pkg:gem/avo
+    affected_versions:
+    fixed_versions: vers:gem/>=3.33.2|<4.0.0.beta.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/avo@3.33.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/avo
+    affected_versions: vers:gem/>=2.12.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/avo@2.12.0
+      - pkg:gem/avo@2.12.1.pre.1
+      - pkg:gem/avo@2.13.0
+      - pkg:gem/avo@2.13.1
+      - pkg:gem/avo@2.13.2.pre.1
+      - pkg:gem/avo@2.13.2.pre.2
+      - pkg:gem/avo@2.13.3.pre.1
+      - pkg:gem/avo@2.13.3.pre.2
+      - pkg:gem/avo@2.13.3.pre.3
+      - pkg:gem/avo@2.13.3.pre.4
+      - pkg:gem/avo@2.13.4.pre.1
+      - pkg:gem/avo@2.13.5.pre.1
+      - pkg:gem/avo@2.13.5.pre.2
+      - pkg:gem/avo@2.13.6.pre.1
+      - pkg:gem/avo@2.13.6.pre.2
+      - pkg:gem/avo@2.14.0
+      - pkg:gem/avo@2.14.1.pre.1
+      - pkg:gem/avo@2.14.1
+      - pkg:gem/avo@2.14.2.pre.1
+      - pkg:gem/avo@2.14.2
+      - pkg:gem/avo@2.14.3.pre.1.branding
+      - pkg:gem/avo@2.14.3.pre.2.tailwindcss
+      - pkg:gem/avo@2.14.3.pre.3.jsbundling
+      - pkg:gem/avo@2.14.3.pre.4.tosqlfix
+      - pkg:gem/avo@2.14.3.pre.5.nosprockets
+      - pkg:gem/avo@2.14.3.pre.6.nosprockets
+      - pkg:gem/avo@2.14.3.pre.7.polytranslations1
+      - pkg:gem/avo@2.15.0
+      - pkg:gem/avo@2.15.1
+      - pkg:gem/avo@2.15.2.pre.1
+      - pkg:gem/avo@2.15.2
+      - pkg:gem/avo@2.15.3.pre.1.data.attrs.to.sidebar.items
+      - pkg:gem/avo@2.15.3
+      - pkg:gem/avo@2.16.0
+      - pkg:gem/avo@2.16.1.pre.1.nativefields
+      - pkg:gem/avo@2.17.0
+      - pkg:gem/avo@2.17.1.pre.1.zeitwerk.eager.load.dir
+      - pkg:gem/avo@2.17.1.pre.2.customauthorizationclients
+      - pkg:gem/avo@2.17.1.pre.3
+      - pkg:gem/avo@2.17.1.pre.4.issue.1342
+      - pkg:gem/avo@2.17.1.pre.5.stackedlayout
+      - pkg:gem/avo@2.18.0
+      - pkg:gem/avo@2.18.1.pre.1.eagerloaddirs
+      - pkg:gem/avo@2.18.1
+      - pkg:gem/avo@2.19.0
+      - pkg:gem/avo@2.20.0
+      - pkg:gem/avo@2.21.0
+      - pkg:gem/avo@2.21.1.pre.issue1444
+      - pkg:gem/avo@2.21.1.pre.issue1450
+      - pkg:gem/avo@2.21.1.pre.pr1476
+      - pkg:gem/avo@2.21.1.pre.pr1484
+      - pkg:gem/avo@2.21.2.pre.pr1486
+      - pkg:gem/avo@2.21.3.pre.pr1489
+      - pkg:gem/avo@2.22.0
+      - pkg:gem/avo@2.23.0
+      - pkg:gem/avo@2.23.1
+      - pkg:gem/avo@2.23.2
+      - pkg:gem/avo@2.23.3.pre.1.pr1529
+      - pkg:gem/avo@2.24.0
+      - pkg:gem/avo@2.24.1
+      - pkg:gem/avo@2.25.0
+      - pkg:gem/avo@2.25.1.pre.1.pr1579
+      - pkg:gem/avo@2.26.0
+      - pkg:gem/avo@2.26.1.pr1584.pre.1
+      - pkg:gem/avo@2.26.2.pre.pr1579
+      - pkg:gem/avo@2.26.3.pre.pr1601
+      - pkg:gem/avo@2.27.0
+      - pkg:gem/avo@2.27.1
+      - pkg:gem/avo@2.27.2.pre.pr1606
+      - pkg:gem/avo@2.28.0
+      - pkg:gem/avo@2.28.1.pre.pr1642
+      - pkg:gem/avo@2.28.2.pre.pr1642
+      - pkg:gem/avo@2.28.3.pre.pr1646
+      - pkg:gem/avo@2.29.0
+      - pkg:gem/avo@2.29.1.pre.pr1652
+      - pkg:gem/avo@2.29.1
+      - pkg:gem/avo@2.30.0
+      - pkg:gem/avo@2.30.1.pre1.pr1683
+      - pkg:gem/avo@2.30.1.pre2.pr1683
+      - pkg:gem/avo@2.30.1.pre3.pr1683
+      - pkg:gem/avo@2.30.1.pre4.pr1683
+      - pkg:gem/avo@2.30.1
+      - pkg:gem/avo@2.30.2
+      - pkg:gem/avo@2.31.0
+      - pkg:gem/avo@2.32.0
+      - pkg:gem/avo@2.32.1
+      - pkg:gem/avo@2.32.2
+      - pkg:gem/avo@2.32.3
+      - pkg:gem/avo@2.32.4
+      - pkg:gem/avo@2.32.5
+      - pkg:gem/avo@2.32.6
+      - pkg:gem/avo@2.33.0
+      - pkg:gem/avo@2.33.1
+      - pkg:gem/avo@2.33.2
+      - pkg:gem/avo@2.33.3.pre.1
+      - pkg:gem/avo@2.33.3.pre.2
+      - pkg:gem/avo@2.33.3
+      - pkg:gem/avo@2.34.0
+      - pkg:gem/avo@2.34.1
+      - pkg:gem/avo@2.34.2
+      - pkg:gem/avo@2.34.3
+      - pkg:gem/avo@2.34.4.pre.1
+      - pkg:gem/avo@2.34.4
+      - pkg:gem/avo@2.34.5
+      - pkg:gem/avo@2.34.6
+      - pkg:gem/avo@2.34.7.pre.1
+      - pkg:gem/avo@2.35.0
+      - pkg:gem/avo@2.36.0
+      - pkg:gem/avo@2.36.1
+      - pkg:gem/avo@2.36.2
+      - pkg:gem/avo@2.36.3
+      - pkg:gem/avo@2.37.0
+      - pkg:gem/avo@2.37.1
+      - pkg:gem/avo@2.37.2
+      - pkg:gem/avo@2.38.0
+      - pkg:gem/avo@2.39.0
+      - pkg:gem/avo@2.40.0
+      - pkg:gem/avo@2.41.0
+      - pkg:gem/avo@2.42.0
+      - pkg:gem/avo@2.42.1
+      - pkg:gem/avo@2.42.2
+      - pkg:gem/avo@2.43.0
+      - pkg:gem/avo@2.44.0
+      - pkg:gem/avo@2.45.0
+      - pkg:gem/avo@2.46.0
+      - pkg:gem/avo@2.47.0
+      - pkg:gem/avo@2.48.0
+      - pkg:gem/avo@2.49.0
+      - pkg:gem/avo@2.50.0
+      - pkg:gem/avo@2.51.0
+      - pkg:gem/avo@2.52.0
+      - pkg:gem/avo@2.53.0
+      - pkg:gem/avo@3.0.0.beta1
+      - pkg:gem/avo@3.0.0.pre1
+      - pkg:gem/avo@3.0.0.pre2
+      - pkg:gem/avo@3.0.0.pre3
+      - pkg:gem/avo@3.0.0.pre4
+      - pkg:gem/avo@3.0.0.pre5
+      - pkg:gem/avo@3.0.0.pre6
+      - pkg:gem/avo@3.0.0.pre7
+      - pkg:gem/avo@3.0.0.pre8
+      - pkg:gem/avo@3.0.0.pre9
+      - pkg:gem/avo@3.0.0.pre10
+      - pkg:gem/avo@3.0.0.pre11
+      - pkg:gem/avo@3.0.0.pre12
+      - pkg:gem/avo@3.0.0.pre13
+      - pkg:gem/avo@3.0.0.pre14
+      - pkg:gem/avo@3.0.0.pre15
+      - pkg:gem/avo@3.0.0.pre16
+      - pkg:gem/avo@3.0.0.pre17
+      - pkg:gem/avo@3.0.0.pre18
+      - pkg:gem/avo@3.0.0.pre19
+      - pkg:gem/avo@3.0.1.beta1
+      - pkg:gem/avo@3.0.1.beta2
+      - pkg:gem/avo@3.0.1.beta3
+      - pkg:gem/avo@3.0.1.beta4
+      - pkg:gem/avo@3.0.1.beta5
+      - pkg:gem/avo@3.0.1.beta6
+      - pkg:gem/avo@3.0.1.beta7
+      - pkg:gem/avo@3.0.1.beta8
+      - pkg:gem/avo@3.0.1.beta9
+      - pkg:gem/avo@3.0.1.beta10
+      - pkg:gem/avo@3.0.1.beta11
+      - pkg:gem/avo@3.0.1.beta12
+      - pkg:gem/avo@3.0.1.beta13
+      - pkg:gem/avo@3.0.1.beta14
+      - pkg:gem/avo@3.0.1.beta15
+      - pkg:gem/avo@3.0.1.beta16
+      - pkg:gem/avo@3.0.1.beta17
+      - pkg:gem/avo@3.0.1.beta18
+      - pkg:gem/avo@3.0.1.beta19
+      - pkg:gem/avo@3.0.1.beta20
+      - pkg:gem/avo@3.0.1.beta21
+      - pkg:gem/avo@3.0.1.beta22
+      - pkg:gem/avo@3.0.1.beta23
+      - pkg:gem/avo@3.0.1.beta24
+      - pkg:gem/avo@3.0.2
+      - pkg:gem/avo@3.0.3
+      - pkg:gem/avo@3.0.4
+      - pkg:gem/avo@3.0.5
+      - pkg:gem/avo@3.0.6
+      - pkg:gem/avo@3.0.7
+      - pkg:gem/avo@3.0.8
+      - pkg:gem/avo@3.1.0
+      - pkg:gem/avo@3.1.1
+      - pkg:gem/avo@3.1.2
+      - pkg:gem/avo@3.1.3
+      - pkg:gem/avo@3.1.4
+      - pkg:gem/avo@3.1.5
+      - pkg:gem/avo@3.1.6
+      - pkg:gem/avo@3.1.7
+      - pkg:gem/avo@3.2.0
+      - pkg:gem/avo@3.2.1
+      - pkg:gem/avo@3.2.2
+      - pkg:gem/avo@3.2.3
+      - pkg:gem/avo@3.3.0
+      - pkg:gem/avo@3.3.1
+      - pkg:gem/avo@3.3.2
+      - pkg:gem/avo@3.3.3
+      - pkg:gem/avo@3.3.4
+      - pkg:gem/avo@3.3.5
+      - pkg:gem/avo@3.3.6
+      - pkg:gem/avo@3.4.0
+      - pkg:gem/avo@3.4.1
+      - pkg:gem/avo@3.4.2
+      - pkg:gem/avo@3.4.3
+      - pkg:gem/avo@3.4.4
+      - pkg:gem/avo@3.5.0
+      - pkg:gem/avo@3.5.1
+      - pkg:gem/avo@3.5.2
+      - pkg:gem/avo@3.5.3
+      - pkg:gem/avo@3.5.4
+      - pkg:gem/avo@3.5.5
+      - pkg:gem/avo@3.5.6.beta1
+      - pkg:gem/avo@3.5.6
+      - pkg:gem/avo@3.5.7
+      - pkg:gem/avo@3.5.8
+      - pkg:gem/avo@3.6.0
+      - pkg:gem/avo@3.6.1
+      - pkg:gem/avo@3.6.2
+      - pkg:gem/avo@3.6.3
+      - pkg:gem/avo@3.6.4
+      - pkg:gem/avo@3.7.0
+      - pkg:gem/avo@3.7.1
+      - pkg:gem/avo@3.7.2
+      - pkg:gem/avo@3.7.3
+      - pkg:gem/avo@3.7.4
+      - pkg:gem/avo@3.8.0
+      - pkg:gem/avo@3.8.1
+      - pkg:gem/avo@3.8.2
+      - pkg:gem/avo@3.9.0
+      - pkg:gem/avo@3.9.1
+      - pkg:gem/avo@3.9.2
+      - pkg:gem/avo@3.10.0
+      - pkg:gem/avo@3.10.1
+      - pkg:gem/avo@3.10.2
+      - pkg:gem/avo@3.10.3
+      - pkg:gem/avo@3.10.4
+      - pkg:gem/avo@3.10.5
+      - pkg:gem/avo@3.10.6
+      - pkg:gem/avo@3.10.7
+      - pkg:gem/avo@3.10.8
+      - pkg:gem/avo@3.10.9
+      - pkg:gem/avo@3.10.10
+      - pkg:gem/avo@3.11.0
+      - pkg:gem/avo@3.11.1
+      - pkg:gem/avo@3.11.2
+      - pkg:gem/avo@3.11.3
+      - pkg:gem/avo@3.11.4
+      - pkg:gem/avo@3.11.5
+      - pkg:gem/avo@3.11.6
+      - pkg:gem/avo@3.11.7
+      - pkg:gem/avo@3.11.8
+      - pkg:gem/avo@3.11.9
+      - pkg:gem/avo@3.11.10
+      - pkg:gem/avo@3.12.0
+      - pkg:gem/avo@3.13.0
+      - pkg:gem/avo@3.13.1
+      - pkg:gem/avo@3.13.2
+      - pkg:gem/avo@3.13.3
+      - pkg:gem/avo@3.13.4
+      - pkg:gem/avo@3.13.5
+      - pkg:gem/avo@3.13.6
+      - pkg:gem/avo@3.13.7
+      - pkg:gem/avo@3.14.0
+      - pkg:gem/avo@3.14.1
+      - pkg:gem/avo@3.14.2
+      - pkg:gem/avo@3.14.3
+      - pkg:gem/avo@3.14.4
+      - pkg:gem/avo@3.14.5
+      - pkg:gem/avo@3.15.0
+      - pkg:gem/avo@3.15.1
+      - pkg:gem/avo@3.15.2
+      - pkg:gem/avo@3.15.3
+      - pkg:gem/avo@3.15.4
+      - pkg:gem/avo@3.15.5
+      - pkg:gem/avo@3.15.6
+      - pkg:gem/avo@3.15.7
+      - pkg:gem/avo@3.16.0
+      - pkg:gem/avo@3.16.1
+      - pkg:gem/avo@3.16.2
+      - pkg:gem/avo@3.16.3
+      - pkg:gem/avo@3.16.4
+      - pkg:gem/avo@3.16.5
+      - pkg:gem/avo@3.16.6
+      - pkg:gem/avo@3.17.0
+      - pkg:gem/avo@3.17.1.tw4
+      - pkg:gem/avo@3.17.1
+      - pkg:gem/avo@3.17.2.tw4
+      - pkg:gem/avo@3.17.2
+      - pkg:gem/avo@3.17.3.tw4
+      - pkg:gem/avo@3.17.3
+      - pkg:gem/avo@3.17.4.tw4
+      - pkg:gem/avo@3.17.4
+      - pkg:gem/avo@3.17.5.tw4
+      - pkg:gem/avo@3.17.5
+      - pkg:gem/avo@3.17.6.tw4
+      - pkg:gem/avo@3.17.6
+      - pkg:gem/avo@3.17.7
+      - pkg:gem/avo@3.17.8.tw4
+      - pkg:gem/avo@3.17.8
+      - pkg:gem/avo@3.17.9.beta1
+      - pkg:gem/avo@3.17.9.beta2
+      - pkg:gem/avo@3.17.9.tw4
+      - pkg:gem/avo@3.17.9
+      - pkg:gem/avo@3.18.0.tw4
+      - pkg:gem/avo@3.18.0
+      - pkg:gem/avo@3.18.1.tw4
+      - pkg:gem/avo@3.18.1
+      - pkg:gem/avo@3.18.2.tw4
+      - pkg:gem/avo@3.18.2
+      - pkg:gem/avo@3.19.0
+      - pkg:gem/avo@3.19.1
+      - pkg:gem/avo@3.19.2
+      - pkg:gem/avo@3.19.3
+      - pkg:gem/avo@3.20.0
+      - pkg:gem/avo@3.20.1
+      - pkg:gem/avo@3.20.2
+      - pkg:gem/avo@3.20.3
+      - pkg:gem/avo@3.21.0
+      - pkg:gem/avo@3.21.1
+      - pkg:gem/avo@3.22.0
+      - pkg:gem/avo@3.22.2
+      - pkg:gem/avo@3.22.3
+      - pkg:gem/avo@3.22.4
+      - pkg:gem/avo@3.22.5
+      - pkg:gem/avo@3.23.0
+      - pkg:gem/avo@3.23.1
+      - pkg:gem/avo@3.24.0
+      - pkg:gem/avo@3.24.1
+      - pkg:gem/avo@3.25.0
+      - pkg:gem/avo@3.25.1
+      - pkg:gem/avo@3.25.2
+      - pkg:gem/avo@3.25.3
+      - pkg:gem/avo@3.26.0
+      - pkg:gem/avo@3.26.2
+      - pkg:gem/avo@3.26.3
+      - pkg:gem/avo@3.26.4
+      - pkg:gem/avo@3.27.0
+      - pkg:gem/avo@3.28.0
+      - pkg:gem/avo@3.29.0
+      - pkg:gem/avo@3.29.1
+      - pkg:gem/avo@3.30.0
+      - pkg:gem/avo@3.30.1
+      - pkg:gem/avo@3.30.2
+      - pkg:gem/avo@3.30.3
+      - pkg:gem/avo@3.30.4
+      - pkg:gem/avo@3.31.0
+      - pkg:gem/avo@3.31.1
+      - pkg:gem/avo@3.31.2
+      - pkg:gem/avo@3.32.0
+      - pkg:gem/avo@3.32.1
+      - pkg:gem/avo@3.32.2
+      - pkg:gem/avo@3.32.3
+      - pkg:gem/avo@3.32.4
+      - pkg:gem/avo@3.33.0
+      - pkg:gem/avo@3.33.1
+      - pkg:gem/avo@3.33.2
+      - pkg:gem/avo@3.33.3
+      - pkg:gem/avo@3.33.4
+      - pkg:gem/avo@3.34.0
+      - pkg:gem/avo@3.34.1
+      - pkg:gem/avo@3.34.2
+      - pkg:gem/avo@3.34.3
+      - pkg:gem/avo@3.34.4
+      - pkg:gem/avo@3.34.5
+      - pkg:gem/avo@3.34.6
+      - pkg:gem/avo@3.35.0
+      - pkg:gem/avo@3.35.1
+      - pkg:gem/avo@3.35.2
+      - pkg:gem/avo@3.35.3
+      - pkg:gem/avo@3.35.4
+      - pkg:gem/avo@3.35.5
+      - pkg:gem/avo@3.35.6
+      - pkg:gem/avo@4.0.0.beta.1
+      - pkg:gem/avo@4.0.0.beta.2
+      - pkg:gem/avo@4.0.0.beta.3
+      - pkg:gem/avo@4.0.0.beta.4
+      - pkg:gem/avo@4.0.0.beta.5
+      - pkg:gem/avo@4.0.0.beta.6
+      - pkg:gem/avo@4.0.0.beta.7
+      - pkg:gem/avo@4.0.0.beta.8
+      - pkg:gem/avo@4.0.0.beta.9
+      - pkg:gem/avo@4.0.0.beta.10
+      - pkg:gem/avo@4.0.0.beta.11
+      - pkg:gem/avo@4.0.0.beta.12
+      - pkg:gem/avo@4.0.0.beta.13
+      - pkg:gem/avo@4.0.0.beta.14
+      - pkg:gem/avo@4.0.0.beta.15
+      - pkg:gem/avo@4.0.0.beta.16
+      - pkg:gem/avo@4.0.0.beta.17
+      - pkg:gem/avo@4.0.0.beta.18
+      - pkg:gem/avo@4.0.0.beta.19
+      - pkg:gem/avo@4.0.0.beta.20
+      - pkg:gem/avo@4.0.0.beta.21
+      - pkg:gem/avo@4.0.0.beta.22
+      - pkg:gem/avo@4.0.0.beta.23
+      - pkg:gem/avo@4.0.0.beta.24
+      - pkg:gem/avo@4.0.0.beta.25
+      - pkg:gem/avo@4.0.0.beta.26
+      - pkg:gem/avo@4.0.0.beta.27
+      - pkg:gem/avo@4.0.0.beta.28
+      - pkg:gem/avo@4.0.0.beta.29
+      - pkg:gem/avo@4.0.0.beta.30
+      - pkg:gem/avo@4.0.0.beta.31
+      - pkg:gem/avo@4.0.0.beta.32
+      - pkg:gem/avo@4.0.0.beta.33
+      - pkg:gem/avo@4.0.0.beta.34
+      - pkg:gem/avo@4.0.0.beta.35
+      - pkg:gem/avo@4.0.0.beta.36
+      - pkg:gem/avo@4.0.0.beta.37
+      - pkg:gem/avo@4.0.0.beta.38
+      - pkg:gem/avo@4.0.0.beta.39
+      - pkg:gem/avo@4.0.0.beta.40
+      - pkg:gem/avo@4.0.0.beta.41
+      - pkg:gem/avo@4.0.0.beta.42
+      - pkg:gem/avo@4.0.0.beta.43
+      - pkg:gem/avo@4.0.0.beta.44
+      - pkg:gem/avo@4.0.0.beta.45
+      - pkg:gem/avo@4.0.0.beta.46
+      - pkg:gem/avo@4.0.0.beta.47
+      - pkg:gem/avo@4.0.0.beta.48
+      - pkg:gem/avo@4.0.0.beta.49
+      - pkg:gem/avo@4.0.0.beta.50
+      - pkg:gem/avo@4.0.0.beta.51
+      - pkg:gem/avo@4.0.0.beta.52
+      - pkg:gem/avo@4.0.0.beta.53
+      - pkg:gem/avo@4.0.0.beta.54
+      - pkg:gem/avo@4.0.0.beta.55
+      - pkg:gem/avo@4.0.0.beta.56
+      - pkg:gem/avo@4.0.0.beta.57
+      - pkg:gem/avo@4.0.0.beta.58
+      - pkg:gem/avo@4.0.0.beta.59
+      - pkg:gem/avo@4.0.0
+      - pkg:gem/avo@4.0.1
+      - pkg:gem/avo@4.0.2
+      - pkg:gem/avo@4.0.3
+      - pkg:gem/avo@4.0.4
+      - pkg:gem/avo@4.0.5
+      - pkg:gem/avo@4.0.6
+      - pkg:gem/avo@4.0.7
+      - pkg:gem/avo@4.0.8
+      - pkg:gem/avo@4.0.9
+      - pkg:gem/avo@4.0.10
+      - pkg:gem/avo@4.0.11
+      - pkg:gem/avo@4.0.12
+      - pkg:gem/avo@4.0.13
+      - pkg:gem/avo@4.0.14
+      - pkg:gem/avo@4.0.15
+      - pkg:gem/avo@4.0.16
+      - pkg:gem/avo@4.0.18
+      - pkg:gem/avo@4.0.19
+      - pkg:gem/avo@4.0.20
+      - pkg:gem/avo@4.0.21
+      - pkg:gem/avo@4.0.22
+      - pkg:gem/avo@4.0.23
+      - pkg:gem/avo@4.0.24
+      - pkg:gem/avo@4.0.25
+      - pkg:gem/avo@4.0.26
+      - pkg:gem/avo@4.1.0
+      - pkg:gem/avo@4.1.1
+      - pkg:gem/avo@4.1.2
+      - pkg:gem/avo@4.1.3
+      - pkg:gem/avo@4.1.4
+      - pkg:gem/avo@4.1.5
+      - pkg:gem/avo@4.1.6
+      - pkg:gem/avo@4.1.7
+      - pkg:gem/avo@4.1.8
+      - pkg:gem/avo@4.1.9
+      - pkg:gem/avo@4.1.10
+      - pkg:gem/avo@4.1.11
+      - pkg:gem/avo@4.1.12
+      - pkg:gem/avo@4.1.13
+      - pkg:gem/avo@4.1.14
+      - pkg:gem/avo@4.1.15
+      - pkg:gem/avo@4.1.16
+      - pkg:gem/avo@4.2.0
+      - pkg:gem/avo@4.2.1
+      - pkg:gem/avo@4.2.2
+      - pkg:gem/avo@4.2.3
+      - pkg:gem/avo@4.2.4
+      - pkg:gem/avo@4.2.5
+      - pkg:gem/avo@4.2.6
+      - pkg:gem/avo@4.2.7
+      - pkg:gem/avo@4.2.8
+      - pkg:gem/avo@4.2.9
+      - pkg:gem/avo@4.2.10
+      - pkg:gem/avo@4.2.11
+      - pkg:gem/avo@4.3.0
+      - pkg:gem/avo@4.3.1
+      - pkg:gem/avo@4.3.2
+      - pkg:gem/avo@4.3.3
+      - pkg:gem/avo@4.3.4
+      - pkg:gem/avo@4.3.5
+      - pkg:gem/avo@4.3.6
+      - pkg:gem/avo@4.3.7
+      - pkg:gem/avo@4.3.8
+      - pkg:gem/avo@4.3.9
+      - pkg:gem/avo@4.3.10
+      - pkg:gem/avo@4.3.11
+      - pkg:gem/avo@4.3.12
+      - pkg:gem/avo@4.3.13
+      - pkg:gem/avo@4.4.0
+      - pkg:gem/avo@4.4.1
+      - pkg:gem/avo@4.4.2
+      - pkg:gem/avo@4.4.3
+      - pkg:gem/avo@4.4.4
+      - pkg:gem/avo@4.4.5
+      - pkg:gem/avo@4.4.6
+      - pkg:gem/avo@4.4.7
+      - pkg:gem/avo@4.4.8
+      - pkg:gem/avo@4.4.9
+      - pkg:gem/avo@4.5.0
+      - pkg:gem/avo@4.5.1
+      - pkg:gem/avo@4.5.2
+      - pkg:gem/avo@4.5.3
+      - pkg:gem/avo@4.5.4
+      - pkg:gem/avo@4.5.5
+      - pkg:gem/avo@4.5.6
+      - pkg:gem/avo@4.5.7
+      - pkg:gem/avo@4.5.8
+      - pkg:gem/avo@4.5.9
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/avo
+    affected_versions:
+    fixed_versions: vers:gem/>=4.3.4
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/avo@4.3.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/avo-hq/avo/security/advisories/GHSA-x65r-p6hf-94hv
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-22 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
