@@ -1,0 +1,55 @@
+advisory_id: gems/faraday-http-cache/GHSA-c33f-42f2-gwcc
+datasource_id: ruby_advisory_db/gems/faraday-http-cache/GHSA-c33f-42f2-gwcc
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/faraday-http-cache/GHSA-c33f-42f2-gwcc.yml
+aliases:
+  - GHSA-c33f-42f2-gwcc
+summary: |
+  Shared cache serves responses to authenticated requests to other callers
+  faraday-http-cache acts as a shared cache by default (shared_cache: true).
+  The ByUrl strategy keys entries on method and URL and treats a cached
+  response without a Vary header as matching every request, and the
+  ByVary strategy relies on the origin listing Authorization in Vary.
+  A response to a request that carried an Authorization header is
+  therefore stored and served to later requests from different callers
+  whenever the origin omits Vary and does not mark the response private.
+
+  RFC 9111 section 3.5 requires a shared cache not to reuse such a
+  response unless it carries public, must-revalidate or s-maxage. The
+  middleware did not implement that rule.
+
+  NOTE: Versions 2.0.0 through 2.7.0 were confirmed by the reporter;
+  the 1.x line was not tested.
+
+  ## CREDIT
+
+  Reported by Matthew Mongeau (Ruby Central / Project Glasswing).
+  RFC 9111 section 3.5.
+impacted_packages:
+  - purl: pkg:gem/faraday-http-cache
+    affected_versions:
+    fixed_versions: vers:gem/>=2.8.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/faraday-http-cache@2.8.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sourcelevel/faraday-http-cache/security/advisories/GHSA-c33f-42f2-gwcc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-15 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
