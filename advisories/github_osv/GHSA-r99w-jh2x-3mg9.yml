@@ -1,0 +1,129 @@
+advisory_id: GHSA-r99w-jh2x-3mg9
+datasource_id: github_osv/GHSA-r99w-jh2x-3mg9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r99w-jh2x-3mg9/GHSA-r99w-jh2x-3mg9.json
+aliases:
+  - CVE-2026-128077
+summary: |
+  Nuxt: Incomplete fix for GHSA-9v7c-q64q-vv33: a leading `//` in the request path bypasses `server/middleware` path checks and server route rules on page routes
+  ### Summary
+
+  Since `4.6.0`, Nuxt parses a request path that starts with `//` as a URL with a host before rendering a page, so `//x/admin` renders the page at `/admin`. Nitro's routing, Nitro's route rules and `server/middleware` see the path as `//x/admin`, so server-side checks keyed on `/admin` do not apply. The fix for [GHSA-9v7c-q64q-vv33](https://github.com/nuxt/nuxt/security/advisories/GHSA-9v7c-q64q-vv33) in `4.6.3` covered dot segments but not this form.
+
+  ### Impact
+
+  An unauthenticated attacker can bypass server-side controls that match on the request path of a page route.
+
+  A route-scoped server handler is skipped:
+
+  ```ts
+  // nuxt.config.ts
+  export default defineNuxtConfig({
+    serverHandlers: [{ route: '/admin', middleware: true, handler: '~~/server/admin-guard.ts' }],
+  })
+  ```
+
+  ```ts
+  // server/admin-guard.ts
+  export default defineEventHandler((event) => {
+    if (!isAuthenticated(event)) {
+      throw createError({ statusCode: 401 })
+    }
+  })
+  ```
+
+  With this handler, `/admin` returns 401, but `//x/admin` and `///x/admin` render `app/pages/admin.vue` along with the data it fetches during server rendering. `server/middleware` that checks `event.path.startsWith('/admin')` is skipped in the same way.
+
+  Server-side `redirect` and `headers` route rules are also skipped, so `'/admin/**': { redirect: '/login' }` does not redirect `//x/admin/secret`, and per-route security headers such as `Content-Security-Policy` are not sent.
+
+  Browsers send a path such as `//x/admin` as written, so a plain link is enough to reach the page.
+
+  Not affected:
+
+  - API handlers in `server/api` and `server/routes`, which Nitro does not match for these paths.
+  - `appMiddleware` route rules and middleware declared with `definePageMeta`, which are matched against the resolved route.
+  - Nuxt `3.x` and `4.0.0` to `4.5.x`, which pass the path to the page router unchanged, so these requests 404.
+
+  ### Patches
+
+  Fixed in `@nuxt/nitro-server@4.6.4`, which `nuxt@4.6.4` depends on. The renderer now uses the request path exactly as Nitro matched it, so a path starting with `//` no longer resolves to a different page.
+
+  ### Workarounds
+
+  Reject request paths that start with `//` in a server middleware:
+
+  ```ts
+  // server/middleware/double-slash.ts
+  export default defineEventHandler((event) => {
+    if (event.path.startsWith('//')) {
+      throw createError({ statusCode: 404 })
+    }
+  })
+  ```
+
+  A reverse proxy or CDN that merges repeated slashes before forwarding the request also removes the mismatch.
+
+  ### Credits
+
+  Nuxt thanks @kq5y for reporting this issue.
+impacted_packages:
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 75c12c6fb4c22ec2cbde0051da24776d2dffa868
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/%40nuxt/nitro-server
+    affected_versions: vers:npm/>=4.6.0|<4.6.4
+    fixed_versions: vers:npm/4.6.4
+    affected_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.6.0
+      - pkg:npm/%40nuxt/nitro-server@4.6.1
+      - pkg:npm/%40nuxt/nitro-server@4.6.2
+      - pkg:npm/%40nuxt/nitro-server@4.6.3
+    fixed_packages:
+      - pkg:npm/%40nuxt/nitro-server@4.6.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-r99w-jh2x-3mg9/GHSA-r99w-jh2x-3mg9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-436
+references:
+  - url: https://github.com/nuxt/nuxt
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/75c12c6fb4c22ec2cbde0051da24776d2dffa868
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.6.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-r99w-jh2x-3mg9
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-128077
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-13 19:32:21+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'
