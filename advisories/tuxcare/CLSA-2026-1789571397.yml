@@ -1,0 +1,115 @@
+advisory_id: CLSA-2026-1789571397
+datasource_id: tuxcare/CLSA-2026-1789571397
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-86138
+  - CVE-2026-86142
+  - CVE-2026-86143
+  - CVE-2026-86144
+summary: |
+  Fix CVE(s): CVE-2026-86138, CVE-2026-86142, CVE-2026-86143, CVE-2026-86144
+  * SECURITY UPDATE: heap buffer overflow in the dictionary string pool via
+       an oversized QName
+       - debian/patches/CVE-2026-86138.patch: compute the pool growth in
+         xmlDictAddQString() with size_t arithmetic and bail out when the
+         requested size is not representable, so a prefix and name together
+         exceeding 2^30 characters no longer wrap the
+         "4 * (namelen + plen + 1)" product down to a few bytes and overflow
+         the pool on the following copy
+       - CVE-2026-86138
+     * SECURITY UPDATE: heap buffer overflow when evaluating an oversized
+       XPointer expression
+       - debian/patches/CVE-2026-86142.patch: take the length of the remaining
+         XPointer expression with strlen() and reject anything not
+         representable as an int before sizing the buffer in
+         xmlXPtrEvalXPtrPart().  xmlStrlen() counts in a plain int on this
+         branch and wraps for inputs above 2 GiB, and the loop that copies the
+         expression into the buffer performs no capacity check of its own
+       - CVE-2026-86142
+     * SECURITY UPDATE: negative length passed to output write callbacks
+       - debian/patches/CVE-2026-86143.patch: reject buffer lengths above
+         INT_MAX before narrowing them for the writecallback() argument, in
+         both xmlOutputBufferWrite() and xmlOutputBufferWriteEscape() as well
+         as xmlOutputBufferFlush().  Without this a buffer larger than 2 GiB
+         reaches the callback as a negative int, which callbacks such as
+         xmlFileWrite() convert straight into a huge size_t for fwrite()
+       - CVE-2026-86143
+     * SECURITY UPDATE: XInclude processing ignored the document parse flags,
+       dropping XML_PARSE_NONET
+       - debian/patches/CVE-2026-86144.patch: pass the document's own
+         parseFlags through xmlXIncludeProcess() and xmlXIncludeProcessTree()
+         instead of hardcoding 0, and apply them to the parser context that
+         xmlXIncludeLoadTxt() builds for parse="text" includes, so a caller
+         that parsed with XML_PARSE_NONET no longer has that restriction
+         silently dropped when XInclude references are resolved, on either
+         the parse="xml" or the parse="text" path, which allowed remote
+         resources to be fetched
+       - CVE-2026-86144
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libxml2?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-dev?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-dev@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-doc?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-doc@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-utils?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-utils@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python3-libxml2?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python3-libxml2@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789571397.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86138
+    reference_type:
+    reference_id: CVE-2026-86138
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86142
+    reference_type:
+    reference_id: CVE-2026-86142
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86143
+    reference_type:
+    reference_id: CVE-2026-86143
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86144
+    reference_type:
+    reference_id: CVE-2026-86144
+exploits: []
+status: Published
+date_published: '2026-09-16 15:10:08+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

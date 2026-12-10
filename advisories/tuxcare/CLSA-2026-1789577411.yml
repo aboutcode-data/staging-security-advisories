@@ -1,0 +1,229 @@
+advisory_id: CLSA-2026-1789577411
+datasource_id: tuxcare/CLSA-2026-1789577411
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2022-32743
+  - CVE-2022-37966
+  - CVE-2022-37967
+  - CVE-2022-38023
+  - CVE-2022-42898
+summary: |
+  Fix of 5 CVEs
+  * SECURITY UPDATE: integer overflows in Heimdal PAC parsing allow remote
+       code execution on 32-bit platforms and denial of service elsewhere
+       - debian/patches/CVE-2022-42898.patch: catch the overflows that result
+         from adding PAC_INFO_BUFFER_SIZE when parsing a PAC, and add the
+         64-bit store/retrieve helpers the checks need
+       - CVE-2022-42898
+     * SECURITY UPDATE: an AD DC accepts a PAC whose contents were tampered
+       with, because the KDC does not verify a checksum over the whole ticket
+       - debian/patches/CVE-2022-37967.patch: add the new PAC ticket checksum
+         and verify it in the KDC and in the PAC validation paths
+       - CVE-2022-37967
+     * SECURITY UPDATE: an unprivileged user can write the dNSHostName
+       attribute of a computer account without the Validated-DNS-Host-Name
+       right
+       - debian/patches/CVE-2022-32743.patch: validate dNSHostName and
+         servicePrincipalName writes in the acl module and connect to samdb as
+         the workstation account in the netlogon server
+       - CVE-2022-32743
+     * SECURITY UPDATE: the netlogon secure channel accepts weak RC4/HMAC-MD5
+       crypto and unsealed traffic, allowing elevation of privilege
+       - debian/patches/CVE-2022-38023.patch: default 'reject md5 clients' and
+         'reject md5 servers' to yes, add 'server schannel require seal
+         [:COMPUTERACCOUNT]' (default yes) and route every netr_LogonSamLogon*
+         variant through the schannel check in both netlogon servers
+       - CVE-2022-38023
+     * SECURITY UPDATE: an AD DC can be forced to issue rc4-hmac Kerberos
+       tickets and session keys even where stronger encryption is available
+       - debian/patches/CVE-2022-37966.patch: announce PA-SUPPORTED-ETYPES,
+         select session keys from the server's supported types and add the
+         'kdc supported enctypes', 'kdc default domain supportedenctypes' and
+         'kdc force enable rc4 weak session keys' options
+       - debian/patches/CVE-2022-37966-domain-trust-modify.patch: add
+         'samba-tool domain trust modify' so an existing RC4-only trust can be
+         repaired
+       - CVE-2022-37966
+impacted_packages:
+  - purl: pkg:deb/tuxcare/ctdb?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/ctdb@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnss-winbind?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-winbind@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpam-winbind?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpam-winbind@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsmbclient?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsmbclient@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsmbclient-dev?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsmbclient-dev@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libwbclient-dev?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libwbclient-dev@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libwbclient0?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libwbclient0@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python3-samba?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python3-samba@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/registry-tools?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/registry-tools@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-common?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-common@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-common-bin?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-common-bin@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-dev?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-dev@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-dsdb-modules?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-dsdb-modules@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-libs?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-libs@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-testsuite?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-testsuite@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/samba-vfs-modules?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/samba-vfs-modules@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/smbclient?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/smbclient@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/winbind?distro=debian-11
+    affected_versions: vers:deb/<2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    fixed_versions: vers:deb/2:4.13.13+dfsg-1~deb11u8+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/winbind@2:4.13.13%2Bdfsg-1~deb11u8%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789577411.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-32743
+    reference_type:
+    reference_id: CVE-2022-32743
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-37966
+    reference_type:
+    reference_id: CVE-2022-37966
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-37967
+    reference_type:
+    reference_id: CVE-2022-37967
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-38023
+    reference_type:
+    reference_id: CVE-2022-38023
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-42898
+    reference_type:
+    reference_id: CVE-2022-42898
+exploits: []
+status: Published
+date_published: '2026-09-16 16:50:23+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

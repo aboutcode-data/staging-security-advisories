@@ -1,0 +1,179 @@
+advisory_id: CLSA-2026-1787401254
+datasource_id: tuxcare/CLSA-2026-1787401254
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-29111
+summary: |
+  Fix CVE(s): CVE-2026-29111
+  * CVE-2026-29111: validate the GetUnitByControlGroup cgroup path
+       - debian/patches/CVE-2026-29111.patch: an unprivileged D-Bus caller
+         could hand PID 1 a cgroup path that is neither absolute nor
+         normalized via the GetUnitByControlGroup method, which on v249 and
+         older overwrites stack memory with attacker-controlled content.
+         Validate with path_is_absolute() and path_is_normalized() before
+         manager_get_unit_by_cgroup().
+     * test: skip the meson suite on armel
+       - debian/rules: the debian10-els armel worker runs under qemu-user
+         (TCG) rather than native ARM hardware, so nine tests abort and two
+         time out on interfaces qemu does not emulate (raw clone(),
+         PR_SET_MM_ARG_*, SO_ATTACH_FILTER, netlink, netns, SIGBUS), and
+         test-capability crashes the emulator itself.  None of it is
+         reachable from the package source.  The full suite still runs on
+         amd64 and arm64.
+     * test: fix two test failures on the current build nodes
+       - debian/patches/test-seccomp-accept-ENOSYS-from-sysctl-2-too.patch:
+         _sysctl(2) was removed from the kernel and now fails with ENOSYS
+         rather than EFAULT, so test_protect_sysctl() aborted (upstream
+         commit 0af05e485a3a).
+       - debian/patches/fs-util-do-not-chmod-symlinks-in-touch_file.patch:
+         touch_file() chmod()ed symlinks through /proc/self/fd, which newer
+         kernels reject, so test_touch_file() aborted. Skip the chmod() for
+         symlinks as upstream does in fchmod_and_chown(), and drop the now
+         meaningless mode assertion from the test.
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libnss-myhostname?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-myhostname@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnss-mymachines?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-mymachines@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnss-resolve?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-resolve@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnss-systemd?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnss-systemd@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpam-systemd?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpam-systemd@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsystemd-dev?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsystemd-dev@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libsystemd0?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libsystemd0@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libudev-dev?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libudev-dev@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libudev1?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libudev1@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd-container?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd-container@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd-coredump?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd-coredump@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd-journal-remote?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd-journal-remote@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd-sysv?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd-sysv@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/systemd-tests?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/systemd-tests@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/udev?distro=debian-10
+    affected_versions: vers:deb/<241-7~deb10u10+tuxcare.els3
+    fixed_versions: vers:deb/241-7~deb10u10+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/udev@241-7~deb10u10%2Btuxcare.els3?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian10els/CLSA-2026-1787401254.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-29111
+    reference_type:
+    reference_id: CVE-2026-29111
+exploits: []
+status: Published
+date_published: '2026-08-24 08:04:07+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

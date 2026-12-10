@@ -1,0 +1,67 @@
+advisory_id: CLSA-2026-1789391878
+datasource_id: tuxcare/CLSA-2026-1789391878
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2023-43655
+  - CVE-2026-40176
+  - CVE-2026-40261
+summary: |
+  Fix CVE(s): CVE-2023-43655, CVE-2026-40176, CVE-2026-40261
+  * Non-maintainer upload by the TuxCare ELS team.
+     * CVE-2026-40261: Prevent a command injection vulnerability in
+       Perforce::syncCodeBase(), which appended the source reference to the
+       'p4 sync -f' command without escaping. Package metadata served by a
+       malicious or compromised Composer repository could inject shell
+       metacharacters, leading to command execution even when Perforce is not
+       installed.
+       - debian/patches/0019-CVE-2026-40261.patch
+     * CVE-2026-40176: Prevent a command injection vulnerability in
+       Perforce::generateP4Command(), which interpolated the Perforce
+       connection parameters (user, client, port) into the 'p4' command line
+       without escaping. A malicious composer.json declaring a Perforce VCS
+       repository could inject shell metacharacters, leading to command
+       execution even when Perforce is not installed. Also backport the
+       prerequisite upstream fix for Perforce::connectClient(), which passed
+       the client spec path through the shell redirection of the same command
+       line with only spaces escaped.
+       - debian/patches/0020-CVE-2026-40176.patch
+     * CVE-2023-43655: Refuse to run on a non-CLI SAPI when
+       register_argc_argv is enabled and the entry point is a phar, which
+       allowed a composer.phar published to a web-accessible directory to be
+       driven through the query string. This package installs bin/composer as
+       a plain PHP script and ships no phar, so the guard is inert here; it is
+       applied for parity with the upstream and Debian bookworm fixes.
+       - debian/patches/0021-CVE-2023-43655.patch
+impacted_packages:
+  - purl: pkg:deb/tuxcare/composer?distro=debian-11
+    affected_versions: vers:deb/<2.0.9-2+deb11u4+tuxcare.els1
+    fixed_versions: vers:deb/2.0.9-2+deb11u4+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/composer@2.0.9-2%2Bdeb11u4%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789391878.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-40176
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-40261
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2023-43655
+    reference_type:
+    reference_id: CVE-2023-43655
+exploits: []
+status: Published
+date_published: '2026-09-14 13:18:11+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

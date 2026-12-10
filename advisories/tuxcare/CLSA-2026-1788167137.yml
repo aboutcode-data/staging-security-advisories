@@ -1,0 +1,74 @@
+advisory_id: CLSA-2026-1788167137
+datasource_id: tuxcare/CLSA-2026-1788167137
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2020-25659
+  - CVE-2023-27043
+  - CVE-2023-50782
+summary: |
+  Fix CVE(s): CVE-2023-50782
+  * SECURITY UPDATE: Bleichenbacher/Marvin timing oracle in RSA PKCS#1 v1.5
+       decryption. Distinguishing a padding failure from a successful
+       decryption, by error or by plaintext length, lets an attacker with
+       chosen ciphertexts recover the plaintext of an intercepted message.
+       This is the incomplete-fix follow-up to CVE-2020-25659.
+       - debian/patches/CVE-2023-50782.patch: expose
+         Cryptography_HAS_IMPLICIT_RSA_REJECTION from the linked OpenSSL
+         headers in src/_cffi_src/openssl/rsa.py, and skip the PKCS1v15
+         padding-error assertion when that OpenSSL implicitly rejects invalid
+         padding, in tests/hazmat/primitives/test_rsa.py.
+       - The behaviour that closes the oracle comes from OpenSSL implicit
+         rejection (LP: #2054090); built against an OpenSSL without it the
+         constant compiles as 0 and this package behaves as before.
+       - CVE-2023-50782
+     * Build fix: call email.utils.parseaddr with strict=False in
+       src/cryptography/x509/general_name.py. The ELS python2.7 and python3.6
+       carry CVE-2023-27043.patch, whose strict parser guards on
+       isinstance(addr, str); on Python 2 that is bytes, so every unicode
+       argument yields ('', '') and RFC822Name rejects valid addresses, which
+       breaks collection of the package test suite.
+       - debian/patches/fix-parseaddr-call.patch: same workaround the
+         centos7els branch of this package already carries.
+impacted_packages:
+  - purl: pkg:deb/tuxcare/python-cryptography?distro=ubuntu-18.04
+    affected_versions: vers:deb/<2.1.4-1ubuntu1.4+tuxcare.els1
+    fixed_versions: vers:deb/2.1.4-1ubuntu1.4+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python-cryptography@2.1.4-1ubuntu1.4%2Btuxcare.els1?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python-cryptography-doc?distro=ubuntu-18.04
+    affected_versions: vers:deb/<2.1.4-1ubuntu1.4+tuxcare.els1
+    fixed_versions: vers:deb/2.1.4-1ubuntu1.4+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python-cryptography-doc@2.1.4-1ubuntu1.4%2Btuxcare.els1?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python3-cryptography?distro=ubuntu-18.04
+    affected_versions: vers:deb/<2.1.4-1ubuntu1.4+tuxcare.els1
+    fixed_versions: vers:deb/2.1.4-1ubuntu1.4+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python3-cryptography@2.1.4-1ubuntu1.4%2Btuxcare.els1?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu18.04els/CLSA-2026-1788167137.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2023-50782
+    reference_type:
+    reference_id: CVE-2023-50782
+exploits: []
+status: Published
+date_published: '2026-08-31 09:05:48+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

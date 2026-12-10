@@ -1,0 +1,351 @@
+advisory_id: CLSA-2026-1788699858
+datasource_id: tuxcare/CLSA-2026-1788699858
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2023-44487
+  - CVE-2026-42533
+  - CVE-2026-56434
+  - CVE-2026-60005
+summary: |
+  Fix CVE(s): CVE-2023-44487, CVE-2026-42533, CVE-2026-56434, CVE-2026-60005
+  * SECURITY UPDATE: HTTP/2 denial of service via rapid stream reset
+       (HTTP/2 Rapid Reset)
+       - debian/patches/CVE-2023-44487.patch: limit new streams to
+         2 * http2_max_concurrent_streams per event loop iteration in
+         ngx_http_v2_state_headers, and cap refused streams at the
+         maximum of http2_max_concurrent_streams and 100, so a client
+         that opens and immediately cancels streams can no longer pin
+         worker CPU
+       - CVE-2023-44487
+     * SECURITY UPDATE: buffer overrun in the script engine via map
+       directives using regex matching with a string expression
+       - debian/patches/CVE-2026-42533.patch: add an e->end bound and an
+         ngx_http_script_check_length() guard to the script copy code
+         paths in both the http and stream script engines, and thread a
+         separate header/parameter length accumulator through the proxy
+         (headers_len, body_len), grpc (headers_len), fastcgi, scgi and
+         uwsgi (params_len) upstream request builders, the http and
+         stream access log writers, and the index, try_files and rewrite
+         modules, so an attacker-controlled map+regex expansion can no
+         longer overrun the assembled request, log or result buffer.
+         Also drops uninitialised trailing bytes from complex values,
+         which previously leaked to the client.
+       - CVE-2026-42533
+     * SECURITY UPDATE: use-after-free via duplicate subrequest
+       finalization in ngx_http_ssi_filter_module
+       - debian/patches/CVE-2026-56434.patch: skip posting a request
+         that is already on r->main->posted_requests in
+         ngx_http_post_request, and reset r->write_event_handler to the
+         empty handler during active subrequest finalization, so a
+         subrequest posted twice can no longer be finalized twice and
+         over-decrement r->main->count
+       - CVE-2026-56434
+     * SECURITY UPDATE: uninitialized memory read via stale regex
+       captures
+       - debian/patches/CVE-2026-60005.patch: reset r->ncaptures when
+         ngx_http_regex_exec reallocates r->captures, so a subsequent
+         unnamed capture reference after a non-matching regex no longer
+         reads uninitialized memory
+       - CVE-2026-60005
+     * The CVE-2026-42533 patch additionally carries two upstream
+       commits that are not part of the vulnerability fix but are
+       required for it not to regress this package:
+       - e09c0d32d51c reserves NGX_OFF_T_LEN rather than NGX_SIZE_T_LEN
+         for the access log "request_length" variable, whose handler
+         formats with %O. Without it the new length guard rejects every
+         log line containing $request_length on 32-bit architectures
+         (armel here), where off_t is 8 bytes and size_t is 4.
+       - 4b90ec769235 restores the stack push in
+         ngx_http_script_complex_value_code and has the new end code
+         update that slot instead. Without it any module reusing
+         ngx_http_script_complex_value_code without emitting the new
+         end code -- which includes the ngx_devel_kit copy in
+         debian/modules/http-ndk, and hence libnginx-mod-http-ndk and
+         libnginx-mod-http-lua -- pops a stack slot that was never
+         pushed.
+     * Note for out-of-tree dynamic modules: the CVE-2023-44487 patch
+       inserts two fields into ngx_http_v2_connection_t and the
+       CVE-2026-42533 patch inserts one into ngx_http_script_engine_t,
+       which shifts the offsets of later members in both. nginx_version
+       and NGX_MODULE_SIGNATURE do not encode struct layout, so such a
+       module loads without complaint. Every libnginx-mod-* package in
+       this source package is rebuilt here and is unaffected; dynamic
+       modules built elsewhere against 1.18.0-6.1+deb11u8 headers must
+       be rebuilt.
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-auth-pam?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-auth-pam@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-cache-purge?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-cache-purge@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-dav-ext?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-dav-ext@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-echo?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-echo@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-fancyindex?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-fancyindex@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-geoip?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-geoip@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-geoip2?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-geoip2@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-headers-more-filter?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-headers-more-filter@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-image-filter?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-image-filter@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-lua?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-lua@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-ndk?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-ndk@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-perl?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-perl@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-subs-filter?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-subs-filter@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-uploadprogress?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-uploadprogress@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-upstream-fair?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-upstream-fair@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-http-xslt-filter?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-http-xslt-filter@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-mail?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-mail@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-nchan?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-nchan@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-rtmp?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-rtmp@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-stream?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-stream@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-stream-geoip?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-stream-geoip@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libnginx-mod-stream-geoip2?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libnginx-mod-stream-geoip2@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-common?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-common@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-core?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-core@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-doc?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-doc@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-extras?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-extras@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-full?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-full@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/nginx-light?distro=debian-11
+    affected_versions: vers:deb/<1.18.0-6.1+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.18.0-6.1+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/nginx-light@1.18.0-6.1%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1788699858.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2023-44487
+    reference_type:
+    reference_id: CVE-2023-44487
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-42533
+    reference_type:
+    reference_id: CVE-2026-42533
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-56434
+    reference_type:
+    reference_id: CVE-2026-56434
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-60005
+    reference_type:
+    reference_id: CVE-2026-60005
+exploits:
+  - description: HTTP/2 contains a rapid reset vulnerability that allows for a distributed denial-of-service
+      attack (DDoS).
+    required_action: Apply mitigations per vendor instructions, follow applicable BOD 22-01
+      guidance for cloud services, or discontinue use of the product if mitigations are unavailable.
+    due_date: !!timestamp '2023-10-31'
+    notes: 'This vulnerability affects a common open-source component, third-party library,
+      or protocol used by different products. For more information, please see: HTTP/2 Rapid
+      Reset Vulnerability, CVE-2023-44487 | CISA: https://www.cisa.gov/news-events/alerts/2023/10/10/http2-rapid-reset-vulnerability-cve-2023-44487;
+      https://blog.cloudflare.com/technical-breakdown-http2-rapid-reset-ddos-attack/;  https://nvd.nist.gov/vuln/detail/CVE-2023-44487'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2023-44487
+status: Published
+date_published: '2026-09-06 13:04:31+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

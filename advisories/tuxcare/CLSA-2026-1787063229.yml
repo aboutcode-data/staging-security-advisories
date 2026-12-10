@@ -1,0 +1,120 @@
+advisory_id: CLSA-2026-1787063229
+datasource_id: tuxcare/CLSA-2026-1787063229
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2025-8732
+  - CVE-2026-0989
+  - CVE-2026-0990
+  - CVE-2026-0992
+summary: |
+  Fix CVE(s): CVE-2025-8732, CVE-2026-0989, CVE-2026-0990, CVE-2026-0992
+  * SECURITY UPDATE: uncontrolled recursion in SGML catalog parsing
+       - debian/patches/CVE-2025-8732.patch: thread a depth counter through
+         xmlParseSGMLCatalog() and xmlExpandCatalog() in catalog.c and bail out
+         past MAX_CATAL_DEPTH, and register expanded catalog filenames in the
+         SGML hash table before recursing so a repeated CATALOG directive is
+         only followed once, to prevent stack exhaustion and exponential
+         re-parsing on self-referencing SGML CATALOG entries. Add test files
+         result/catalogs/recursive, test/catalogs/recursive.script and
+         test/catalogs/recursive.sgml
+       - CVE-2025-8732
+     * SECURITY UPDATE: uncontrolled recursion in the RelaxNG parser via nested
+       schema includes
+       - debian/patches/CVE-2026-0989.patch: add an include depth limit to the
+         RelaxNG parser context in relaxng.c, defaulting to 1000 and overridable
+         via the RNG_INCLUDE_LIMIT environment variable or the new
+         xmlRelaxParserSetIncLImit() entry point in include/libxml/relaxng.h, and
+         make xmlRelaxNGIncludePush() failures propagate. Add coverage in
+         runtest.c and test/relaxng/include/include-limit*.rng
+       - debian/libxml2.symbols: add the new xmlRelaxParserSetIncLImit symbol
+       - CVE-2026-0989
+     * SECURITY UPDATE: uncontrolled recursion in XML catalog URI resolution
+       - debian/patches/CVE-2026-0990.patch: add a MAX_CATAL_DEPTH guard to
+         xmlCatalogListXMLResolveURI() in catalog.c and stop clobbering the
+         catalog entry used for depth bookkeeping while walking the entry list,
+         to prevent stack exhaustion on a self-referencing delegateURI entry
+       - CVE-2026-0990
+     * SECURITY UPDATE: uncontrolled resource consumption via repeated
+       nextCatalog entries
+       - debian/patches/CVE-2026-0992.patch: ignore duplicate nextCatalog
+         entries in xmlParseXMLCatalogNode() in catalog.c, to prevent redundant
+         exponential traversal of catalog chains. Guard the new loop against a
+         NULL entry so a nextCatalog element without a 'catalog' attribute is
+         still skipped with an error instead of crashing
+       - CVE-2026-0992
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libxml2?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-dev?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-dev@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-doc?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-doc@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-utils?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-utils@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python-libxml2?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python-libxml2@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python3-libxml2?distro=debian-10
+    affected_versions: vers:deb/<2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    fixed_versions: vers:deb/2.9.10+dfsg-5ubuntu0.20.04.10+tuxcare.els7
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python3-libxml2@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Btuxcare.els7?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian10els/CLSA-2026-1787063229.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-8732
+    reference_type:
+    reference_id: CVE-2025-8732
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-0989
+    reference_type:
+    reference_id: CVE-2026-0989
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-0990
+    reference_type:
+    reference_id: CVE-2026-0990
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-0992
+    reference_type:
+    reference_id: CVE-2026-0992
+exploits: []
+status: Published
+date_published: '2026-08-18 14:27:22+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

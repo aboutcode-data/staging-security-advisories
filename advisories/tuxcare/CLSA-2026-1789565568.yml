@@ -1,0 +1,212 @@
+advisory_id: CLSA-2026-1789565568
+datasource_id: tuxcare/CLSA-2026-1789565568
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-86421
+summary: |
+  Fix CVE(s): CVE-2026-86421
+  * SECURITY UPDATE: memory leak in the MSL group handler
+       - debian/patches/CVE-2026-86421.patch: destroy the per-level DrawInfo in
+         the </group> unwind of MSLEndElement. The unwind released the image,
+         the attributes and the image_info of every level it popped, but never
+         the DrawInfo that MSLPushImage clones for that level, so each nested
+         <group> element leaked one DrawInfo (coders/msl.c)
+       - debian/patches/CVE-2026-86421-1.patch: bound that unwind loop so a
+         stale group_info numImages count cannot drive msl_info->n below zero.
+         This version predates upstream 8867bada, so the loop had no bound and
+         the DrawInfo destroy added above would otherwise widen the existing
+         out-of-bounds free by one pointer (coders/msl.c)
+       - debian/patches/CVE-2026-86421-2.patch: destroy the per-level DrawInfo
+         in MSLPopImage() too. MSLPopImage handles the </image> pop outside a
+         group and is disjoint from the </group> unwind patched above; this
+         version predates upstream 08278c7c (first released in 6.9.10-0), so
+         without it a crafted MSL document repeating <image>...</image> still
+         leaks one DrawInfo per pop (coders/msl.c)
+       - CVE-2026-86421
+impacted_packages:
+  - purl: pkg:deb/tuxcare/imagemagick?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/imagemagick@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/imagemagick-6.q16?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/imagemagick-6.q16@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/imagemagick-common?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/imagemagick-common@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/imagemagick-doc?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/imagemagick-doc@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libimage-magick-perl?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libimage-magick-perl@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libimage-magick-q16-perl?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libimage-magick-q16-perl@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagick%2B%2B-6-headers?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagick%2B%2B-6-headers@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagick%2B%2B-6.q16-5v5?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagick%2B%2B-6.q16-5v5@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagick%2B%2B-6.q16-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagick%2B%2B-6.q16-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagick%2B%2B-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagick%2B%2B-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-6-arch-config?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-6-arch-config@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-6-headers?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-6-headers@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-6.q16-2?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-6.q16-2@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-6.q16-2-extra?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-6.q16-2-extra@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-6.q16-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-6.q16-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickcore-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickcore-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickwand-6-headers?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickwand-6-headers@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickwand-6.q16-2?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickwand-6.q16-2@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickwand-6.q16-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickwand-6.q16-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmagickwand-dev?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmagickwand-dev@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/perlmagick?distro=ubuntu-16.04
+    affected_versions: vers:deb/<8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    fixed_versions: vers:deb/8:6.8.9.9-7ubuntu5.17+tuxcare.els59
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/perlmagick@8:6.8.9.9-7ubuntu5.17%2Btuxcare.els59?distro=ubuntu-16.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu16.04els/CLSA-2026-1789565568.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-86421
+    reference_type:
+    reference_id: CVE-2026-86421
+exploits: []
+status: Published
+date_published: '2026-09-16 13:32:59+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

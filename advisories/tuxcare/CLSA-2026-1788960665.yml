@@ -1,0 +1,59 @@
+advisory_id: CLSA-2026-1788960665
+datasource_id: tuxcare/CLSA-2026-1788960665
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-53802
+  - CVE-2026-53803
+summary: |
+  rsync: Fix of 2 CVEs
+  - CVE-2026-53802: arbitrary file read via symlinked operator-supplied input
+    paths because --filter merge files (including per-directory merges and -C
+    .cvsignore), --files-from/--include-from/--exclude-from and the
+    --password-file / daemon secrets file were opened by path, letting a planted
+    symlink feed an arbitrary file to the filter parser or the authentication
+    response; these now use the same ownership-checked path walk
+  - CVE-2026-53803: arbitrary file write via symlinked operator-supplied output
+    paths because --log-file, --write-batch/--read-batch and the daemon motd,
+    lock and --config opens resolved by path, letting a planted symlink redirect
+    a privileged write; these now use the same ownership-checked path walk, and
+    --read-batch additionally requires a regular file or a FIFO
+  - Note: the ownership-checked path walk opens each intermediate directory
+    for reading, where plain path resolution needed only search permission,
+    so an operator path under a search-only (e.g. 0711) ancestor that the
+    caller cannot read is now refused: --log-file falls back to syslog with
+    a warning and --exclude-from fails. This matches upstream behaviour.
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/rsync?distro=centos-8.5
+    affected_versions: vers:rpm/<3.1.3-12.el8.tuxcare.els14
+    fixed_versions: vers:rpm/3.1.3-12.el8.tuxcare.els14
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync@3.1.3-12.el8.tuxcare.els14?distro=centos-8.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/rsync-daemon?distro=centos-8.5
+    affected_versions: vers:rpm/<3.1.3-12.el8.tuxcare.els14
+    fixed_versions: vers:rpm/3.1.3-12.el8.tuxcare.els14
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync-daemon@3.1.3-12.el8.tuxcare.els14?distro=centos-8.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/centos8.5els/CLSA-2026-1788960665.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53803
+    reference_type:
+    reference_id: CVE-2026-53803
+exploits: []
+status: Published
+date_published: '2026-09-09 13:31:07+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

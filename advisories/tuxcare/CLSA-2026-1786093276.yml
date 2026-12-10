@@ -1,0 +1,131 @@
+advisory_id: CLSA-2026-1786093276
+datasource_id: tuxcare/CLSA-2026-1786093276
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-25749
+  - CVE-2026-34982
+  - CVE-2026-41411
+summary: |
+  Fix CVE(s): CVE-2026-25749, CVE-2026-34982, CVE-2026-41411
+  * SECURITY UPDATE: Heap buffer overflow in get_tagfname() in src/tag.c: the user-settable 'helpfile' option value is copied into a fixed MAXPATHL+1-sized heap buffer with an unbounded STRCPY() when help-file tags are resolved, so a 'helpfile' path longer than MAXPATHL writes past the end of the buffer
+       - debian/patches/CVE-2026-25749.patch: replace the unbounded STRCPY(buf, p_hf) in get_tagfname() with a bounded vim_strncpy() that also leaves room for the "tags" tail appended by the following STRCPY(gettail(buf), "tags"), so the 'helpfile' value can no longer be copied past the end of the caller's MAXPATHL-sized buffer
+       - CVE-2026-25749
+     * SECURITY UPDATE: Modeline sandbox bypass allowing arbitrary OS command execution when a crafted file is opened: the 'complete', 'guitabtooltip' and 'printheader' options are missing the P_MLE flag, so a modeline can set them to expressions that are evaluated outside the 'modelineexpr' guard
+       - debian/patches/CVE-2026-34982.patch: add the P_MLE flag to the 'complete', 'guitabtooltip' and 'printheader' entries of the option table in src/option.c so a modeline can no longer set them while 'modelineexpr' is off; the upstream mapset() hunk is dropped as mapset() does not exist in 8.1.0875
+       - CVE-2026-34982
+     * SECURITY UPDATE: Command injection during tag resolution in expand_tag_fname() in src/tag.c: the filename field read from a tags file is passed to ExpandOne() for wildcard and environment-variable expansion, so a crafted tags file containing backtick syntax makes vim execute the embedded command through the shell with the user's privileges
+       - debian/patches/CVE-2026-41411.patch: guard the wildcard expansion in expand_tag_fname() with vim_strchr(fname, '`') == NULL so a tags-file filename field containing backticks is never handed to ExpandOne() and can no longer reach the shell
+       - CVE-2026-41411
+impacted_packages:
+  - purl: pkg:deb/tuxcare/vim?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-athena?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-athena@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-common?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-common@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-doc?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-doc@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gtk?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gtk@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gtk3?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gtk3@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gui-common?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gui-common@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-nox?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-nox@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-runtime?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-runtime@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-tiny?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-tiny@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/xxd?distro=debian-10
+    affected_versions: vers:deb/<2:8.1.0875-5+deb10u6+tuxcare.els26
+    fixed_versions: vers:deb/2:8.1.0875-5+deb10u6+tuxcare.els26
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/xxd@2:8.1.0875-5%2Bdeb10u6%2Btuxcare.els26?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian10els/CLSA-2026-1786093276.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-25749
+    reference_type:
+    reference_id: CVE-2026-25749
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-34982
+    reference_type:
+    reference_id: CVE-2026-34982
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-41411
+    reference_type:
+    reference_id: CVE-2026-41411
+exploits: []
+status: Published
+date_published: '2026-08-07 09:01:28+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

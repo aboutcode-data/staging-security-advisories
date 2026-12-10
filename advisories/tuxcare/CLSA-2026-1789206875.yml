@@ -1,0 +1,232 @@
+advisory_id: CLSA-2026-1789206875
+datasource_id: tuxcare/CLSA-2026-1789206875
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2022-0368
+  - CVE-2022-1621
+  - CVE-2022-1629
+  - CVE-2022-1735
+  - CVE-2022-1968
+  - CVE-2022-2182
+  - CVE-2022-2257
+  - CVE-2026-55895
+  - CVE-2026-57456
+  - CVE-2026-59858
+summary: |
+  Fix of 10 CVEs
+  * SECURITY UPDATE: out-of-bounds read when undo makes the Visual area
+       invalid
+       - debian/patches/CVE-2022-0368.patch: correct the Visual area after undo
+         in src/undo.c, add test to src/testdir/test_visual.vim.
+       - CVE-2022-0368
+     * SECURITY UPDATE: buffer overflow in the spell suggest code after invalid
+       bytes are added with :spellgood
+       - debian/patches/CVE-2022-1621.patch: reject words that are not a valid
+         utf-8 string in store_word() and spell_add_word() in src/spellfile.c,
+         add the E1280 message to src/errors.h, build utf_valid_string() when
+         FEAT_SPELL is enabled in src/mbyte.c, add test to
+         src/testdir/test_spell_utf8.vim.
+       - CVE-2022-1621
+     * SECURITY UPDATE: buffer over-read on a trailing escape character in
+       quote text objects
+       - debian/patches/CVE-2022-1629.patch: check for NUL after the escape
+         character in find_next_quote() in src/textobject.c, add test to
+         src/testdir/test_textobjects.vim.
+       - CVE-2022-1629
+     * SECURITY UPDATE: heap buffer overflow when text is changed in Visual
+       mode
+       - debian/patches/CVE-2022-1735.patch: revalidate the Visual start
+         position after a buffer change; add check_visual_pos() in src/misc2.c,
+         src/proto/misc2.pro and call it from changed_common() in src/change.c
+         and stop_insert() in src/edit.c; add test to
+         src/testdir/test_visual.vim.
+       - CVE-2022-1735
+     * SECURITY UPDATE: use-after-free when searching for a pattern in path
+       - debian/patches/CVE-2022-1968.patch: copy the buffer line into the
+         file_line buffer before matching in find_pattern_in_path(), in
+         src/search.c; add test in src/testdir/test_tagjump.vim.
+       - CVE-2022-1968
+     * SECURITY UPDATE: heap buffer over-read with a line-zero address ("0;'(")
+       - debian/patches/CVE-2022-2182.patch: check that the cursor column is
+         valid for line one when the address is zero, in parse_cmd_address() in
+         src/ex_docmd.c; add regression test in src/testdir/test_cmdline.vim.
+       - CVE-2022-2182
+     * SECURITY UPDATE: out-of-bounds read with a menu item consisting of only
+       a modifier
+       - debian/patches/CVE-2022-2257.patch: check for NUL before advancing
+         past the end of the string in str2special() in src/message.c, add test
+         to src/testdir/test_menu.vim.
+       - CVE-2022-2257
+     * SECURITY UPDATE: Ex command injection in netrw remote file browsing
+       - debian/patches/CVE-2026-55895.patch: use fnameescape() on the buffer
+         name before passing it to :execute in s:NetrwBrowse() in
+         runtime/autoload/netrw.vim.
+       - CVE-2026-55895
+     * SECURITY UPDATE: arbitrary code execution via a crafted doc string in
+       python omni-completion
+       - debian/patches/CVE-2026-57456.patch: quote reconstructed doc strings
+         with repr() instead of pasting them between literal triple quotes, in
+         the Scope, Class and Function get_code() methods in
+         runtime/autoload/python3complete.vim and
+         runtime/autoload/pythoncomplete.vim.
+       - CVE-2026-57456
+     * SECURITY UPDATE: arbitrary Ex command execution during C omni-completion
+       - debian/patches/CVE-2026-59858.patch: escape the tags typeref/typename
+         field with escape(typename, '/\') before interpolating it into the
+         :vimgrep pattern in s:StructMembers() in
+         runtime/autoload/ccomplete.vim; add test in
+         src/testdir/test_plugin_ccomplete.vim, src/testdir/Make_all.mak.
+       - CVE-2026-59858
+     * Fix the failing Test_terminal_cwd()
+       - debian/patches/fix-Test_terminal_cwd.patch: join two lines to prevent
+         fail on a long pathname
+     * Fix the failing Test_quit_long_message()
+       - debian/patches/fix-Test_quit_long_message.patch: wait for the more
+         prompt instead of the ruler and dump 10 screen rows, so a long build
+         pathname in the error message does not overflow the test terminal
+     * Fix the tests that fail when the package is built as root
+       - debian/patches/fix-tests-run-as-root.patch: guard the four
+         permission-dependent tests with CheckNotRoot, splitting the read-only
+         cases of Test_redir_cmd() and Test_helptag_cmd() into their own tests
+     * Fix the tests that fail on the timing of the arm builders
+       - debian/patches/fix-mouse-click-test-timing.patch: raise 'mousetime' in
+         the two multiple-click mouse tests
+       - debian/patches/fix-tests-tolerate-flaky-giveup.patch: add
+         $TEST_MAY_FAIL_FLAKY, set by debian/rules on the non-amd64 targets, to
+         report a given-up flaky test instead of failing the build
+       - debian/patches/fix-tests-stray-swapfiles.patch: drop leftover scratch
+         swap files between test files, so E325 cannot cascade
+impacted_packages:
+  - purl: pkg:deb/tuxcare/vim?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-athena?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-athena@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-common?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-common@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-doc?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-doc@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gtk?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gtk@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gtk3?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gtk3@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-gui-common?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-gui-common@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-nox?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-nox@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-runtime?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-runtime@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/vim-tiny?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/vim-tiny@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/xxd?distro=debian-11
+    affected_versions: vers:deb/<2:8.2.2434-3+deb11u3+tuxcare.els3
+    fixed_versions: vers:deb/2:8.2.2434-3+deb11u3+tuxcare.els3
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/xxd@2:8.2.2434-3%2Bdeb11u3%2Btuxcare.els3?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789206875.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-0368
+    reference_type:
+    reference_id: CVE-2022-0368
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1621
+    reference_type:
+    reference_id: CVE-2022-1621
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1629
+    reference_type:
+    reference_id: CVE-2022-1629
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1735
+    reference_type:
+    reference_id: CVE-2022-1735
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-1968
+    reference_type:
+    reference_id: CVE-2022-1968
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2182
+    reference_type:
+    reference_id: CVE-2022-2182
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-2257
+    reference_type:
+    reference_id: CVE-2022-2257
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-55895
+    reference_type:
+    reference_id: CVE-2026-55895
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-57456
+    reference_type:
+    reference_id: CVE-2026-57456
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-59858
+    reference_type:
+    reference_id: CVE-2026-59858
+exploits: []
+status: Published
+date_published: '2026-09-12 09:54:56+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,130 @@
+advisory_id: CLSA-2026-1784559374
+datasource_id: tuxcare/CLSA-2026-1784559374
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-42011
+  - CVE-2026-42012
+  - CVE-2026-42013
+summary: |
+  Fix CVE(s): CVE-2026-42011, CVE-2026-42012, CVE-2026-42013
+  * SECURITY UPDATE: Name constraints bypass when prior CAs have only
+       excluded constraints
+       - debian/patches/CVE-2026-42011.patch: remove the empty-permitted early
+         return in name_constraints_node_list_intersect in
+         lib/x509/name_constraints.c so permitted name constraints of a
+         subsequent CA still propagate when previous CAs only carried excluded
+         constraints; also backport the upstream regression suites to
+         tests/name-constraints-merge.c
+       - CVE-2026-42011
+     * SECURITY UPDATE: Certificate validation bypass via oversized subject
+       alternative name
+       - debian/patches/CVE-2026-42013.patch: refactor the CN and DN-email
+         fallback logic and disable the fallback when
+         gnutls_x509_crt_get_subject_alt_name reports an oversized SAN
+         (GNUTLS_E_SHORT_MEMORY_BUFFER) in gnutls_x509_crt_check_hostname2 and
+         gnutls_x509_crt_check_email (lib/x509/hostname-verify.c,
+         lib/x509/email-verify.c); also backport the upstream regression tests to
+         tests/hostname-check.c and tests/cert-tests/email (with
+         tests/cert-tests/email-certs/oversized-san.pem)
+       - CVE-2026-42013
+     * SECURITY UPDATE: CN fallback not precluded by URI or SRV subject
+       alternative names
+       - debian/patches/CVE-2026-42012.patch: add GNUTLS_SAN_URI and
+         GNUTLS_SAN_OTHERNAME_SRV to the PRECLUDES_CN_FALLBACK macro in
+         lib/x509/hostname-verify.c so certificates presenting URI or SRV SANs no
+         longer allow hostname matching against the common name per RFC 6125
+         6.4.4; backport SRV virtual-SAN awareness (lib/includes/gnutls/gnutls.h.in,
+         lib/x509/common.h, lib/x509/virt-san.c, lib/x509/output.c, lib/x509/x509.c)
+         and the get_alt_name othername virtualization fix so SRV othernames are
+         recognized on 3.6.13; also backport the upstream regression tests to
+         tests/hostname-check.c
+       - CVE-2026-42012
+impacted_packages:
+  - purl: pkg:deb/tuxcare/gnutls-bin?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/gnutls-bin@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/gnutls-doc?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/gnutls-doc@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/guile-gnutls?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/guile-gnutls@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libgnutls-dane0?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libgnutls-dane0@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libgnutls-openssl27?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libgnutls-openssl27@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libgnutls28-dev?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libgnutls28-dev@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libgnutls30?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libgnutls30@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libgnutlsxx28?distro=ubuntu-20.04
+    affected_versions: vers:deb/<3.6.13-2ubuntu1.12+tuxcare.els6
+    fixed_versions: vers:deb/3.6.13-2ubuntu1.12+tuxcare.els6
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libgnutlsxx28@3.6.13-2ubuntu1.12%2Btuxcare.els6?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu20.04els/CLSA-2026-1784559374.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-42011
+    reference_type:
+    reference_id: CVE-2026-42011
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-42012
+    reference_type:
+    reference_id: CVE-2026-42012
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-42013
+    reference_type:
+    reference_id: CVE-2026-42013
+exploits: []
+status: Published
+date_published: '2026-07-20 14:56:45+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

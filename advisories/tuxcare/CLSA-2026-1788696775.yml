@@ -1,0 +1,90 @@
+advisory_id: CLSA-2026-1788696775
+datasource_id: tuxcare/CLSA-2026-1788696775
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2021-3541
+  - CVE-2026-11979
+  - CVE-2026-6653
+summary: |
+  Fix CVE(s): CVE-2026-11979, CVE-2026-6653
+  * SECURITY UPDATE: use-after-free in the DTD parser reachable through
+       xmlParseInternalSubset()
+       - debian/patches/CVE-2026-6653.patch: stop xmlPushInput() in parser.c
+         from returning -1 when the parser has already been halted, since
+         inputPush() has by then installed the input as ctxt->input and the
+         caller reads -1 as "ownership not transferred" and frees it.
+         xmlParsePEReference() then leaves ctxt->input dangling and
+         xmlParseInternalSubset()'s loop reads through it in RAW, which is
+         evaluated before the XML_PARSER_EOF test can short-circuit.  The halt
+         itself comes from the amplification check in xmlParserEntityCheck()
+         added by Patch-for-security-issue-CVE-2021-3541.patch and is left
+         untouched
+       - CVE-2026-6653
+     * SECURITY UPDATE: stack buffer overflows in xmlcatalog --shell mode
+       - debian/patches/CVE-2026-11979.patch: add capacity checks to the
+         command, argument and argv loops of the usershell() command-line
+         parser in xmlcatalog.c, so an over-long --shell command line is
+         rejected instead of written past the end of the on-stack buffers
+       - CVE-2026-11979
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libxml2?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-dev?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-dev@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-doc?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-doc@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libxml2-utils?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libxml2-utils@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python3-libxml2?distro=debian-11
+    affected_versions: vers:deb/<2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    fixed_versions: vers:deb/2.9.10+dfsg-6.7+deb11u10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python3-libxml2@2.9.10%2Bdfsg-6.7%2Bdeb11u10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1788696775.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-11979
+    reference_type:
+    reference_id: CVE-2026-11979
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-6653
+    reference_type:
+    reference_id: CVE-2026-6653
+exploits: []
+status: Published
+date_published: '2026-09-06 12:13:05+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

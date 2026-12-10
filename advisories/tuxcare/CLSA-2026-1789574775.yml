@@ -1,0 +1,53 @@
+advisory_id: CLSA-2026-1789574775
+datasource_id: tuxcare/CLSA-2026-1789574775
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2023-30630
+summary: |
+  Fix CVE(s): CVE-2023-30630
+  * SECURITY UPDATE: --dump-bin could overwrite an arbitrary existing file
+       - debian/patches/CVE-2023-30630.patch: write the dump file in a single
+         pass and create it with O_EXCL so an existing file is never clobbered
+       - CVE-2023-30630
+     * Build on armel
+       - debian/control: add armel to Architecture on dmidecode and
+         dmidecode-udeb. The debian11-els platform builds amd64, arm64 and
+         armel, and with armel absent from the list dh produced no binary
+         artifacts there, so every build of this package failed that target
+         with "dpkg-genbuildinfo: error: binary build with no binary artifacts
+         found" - the pristine vendor import fails the same way
+       - the omission is an artefact of Debian's opt-in architecture list, not
+         a portability limit: armhf and arm64 were each added on request
+         (#715139, #767965) and armel was simply never asked for. dmidecode has
+         no inline assembly and no VFP dependency (its only float use is printf
+         formatting of voltages, which soft-float handles), its arch-conditional
+         code is confined to __ia64__, __aarch64__ and an x86-only entry-point
+         fallback - none of which armel enters - and the primary path reads
+         /sys/firmware/dmi/tables/smbios_entry_point, which is arch-neutral
+impacted_packages:
+  - purl: pkg:deb/tuxcare/dmidecode?distro=debian-11
+    affected_versions: vers:deb/<3.3-2+tuxcare.els1
+    fixed_versions: vers:deb/3.3-2+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/dmidecode@3.3-2%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789574775.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2023-30630
+    reference_type:
+    reference_id: CVE-2023-30630
+exploits: []
+status: Published
+date_published: '2026-09-16 16:06:24+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,83 @@
+advisory_id: CLSA-2026-1789394882
+datasource_id: tuxcare/CLSA-2026-1789394882
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-72522
+  - CVE-2026-76957
+summary: |
+  Fix CVE(s): CVE-2026-72522, CVE-2026-76957
+  * SECURITY UPDATE: Out-of-bounds read and resultant infinite loop
+       because low surrogates were treated the same as high surrogates in
+       the *_toUtf16 functions (libexpat before 2.8.3)
+       - debian/patches/CVE-2026-72522.patch: mask the high byte of the
+         trailing code unit with 0xFC instead of 0xF8 in the
+         DEFINE_UTF16_TO_UTF16(E) macro in expat/lib/xmltok.c, so the guard
+         that avoids splitting a surrogate pair across two conversion calls
+         matches only genuine high surrogates (0xD800-0xDBFF) and no longer
+         accepts low surrogates (0xDC00-0xDFFF).  On a buffer ending in a
+         lone low surrogate the old test reported
+         XML_CONVERT_INPUT_INCOMPLETE without consuming any input, so the
+         caller retried while reading two bytes past the intended limit.
+         One edit covers both little2_toUtf16 and big2_toUtf16.  Reachable
+         in the libexpatw (-DXML_UNICODE) build, which is where xmlparse.c
+         maps XmlConvert to XmlUtf16Convert.
+       - CVE-2026-72522
+     * SECURITY UPDATE: Use-after-free because handler call depth tracking
+       was missing for custom encoding callbacks (libexpat before 2.8.4)
+       - debian/patches/CVE-2026-76957.patch: route the application's
+         unknown-encoding convert and release callbacks through the new
+         callUnknownEncodingConvert() and callUnknownEncodingRelease()
+         wrappers in expat/lib/xmlparse.c, storing the application callback
+         in the new m_unknownEncodingConvert member and passing the parser
+         itself as the encoding's user data.  handleUnknownEncoding
+         previously handed both callbacks out unwrapped, so
+         m_handlerCallDepth stayed at zero while they ran and the
+         reentrancy guard that rejects XML_ParserFree, XML_GetBuffer and
+         XML_ResumeParser from inside a handler did not fire for them.
+       - CVE-2026-76957
+impacted_packages:
+  - purl: pkg:deb/tuxcare/expat?distro=debian-11
+    affected_versions: vers:deb/<2.2.10-2+deb11u7+tuxcare.els2
+    fixed_versions: vers:deb/2.2.10-2+deb11u7+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/expat@2.2.10-2%2Bdeb11u7%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libexpat1?distro=debian-11
+    affected_versions: vers:deb/<2.2.10-2+deb11u7+tuxcare.els2
+    fixed_versions: vers:deb/2.2.10-2+deb11u7+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libexpat1@2.2.10-2%2Bdeb11u7%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libexpat1-dev?distro=debian-11
+    affected_versions: vers:deb/<2.2.10-2+deb11u7+tuxcare.els2
+    fixed_versions: vers:deb/2.2.10-2+deb11u7+tuxcare.els2
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libexpat1-dev@2.2.10-2%2Bdeb11u7%2Btuxcare.els2?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789394882.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-72522
+    reference_type:
+    reference_id: CVE-2026-72522
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-76957
+    reference_type:
+    reference_id: CVE-2026-76957
+exploits: []
+status: Published
+date_published: '2026-09-14 14:08:17+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

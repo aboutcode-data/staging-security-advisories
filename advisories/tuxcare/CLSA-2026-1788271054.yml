@@ -1,0 +1,82 @@
+advisory_id: CLSA-2026-1788271054
+datasource_id: tuxcare/CLSA-2026-1788271054
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-54874
+  - CVE-2026-63072
+summary: |
+  Fix CVE(s): CVE-2026-54874, CVE-2026-63072
+  * SECURITY UPDATE: Memory amplification denial of service in the DTLS
+       record layer: buffering a record that arrives early for the next epoch
+       retained the entire read buffer, sized for the largest possible DTLS
+       record (~16.7KB), rather than only the record's own bytes, so a peer
+       sending a stream of small forged next-epoch records could make an
+       endpoint retain around 1.7MB per connection.
+       - debian/patches/CVE-2026-54874.patch: copy only the record's on-wire
+         bytes into the queue entry and rebase the record pointers on
+         retrieval in ssl/record/rec_layer_d1.c, ssl/record/record.h,
+         ssl/record/record_local.h and ssl/record/ssl3_record.c, and lower
+         the unprocessed_rcds queue limit to 16.
+       - CVE-2026-54874
+     * SECURITY UPDATE: Out-of-bounds heap write in CMS decryption: the
+       key-unwrap output buffer was sized from the cipher's length query, but
+       the AES-WRAP-PAD unwrap primitive writes and cleanses up to inlen bytes
+       on its integrity-failure paths, so a crafted CMS message naming a
+       padded key-wrap OID caused an 8-byte write past the allocation.
+       - debian/patches/CVE-2026-63072.patch: size the unwrap output buffer
+         for the worst case in cms_kek_cipher() in crypto/cms/cms_kari.c.
+       - CVE-2026-63072
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libssl-dev?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1.1.1f-1ubuntu2.24+tuxcare.els8
+    fixed_versions: vers:deb/1.1.1f-1ubuntu2.24+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl-dev@1.1.1f-1ubuntu2.24%2Btuxcare.els8?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libssl-doc?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1.1.1f-1ubuntu2.24+tuxcare.els8
+    fixed_versions: vers:deb/1.1.1f-1ubuntu2.24+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl-doc@1.1.1f-1ubuntu2.24%2Btuxcare.els8?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libssl1.1?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1.1.1f-1ubuntu2.24+tuxcare.els8
+    fixed_versions: vers:deb/1.1.1f-1ubuntu2.24+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl1.1@1.1.1f-1ubuntu2.24%2Btuxcare.els8?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/openssl?distro=ubuntu-20.04
+    affected_versions: vers:deb/<1.1.1f-1ubuntu2.24+tuxcare.els8
+    fixed_versions: vers:deb/1.1.1f-1ubuntu2.24+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/openssl@1.1.1f-1ubuntu2.24%2Btuxcare.els8?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu20.04els/CLSA-2026-1788271054.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-54874
+    reference_type:
+    reference_id: CVE-2026-54874
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-63072
+    reference_type:
+    reference_id: CVE-2026-63072
+exploits: []
+status: Published
+date_published: '2026-09-01 13:57:45+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

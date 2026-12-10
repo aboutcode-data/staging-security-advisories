@@ -1,0 +1,222 @@
+advisory_id: CLSA-2026-1786553162
+datasource_id: tuxcare/CLSA-2026-1786553162
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2023-44487
+  - CVE-2024-34750
+  - CVE-2024-50379
+  - CVE-2024-52316
+  - CVE-2024-56337
+  - CVE-2025-48989
+  - CVE-2025-55752
+  - CVE-2026-29146
+  - CVE-2026-34486
+summary: |
+  Fix of 7 CVEs
+  * SECURITY UPDATE: Denial of service in HTTP/2 - a stream could be
+       removed from the count of active streams more than once, driving the
+       count below the real value, so an infinite connection timeout was
+       applied and connections that should have been closed stayed open
+       - debian/patches/CVE-2024-34750.patch: guard each stream with an
+         AtomicBoolean so that it is removed from the active stream count at
+         most once, and route the decrements through the new
+         decrementActiveRemoteStreamCount(Stream) helper
+       - CVE-2024-34750
+     * SECURITY UPDATE: Remote code execution via the write enabled default
+       servlet - on a case insensitive file system a race between a read and
+       a concurrent write for the same path allowed an uploaded file to be
+       picked up and compiled as a JSP
+       - debian/patches/CVE-2024-50379.patch: add the WebResourceLockSet
+         interface and serialise reads and writes for the same resource path
+         in DirResourceSet and FileResource through a per-path read/write
+         lock
+       - CVE-2024-50379
+     * SECURITY UPDATE: Authentication bypass when a custom Jakarta
+       Authentication component throws an exception without setting an HTTP
+       status, leaving the response status at 200
+       - debian/patches/CVE-2024-52316.patch: explicitly set a 500 status in
+         authenticateJaspic() when validateRequest() throws an AuthException
+       - CVE-2024-52316
+     * SECURITY UPDATE: Remote code execution via the write enabled default
+       servlet - the mitigation for CVE-2024-50379 was incomplete because
+       the JVM global canonical file name cache could still return a stale
+       result for the concurrently written path
+       - debian/patches/CVE-2024-56337.patch: disable the canonical file
+         name cache before a potentially exposed WebResourceSet starts and
+         refuse to start it if that cannot be confirmed, add Jre12Compat and
+         Jre21Compat for the per Java version cache behaviour, and pass
+         -Dsun.io.useCanonCaches=false from catalina.sh
+       - CVE-2024-56337
+     * SECURITY UPDATE: Denial of service in HTTP/2 (MadeYouReset) - frames
+       that make the server reset a stream were not counted against the
+       connection overhead budget, so the CVE-2023-44487 mitigation never
+       triggered
+       - debian/patches/CVE-2025-48989.patch: count every RST_STREAM frame
+         Tomcat sends using overheadResetFactor
+       - CVE-2025-48989
+     * SECURITY UPDATE: Directory traversal via the RewriteValve, with
+       possible remote code execution if PUT is enabled - the rewritten URL
+       was normalized while still percent encoded, so an encoded ../
+       survived normalization and was decoded afterwards, letting the
+       request escape into /WEB-INF/ or /META-INF/
+       - debian/patches/CVE-2025-55752.patch: decode the rewritten URL
+         before normalizing it, and reject the request with a 400 when
+         normalization reports that the path escapes root
+       - CVE-2025-55752
+     * SECURITY UPDATE: Padding oracle in the cluster EncryptInterceptor -
+       the interceptor accepted cipher mode and padding combinations that
+       offer no protection, and the CBC modes it accepted are malleable and
+       open to a padding oracle
+       - debian/patches/CVE-2026-29146.patch: reject the cipher mode and
+         padding combinations that offer no protection, warn for the CBC,
+         CFB and OFB modes with PKCS5Padding that are kept for
+         compatibility, and recognise GCM/NoPadding as the recommended
+         transformation. The patch also carries the upstream partial revert
+         776e12b3, without which the fix would reintroduce CVE-2026-34486
+         by passing messages that failed to decrypt up the interceptor
+         chain with their raw bytes. Note that, as upstream, explicit
+         EncryptInterceptor configurations using a mode that offers no
+         protection (NONE, ECB, PCBC, CTS, KW, KWP, CTR, and CBC, CFB or OFB
+         with NoPadding) are now rejected at startup. The default
+         AES/CBC/PKCS5Padding keeps working and only logs a recommendation
+         to switch to AES/GCM/NoPadding
+       - CVE-2026-29146
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libtomcat9-embed-java?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libtomcat9-embed-java@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libtomcat9-java?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libtomcat9-java@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9-admin?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9-admin@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9-common?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9-common@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9-docs?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9-docs@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9-examples?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9-examples@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/tomcat9-user?distro=debian-10
+    affected_versions: vers:deb/<9.0.31-1~deb10u12+tuxcare.els8
+    fixed_versions: vers:deb/9.0.31-1~deb10u12+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/tomcat9-user@9.0.31-1~deb10u12%2Btuxcare.els8?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian10els/CLSA-2026-1786553162.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-34750
+    reference_type:
+    reference_id: CVE-2024-34750
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-50379
+    reference_type:
+    reference_id: CVE-2024-50379
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-52316
+    reference_type:
+    reference_id: CVE-2024-52316
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-56337
+    reference_type:
+    reference_id: CVE-2024-56337
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-48989
+    reference_type:
+    reference_id: CVE-2025-48989
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2025-55752
+    reference_type:
+    reference_id: CVE-2025-55752
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-29146
+    reference_type:
+    reference_id: CVE-2026-29146
+exploits:
+  - description: Apache Tomcat contains a missing encryption of sensitive data vulnerability
+      that allows the bypass of the EncryptInterceptor. This vulnerability can be chained with
+      CVE‑2025‑24813.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-08-07'
+    notes: 'https://lists.apache.org/thread/9510k5p5zdvt9pkkgtyp85mvwxo2qrly ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2026-34486'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2026-34486
+  - description: HTTP/2 contains a rapid reset vulnerability that allows for a distributed denial-of-service
+      attack (DDoS).
+    required_action: Apply mitigations per vendor instructions, follow applicable BOD 22-01
+      guidance for cloud services, or discontinue use of the product if mitigations are unavailable.
+    due_date: !!timestamp '2023-10-31'
+    notes: 'This vulnerability affects a common open-source component, third-party library,
+      or protocol used by different products. For more information, please see: HTTP/2 Rapid
+      Reset Vulnerability, CVE-2023-44487 | CISA: https://www.cisa.gov/news-events/alerts/2023/10/10/http2-rapid-reset-vulnerability-cve-2023-44487;
+      https://blog.cloudflare.com/technical-breakdown-http2-rapid-reset-ddos-attack/;  https://nvd.nist.gov/vuln/detail/CVE-2023-44487'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2023-44487
+status: Published
+date_published: '2026-08-12 16:46:19+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
