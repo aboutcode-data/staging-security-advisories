@@ -1,0 +1,74 @@
+advisory_id: CLSA-2026-1789641466
+datasource_id: tuxcare/CLSA-2026-1789641466
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-54874
+summary: |
+  Fix CVE(s): CVE-2026-54874
+  * SECURITY UPDATE: avoid buffering the whole DTLS read buffer for a record
+       arriving early for the next epoch (ssl/record/rec_layer_d1.c)
+       - debian/patches/CVE-2026-54874.patch: dtls1_buffer_record() took over the
+         entire live read buffer for every queued record and allocated a fresh
+         one, pinning about 16.7 KB of heap per queued record however small the
+         record actually was, across three queues capped at 100 entries each;
+         copy only the record's own on-wire bytes into a right-sized allocation
+         and restore them into the live read buffer on retrieval, in
+         ssl/record/rec_layer_d1.c, ssl/record/record.h and
+         ssl/record/ssl3_record.c
+       - CVE-2026-54874
+     * Stop 30-test_afalg.t failing the armel build
+       - debian/rules: exclude that one test recipe on armel, where the builder's
+         io_setup(2) is not implemented so the AF_ALG engine cannot be exercised;
+         the engine is still built and shipped and every other architecture still
+         runs the test
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libssl-dev?distro=debian-11
+    affected_versions: vers:deb/<1.1.1w-0+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.1.1w-0+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl-dev@1.1.1w-0%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libssl-doc?distro=debian-11
+    affected_versions: vers:deb/<1.1.1w-0+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.1.1w-0+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl-doc@1.1.1w-0%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libssl1.1?distro=debian-11
+    affected_versions: vers:deb/<1.1.1w-0+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.1.1w-0+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libssl1.1@1.1.1w-0%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/openssl?distro=debian-11
+    affected_versions: vers:deb/<1.1.1w-0+deb11u8+tuxcare.els1
+    fixed_versions: vers:deb/1.1.1w-0+deb11u8+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/openssl@1.1.1w-0%2Bdeb11u8%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789641466.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-54874
+    reference_type:
+    reference_id: CVE-2026-54874
+exploits: []
+status: Published
+date_published: '2026-09-17 10:37:57+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

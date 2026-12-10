@@ -1,0 +1,75 @@
+advisory_id: CLSA-2026-1789786148
+datasource_id: tuxcare/CLSA-2026-1789786148
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-53793
+  - CVE-2026-70454
+  - CVE-2026-70464
+summary: |
+  rsync: Fix of 4 CVEs
+  - CVE-2026-53793: confine a daemon module whose path carries a "/./" inner
+    boundary marker to the inner module root rather than only to the kernel
+    chroot, by widening the single predicate every confined wrapper, the secure
+    symlink handling and the directory scan test, so a symlink inside the module
+    can no longer reach a sibling that is inside the chroot but outside the
+    module; also sanitize the peer-supplied basis name on the client
+  - CVE-2026-70454: require CA verification for the gnutls and stunnel backends
+    of the rsync-ssl helper and bind the server certificate to the requested
+    host, so an on-path attacker can no longer present a certificate valid for
+    another name; validate the hostname before it reaches the TLS client
+  - CVE-2026-70464: bound the peer-driven daemon handshake with an absolute
+    deadline armed before any peer input is read, so an unauthenticated client
+    can no longer hold a connection slot open past "max connections" by
+    stalling the greeting or trickling arguments
+  - NOTE, behaviour change from the CVE-2026-70454 fix: rsync-ssl is now
+    fail-closed for the backends that could not verify at all. With
+    RSYNC_SSL_TYPE=gnutls or stunnel and RSYNC_SSL_CA_CERT unset the helper
+    exits 1 instead of connecting without verification; set
+    RSYNC_SSL_ALLOW_INSECURE_GNUTLS=1 or RSYNC_SSL_ALLOW_INSECURE_STUNNEL=1 to
+    restore the old behaviour, and RSYNC_SSL_SKIP_HOSTNAME_CHECK=1 to keep CA
+    verification without the hostname binding. The default openssl path is
+    unchanged: it already verified, and still does
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/rsync?distro=almalinux-9.2
+    affected_versions: vers:rpm/<3.2.3-19.el9_2.tuxcare.els17
+    fixed_versions: vers:rpm/3.2.3-19.el9_2.tuxcare.els17
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync@3.2.3-19.el9_2.tuxcare.els17?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/rsync-daemon?distro=almalinux-9.2
+    affected_versions: vers:rpm/<3.2.3-19.el9_2.tuxcare.els17
+    fixed_versions: vers:rpm/3.2.3-19.el9_2.tuxcare.els17
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync-daemon@3.2.3-19.el9_2.tuxcare.els17?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/almalinux9.2esu/CLSA-2026-1789786148.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53788
+    reference_type:
+    reference_id: CVE-2026-53788
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53793
+    reference_type:
+    reference_id: CVE-2026-53793
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-70454
+    reference_type:
+    reference_id: CVE-2026-70454
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-70464
+    reference_type:
+    reference_id: CVE-2026-70464
+exploits: []
+status: Published
+date_published: '2026-10-08 18:36:31+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

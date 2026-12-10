@@ -1,0 +1,66 @@
+advisory_id: CLSA-2026-1792021687
+datasource_id: tuxcare/CLSA-2026-1792021687
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2024-47540
+  - CVE-2024-47606
+  - CVE-2024-47607
+  - CVE-2024-47613
+  - CVE-2026-53705
+summary: |
+  gstreamer1-plugins-good: Fix of 4 CVEs
+  - rebase onto Oracle 1.10.4-2.0.5.el7_9
+  - the vendor fixes in this build: CVE-2024-47540, CVE-2024-47606, CVE-2024-47613.
+    Oracle labels its qtdemux Theora patch CVE-2024-47607, but that CVE is the
+    gst_opus_dec_parse_header overflow in gst-plugins-base; the patch carries
+    upstream f8e398c4, which is CVE-2024-47606 and is what this package needs
+  - drop 3 of the 4 TuxCare CVE backports, superseded by the vendor's own patches
+  - CVE-2026-53705: keep the TuxCare fix as a follow-up patch. The vendor's
+    Patch1007 protects the dec_data allocation but leaves the output-buffer size
+    computed in 32-bit arithmetic on this branch, because upstream's fix relies
+    on a gsize refactor 1.10.4 does not have
+  - restore the 18-byte WAVEFORMATEX offset that the vendor's Patch1003 dropped
+    while porting to the pre-2.67.4 glib API; without it every A_MS/ACM Matroska
+    track gets malformed codec_data
+  - keep BuildRequires: gtk-doc unbounded rather than Oracle's <= 1.25.1, which no
+    i686 buildroot can satisfy and which would split the generated documentation
+    between architectures
+  - require gstreamer1-plugins-base >= 1.10.4-2.0.3, the first of our builds in
+    which gst_video_info_set_format() returns the gboolean the vendor's Patch1004
+    tests
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/gstreamer1-plugins-good?distro=centos-7
+    affected_versions: vers:rpm/<1.10.4-2.0.5.el7.tuxcare.els1
+    fixed_versions: vers:rpm/1.10.4-2.0.5.el7.tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/gstreamer1-plugins-good@1.10.4-2.0.5.el7.tuxcare.els1?distro=centos-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/centos7els/CLSA-2026-1792021687.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-47540
+    reference_type:
+    reference_id: CVE-2024-47540
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-47606
+    reference_type:
+    reference_id: CVE-2024-47606
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-47613
+    reference_type:
+    reference_id: CVE-2024-47613
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53705
+    reference_type:
+    reference_id: CVE-2026-53705
+exploits: []
+status: Published
+date_published: '2026-10-14 23:48:08+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

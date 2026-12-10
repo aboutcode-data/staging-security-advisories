@@ -1,0 +1,202 @@
+advisory_id: CLSA-2026-1789730024
+datasource_id: tuxcare/CLSA-2026-1789730024
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2007-4559
+  - CVE-2022-45061
+  - CVE-2026-0672
+  - CVE-2026-0864
+  - CVE-2026-15308
+  - CVE-2026-3644
+  - CVE-2026-4224
+  - CVE-2026-4519
+summary: |
+  Fix of 8 CVEs
+  * Drop the (<< 1:6.0) version constraint on the libdb-dev build dependency
+       in debian/control.in and debian/control, matching debian10els. Bullseye
+       ships only libdb-dev 5.3.1+nmu1, so the constraint excludes nothing, and
+       the builder's pbuilder-satisfydepends misreads the '<<' relation as a
+       build-profile restriction and skips installing the package entirely.
+     * SECURITY UPDATE: directory traversal when extracting tar archives
+       - debian/patches/CVE-2007-4559.patch: add the PEP 706 extraction filter
+         API to Lib/tarfile.py, providing the fully_trusted, tar and data
+         filters, the FilterError exception hierarchy, the TarFile.
+         extraction_filter attribute and the filter= argument to extract() and
+         extractall(), so that callers can reject members that would escape the
+         destination directory. Includes the upstream follow-ups gh-149486 and
+         gh-155999, which validate the written link target and normalise a
+         member name that leaves the destination and comes back. The filters
+         remain opt-in and do not contain a member extracted at errorlevel=0
+         or through makelink()'s hardlink fallback; see the patch header
+       - CVE-2007-4559
+     * SECURITY UPDATE: quadratic complexity in IDNA decoding
+       - debian/patches/CVE-2022-45061.patch: replace the per-character
+         'for c in RandAL: if c:' BIDI loop in nameprep() with a single
+         'if any(RandAL):' test in Lib/encodings/idna.py, so the RandALCat
+         checks run once instead of once per character, restoring linear
+         behaviour
+       - CVE-2022-45061
+     * SECURITY UPDATE: control character injection via http cookies
+       - debian/patches/CVE-2026-0672.patch: reject control characters in
+         Morsel keys, values, coded values and reserved attributes in
+         Lib/Cookie.py
+       - CVE-2026-0672
+     * SECURITY UPDATE: incomplete fix for the http cookie control character
+       injection
+       - debian/patches/CVE-2026-3644.patch: apply the same control character
+         rejection to Morsel.update() and js_output() in Lib/Cookie.py, which
+         the previous fix left unguarded
+       - CVE-2026-3644
+     * SECURITY UPDATE: configuration file injection via carriage returns in
+       written option values
+       - debian/patches/CVE-2026-0864.patch: normalise CR and CRLF, and not
+         only LF, into '\n\t' continuation lines when writing option values in
+         RawConfigParser.write() in Lib/ConfigParser.py, so that an
+         attacker-controlled value can no longer inject additional sections,
+         keys and values into the written file
+       - CVE-2026-0864
+     * SECURITY UPDATE: C stack overflow parsing deeply nested content models
+       - debian/patches/CVE-2026-4224.patch: guard conv_content_model() in
+         Modules/pyexpat.c with Py_EnterRecursiveCall(), so that a deeply
+         nested element declaration raises RuntimeError instead of crashing
+         the interpreter
+       - CVE-2026-4224
+     * SECURITY UPDATE: argument injection via leading dashes in browser URLs
+       - debian/patches/CVE-2026-4519.patch: reject URLs beginning with a dash
+         in BaseBrowser._check_url() in Lib/webbrowser.py, so that a URL can no
+         longer be passed to the browser process as an option
+       - CVE-2026-4519
+     * SECURITY UPDATE: CPU denial-of-service in html.parser.HTMLParser via
+       repeated unterminated markup declarations in incremental parsing
+       - debian/patches/CVE-2026-15308.patch: accumulate incrementally fed data
+         in a list and only join and parse it once enough has piled up, in
+         Lib/HTMLParser.py
+       - CVE-2026-15308
+impacted_packages:
+  - purl: pkg:deb/tuxcare/idle-python2.7?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/idle-python2.7@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpython2.7?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpython2.7@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpython2.7-dev?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpython2.7-dev@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpython2.7-minimal?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpython2.7-minimal@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpython2.7-stdlib?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpython2.7-stdlib@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpython2.7-testsuite?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpython2.7-testsuite@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python2.7?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python2.7@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python2.7-dev?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python2.7-dev@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python2.7-doc?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python2.7-doc@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python2.7-examples?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python2.7-examples@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/python2.7-minimal?distro=debian-11
+    affected_versions: vers:deb/<2.7.18-8+deb11u1+tuxcare.els1
+    fixed_versions: vers:deb/2.7.18-8+deb11u1+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/python2.7-minimal@2.7.18-8%2Bdeb11u1%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1789730024.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2007-4559
+    reference_type:
+    reference_id: CVE-2007-4559
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2022-45061
+    reference_type:
+    reference_id: CVE-2022-45061
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-0864
+    reference_type:
+    reference_id: CVE-2026-0864
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-15308
+    reference_type:
+    reference_id: CVE-2026-15308
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-3644
+    reference_type:
+    reference_id: CVE-2026-3644
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-4224
+    reference_type:
+    reference_id: CVE-2026-4224
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-4519
+    reference_type:
+    reference_id: CVE-2026-4519
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-4786
+    reference_type:
+    reference_id: CVE-2026-4786
+exploits: []
+status: Published
+date_published: '2026-09-18 11:13:46+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

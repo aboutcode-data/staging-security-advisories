@@ -1,0 +1,82 @@
+advisory_id: CLSA-2026-1791892215
+datasource_id: tuxcare/CLSA-2026-1791892215
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-54370
+summary: |
+  Fix CVE(s): CVE-2026-54370
+  * SECURITY UPDATE: TOCTOU symlink traversal in getfacl, setfacl and chacl
+       - debian/patches/CVE-2026-54370.patch: walk trees through directory file
+         descriptors and act on the final pathname component with symlink-safe
+         calls in tools/getfacl.c, tools/setfacl.c, tools/do_set.c and
+         tools/chacl.c
+       - the *at() ACL operations the hardened tools need are private helpers in
+         tools/acl_at.c, so libacl's public ABI and installed headers are
+         unchanged
+       - setfacl --restore is symlink-safe only when invoked with -P: without it
+         the backup's pathnames are still resolved by name, so stat, chown,
+         chmod and the ACL write still follow symlinks; upstream's warning about
+         that is built out with --disable-unsafe-restore-warnings, so --restore
+         output is unchanged for scripts that parse stderr
+       - getfacl -P and setfacl -P now fail with ELOOP on a symlink argument
+         instead of silently ignoring it
+       - in the recursive default mode a toplevel symlink-to-directory argument
+         is now descended into, where 2.2.53 applied to the toplevel entry only;
+         'setfacl -R <symlink-to-dir>' therefore writes to the whole subtree
+         (upstream 2.4.0 walk_tree semantics)
+       - chacl on a symlink given on the command line now fails with "Operation
+         not supported" instead of acting on the symlink's target
+       - getfacl no longer strips a leading './' from pathnames, so
+         'getfacl -R ./dir' prints '# file: ./dir' for the toplevel entry
+       - the symlink-safe paths need /proc mounted: without it getfacl and
+         setfacl warn and then fail with EACCES ("Permission denied"), instead
+         of falling back to the ACL derived from the file mode, which would
+         drop every named entry and still exit successfully
+       - debian/rules: configure with --disable-unsafe-restore-warnings, and
+         skip test/root/permissions.test and test/root/setfacl.test on build
+         hosts whose build tree is not reachable by unprivileged users, where
+         they fail regardless of this patch
+       - CVE-2026-54370
+impacted_packages:
+  - purl: pkg:deb/tuxcare/acl?distro=debian-11
+    affected_versions: vers:deb/<2.2.53-10+tuxcare.els1
+    fixed_versions: vers:deb/2.2.53-10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/acl@2.2.53-10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libacl1?distro=debian-11
+    affected_versions: vers:deb/<2.2.53-10+tuxcare.els1
+    fixed_versions: vers:deb/2.2.53-10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libacl1@2.2.53-10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libacl1-dev?distro=debian-11
+    affected_versions: vers:deb/<2.2.53-10+tuxcare.els1
+    fixed_versions: vers:deb/2.2.53-10+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libacl1-dev@2.2.53-10%2Btuxcare.els1?distro=debian-11
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian11els/CLSA-2026-1791892215.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-54370
+    reference_type:
+    reference_id: CVE-2026-54370
+exploits: []
+status: Published
+date_published: '2026-10-13 11:50:17+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
