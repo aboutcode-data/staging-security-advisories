@@ -1,0 +1,112 @@
+advisory_id: GHSA-cxjx-4v5m-2vfx
+datasource_id: github_osv/GHSA-cxjx-4v5m-2vfx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cxjx-4v5m-2vfx/GHSA-cxjx-4v5m-2vfx.json
+aliases:
+  - CVE-2026-144417
+summary: |
+  JimuReport password-less shares expose unauthenticated SQL injection in /jmreport/qurestSql
+  ### Summary
+
+  The dataset-preview endpoint `POST /jmreport/qurestSql` substitutes request parameters into the dataset SQL (`jimu_report_db.db_dyn_sql`, e.g. `select * from rep_demo_order_product where order_fk_id = '${orderId}'`) using **raw string replacement — no binding, no escaping — in current jimureport 2.5.2** (latest release, 2026-09-08). This is the same defective substitution class as CVE-2023-1454.
+
+  Since the 1.9.x hardening the endpoint is no longer reachable by anonymous callers directly: `JimuReportTokenInterceptor` rejects requests without a valid token. However the interceptor's share logic (`isSharingEffective`) resolves the report behind the requested `apiSelectId` (`jimu_report_db → jimu_report_id`) and grants access when **that report has any active share without a share token** — i.e. an ordinary public dashboard link. Public share links are distributed to end users by design, so on any deployment that has shared a report without password protection (the common case), an unauthenticated attacker can:
+
+  1. obtain the report's dataset configuration anonymously through the share-whitelisted `POST /jmreport/getQueryInfo` (dataset ids / `apiSelectId`s are embedded in the report JSON),
+  2. reach `qurestSql` in the share context,
+  3. inject through the `${param}` placeholders.
+
+  ### Proof of Concept
+
+  Reproduced on a default local install (jimureport-spring-boot4-starter 2.5.2 + jeecg-boot 3.9.5 HEAD). Preparation: one active password-less share row for a report that owns a parameterized SQL dataset (`... where order_fk_id = '${orderId}'`). Then, **with no token at all**:
+
+  ```
+  POST /jeecg-boot/jmreport/qurestSql
+  {"apiSelectId":"<datasetId>","orderId":"1001"}
+  → 200, 19 rows                       (baseline, value matches nothing real)
+
+  POST /jeecg-boot/jmreport/qurestSql
+  {"apiSelectId":"<datasetId>","orderId":"X' or '1'='1"}
+  → 200, 37 rows                       (entire table — injection)
+  ```
+
+  Boolean-blind extraction of `sys_user` credentials (row-count oracle; `select`/`union` are not on the jimureport keyword blacklist, and no error-based technique is needed):
+
+  ```
+  {"apiSelectId":"...","orderId":"X' or (select substring(password,1,1) from sys_user where username='admin')='c"}
+  → 37 rows   (TRUE: admin's password hash starts with 'c'; any other guess → 0 rows)
+  ```
+
+  Iterating `substring(password,n,1)` extracts the full hash offline through a clean row-count oracle.
+
+  ### Notes on the security filter
+
+  The jimureport-side `SqlInjectionUtil` keyword list does not contain `select`, `union`, `and`, `or`, `substring` etc., and the checks that do exist are only invoked on specific code paths; the boolean technique above passes untouched. Error-based functions (`extractvalue`, `updatexml`) are filtered, which is why the row-count oracle is used instead.
+
+  ### Impact
+
+  - On any deployment with at least one active password-less share: **unauthenticated boolean-blind SQL injection into the report datasource**, enabling extraction of arbitrary data from that connection (on default installs the shared datasource is the main application database, so `sys_user` and `sys_data_source` are reachable, as demonstrated).
+  - Share links are routinely created without tokens for public dashboards, so the precondition is realistic and permanent, not a corner case.
+
+  ### Suggested remediation
+
+  1. Bind dataset parameters via PreparedStatement placeholders instead of string substitution in `qurestechSql` (and the same substitution used by `/jmreport/show` rendering);
+  2. Require share tokens to be validated against the *specific dataset/`apiSelectId`* being queried (the current check only binds the share to the report, then grants all share-whitelisted endpoints for that report);
+  3. Add `and`/`or`/`substring`/`select`/`union` to the jimureport blacklist as defense-in-depth, or adopt the grammar-whitelist approach used in the main application.
+
+  ### Related
+
+  - CVE-2023-1454 — same endpoint, historically exploited pre-hardening; the authentication gate added afterwards does not address the underlying raw substitution, which persists in 2.5.2.
+  - My other private report on `/drag/onlDragDatasetHead/getTotalData` documents the sibling weakness in the drag module (validator/template key mismatch) — the shared root pattern is "template consumes keys that validation never sees".
+
+  ### Notes
+
+  - jimureport 2.5.2 is the latest release (Maven, 2026-09-08) and jeecg-boot 3.9.5 HEAD at reporting time; no public report of this share-context vector found as of 2026-09-16.
+  - All testing was performed against a locally built instance; no third-party systems were touched; no public disclosure.
+impacted_packages:
+  - purl: pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter
+    affected_versions: vers:maven/<2.5.4
+    fixed_versions: vers:maven/2.5.4
+    affected_packages:
+      - pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter@2.5.0
+      - pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter@2.5.1
+      - pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter@2.5.2
+      - pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter@2.5.3
+    fixed_packages:
+      - pkg:maven/org.jeecgframework.jimureport/jimureport-spring-boot4-starter@2.5.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:N/SC:H/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cxjx-4v5m-2vfx/GHSA-cxjx-4v5m-2vfx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-89
+references:
+  - url: https://github.com/jeecgboot/JeecgBoot
+    reference_type:
+    reference_id:
+  - url: https://github.com/jeecgboot/JeecgBoot/security/advisories/GHSA-cxjx-4v5m-2vfx
+    reference_type:
+    reference_id:
+  - url: https://github.com/jeecgboot/jimureport/releases/tag/v2.5.4
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-144417
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-04 22:08:39+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

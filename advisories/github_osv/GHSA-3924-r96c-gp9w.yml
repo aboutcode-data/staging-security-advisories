@@ -1,0 +1,141 @@
+advisory_id: GHSA-3924-r96c-gp9w
+datasource_id: github_osv/GHSA-3924-r96c-gp9w
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-3924-r96c-gp9w/GHSA-3924-r96c-gp9w.json
+aliases:
+  - CVE-2026-141514
+summary: |
+  minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache
+  ### Summary
+
+  minimatch's module-global matcher cache can be poisoned by a `__proto__` key in the `options` object passed to `minimatch()`. `optionsKey()` scores that key the same as no options at all, while `copyOptions()`'s bare `for...in` loop re-parents its copy onto the attacker's prototype instead of copying it as an own property — one caller doing this is enough to flip the cached matcher's case-sensitivity for every later, unrelated caller matching the same pattern string.
+
+
+  ### Details
+
+  `src/index.ts:229-234`, `optionsKey()` has no `case '__proto__'`, so it falls through to `default` and contributes weight `0`:
+
+  ```ts
+  const optionsKey = (o: MinimatchOptions): number | string => {
+    for (const k in o) {
+      switch (k) {
+        // ... no 'case "__proto__":' branch ...
+        default:
+          n += (booleanWeights.get(k) ?? 0) * tri(v)
+  ```
+
+  `src/index.ts:291-296`, `copyOptions()` copies with a plain assignment, not `Object.defineProperty`, so `__proto__` runs through the real setter instead of landing as an own key:
+
+  ```ts
+  const copyOptions = (o?: MinimatchOptions) => {
+    const copy: Record<string, unknown> = {}
+    for (const k in o) copy[k] = (o as Record<string, unknown>)[k]
+    return copy as MinimatchOptions
+  }
+  ```
+
+  `cachedMinimatch()` (`src/index.ts:298-323`) then stores the `Minimatch` built from the poisoned `copyOptions(options)` under the key `optionsKey(options)` returns — the same key a later, option-less call will look up. Neither function has the one missing check that matters here: special-case `__proto__` before it reaches assignment.
+
+
+  ### Proof of concept
+
+  ```js
+  import { minimatch } from 'minimatch'
+
+  const smuggled = JSON.parse('{"__proto__":{"nocase":true}}')
+  // attacker's own call — nocase takes effect for them
+  const r1 = minimatch(file, patternLower, smuggled)
+  ...
+  ```
+
+  Then, with no knowledge of the call above, a second, fully-trusted caller matches the same pattern with zero options:
+
+  ```js
+  // SEPARATE caller, SAME pattern string, DEFAULT options
+  const r2 = minimatch(file, patternLower)
+  ```
+
+  ## Result
+
+  ```
+  minimatch("FOO-....TXT", "foo-....txt", smuggled) = true
+  minimatch("FOO-....TXT", "foo-....txt")  [no options]  = true  (expected false)
+  minimatch(<untouched UPPER>, <untouched lower pattern>) [no options] = false  (expected false)
+  cache-poisoned: true
+  global Object.prototype polluted: NO
+  ```
+
+  `r2 = true` is the proof: a second, independent call with no options at all gets back the attacker's poisoned matcher. The untouched-pattern control stays `false`, and `Object.prototype` itself is never touched — this is cache poisoning, not classic global prototype pollution.
+
+
+  ### Impact
+
+  Any process that relies on the default, process-global `minimatch()` cache to evaluate security-relevant patterns (allow/deny lists, package-name filters) loses the integrity of that decision the moment one code path builds `options` from untrusted JSON — README.md's own stated default, "compared case sensitively, unless `nocase:true` is set," breaks for a bystander caller. This is not remote code execution and not data disclosure — it's a single boolean match-outcome flip, scoped to the shared cache, that persists until the entry is evicted.
+
+  ## Suggested Fix
+
+  ```ts
+  // copyOptions(): never let __proto__ become the copy's own prototype
+  const copyOptions = (o?: MinimatchOptions) => {
+    const copy = Object.create(null) as Record<string, unknown>
+    for (const k in o) if (k !== '__proto__') copy[k] = (o as Record<string, unknown>)[k]
+    return copy as MinimatchOptions
+  }
+  ```
+impacted_packages:
+  - purl: pkg:github/isaacs/minimatch
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/isaacs/minimatch
+        commit: 1c1198638b1df8fa0d688b55380bbfbe59fee908
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/minimatch
+    affected_versions: vers:npm/>=11.0.6|<=11.0.9
+    fixed_versions: vers:npm/11.0.10
+    affected_packages:
+      - pkg:npm/minimatch@11.0.6
+      - pkg:npm/minimatch@11.0.7
+      - pkg:npm/minimatch@11.0.8
+      - pkg:npm/minimatch@11.0.9
+    fixed_packages:
+      - pkg:npm/minimatch@11.0.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-3924-r96c-gp9w/GHSA-3924-r96c-gp9w.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1321
+references:
+  - url: https://github.com/isaacs/minimatch
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/minimatch/commit/1c1198638b1df8fa0d688b55380bbfbe59fee908
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/minimatch/security/advisories/GHSA-3924-r96c-gp9w
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-141514
+    reference_type:
+    reference_id: CVE-2026-141514
+exploits: []
+status: Published
+date_published: '2026-12-04 21:52:16+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

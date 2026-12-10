@@ -1,0 +1,108 @@
+advisory_id: GHSA-jjv7-h974-mjch
+datasource_id: github_osv/GHSA-jjv7-h974-mjch
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-jjv7-h974-mjch/GHSA-jjv7-h974-mjch.json
+aliases:
+  - CVE-2026-145366
+summary: |
+  Istio: Workload identity impersonation via a mis-encoded SAN when using an external certificate signer
+  ### Summary
+
+  A URI SAN is a context-specific, primitive GeneralName with tag number 6 (identifier octet `0x86`). `ExtractIDsFromSAN` ([san.go](https://github.com/istio/istio/blob/1.32.0/security/pkg/pki/util/san.go#L149-L194)) matched on the tag number alone, ignoring the ASN.1 class and the constructed bit, and an unmapped tag fell through to a DNS identity. So an entry in another class with tag 6 (application-class `0x46`), a constructed `0xa6`, or a `spiffe://` value carried in a dNSName/rfc822Name slot was returned as an identity. Go `crypto/x509` and the TLS layer surface only the single legitimate URI, so TLS verification and the signer's own authorization check never see the extra entry.
+
+  The signer authorizes only the real identity, the issuer copies the whole SAN into the leaf, and istiod's client-certificate authenticator (CA gRPC server and XDS mTLS) then acts on the extra one. The impersonated identity can be any namespace/service account that passes the Kubernetes SubjectAccessReview for listing secrets in that namespace, not only istiod's. The built-in Istio CA and plugged-in `cacerts` are not affected, since istiod builds the SAN from the authenticated caller.
+
+  Fixes are available in 1.30.9, 1.31.5 and 1.32.1.
+
+  ### Details
+
+  A URI SAN is a context-specific, primitive GeneralName with tag number 6 (identifier octet `0x86`). `ExtractIDsFromSAN` ([san.go](https://github.com/istio/istio/blob/1.32.0/security/pkg/pki/util/san.go#L149-L194)) matched on the tag number alone, ignoring the ASN.1 class and the constructed bit, and an unmapped tag fell through to a DNS identity. So an entry in another class with tag 6 (application-class `0x46`), a constructed `0xa6`, or a `spiffe://` value carried in a dNSName/rfc822Name slot was returned as an identity. Go `crypto/x509` and the TLS layer surface only the single legitimate URI, so TLS verification and the signer's own authorization check never see the extra entry. ztunnel's `x509-parser` decodes `0xa6` as a second valid URI in `identities()` ([certificate.rs](https://github.com/istio/ztunnel/blob/release-1.32/src/tls/certificate.rs)).
+
+  The signer authorizes only the real identity, the issuer copies the whole SAN into the leaf, and istiod (CA gRPC and XDS mTLS authenticator) and ztunnel (HBONE peer identity) then act on the extra one. The impersonated identity can be any namespace/service account that passes the Kubernetes SubjectAccessReview for listing secrets in that namespace, not only istiod's. The built-in Istio CA and plugged-in `cacerts` are not affected, since istiod builds the SAN from the authenticated caller.
+
+  Fixes are available in 1.30.9, 1.31.5 and 1.32.1 (istiod and ztunnel).
+
+  ### Workarounds
+
+  Use the built-in Istio CA or plugged-in `cacerts`, or an external signer that issues only the exact authorized URI SAN and rejects any extra or mis-encoded entry. For cert-manager `istio-csr` see GHSA-4j63-6mgw-6w6j.
+
+
+  ### Proof of concept
+
+  On a cluster using cert-manager `istio-csr` with the CA Issuer:
+
+  1. From a pod with its `istio-ca`-audience token, build a CSR whose SAN holds two entries: its real `spiffe://<td>/ns/<ns>/sa/<sa>` as a normal URI (`0x86`), and `spiffe://<td>/ns/istio-system/sa/istiod` encoded with a mis-matched tag (`0x46` or `0xa6`).
+  2. Submit the CSR to `istio-csr`. It authorizes only the real identity and issues a certificate keeping both entries. Re-encoding the second entry as a normal `0x86` URI yields `Unauthenticated`.
+  3. Present the leaf to istiod and fetch the target secret over SDS.
+
+  Reproduced on istiod 1.31.3, `istio-csr` 0.19.1 and cert-manager 1.21.3.
+
+  ### Impact
+
+  A workload retrieves a protected TLS private key across a namespace boundary. Where the mesh signing key is reachable through SDS for an impersonated account (the documented namespaced CA Issuer layout), the attacker recovers the active CA key and can mint trusted identities mesh-wide.
+
+  Reported by Dave Aitel, OpenAI Security Research.
+impacted_packages:
+  - purl: pkg:github/istio/istio
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/istio/istio
+        commit: 6e4ddf6a3be305a4962b044d44ed496ac9c8f6c5
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: bb2b5b93fe0eb525c307b4f62fa98a01bc4dfd39
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 6f9191f841d3a4c5514590db09c3eab33cddf4d5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-jjv7-h974-mjch/GHSA-jjv7-h974-mjch.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-436
+references:
+  - url: https://github.com/istio/istio
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/6e4ddf6a3be305a4962b044d44ed496ac9c8f6c5
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/6f9191f841d3a4c5514590db09c3eab33cddf4d5
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/bb2b5b93fe0eb525c307b4f62fa98a01bc4dfd39
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.30.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.31.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.32.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/security/advisories/GHSA-jjv7-h974-mjch
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-04 23:01:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

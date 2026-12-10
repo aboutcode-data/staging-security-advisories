@@ -1,0 +1,383 @@
+advisory_id: GHSA-c6wh-w8c3-cv3g
+datasource_id: github_osv/GHSA-c6wh-w8c3-cv3g
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-c6wh-w8c3-cv3g/GHSA-c6wh-w8c3-cv3g.json
+aliases:
+  - CVE-2026-144291
+summary: |
+  Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces
+  ### Summary
+
+  `glob`'s `ignore` option composes an absolute ignore pattern by pasting the
+  resolved `root`/`cwd` path into a glob *string*, then re-parsing that string
+  with `minimatch`. The path is escaped with `minimatch`'s `escape()`, but
+  `escape()` only escapes `{` and `}` when `magicalBraces` is enabled — which
+  `glob` does not do. A root path containing braces is therefore brace-expanded
+  during re-parsing, and the resulting ignore pattern no longer matches the real
+  path. The exclusion is silently dropped and the excluded file is returned.
+
+  ### Root cause
+
+  `src/ignore.ts:84-88`
+
+  ```ts
+  const slashRoot = cwd?.resolve(root ?? '/').fullpath() ?? '/'
+  this.slashRoot = escape(
+    slashRoot.replace(/\\/g, '/').replace(/\/$/, ''),
+    { windowsPathsNoEscape },        // <-- no `magicalBraces`
+  )
+  ```
+
+  `src/ignore.ts:121-125`
+
+  ```ts
+  const glob =
+    p.root() === '/' ?
+      `${this.slashRoot}/${p.rest()?.globString() ?? ''}`
+    : p.globString()
+  const m = new Minimatch(glob, this.mmopts)   // <-- brace expansion happens here
+  ```
+
+  The composed string is parsed as a glob, so `{7,8}` becomes two alternatives.
+
+  ### Why this is a vulnerability and not a cosmetic issue
+
+  The `root` option exists precisely so that absolute patterns and absolute
+  ignore rules are anchored at a chosen directory. The two code paths handle
+  `root` differently:
+
+  | path | `root` handling | braces in root |
+  |---|---|---|
+  | pattern (`src/processor.ts`) | `t.resolve(this.opts.root)` — **path resolution** | works correctly |
+  | ignore (`src/ignore.ts`) | pasted into a **glob string** | silently broken |
+
+  So the *pattern* still finds the file at the literal path, while the *ignore*
+  rule that was supposed to exclude it stops matching. The caller asked for
+  `ignore: ['/skip.log']` anchored at `root` and did not get it.
+
+  ### Impact
+
+  `ignore` is routinely used to exclude secrets, credentials, lockfiles, build
+  artifacts, or tenant-scoped paths. When the rule is dropped, those files are
+  returned to the caller instead.
+
+  The trigger is the *path*, not the ignore pattern, so it is reachable when the
+  root/cwd path is derived from externally supplied data (tenant id, project
+  name, upload directory, archive extraction path).
+
+  ### Reproduction
+
+  ```js
+  import { Volume, createFsFromVolume } from 'memfs'
+  import { glob } from 'glob'
+
+  const vol = new Volume()
+  const fs = createFsFromVolume(vol)
+  vol.fromJSON({
+    '/root{7,8}/keep.txt': 'x',
+    '/root{7,8}/skip.log': 'x',
+  })
+
+  const res = await glob('*', {
+    cwd: '/root{7,8}',
+    root: '/root{7,8}',
+    fs,
+    ignore: ['/skip.log'],
+    platform: 'posix',
+  })
+
+  console.log(res)   // [ 'keep.txt', 'skip.log' ]  <-- skip.log should be ignored
+  ```
+
+  Control with a plain root path:
+
+  ```js
+  vol.fromJSON({ '/root/keep.txt': 'x', '/root/skip.log': 'x' })
+  await glob('*', {
+    cwd: '/root', root: '/root', fs, ignore: ['/skip.log'], platform: 'posix',
+  })
+  // [ 'keep.txt' ]  <-- ignore correctly enforced
+  ```
+
+  ### Mechanism proof
+
+  ```js
+  const { Ignore } = await import('glob')
+  const { PathScurryPosix } = await import('path-scurry')
+
+  const ig = new Ignore(['/skip.log'], { platform: 'posix', root: '/root{7,8}' }, scurry.cwd)
+  ig.slashRoot                    // "/root{7,8}"
+  ig.absolute[0].set              // [['', 'root7', 'skip.log'], ['', 'root8', 'skip.log']]
+  ig.absolute[0].match('/root{7,8}/skip.log')  // false  <-- the real path
+  ig.absolute[0].match('/root7/skip.log')      // true   <-- a path that does not exist
+  ```
+
+  ## Fix
+
+  Both issues are in `src/ignore.ts`. A minimal change closes them:
+
+  ```diff
+       this.mmopts = {
+  +      braceExpandMax: 10_000,
+         dot: true,
+         nobrace,
+         nocase,
+  @@
+       this.slashRoot = escape(
+         slashRoot.replace(/\\/g, '/').replace(/\/$/, ''),
+  -      { windowsPathsNoEscape },
+  +      { magicalBraces: true, windowsPathsNoEscape },
+       )
+  ```
+
+  - `magicalBraces: true` makes `escape()` escape `{` and `}` as well, so the
+    composed path stays literal and is not brace-expanded on re-parse.
+  - `braceExpandMax: 10_000` makes the ignore path use the same limit as the
+    pattern path.
+
+  Verified: with this patch the ignore matcher becomes
+  `[['', 'root{7,8}', 'skip.log']]` (one row, literal), matches
+  `/root{7,8}/skip.log`, and the amplified ignore payload is rejected with the
+  same error as the pattern path.
+
+  Regression tests are in `test/ignore-braces.ts`; they fail against the
+  unpatched source and pass with the patch. The existing suite
+  (`test/ignore.ts`, `test/custom-ignore.ts`, `test/ignore-root.ts`,
+  `test/pattern.ts`, `test/root.ts`, `test/absolute.ts`) remains green: 167/167.
+
+  Tested on published `glob@14.0.4` (current HEAD f26bdac). Earlier versions not checked. Fixed in: 14.0.6
+
+  ### Related hardening (same file)
+  `src/ignore.ts:71-83` builds `mmopts` without `braceExpandMax`, while the pattern path sets `braceExpandMax: 10_000` (`src/glob.ts:528`). Ignore patterns therefore fall back to minimatch's 100_000 default. The patch above already includes this one-line change.
+impacted_packages:
+  - purl: pkg:npm/glob
+    affected_versions: vers:npm/<=14.0.5
+    fixed_versions: vers:npm/14.0.6
+    affected_packages:
+      - pkg:npm/glob@1.1.0
+      - pkg:npm/glob@2.0.7
+      - pkg:npm/glob@2.0.8
+      - pkg:npm/glob@2.0.9
+      - pkg:npm/glob@2.1.0
+      - pkg:npm/glob@3.0.0
+      - pkg:npm/glob@3.0.1
+      - pkg:npm/glob@3.1.0
+      - pkg:npm/glob@3.1.1
+      - pkg:npm/glob@3.1.2
+      - pkg:npm/glob@3.1.3
+      - pkg:npm/glob@3.1.4
+      - pkg:npm/glob@3.1.5
+      - pkg:npm/glob@3.1.6
+      - pkg:npm/glob@3.1.7
+      - pkg:npm/glob@3.1.9
+      - pkg:npm/glob@3.1.10
+      - pkg:npm/glob@3.1.11
+      - pkg:npm/glob@3.1.12
+      - pkg:npm/glob@3.1.13
+      - pkg:npm/glob@3.1.14
+      - pkg:npm/glob@3.1.15
+      - pkg:npm/glob@3.1.16
+      - pkg:npm/glob@3.1.17
+      - pkg:npm/glob@3.1.18
+      - pkg:npm/glob@3.1.19
+      - pkg:npm/glob@3.1.20
+      - pkg:npm/glob@3.1.21
+      - pkg:npm/glob@3.2.0
+      - pkg:npm/glob@3.2.1
+      - pkg:npm/glob@3.2.3
+      - pkg:npm/glob@3.2.4
+      - pkg:npm/glob@3.2.5
+      - pkg:npm/glob@3.2.6
+      - pkg:npm/glob@3.2.7
+      - pkg:npm/glob@3.2.8
+      - pkg:npm/glob@3.2.9
+      - pkg:npm/glob@3.2.10
+      - pkg:npm/glob@3.2.11
+      - pkg:npm/glob@4.0.0
+      - pkg:npm/glob@4.0.1
+      - pkg:npm/glob@4.0.2
+      - pkg:npm/glob@4.0.3
+      - pkg:npm/glob@4.0.4
+      - pkg:npm/glob@4.0.5
+      - pkg:npm/glob@4.0.6
+      - pkg:npm/glob@4.1.2-beta
+      - pkg:npm/glob@4.1.2
+      - pkg:npm/glob@4.1.3
+      - pkg:npm/glob@4.1.4
+      - pkg:npm/glob@4.1.5
+      - pkg:npm/glob@4.1.6
+      - pkg:npm/glob@4.2.0
+      - pkg:npm/glob@4.2.1
+      - pkg:npm/glob@4.2.2
+      - pkg:npm/glob@4.3.0
+      - pkg:npm/glob@4.3.1
+      - pkg:npm/glob@4.3.2
+      - pkg:npm/glob@4.3.3
+      - pkg:npm/glob@4.3.4
+      - pkg:npm/glob@4.3.5
+      - pkg:npm/glob@4.4.0
+      - pkg:npm/glob@4.4.2
+      - pkg:npm/glob@4.5.0
+      - pkg:npm/glob@4.5.1
+      - pkg:npm/glob@4.5.2
+      - pkg:npm/glob@4.5.3
+      - pkg:npm/glob@5.0.0
+      - pkg:npm/glob@5.0.1
+      - pkg:npm/glob@5.0.2
+      - pkg:npm/glob@5.0.3
+      - pkg:npm/glob@5.0.4
+      - pkg:npm/glob@5.0.5
+      - pkg:npm/glob@5.0.6
+      - pkg:npm/glob@5.0.7
+      - pkg:npm/glob@5.0.9
+      - pkg:npm/glob@5.0.10
+      - pkg:npm/glob@5.0.11
+      - pkg:npm/glob@5.0.12
+      - pkg:npm/glob@5.0.13
+      - pkg:npm/glob@5.0.14
+      - pkg:npm/glob@5.0.15
+      - pkg:npm/glob@6.0.1
+      - pkg:npm/glob@6.0.2
+      - pkg:npm/glob@6.0.3
+      - pkg:npm/glob@6.0.4
+      - pkg:npm/glob@7.0.0
+      - pkg:npm/glob@7.0.1
+      - pkg:npm/glob@7.0.3
+      - pkg:npm/glob@7.0.4
+      - pkg:npm/glob@7.0.5
+      - pkg:npm/glob@7.0.6
+      - pkg:npm/glob@7.1.0
+      - pkg:npm/glob@7.1.1
+      - pkg:npm/glob@7.1.2
+      - pkg:npm/glob@7.1.3
+      - pkg:npm/glob@7.1.4
+      - pkg:npm/glob@7.1.5
+      - pkg:npm/glob@7.1.6
+      - pkg:npm/glob@7.1.7
+      - pkg:npm/glob@7.2.0
+      - pkg:npm/glob@7.2.2
+      - pkg:npm/glob@7.2.3
+      - pkg:npm/glob@8.0.1
+      - pkg:npm/glob@8.0.2
+      - pkg:npm/glob@8.0.3
+      - pkg:npm/glob@8.1.0
+      - pkg:npm/glob@9.0.0
+      - pkg:npm/glob@9.0.1
+      - pkg:npm/glob@9.0.2
+      - pkg:npm/glob@9.1.0
+      - pkg:npm/glob@9.1.1
+      - pkg:npm/glob@9.1.2
+      - pkg:npm/glob@9.2.0
+      - pkg:npm/glob@9.2.1
+      - pkg:npm/glob@9.3.0
+      - pkg:npm/glob@9.3.1
+      - pkg:npm/glob@9.3.2
+      - pkg:npm/glob@9.3.3
+      - pkg:npm/glob@9.3.4
+      - pkg:npm/glob@9.3.5
+      - pkg:npm/glob@10.0.0
+      - pkg:npm/glob@10.1.0
+      - pkg:npm/glob@10.2.0
+      - pkg:npm/glob@10.2.1
+      - pkg:npm/glob@10.2.2
+      - pkg:npm/glob@10.2.3
+      - pkg:npm/glob@10.2.4
+      - pkg:npm/glob@10.2.5
+      - pkg:npm/glob@10.2.6
+      - pkg:npm/glob@10.2.7
+      - pkg:npm/glob@10.3.0
+      - pkg:npm/glob@10.3.1
+      - pkg:npm/glob@10.3.2
+      - pkg:npm/glob@10.3.3
+      - pkg:npm/glob@10.3.4
+      - pkg:npm/glob@10.3.5
+      - pkg:npm/glob@10.3.6
+      - pkg:npm/glob@10.3.7
+      - pkg:npm/glob@10.3.8
+      - pkg:npm/glob@10.3.9
+      - pkg:npm/glob@10.3.10
+      - pkg:npm/glob@10.3.11
+      - pkg:npm/glob@10.3.12
+      - pkg:npm/glob@10.3.13
+      - pkg:npm/glob@10.3.14
+      - pkg:npm/glob@10.3.15
+      - pkg:npm/glob@10.3.16
+      - pkg:npm/glob@10.4.0
+      - pkg:npm/glob@10.4.1
+      - pkg:npm/glob@10.4.2
+      - pkg:npm/glob@10.4.3
+      - pkg:npm/glob@10.4.4
+      - pkg:npm/glob@10.4.5
+      - pkg:npm/glob@10.5.0
+      - pkg:npm/glob@11.0.0
+      - pkg:npm/glob@11.0.1
+      - pkg:npm/glob@11.0.2
+      - pkg:npm/glob@11.0.3
+      - pkg:npm/glob@11.1.0
+      - pkg:npm/glob@12.0.0
+      - pkg:npm/glob@13.0.0
+      - pkg:npm/glob@13.0.1
+      - pkg:npm/glob@13.0.2
+      - pkg:npm/glob@13.0.3
+      - pkg:npm/glob@13.0.4
+      - pkg:npm/glob@13.0.5
+      - pkg:npm/glob@13.0.6
+      - pkg:npm/glob@13.0.7
+      - pkg:npm/glob@14.0.0
+      - pkg:npm/glob@14.0.1
+      - pkg:npm/glob@14.0.2
+      - pkg:npm/glob@14.0.3
+      - pkg:npm/glob@14.0.4
+      - pkg:npm/glob@14.0.5
+    fixed_packages:
+      - pkg:npm/glob@14.0.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/isaacs/node-glob
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/isaacs/node-glob
+        commit: 17cb20749bc65a64ec44d40de2736cc587564866
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-c6wh-w8c3-cv3g/GHSA-c6wh-w8c3-cv3g.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-20
+  - CWE-693
+references:
+  - url: https://github.com/isaacs/node-glob
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/commit/17cb20749bc65a64ec44d40de2736cc587564866
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/releases/tag/v14.0.6
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-144291
+    reference_type:
+    reference_id: CVE-2026-144291
+  - url: https://github.com/isaacs/node-glob/security/advisories/GHSA-c6wh-w8c3-cv3g
+    reference_type: other
+    reference_id: GHSA-c6wh-w8c3-cv3g
+exploits: []
+status: Published
+date_published: '2026-12-04 21:47:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

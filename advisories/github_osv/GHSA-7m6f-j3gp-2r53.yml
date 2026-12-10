@@ -1,0 +1,124 @@
+advisory_id: GHSA-7m6f-j3gp-2r53
+datasource_id: github_osv/GHSA-7m6f-j3gp-2r53
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-7m6f-j3gp-2r53/GHSA-7m6f-j3gp-2r53.json
+aliases:
+  - CVE-2026-145236
+summary: |
+  Istio: AuthorizationPolicy conditions on request.headers[:authority] are bypassed by changing the host case
+  ### Summary
+
+  An AuthorizationPolicy `when` condition on `request.headers[:authority]` (or `request.headers[host]`) is matched case-sensitively, so a request with a differently-cased host bypasses it.
+
+  ### Details
+
+  `to.operation.hosts` has been matched case-insensitively since CVE-2021-39155, and GHSA-w44g-8m76-8gc5 did the same for methods. A `when` condition with `key: request.headers[:authority]` still goes through the generic header matcher and compiles to a case-sensitive Envoy `:authority` matcher. Envoy routes hosts case-insensitively, so a request for `ADMIN.example.com` reaches the `admin.example.com` route but does not match a DENY rule on `request.headers[:authority]`, or does match an ALLOW rule with `notValues`. `request.headers[host]` has the same issue, because Envoy maps the `host` header to `:authority`. HTTP/1.1 and HTTP/2 are both affected.
+
+  ### Patches
+  Fixes are available in 1.30.8 and 1.31.4
+
+
+  ### Workarounds
+
+  Use `to.operation.hosts` / `notHosts` instead of `when` conditions on `request.headers[:authority]` or `request.headers[host]`.
+
+  ### Proof of concept
+
+  1. Route `admin.example.com` through an ingress gateway to a backend.
+  2. Apply on the gateway:
+
+     ```yaml
+     apiVersion: security.istio.io/v1
+     kind: AuthorizationPolicy
+     metadata:
+       name: deny-admin
+       namespace: istio-system
+     spec:
+       selector:
+         matchLabels:
+           istio: ingressgateway
+       action: DENY
+       rules:
+       - when:
+         - key: request.headers[:authority]
+           values: ["admin.example.com"]
+     ```
+
+  3. `curl -H 'Host: admin.example.com' http://$GW/` returns 403; `curl -H 'Host: ADMIN.example.com' http://$GW/` reaches the backend.
+
+
+  ### Impact
+
+  Authorization bypass. A client can reach a host that an AuthorizationPolicy is meant to deny by changing the case of the Host / :authority header. Only policies using `when` conditions on `request.headers[:authority]` or `request.headers[host]` are affected; `to.operation.hosts` is not.
+impacted_packages:
+  - purl: pkg:github/istio/istio
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/istio/istio
+        commit: 4f9c89717ca86bd65f8904f0800589500fde0c6d
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 86660fdfa037ccadcc9341299e5d66574ec3eec7
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 159ac99d3291f0e30f72464ec7138af3ffd0dcd9
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 56134aab6a8e7836a209ed813ec09376f31edcdd
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-7m6f-j3gp-2r53/GHSA-7m6f-j3gp-2r53.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-178
+references:
+  - url: https://github.com/istio/istio
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/159ac99d3291f0e30f72464ec7138af3ffd0dcd9
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/4f9c89717ca86bd65f8904f0800589500fde0c6d
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/56134aab6a8e7836a209ed813ec09376f31edcdd
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/86660fdfa037ccadcc9341299e5d66574ec3eec7
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/security/advisories/GHSA-7m6f-j3gp-2r53
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-145236
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.30.8
+    reference_type: other
+    reference_id: 1.30.8
+  - url: https://github.com/istio/istio/releases/tag/1.31.4
+    reference_type: other
+    reference_id: 1.31.4
+  - url: https://github.com/istio/istio/releases/tag/1.32.0
+    reference_type: other
+    reference_id: 1.32.0
+exploits: []
+status: Published
+date_published: '2026-12-04 22:11:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

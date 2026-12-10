@@ -1,0 +1,119 @@
+advisory_id: GHSA-8jw7-82jp-wr2c
+datasource_id: github_osv/GHSA-8jw7-82jp-wr2c
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8jw7-82jp-wr2c/GHSA-8jw7-82jp-wr2c.json
+aliases:
+  - CVE-2026-144421
+summary: |
+  Istio: istiod crash via AuthorizationPolicy with empty to or from entry in ambient mode
+  ### Summary
+
+  An AuthorizationPolicy with an empty `to` or `from` entry crashes istiod mesh-wide in ambient mode, and istiod crash-loops until the policy is removed.
+
+  ### Details
+
+  In ambient mode istiod converts each AuthorizationPolicy for ztunnel in handleRule (pilot/pkg/serviceregistry/ambient/authorization.go). It reads `to.operation` and `from.source` without a nil check, so a rule with `to: [{}]` or `from: [{}]` panics on a krt goroutine and takes istiod down. The CRD schema does not require `operation` or `source`, so only the validating webhook rejects these objects. When an AuthorizationPolicy is not validated, e.g. `global.configValidation=false`, an install without `istiod-default-validator` (no default revision) and an object with no `istio.io/rev` label, or the fail-open window before the webhook is ready, the object is stored and istiod crash-loops on every restart until it is deleted. The sidecar and waypoint path is not affected.
+
+  ### Patches
+
+  Fixes are available in 1.30.8 and 1.31.4
+
+  ### Workarounds
+
+  Keep the validating webhook enforcing for all AuthorizationPolicy objects (`global.configValidation=true`, and a default revision or `default` revision tag so `istiod-default-validator` exists). Delete the offending AuthorizationPolicy to recover.
+
+  ### Proof of concept
+
+  1. Install Istio with ambient mode and an AuthorizationPolicy path that skips validation (e.g. `--set values.global.configValidation=false`).
+  2. In any namespace, create:
+
+     ```yaml
+     apiVersion: security.istio.io/v1
+     kind: AuthorizationPolicy
+     metadata:
+       name: crash
+     spec:
+       rules:
+       - to:
+         - {}
+     ```
+
+
+  3. istiod panics with a nil pointer dereference and crash-loops; deleting the AuthorizationPolicy recovers it. `from: [{}]` has the same effect.
+
+
+  ### Impact
+
+  Denial of service against the istiod control plane. A tenant with AuthorizationPolicy-create in their own namespace can crash istiod for the whole mesh, crossing a namespace boundary. Config distribution and certificate rotation stall mesh-wide until the policy is removed. Ambient mode only, and only where the AuthorizationPolicy is not rejected by the validating webhook.
+impacted_packages:
+  - purl: pkg:github/istio/istio
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/istio/istio
+        commit: 1556b352b64d24d610bea98c77e9dcfb25154c42
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: f6879bae446c19c398d0f844d66fe1c3801b2b25
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: b0ab1e01fb42eaea962a02dc5b0bc73340934590
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 1ad3f024f27bf4a86b7698f4570d4bf2462dadec
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8jw7-82jp-wr2c/GHSA-8jw7-82jp-wr2c.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-476
+references:
+  - url: https://github.com/istio/istio
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/1556b352b64d24d610bea98c77e9dcfb25154c42
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/1ad3f024f27bf4a86b7698f4570d4bf2462dadec
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/b0ab1e01fb42eaea962a02dc5b0bc73340934590
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/f6879bae446c19c398d0f844d66fe1c3801b2b25
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/security/advisories/GHSA-8jw7-82jp-wr2c
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-144421
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.30.8
+    reference_type: other
+    reference_id: 1.30.8
+  - url: https://github.com/istio/istio/releases/tag/1.31.4
+    reference_type: other
+    reference_id: 1.31.4
+  - url: https://github.com/istio/istio/releases/tag/1.32.0
+    reference_type: other
+    reference_id: 1.32.0
+exploits: []
+status: Published
+date_published: '2026-12-04 21:29:02+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

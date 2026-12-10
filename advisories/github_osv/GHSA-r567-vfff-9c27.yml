@@ -1,0 +1,105 @@
+advisory_id: GHSA-r567-vfff-9c27
+datasource_id: github_osv/GHSA-r567-vfff-9c27
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-r567-vfff-9c27/GHSA-r567-vfff-9c27.json
+aliases:
+  - CVE-2026-145368
+summary: |
+  Istio: istiod crash (DoS) on an xDS NACK for an unsubscribed resource type
+  ### Summary
+
+  A discovery request with error_detail set (an xDS NACK) for a resource type the stream never subscribed to makes istiod dereference a nil pointer and exit. Both the state-of-the-world and delta ADS paths are affected. The plaintext xDS port 15010 requires no authentication, so any workload that can reach istiod can crash the control plane, and repeating the request keeps it down.
+
+  ### Details
+
+  When a discovery request carries error_detail, istiod records the error against the stream's WatchedResource for that type URL, inside the UpdateWatchedResource closure of ShouldRespond (pkg/xds/server.go) for state-of-the-world ADS, and shouldRespondDelta (pilot/pkg/xds/delta.go) for delta ADS. Neither closure handles a type the stream never subscribed to: Proxy.UpdateWatchedResource (pilot/pkg/model/context.go) passes a nil WatchedResource into the closure, which dereferences it.
+
+  Nothing on the xDS stream path recovers the panic — istiod registers gRPC interceptors for unary calls only — so the whole process exits. The request does not need to be the first on the stream; any NACK naming an unwatched type triggers it.
+
+  Port 15010 serves xDS over plaintext without authenticating the client (XDS_AUTH_PLAINTEXT defaults to false). Port 15012 requires mTLS but accepts any valid workload identity in the mesh.
+
+  The fix returns early from the closure when there is no WatchedResource to update. The NACK is still logged and counted in the pilot_total_xds_rejects metric.
+
+  Fixes are available in 1.32.1, 1.31.5 and 1.30.9.
+
+  ### Workaround
+
+  * Restrict network access to istiod port 15010 with a Kubernetes NetworkPolicy (or an equivalent firewall rule) so only trusted sources can reach it. Sidecars and gateways connect over the mTLS port 15012 by default and do not need 15010.
+  * No configuration-only mitigation exists for port 15012: any workload with a valid mesh identity can trigger the crash there, so upgrading is the only complete fix.
+
+  ### Proof of concept
+
+  1. Install any affected Istio version with default settings.
+  2. From a client that can reach istiod's xDS port (for example via `kubectl -n istio-system port-forward`), open an ADS stream and send a single discovery request that has `error_detail` set and a `type_url` the stream has not subscribed to (for example the `Cluster` type).
+  3. istiod panics with a nil pointer dereference and the pod's `RESTARTS` count increases.
+  4. Repeating the request keeps istiod in `CrashLoopBackOff`.
+
+  **Expected:** istiod logs the NACK and keeps serving.
+  **Observed:** the istiod process crashes. The delta ADS path fails the same way.
+
+  ### Impact
+
+  Denial of service against the istiod control plane, with no credentials required on port `15010` (or any workload identity on `15012`). While istiod is down, configuration changes — including security-policy updates — stop propagating, certificate issuance stalls, and the sidecar injection and validation webhooks fail mesh-wide. In multi-cluster or multi-primary deployments a single request can take down the shared control plane for every served cluster. No confidentiality or integrity impact.
+impacted_packages:
+  - purl: pkg:github/istio/istio
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/istio/istio
+        commit: 6db50ef5c57f93e0d4bbae9012fe0be2b94308c3
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: 8356c6fd86d082b23564d906a394041cb08eb847
+        patch_text:
+      - vcs_url: https://github.com/istio/istio
+        commit: c57599b1da59a608da1c602d24a96140e02363b3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-r567-vfff-9c27/GHSA-r567-vfff-9c27.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-476
+references:
+  - url: https://github.com/istio/istio
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/6db50ef5c57f93e0d4bbae9012fe0be2b94308c3
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/8356c6fd86d082b23564d906a394041cb08eb847
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/commit/c57599b1da59a608da1c602d24a96140e02363b3
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.30.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.31.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/releases/tag/1.32.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/istio/istio/security/advisories/GHSA-r567-vfff-9c27
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-04 22:57:53+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'
