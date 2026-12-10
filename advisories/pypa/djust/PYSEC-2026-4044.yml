@@ -1,0 +1,101 @@
+advisory_id: djust/PYSEC-2026-4044
+datasource_id: pypa/djust/PYSEC-2026-4044
+datasource_url: https://github.com/pypa/advisory-database/blob/main/vulns/djust/PYSEC-2026-4044.yaml
+aliases:
+  - CVE-2026-61593
+  - GHSA-pg97-jvmf-qfvc
+  - PYSEC-2026-4044
+summary: |
+  djust has Cross-Site Request Forgery on the Server-Sent-Events transport: a cross-origin page can drive a victim-authenticated SSE session
+  ### Impact
+  The SSE client→server POST endpoints are `@csrf_exempt` and the SSE GET stream endpoint had no Origin check, so a cross-origin page could drive a victim-cookie-authenticated SSE session: force the victim's browser to GET the stream URL (which **creates and mounts** a LiveView as the victim) and POST to the message endpoint with `credentials: include` to **fire state-changing event handlers as the victim**. The URL `session_id` is client-chosen (validated only for UUID *format*), so it is not a CSRF token, and a JSON body sent as `text/plain` is a CORS *simple request* with no preflight.
+
+  ### Patches
+  Fixed in **djust 1.0.7**. All three SSE endpoints validate the request `Origin` against `ALLOWED_HOSTS` (mirroring the WebSocket CSWSH defense) and reject cross-origin requests with **403**; the POST endpoints additionally require `Content-Type: application/json` (**415** otherwise), closing the `text/plain` simple-request bypass.
+
+  ### Workarounds
+  Disable the SSE transport, or front it with a proxy that enforces an Origin allowlist.
+impacted_packages:
+  - purl: pkg:pypi/djust
+    affected_versions: vers:pypi/0.1.0|0.1.2|0.1.3|0.1.4|0.1.5|0.1.6|0.1.7|0.1.8|0.1.9|0.2.0|0.2.1|0.2.2|0.3.0|0.3.1|0.3.2|0.3.4|0.3.5|0.3.6|0.3.7|0.3.8|0.4.0|0.4.1|0.4.2|0.4.3|0.4.4|0.9.0|0.9.1|0.9.2|0.9.4|0.9.5|0.9.6|0.9.7|1.0.0rc11|1.0.0|1.0.1|1.0.2|1.0.3|1.0.4|1.0.5|1.0.6
+    fixed_versions: vers:pypi/1.0.7
+    affected_packages:
+      - pkg:pypi/djust@0.1.0
+      - pkg:pypi/djust@0.1.2
+      - pkg:pypi/djust@0.1.3
+      - pkg:pypi/djust@0.1.4
+      - pkg:pypi/djust@0.1.5
+      - pkg:pypi/djust@0.1.6
+      - pkg:pypi/djust@0.1.7
+      - pkg:pypi/djust@0.1.8
+      - pkg:pypi/djust@0.1.9
+      - pkg:pypi/djust@0.2.0
+      - pkg:pypi/djust@0.2.1
+      - pkg:pypi/djust@0.2.2
+      - pkg:pypi/djust@0.3.0
+      - pkg:pypi/djust@0.3.1
+      - pkg:pypi/djust@0.3.2
+      - pkg:pypi/djust@0.3.4
+      - pkg:pypi/djust@0.3.5
+      - pkg:pypi/djust@0.3.6
+      - pkg:pypi/djust@0.3.7
+      - pkg:pypi/djust@0.3.8
+      - pkg:pypi/djust@0.4.0
+      - pkg:pypi/djust@0.4.1
+      - pkg:pypi/djust@0.4.2
+      - pkg:pypi/djust@0.4.3
+      - pkg:pypi/djust@0.4.4
+      - pkg:pypi/djust@0.9.0
+      - pkg:pypi/djust@0.9.1
+      - pkg:pypi/djust@0.9.2
+      - pkg:pypi/djust@0.9.4
+      - pkg:pypi/djust@0.9.5
+      - pkg:pypi/djust@0.9.6
+      - pkg:pypi/djust@0.9.7
+      - pkg:pypi/djust@1.0.0rc11
+      - pkg:pypi/djust@1.0.0
+      - pkg:pypi/djust@1.0.1
+      - pkg:pypi/djust@1.0.2
+      - pkg:pypi/djust@1.0.3
+      - pkg:pypi/djust@1.0.4
+      - pkg:pypi/djust@1.0.5
+      - pkg:pypi/djust@1.0.6
+    fixed_packages:
+      - pkg:pypi/djust@1.0.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/pypa/advisory-database/blob/main/vulns/djust/PYSEC-2026-4044.yaml
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-pg97-jvmf-qfvc
+    reference_type:
+    reference_id:
+  - url: https://github.com/djust-org/djust
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/djust
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61593
+    reference_type:
+    reference_id: CVE-2026-61593
+  - url: https://github.com/djust-org/djust/security/advisories/GHSA-pg97-jvmf-qfvc
+    reference_type: other
+    reference_id: GHSA-pg97-jvmf-qfvc
+  - url: https://github.com/djust-org/djust/releases/tag/v1.0.7
+    reference_type: other
+    reference_id: v1.0.7
+exploits: []
+status: Published
+date_published: '2026-10-01 16:38:31.255220+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.3'
+  risk_score: '3.6'
