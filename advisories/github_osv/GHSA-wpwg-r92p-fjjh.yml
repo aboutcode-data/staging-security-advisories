@@ -1,0 +1,240 @@
+advisory_id: GHSA-wpwg-r92p-fjjh
+datasource_id: github_osv/GHSA-wpwg-r92p-fjjh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-wpwg-r92p-fjjh/GHSA-wpwg-r92p-fjjh.json
+aliases:
+  - CVE-2026-140234
+summary: |
+  node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes
+  ### Summary
+
+  Names are cut at the first NUL with `.replace(/\0.*/, '')`. Without the `s` flag, `.` doesn't match `\n`, `\r`, U+2028 or U+2029. If one of these follows the NUL, only part of the name is removed, and the NUL remains. The GHSA-gvwx-54wh-qm9j fix (7.5.17, commit 7a635c2) added this regex for PAX values on the assumption that PAX lines can't contain line terminators. The same regex is also used for ustar names and for GNU long-name/long-link data.
+
+
+  ### Details
+
+  | # | Location | Default options |
+  |---|---|---|
+  | VULN-006 | `src/header.ts:358` (ustar names); `src/parse.ts:390` (GNU `L`), `:397` (GNU `K`, same regex, not tested separately) | Yes (crash in async `x`); `strip` for the differential |
+  | VULN-021 | `src/pax.ts:179` (the GHSA-gvwx fix site): CR, U+2028 and U+2029 still end the match | Yes (crash); `strip` for the differential |
+
+
+  ### Proof of concept
+
+  `exploit_tests/test_vuln_006_*` and `_021_`. Each runs a control and an attack against the unmodified 7.5.22 build, with output recorded in `exploit_tests/evidence/`. All were run on macOS.
+
+
+  ### Impact
+
+  In async extraction, a name that still contains a NUL reaches `fs` and throws, which crashes a process that doesn't catch it (the outcome GHSA-gvwx-54wh-qm9j addressed). With `strip`, the surviving characters make node-tar's view of the name differ from other tools'.
+impacted_packages:
+  - purl: pkg:npm/tar
+    affected_versions: vers:npm/<8.0.0
+    fixed_versions: vers:npm/8.0.0
+    affected_packages:
+      - pkg:npm/tar@0.0.1
+      - pkg:npm/tar@0.1.0
+      - pkg:npm/tar@0.1.2
+      - pkg:npm/tar@0.1.3
+      - pkg:npm/tar@0.1.4
+      - pkg:npm/tar@0.1.5
+      - pkg:npm/tar@0.1.6
+      - pkg:npm/tar@0.1.7
+      - pkg:npm/tar@0.1.8
+      - pkg:npm/tar@0.1.9
+      - pkg:npm/tar@0.1.10
+      - pkg:npm/tar@0.1.11
+      - pkg:npm/tar@0.1.12
+      - pkg:npm/tar@0.1.13
+      - pkg:npm/tar@0.1.14
+      - pkg:npm/tar@0.1.15
+      - pkg:npm/tar@0.1.16
+      - pkg:npm/tar@0.1.17
+      - pkg:npm/tar@0.1.18
+      - pkg:npm/tar@0.1.19
+      - pkg:npm/tar@0.1.20
+      - pkg:npm/tar@1.0.0
+      - pkg:npm/tar@1.0.1
+      - pkg:npm/tar@1.0.2
+      - pkg:npm/tar@1.0.3
+      - pkg:npm/tar@2.0.0
+      - pkg:npm/tar@2.0.1
+      - pkg:npm/tar@2.1.0
+      - pkg:npm/tar@2.1.1
+      - pkg:npm/tar@2.2.0
+      - pkg:npm/tar@2.2.1
+      - pkg:npm/tar@2.2.2
+      - pkg:npm/tar@3.0.0
+      - pkg:npm/tar@3.0.1
+      - pkg:npm/tar@3.1.0
+      - pkg:npm/tar@3.1.1
+      - pkg:npm/tar@3.1.2
+      - pkg:npm/tar@3.1.3
+      - pkg:npm/tar@3.1.4
+      - pkg:npm/tar@3.1.5
+      - pkg:npm/tar@3.1.6
+      - pkg:npm/tar@3.1.7
+      - pkg:npm/tar@3.1.8
+      - pkg:npm/tar@3.1.9
+      - pkg:npm/tar@3.1.10
+      - pkg:npm/tar@3.1.11
+      - pkg:npm/tar@3.1.12
+      - pkg:npm/tar@3.1.13
+      - pkg:npm/tar@3.1.14
+      - pkg:npm/tar@3.1.15
+      - pkg:npm/tar@3.2.0
+      - pkg:npm/tar@3.2.1
+      - pkg:npm/tar@3.2.2
+      - pkg:npm/tar@3.2.3
+      - pkg:npm/tar@4.0.0
+      - pkg:npm/tar@4.0.1
+      - pkg:npm/tar@4.0.2
+      - pkg:npm/tar@4.1.0
+      - pkg:npm/tar@4.1.1
+      - pkg:npm/tar@4.1.2
+      - pkg:npm/tar@4.2.0
+      - pkg:npm/tar@4.3.0
+      - pkg:npm/tar@4.3.1
+      - pkg:npm/tar@4.3.2
+      - pkg:npm/tar@4.3.3
+      - pkg:npm/tar@4.4.0
+      - pkg:npm/tar@4.4.1
+      - pkg:npm/tar@4.4.2
+      - pkg:npm/tar@4.4.3
+      - pkg:npm/tar@4.4.4
+      - pkg:npm/tar@4.4.5
+      - pkg:npm/tar@4.4.6
+      - pkg:npm/tar@4.4.7
+      - pkg:npm/tar@4.4.8
+      - pkg:npm/tar@4.4.9
+      - pkg:npm/tar@4.4.10
+      - pkg:npm/tar@4.4.11
+      - pkg:npm/tar@4.4.12
+      - pkg:npm/tar@4.4.13
+      - pkg:npm/tar@4.4.14
+      - pkg:npm/tar@4.4.15
+      - pkg:npm/tar@4.4.16
+      - pkg:npm/tar@4.4.17
+      - pkg:npm/tar@4.4.18
+      - pkg:npm/tar@4.4.19
+      - pkg:npm/tar@5.0.0
+      - pkg:npm/tar@5.0.1
+      - pkg:npm/tar@5.0.2
+      - pkg:npm/tar@5.0.4
+      - pkg:npm/tar@5.0.5
+      - pkg:npm/tar@5.0.6
+      - pkg:npm/tar@5.0.7
+      - pkg:npm/tar@5.0.8
+      - pkg:npm/tar@5.0.9
+      - pkg:npm/tar@5.0.10
+      - pkg:npm/tar@5.0.11
+      - pkg:npm/tar@6.0.0
+      - pkg:npm/tar@6.0.1
+      - pkg:npm/tar@6.0.2
+      - pkg:npm/tar@6.0.3
+      - pkg:npm/tar@6.0.4
+      - pkg:npm/tar@6.0.5
+      - pkg:npm/tar@6.1.0
+      - pkg:npm/tar@6.1.1
+      - pkg:npm/tar@6.1.2
+      - pkg:npm/tar@6.1.3
+      - pkg:npm/tar@6.1.4
+      - pkg:npm/tar@6.1.5
+      - pkg:npm/tar@6.1.6
+      - pkg:npm/tar@6.1.7
+      - pkg:npm/tar@6.1.8
+      - pkg:npm/tar@6.1.9
+      - pkg:npm/tar@6.1.10
+      - pkg:npm/tar@6.1.11
+      - pkg:npm/tar@6.1.12
+      - pkg:npm/tar@6.1.13
+      - pkg:npm/tar@6.1.14
+      - pkg:npm/tar@6.1.15
+      - pkg:npm/tar@6.2.0
+      - pkg:npm/tar@6.2.1
+      - pkg:npm/tar@7.0.0
+      - pkg:npm/tar@7.0.1
+      - pkg:npm/tar@7.1.0
+      - pkg:npm/tar@7.2.0
+      - pkg:npm/tar@7.3.0
+      - pkg:npm/tar@7.4.0
+      - pkg:npm/tar@7.4.1
+      - pkg:npm/tar@7.4.2
+      - pkg:npm/tar@7.4.3
+      - pkg:npm/tar@7.4.4
+      - pkg:npm/tar@7.5.0
+      - pkg:npm/tar@7.5.1
+      - pkg:npm/tar@7.5.2
+      - pkg:npm/tar@7.5.3
+      - pkg:npm/tar@7.5.4
+      - pkg:npm/tar@7.5.5
+      - pkg:npm/tar@7.5.6
+      - pkg:npm/tar@7.5.7
+      - pkg:npm/tar@7.5.8
+      - pkg:npm/tar@7.5.9
+      - pkg:npm/tar@7.5.10
+      - pkg:npm/tar@7.5.11
+      - pkg:npm/tar@7.5.12
+      - pkg:npm/tar@7.5.13
+      - pkg:npm/tar@7.5.14
+      - pkg:npm/tar@7.5.15
+      - pkg:npm/tar@7.5.16
+      - pkg:npm/tar@7.5.17
+      - pkg:npm/tar@7.5.18
+      - pkg:npm/tar@7.5.19
+      - pkg:npm/tar@7.5.20
+      - pkg:npm/tar@7.5.21
+      - pkg:npm/tar@7.5.22
+      - pkg:npm/tar@7.5.23
+      - pkg:npm/tar@7.5.24
+    fixed_packages:
+      - pkg:npm/tar@8.0.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/isaacs/node-tar
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/isaacs/node-tar
+        commit: f351e5b4a8916bc8c8f821d0ad926a17d26ea237
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.1'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:L/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-wpwg-r92p-fjjh/GHSA-wpwg-r92p-fjjh.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-158
+references:
+  - url: https://github.com/isaacs/node-tar
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-tar/commit/f351e5b4a8916bc8c8f821d0ad926a17d26ea237
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-tar/releases/tag/v8.0.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-tar/security/advisories/GHSA-wpwg-r92p-fjjh
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-140234
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-02 01:45:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.4'
+  risk_score: '3.2'

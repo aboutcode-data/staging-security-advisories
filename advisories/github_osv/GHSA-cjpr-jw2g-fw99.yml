@@ -1,0 +1,106 @@
+advisory_id: GHSA-cjpr-jw2g-fw99
+datasource_id: github_osv/GHSA-cjpr-jw2g-fw99
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cjpr-jw2g-fw99/GHSA-cjpr-jw2g-fw99.json
+aliases:
+  - CVE-2026-141523
+summary: |
+  Ruby JSON: Out of Bound Write in parser when `allow_control_characters: true` is enabled
+  ### Summary
+
+  Parsing invalid JSON with the `allow_control_characters: true` option enabled can result in an out of bound write, potentially corrupting the heap, but more likely a VM crash.
+
+  ### Details
+
+  If an ASCI control character is preceded by a backslash, the bound checks can be defeated.
+
+  Originally fixed as a regular bug in `json` `1.9.3`.
+
+  ### Proof of concept
+
+  The issue can easily be reproduced with a backslash followed by a control character. Some padding is required.
+
+  ```ruby
+  require "json"
+  doc = '"' + ("A" * 4096) + "\\\x01" + '"'
+  JSON.parse(doc, allow_control_characters: true)
+  ```
+
+  ### Impact
+
+  If the `allow_control_characters: true` option is used to parse untrusted input, it could be used as a DOS vector.
+impacted_packages:
+  - purl: pkg:gem/json
+    affected_versions: vers:gem/>=2.18.0|<2.18.2
+    fixed_versions: vers:gem/2.18.2
+    affected_packages:
+      - pkg:gem/json@2.18.0
+      - pkg:gem/json@2.18.1
+    fixed_packages:
+      - pkg:gem/json@2.18.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/json
+    affected_versions: vers:gem/>=2.19.0|<2.19.3
+    fixed_versions: vers:gem/2.19.3
+    affected_packages:
+      - pkg:gem/json@2.19.0
+      - pkg:gem/json@2.19.1
+      - pkg:gem/json@2.19.2
+    fixed_packages:
+      - pkg:gem/json@2.19.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ruby/json
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ruby/json
+        commit: 75e2f6453a3bf79df086ac10e41dbc5b7f124a76
+        patch_text:
+      - vcs_url: https://github.com/ruby/json
+        commit: dcfbbcd36f240c18c3b89e5399105715f70162e3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-cjpr-jw2g-fw99/GHSA-cjpr-jw2g-fw99.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-787
+references:
+  - url: https://github.com/ruby/json
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruby/json/commit/75e2f6453a3bf79df086ac10e41dbc5b7f124a76
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruby/json/commit/dcfbbcd36f240c18c3b89e5399105715f70162e3
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruby/json/releases/tag/v2.18.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruby/json/releases/tag/v2.19.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/ruby/json/security/advisories/GHSA-cjpr-jw2g-fw99
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-01 21:15:43+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

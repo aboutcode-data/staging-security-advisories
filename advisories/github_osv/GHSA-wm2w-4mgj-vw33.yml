@@ -1,0 +1,467 @@
+advisory_id: GHSA-wm2w-4mgj-vw33
+datasource_id: github_osv/GHSA-wm2w-4mgj-vw33
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-wm2w-4mgj-vw33/GHSA-wm2w-4mgj-vw33.json
+aliases:
+  - CVE-2026-121373
+summary: |
+  Symfony: HtmlSanitizer MetaRefreshAttributeSanitizer Matches Only a Narrow Subset of the Browser Refresh Grammar: Incomplete Fix for CVE-2026-48761
+  ### Description
+
+  The `MetaRefreshAttributeSanitizer` introduced for CVE-2026-48761 sanitizes the refresh URL only when the `content` attribute matches:
+
+  ```php
+  /^(\s*\d+\s*[;,]\s*url\s*=\s*)(["\']?)(.+?)\2(\s*)$/i
+  ```
+
+  The browser grammar, the WHATWG shared declarative refresh steps, is broader: the separator after the time may be ASCII whitespace alone, with no `;` or `,`, and the `url=` keyword is optional. Directives the browser honours but the regex misses are **returned unchanged**, so the attacker URL skips `UrlSanitizer` entirely and both `allowLinkSchemes` and `allowLinkHosts` are defeated for the refresh navigation.
+
+  ```php
+  $c = (new HtmlSanitizerConfig())->allowStaticElements()->allowLinkHosts(['trusted.example']);
+  $s = new HtmlSanitizer($c);
+
+  $s->sanitizeFor('head', '<meta http-equiv="refresh" content="0;url=https://evil.example/">');
+  // <meta http-equiv="refresh" />, correct
+
+  $s->sanitizeFor('head', '<meta http-equiv="refresh" content="0 url=https://evil.example/">');
+  $s->sanitizeFor('head', '<meta http-equiv="refresh" content="0;https://evil.example/">');
+  $s->sanitizeFor('head', '<meta http-equiv="refresh" content="9 , https://evil.example/">');
+  // URL survives in all three, host allow-list defeated
+  ```
+
+  The rendered `&#61;` is entity-decoded back to `=` by the HTML parser before the refresh algorithm runs, so the browser sees a valid directive. Because the URL never reaches `UrlSanitizer`, a `javascript:` refresh URL is not filtered either.
+
+  Three further spellings were found while fixing and are covered by the same patch: `0,https://evil.example/`, `.5;url=https://evil.example/` with an empty integer part, and the specification's incomplete-`url=` quirk `0;uhttps://evil.example/`.
+
+  This is reachable under any configuration that allows `meta` with `http-equiv` and `content`, including the documented `allowStaticElements()` preset.
+
+  ### Resolution
+
+  The sanitizer now parses the value following the WHATWG shared declarative refresh steps, and it fails safe: once a value looks like a refresh directive, any parse that does not end in a sanitized URL causes the attribute to be dropped rather than passed through.
+
+  Reviewers should note one unavoidable consequence. `sanitizeAttribute()` receives only the element name and the attribute value, never `http-equiv`, so every `<meta content>` value must be treated alike. A value such as `<meta name="description" content="10 tips for cooking">` is now dropped, or rewritten as a relative URL when `allowRelativeLinks()` is enabled, because that same string on an `http-equiv="refresh"` element does make a browser navigate. The collateral is bounded to meta `content` values beginning with a digit or a full stop.
+
+  The patches for this issue are available [here](https://github.com/symfony/symfony/commit/2d4c4fe36200858b91132a95076fff3d9de89d26) for branch 6.4 (and forward-ported to 7.4, 8.1 and 8.2).
+
+  ### Credits
+
+  Symfony would like to thank [Ilia Alshanetsky](https://github.com/iliaal) for reporting the issue.
+impacted_packages:
+  - purl: pkg:composer/symfony/html-sanitizer
+    affected_versions: vers:composer/>=6.1.0|<6.4.50
+    fixed_versions: vers:composer/6.4.50
+    affected_packages:
+      - pkg:composer/symfony/html-sanitizer@6.1.0
+      - pkg:composer/symfony/html-sanitizer@6.1.9
+      - pkg:composer/symfony/html-sanitizer@6.1.11
+      - pkg:composer/symfony/html-sanitizer@6.2.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@6.2.0-RC1
+      - pkg:composer/symfony/html-sanitizer@6.2.0
+      - pkg:composer/symfony/html-sanitizer@6.2.2
+      - pkg:composer/symfony/html-sanitizer@6.2.5
+      - pkg:composer/symfony/html-sanitizer@6.2.7
+      - pkg:composer/symfony/html-sanitizer@6.3.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@6.3.0-RC1
+      - pkg:composer/symfony/html-sanitizer@6.3.0
+      - pkg:composer/symfony/html-sanitizer@6.3.4
+      - pkg:composer/symfony/html-sanitizer@6.3.7
+      - pkg:composer/symfony/html-sanitizer@6.3.12
+      - pkg:composer/symfony/html-sanitizer@6.4.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@6.4.0-BETA2
+      - pkg:composer/symfony/html-sanitizer@6.4.0-RC1
+      - pkg:composer/symfony/html-sanitizer@6.4.0
+      - pkg:composer/symfony/html-sanitizer@6.4.3
+      - pkg:composer/symfony/html-sanitizer@6.4.4
+      - pkg:composer/symfony/html-sanitizer@6.4.7
+      - pkg:composer/symfony/html-sanitizer@6.4.8
+      - pkg:composer/symfony/html-sanitizer@6.4.12
+      - pkg:composer/symfony/html-sanitizer@6.4.13
+      - pkg:composer/symfony/html-sanitizer@6.4.17
+      - pkg:composer/symfony/html-sanitizer@6.4.18
+      - pkg:composer/symfony/html-sanitizer@6.4.21
+      - pkg:composer/symfony/html-sanitizer@6.4.24
+      - pkg:composer/symfony/html-sanitizer@6.4.25
+      - pkg:composer/symfony/html-sanitizer@6.4.28
+      - pkg:composer/symfony/html-sanitizer@6.4.35
+      - pkg:composer/symfony/html-sanitizer@6.4.40
+      - pkg:composer/symfony/html-sanitizer@6.4.41
+      - pkg:composer/symfony/html-sanitizer@6.4.45
+      - pkg:composer/symfony/html-sanitizer@6.4.46
+      - pkg:composer/symfony/html-sanitizer@6.4.49
+    fixed_packages:
+      - pkg:composer/symfony/html-sanitizer@6.4.50
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/symfony/html-sanitizer
+    affected_versions: vers:composer/>=7.0.0|<7.4.23
+    fixed_versions: vers:composer/7.4.23
+    affected_packages:
+      - pkg:composer/symfony/html-sanitizer@7.0.0
+      - pkg:composer/symfony/html-sanitizer@7.0.3
+      - pkg:composer/symfony/html-sanitizer@7.0.4
+      - pkg:composer/symfony/html-sanitizer@7.0.7
+      - pkg:composer/symfony/html-sanitizer@7.0.8
+      - pkg:composer/symfony/html-sanitizer@7.1.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@7.1.0-RC1
+      - pkg:composer/symfony/html-sanitizer@7.1.0
+      - pkg:composer/symfony/html-sanitizer@7.1.1
+      - pkg:composer/symfony/html-sanitizer@7.1.5
+      - pkg:composer/symfony/html-sanitizer@7.1.6
+      - pkg:composer/symfony/html-sanitizer@7.1.10
+      - pkg:composer/symfony/html-sanitizer@7.1.11
+      - pkg:composer/symfony/html-sanitizer@7.2.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@7.2.0-RC1
+      - pkg:composer/symfony/html-sanitizer@7.2.0
+      - pkg:composer/symfony/html-sanitizer@7.2.2
+      - pkg:composer/symfony/html-sanitizer@7.2.3
+      - pkg:composer/symfony/html-sanitizer@7.2.6
+      - pkg:composer/symfony/html-sanitizer@7.2.9
+      - pkg:composer/symfony/html-sanitizer@7.3.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@7.3.0-RC1
+      - pkg:composer/symfony/html-sanitizer@7.3.0
+      - pkg:composer/symfony/html-sanitizer@7.3.2
+      - pkg:composer/symfony/html-sanitizer@7.3.3
+      - pkg:composer/symfony/html-sanitizer@7.3.6
+      - pkg:composer/symfony/html-sanitizer@7.4.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@7.4.0-BETA2
+      - pkg:composer/symfony/html-sanitizer@7.4.0-RC1
+      - pkg:composer/symfony/html-sanitizer@7.4.0
+      - pkg:composer/symfony/html-sanitizer@7.4.7
+      - pkg:composer/symfony/html-sanitizer@7.4.8
+      - pkg:composer/symfony/html-sanitizer@7.4.12
+      - pkg:composer/symfony/html-sanitizer@7.4.13
+      - pkg:composer/symfony/html-sanitizer@7.4.14
+      - pkg:composer/symfony/html-sanitizer@7.4.18
+      - pkg:composer/symfony/html-sanitizer@7.4.19
+      - pkg:composer/symfony/html-sanitizer@7.4.20
+      - pkg:composer/symfony/html-sanitizer@7.4.22
+    fixed_packages:
+      - pkg:composer/symfony/html-sanitizer@7.4.23
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/symfony/html-sanitizer
+    affected_versions: vers:composer/>=8.0.0|<8.1.11
+    fixed_versions: vers:composer/8.1.11
+    affected_packages:
+      - pkg:composer/symfony/html-sanitizer@8.0.0
+      - pkg:composer/symfony/html-sanitizer@8.0.7
+      - pkg:composer/symfony/html-sanitizer@8.0.8
+      - pkg:composer/symfony/html-sanitizer@8.0.12
+      - pkg:composer/symfony/html-sanitizer@8.0.13
+      - pkg:composer/symfony/html-sanitizer@8.0.14
+      - pkg:composer/symfony/html-sanitizer@8.1.0-BETA1
+      - pkg:composer/symfony/html-sanitizer@8.1.0-BETA3
+      - pkg:composer/symfony/html-sanitizer@8.1.0-RC1
+      - pkg:composer/symfony/html-sanitizer@8.1.0
+      - pkg:composer/symfony/html-sanitizer@8.1.1
+      - pkg:composer/symfony/html-sanitizer@8.1.6
+      - pkg:composer/symfony/html-sanitizer@8.1.7
+      - pkg:composer/symfony/html-sanitizer@8.1.8
+      - pkg:composer/symfony/html-sanitizer@8.1.10
+    fixed_packages:
+      - pkg:composer/symfony/html-sanitizer@8.1.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/symfony/symfony
+    affected_versions: vers:composer/>=6.1.0|<6.4.50
+    fixed_versions: vers:composer/6.4.50
+    affected_packages:
+      - pkg:composer/symfony/symfony@6.1.0
+      - pkg:composer/symfony/symfony@6.1.1
+      - pkg:composer/symfony/symfony@6.1.2
+      - pkg:composer/symfony/symfony@6.1.3
+      - pkg:composer/symfony/symfony@6.1.4
+      - pkg:composer/symfony/symfony@6.1.5
+      - pkg:composer/symfony/symfony@6.1.6
+      - pkg:composer/symfony/symfony@6.1.7
+      - pkg:composer/symfony/symfony@6.1.8
+      - pkg:composer/symfony/symfony@6.1.9
+      - pkg:composer/symfony/symfony@6.1.10
+      - pkg:composer/symfony/symfony@6.1.11
+      - pkg:composer/symfony/symfony@6.1.12
+      - pkg:composer/symfony/symfony@6.2.0-BETA1
+      - pkg:composer/symfony/symfony@6.2.0-BETA2
+      - pkg:composer/symfony/symfony@6.2.0-BETA3
+      - pkg:composer/symfony/symfony@6.2.0-RC1
+      - pkg:composer/symfony/symfony@6.2.0-RC2
+      - pkg:composer/symfony/symfony@6.2.0
+      - pkg:composer/symfony/symfony@6.2.1
+      - pkg:composer/symfony/symfony@6.2.2
+      - pkg:composer/symfony/symfony@6.2.3
+      - pkg:composer/symfony/symfony@6.2.4
+      - pkg:composer/symfony/symfony@6.2.5
+      - pkg:composer/symfony/symfony@6.2.6
+      - pkg:composer/symfony/symfony@6.2.7
+      - pkg:composer/symfony/symfony@6.2.8
+      - pkg:composer/symfony/symfony@6.2.9
+      - pkg:composer/symfony/symfony@6.2.10
+      - pkg:composer/symfony/symfony@6.2.11
+      - pkg:composer/symfony/symfony@6.2.12
+      - pkg:composer/symfony/symfony@6.2.13
+      - pkg:composer/symfony/symfony@6.2.14
+      - pkg:composer/symfony/symfony@6.3.0-BETA1
+      - pkg:composer/symfony/symfony@6.3.0-BETA2
+      - pkg:composer/symfony/symfony@6.3.0-BETA3
+      - pkg:composer/symfony/symfony@6.3.0-RC1
+      - pkg:composer/symfony/symfony@6.3.0-RC2
+      - pkg:composer/symfony/symfony@6.3.0
+      - pkg:composer/symfony/symfony@6.3.1
+      - pkg:composer/symfony/symfony@6.3.2
+      - pkg:composer/symfony/symfony@6.3.3
+      - pkg:composer/symfony/symfony@6.3.4
+      - pkg:composer/symfony/symfony@6.3.5
+      - pkg:composer/symfony/symfony@6.3.6
+      - pkg:composer/symfony/symfony@6.3.7
+      - pkg:composer/symfony/symfony@6.3.8
+      - pkg:composer/symfony/symfony@6.3.9
+      - pkg:composer/symfony/symfony@6.3.10
+      - pkg:composer/symfony/symfony@6.3.11
+      - pkg:composer/symfony/symfony@6.3.12
+      - pkg:composer/symfony/symfony@6.4.0-BETA1
+      - pkg:composer/symfony/symfony@6.4.0-BETA2
+      - pkg:composer/symfony/symfony@6.4.0-BETA3
+      - pkg:composer/symfony/symfony@6.4.0-RC1
+      - pkg:composer/symfony/symfony@6.4.0-RC2
+      - pkg:composer/symfony/symfony@6.4.0
+      - pkg:composer/symfony/symfony@6.4.1
+      - pkg:composer/symfony/symfony@6.4.2
+      - pkg:composer/symfony/symfony@6.4.3
+      - pkg:composer/symfony/symfony@6.4.4
+      - pkg:composer/symfony/symfony@6.4.5
+      - pkg:composer/symfony/symfony@6.4.6
+      - pkg:composer/symfony/symfony@6.4.7
+      - pkg:composer/symfony/symfony@6.4.8
+      - pkg:composer/symfony/symfony@6.4.9
+      - pkg:composer/symfony/symfony@6.4.10
+      - pkg:composer/symfony/symfony@6.4.11
+      - pkg:composer/symfony/symfony@6.4.12
+      - pkg:composer/symfony/symfony@6.4.13
+      - pkg:composer/symfony/symfony@6.4.14
+      - pkg:composer/symfony/symfony@6.4.15
+      - pkg:composer/symfony/symfony@6.4.16
+      - pkg:composer/symfony/symfony@6.4.17
+      - pkg:composer/symfony/symfony@6.4.18
+      - pkg:composer/symfony/symfony@6.4.19
+      - pkg:composer/symfony/symfony@6.4.20
+      - pkg:composer/symfony/symfony@6.4.21
+      - pkg:composer/symfony/symfony@6.4.22
+      - pkg:composer/symfony/symfony@6.4.23
+      - pkg:composer/symfony/symfony@6.4.24
+      - pkg:composer/symfony/symfony@6.4.25
+      - pkg:composer/symfony/symfony@6.4.26
+      - pkg:composer/symfony/symfony@6.4.27
+      - pkg:composer/symfony/symfony@6.4.28
+      - pkg:composer/symfony/symfony@6.4.29
+      - pkg:composer/symfony/symfony@6.4.30
+      - pkg:composer/symfony/symfony@6.4.31
+      - pkg:composer/symfony/symfony@6.4.32
+      - pkg:composer/symfony/symfony@6.4.33
+      - pkg:composer/symfony/symfony@6.4.34
+      - pkg:composer/symfony/symfony@6.4.35
+      - pkg:composer/symfony/symfony@6.4.36
+      - pkg:composer/symfony/symfony@6.4.37
+      - pkg:composer/symfony/symfony@6.4.38
+      - pkg:composer/symfony/symfony@6.4.39
+      - pkg:composer/symfony/symfony@6.4.40
+      - pkg:composer/symfony/symfony@6.4.41
+      - pkg:composer/symfony/symfony@6.4.42
+      - pkg:composer/symfony/symfony@6.4.43
+      - pkg:composer/symfony/symfony@6.4.44
+      - pkg:composer/symfony/symfony@6.4.45
+      - pkg:composer/symfony/symfony@6.4.46
+      - pkg:composer/symfony/symfony@6.4.47
+      - pkg:composer/symfony/symfony@6.4.48
+      - pkg:composer/symfony/symfony@6.4.49
+    fixed_packages:
+      - pkg:composer/symfony/symfony@6.4.50
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/symfony/symfony
+    affected_versions: vers:composer/>=7.0.0|<7.4.23
+    fixed_versions: vers:composer/7.4.23
+    affected_packages:
+      - pkg:composer/symfony/symfony@7.0.0
+      - pkg:composer/symfony/symfony@7.0.1
+      - pkg:composer/symfony/symfony@7.0.2
+      - pkg:composer/symfony/symfony@7.0.3
+      - pkg:composer/symfony/symfony@7.0.4
+      - pkg:composer/symfony/symfony@7.0.5
+      - pkg:composer/symfony/symfony@7.0.6
+      - pkg:composer/symfony/symfony@7.0.7
+      - pkg:composer/symfony/symfony@7.0.8
+      - pkg:composer/symfony/symfony@7.0.9
+      - pkg:composer/symfony/symfony@7.0.10
+      - pkg:composer/symfony/symfony@7.1.0-BETA1
+      - pkg:composer/symfony/symfony@7.1.0-RC1
+      - pkg:composer/symfony/symfony@7.1.0
+      - pkg:composer/symfony/symfony@7.1.1
+      - pkg:composer/symfony/symfony@7.1.2
+      - pkg:composer/symfony/symfony@7.1.3
+      - pkg:composer/symfony/symfony@7.1.4
+      - pkg:composer/symfony/symfony@7.1.5
+      - pkg:composer/symfony/symfony@7.1.6
+      - pkg:composer/symfony/symfony@7.1.7
+      - pkg:composer/symfony/symfony@7.1.8
+      - pkg:composer/symfony/symfony@7.1.9
+      - pkg:composer/symfony/symfony@7.1.10
+      - pkg:composer/symfony/symfony@7.1.11
+      - pkg:composer/symfony/symfony@7.2.0-BETA1
+      - pkg:composer/symfony/symfony@7.2.0-BETA2
+      - pkg:composer/symfony/symfony@7.2.0-RC1
+      - pkg:composer/symfony/symfony@7.2.0
+      - pkg:composer/symfony/symfony@7.2.1
+      - pkg:composer/symfony/symfony@7.2.2
+      - pkg:composer/symfony/symfony@7.2.3
+      - pkg:composer/symfony/symfony@7.2.4
+      - pkg:composer/symfony/symfony@7.2.5
+      - pkg:composer/symfony/symfony@7.2.6
+      - pkg:composer/symfony/symfony@7.2.7
+      - pkg:composer/symfony/symfony@7.2.8
+      - pkg:composer/symfony/symfony@7.2.9
+      - pkg:composer/symfony/symfony@7.3.0-BETA1
+      - pkg:composer/symfony/symfony@7.3.0-BETA2
+      - pkg:composer/symfony/symfony@7.3.0-RC1
+      - pkg:composer/symfony/symfony@7.3.0
+      - pkg:composer/symfony/symfony@7.3.1
+      - pkg:composer/symfony/symfony@7.3.2
+      - pkg:composer/symfony/symfony@7.3.3
+      - pkg:composer/symfony/symfony@7.3.4
+      - pkg:composer/symfony/symfony@7.3.5
+      - pkg:composer/symfony/symfony@7.3.6
+      - pkg:composer/symfony/symfony@7.3.7
+      - pkg:composer/symfony/symfony@7.3.8
+      - pkg:composer/symfony/symfony@7.3.9
+      - pkg:composer/symfony/symfony@7.3.10
+      - pkg:composer/symfony/symfony@7.3.11
+      - pkg:composer/symfony/symfony@7.4.0-BETA1
+      - pkg:composer/symfony/symfony@7.4.0-BETA2
+      - pkg:composer/symfony/symfony@7.4.0-RC1
+      - pkg:composer/symfony/symfony@7.4.0-RC2
+      - pkg:composer/symfony/symfony@7.4.0-RC3
+      - pkg:composer/symfony/symfony@7.4.0
+      - pkg:composer/symfony/symfony@7.4.1
+      - pkg:composer/symfony/symfony@7.4.2
+      - pkg:composer/symfony/symfony@7.4.3
+      - pkg:composer/symfony/symfony@7.4.4
+      - pkg:composer/symfony/symfony@7.4.5
+      - pkg:composer/symfony/symfony@7.4.6
+      - pkg:composer/symfony/symfony@7.4.7
+      - pkg:composer/symfony/symfony@7.4.8
+      - pkg:composer/symfony/symfony@7.4.9
+      - pkg:composer/symfony/symfony@7.4.10
+      - pkg:composer/symfony/symfony@7.4.11
+      - pkg:composer/symfony/symfony@7.4.12
+      - pkg:composer/symfony/symfony@7.4.13
+      - pkg:composer/symfony/symfony@7.4.14
+      - pkg:composer/symfony/symfony@7.4.15
+      - pkg:composer/symfony/symfony@7.4.16
+      - pkg:composer/symfony/symfony@7.4.17
+      - pkg:composer/symfony/symfony@7.4.18
+      - pkg:composer/symfony/symfony@7.4.19
+      - pkg:composer/symfony/symfony@7.4.20
+      - pkg:composer/symfony/symfony@7.4.21
+      - pkg:composer/symfony/symfony@7.4.22
+    fixed_packages:
+      - pkg:composer/symfony/symfony@7.4.23
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/symfony/symfony
+    affected_versions: vers:composer/>=8.0.0|<8.1.11
+    fixed_versions: vers:composer/8.1.11
+    affected_packages:
+      - pkg:composer/symfony/symfony@8.0.0
+      - pkg:composer/symfony/symfony@8.0.1
+      - pkg:composer/symfony/symfony@8.0.2
+      - pkg:composer/symfony/symfony@8.0.3
+      - pkg:composer/symfony/symfony@8.0.4
+      - pkg:composer/symfony/symfony@8.0.5
+      - pkg:composer/symfony/symfony@8.0.6
+      - pkg:composer/symfony/symfony@8.0.7
+      - pkg:composer/symfony/symfony@8.0.8
+      - pkg:composer/symfony/symfony@8.0.9
+      - pkg:composer/symfony/symfony@8.0.10
+      - pkg:composer/symfony/symfony@8.0.11
+      - pkg:composer/symfony/symfony@8.0.12
+      - pkg:composer/symfony/symfony@8.0.13
+      - pkg:composer/symfony/symfony@8.0.14
+      - pkg:composer/symfony/symfony@8.0.15
+      - pkg:composer/symfony/symfony@8.0.16
+      - pkg:composer/symfony/symfony@8.1.0-BETA1
+      - pkg:composer/symfony/symfony@8.1.0-BETA2
+      - pkg:composer/symfony/symfony@8.1.0-BETA3
+      - pkg:composer/symfony/symfony@8.1.0-RC1
+      - pkg:composer/symfony/symfony@8.1.0
+      - pkg:composer/symfony/symfony@8.1.1
+      - pkg:composer/symfony/symfony@8.1.2
+      - pkg:composer/symfony/symfony@8.1.3
+      - pkg:composer/symfony/symfony@8.1.4
+      - pkg:composer/symfony/symfony@8.1.5
+      - pkg:composer/symfony/symfony@8.1.6
+      - pkg:composer/symfony/symfony@8.1.7
+      - pkg:composer/symfony/symfony@8.1.8
+      - pkg:composer/symfony/symfony@8.1.9
+      - pkg:composer/symfony/symfony@8.1.10
+    fixed_packages:
+      - pkg:composer/symfony/symfony@8.1.11
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/symfony/symfony
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/symfony/symfony
+        commit: 2d4c4fe36200858b91132a95076fff3d9de89d26
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-wm2w-4mgj-vw33/GHSA-wm2w-4mgj-vw33.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-601
+  - CWE-186
+references:
+  - url: https://github.com/FriendsOfPHP/security-advisories/blob/master/symfony/html-sanitizer/CVE-2026-121373.yaml
+    reference_type:
+    reference_id:
+  - url: https://github.com/FriendsOfPHP/security-advisories/blob/master/symfony/symfony/CVE-2026-121373.yaml
+    reference_type:
+    reference_id:
+  - url: https://github.com/symfony/symfony
+    reference_type:
+    reference_id:
+  - url: https://github.com/symfony/symfony/releases/tag/v6.4.50
+    reference_type:
+    reference_id:
+  - url: https://github.com/symfony/symfony/releases/tag/v7.4.23
+    reference_type:
+    reference_id:
+  - url: https://github.com/symfony/symfony/releases/tag/v8.1.11
+    reference_type:
+    reference_id:
+  - url: https://github.com/symfony/symfony/commit/2d4c4fe36200858b91132a95076fff3d9de89d26
+    reference_type: other
+    reference_id: 2d4c4fe36200858b91132a95076fff3d9de89d26
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-121373
+    reference_type:
+    reference_id: CVE-2026-121373
+  - url: https://github.com/symfony/symfony/security/advisories/GHSA-wm2w-4mgj-vw33
+    reference_type: advisory
+    reference_id: GHSA-wm2w-4mgj-vw33
+exploits: []
+status: Published
+date_published: '2026-12-01 21:30:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

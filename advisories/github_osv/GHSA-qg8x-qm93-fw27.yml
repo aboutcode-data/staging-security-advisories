@@ -1,0 +1,124 @@
+advisory_id: GHSA-qg8x-qm93-fw27
+datasource_id: github_osv/GHSA-qg8x-qm93-fw27
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qg8x-qm93-fw27/GHSA-qg8x-qm93-fw27.json
+aliases:
+  - CVE-2026-141536
+summary: |
+  Addressable URI#request_uri returns control characters unencoded with possible HTTP request splitting
+  ### Impact
+
+  `Addressable::URI#request_uri` returns the path and query as stored, including carriage returns, line feeds, other control characters and spaces. `#request_uri` was designed to be written into an HTTP request line, so a client that does that with a URI built from untrusted input could have the request line ended early and extra headers, or a second request, added after it. The HTTP protocol interprets text after the line break as headers, which can add or override headers such as `Host` or `Authorization`, or, with keep-alive, could potentially start a second request on the same connection. What that might achieve depends on the client and the server it talks to.
+
+  `Addressable::URI.parse` and the `path=` and `query=` setters accept control characters, and `#request_uri` joins the path and query without encoding them. RFC 9112 §3 doesn't allow CR, LF or space in a request target, and RFC 3986 doesn't allow them in a URI. `#normalize` already percent-encodes them, so code that calls `uri.normalize.request_uri` would not be affected by this vulnerability, but `uri.request_uri` alone would.
+
+  Common clients don't pass the characters through. `Net::HTTP` raises `ArgumentError: A Request-Line must not contain CR or LF`. The `http` gem 5.x percent-encodes them in its own URI normalizer before calling `#request_uri`, and 6.x no longer calls `#request_uri`. Vulnerable code would need to use some other client implementation that writes `#request_uri` directly into the HTTP request line.
+
+  ### Affected Versions
+
+  This vulnerability affects Addressable >= 2.1.2, the first version with `#request_uri`. It is fixed in 2.10.0, where `#request_uri` percent-encodes control characters (U+0000 to U+001F and U+007F) and space, and leaves every other character as written. Notably, a client that constructed requests using `#request_uri` would now send them with the characters percent-encoded, where previously it might have raised an exception. This is comparable to the current behavior of the `http` and `faraday` gems.
+
+  ### Workarounds
+
+  - Reject URIs whose `request_uri` matches `/[\x00-\x20\x7F]/` before sending.
+  - Build requests with a client that validates the request line, such as `Net::HTTP`.
+
+  ### Credits
+
+  Reported by Praneeth (@praneeth-bala), UCSB SecLab.
+
+  ### For more information
+
+  If there are any questions or comments about this advisory:
+  * [Open an issue](https://github.com/sporkmonger/addressable/issues)
+impacted_packages:
+  - purl: pkg:gem/addressable
+    affected_versions: vers:gem/>=2.1.2|<=2.9.2
+    fixed_versions: vers:gem/2.10.0
+    affected_packages:
+      - pkg:gem/addressable@2.1.2
+      - pkg:gem/addressable@2.2.0
+      - pkg:gem/addressable@2.2.1
+      - pkg:gem/addressable@2.2.2
+      - pkg:gem/addressable@2.2.3
+      - pkg:gem/addressable@2.2.4
+      - pkg:gem/addressable@2.2.5
+      - pkg:gem/addressable@2.2.6
+      - pkg:gem/addressable@2.2.7
+      - pkg:gem/addressable@2.2.8
+      - pkg:gem/addressable@2.3.2
+      - pkg:gem/addressable@2.3.3
+      - pkg:gem/addressable@2.3.4
+      - pkg:gem/addressable@2.3.5
+      - pkg:gem/addressable@2.3.6
+      - pkg:gem/addressable@2.3.7
+      - pkg:gem/addressable@2.3.8
+      - pkg:gem/addressable@2.4.0
+      - pkg:gem/addressable@2.5.0
+      - pkg:gem/addressable@2.5.1
+      - pkg:gem/addressable@2.5.2
+      - pkg:gem/addressable@2.6.0
+      - pkg:gem/addressable@2.7.0
+      - pkg:gem/addressable@2.8.0
+      - pkg:gem/addressable@2.8.1
+      - pkg:gem/addressable@2.8.2
+      - pkg:gem/addressable@2.8.3
+      - pkg:gem/addressable@2.8.4
+      - pkg:gem/addressable@2.8.5
+      - pkg:gem/addressable@2.8.6
+      - pkg:gem/addressable@2.8.7
+      - pkg:gem/addressable@2.8.8
+      - pkg:gem/addressable@2.8.9
+      - pkg:gem/addressable@2.8.10
+      - pkg:gem/addressable@2.9.0
+      - pkg:gem/addressable@2.9.1
+      - pkg:gem/addressable@2.9.2
+    fixed_packages:
+      - pkg:gem/addressable@2.10.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sporkmonger/addressable
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sporkmonger/addressable
+        commit: 1a46f03d6e33c19399e947b13ee5aab5c3a7c586
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-qg8x-qm93-fw27/GHSA-qg8x-qm93-fw27.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-113
+  - CWE-93
+references:
+  - url: https://github.com/sporkmonger/addressable
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/commit/1a46f03d6e33c19399e947b13ee5aab5c3a7c586
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/releases/tag/addressable-2.10.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/sporkmonger/addressable/security/advisories/GHSA-qg8x-qm93-fw27
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-01 23:55:58+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'
