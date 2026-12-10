@@ -1,0 +1,83 @@
+advisory_id: CLSA-2026-1792258320
+datasource_id: tuxcare/CLSA-2026-1792258320
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2024-47607
+  - CVE-2024-47615
+summary: |
+  gstreamer1-plugins-base: Fix of 3 CVEs
+  - rebase onto Oracle 1.10.4-2.0.3.el7, which brings the vendor's own backports
+    as Patch1001-Patch1005
+  - drop 3 of the 4 TuxCare CVE backports in favour of the vendor's copies
+  - CVE-2024-47615: carry the two halves of our backport the vendor omits. Its
+    Patch1003 adds the bounds guards to gst_parse_vorbis_setup_packet() but
+    leaves the function declared void, so the five `return -1` statements it
+    writes are discarded and is_header_vorbis() still reports a malformed vorbis
+    setup packet as a valid header; and it guards only against underrunning the
+    ogg packet, where ours also stopped both advance loops from running past
+    op->packet + op->bytes
+  - CVE-2024-47607: the vendor's Patch1001 bounds the write into the caller's
+    pos[64] but not the two memcpys in gst_opus_dec_negotiate(), which copy
+    n_channels entries - up to 255 from the Opus ID header - into the 64-entry
+    dec->opus_pos; take upstream 178ae5ac, which drops the positions above 64
+    channels
+  - 1004-video-info-Sanity-check-the-frame-size-to.patch carries no CVE reference
+    in the vendor's commit message; it is taken as a hardening change, with
+    upstream 3d7a5666 on top so its overflow guard stops overflowing itself
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/gstreamer1-plugins-base?distro=rhel-7
+    affected_versions: vers:rpm/<1.10.4-2.0.3.el7.tuxcare.els1
+    fixed_versions: vers:rpm/1.10.4-2.0.3.el7.tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/gstreamer1-plugins-base@1.10.4-2.0.3.el7.tuxcare.els1?distro=rhel-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/gstreamer1-plugins-base-devel?distro=rhel-7
+    affected_versions: vers:rpm/<1.10.4-2.0.3.el7.tuxcare.els1
+    fixed_versions: vers:rpm/1.10.4-2.0.3.el7.tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/gstreamer1-plugins-base-devel@1.10.4-2.0.3.el7.tuxcare.els1?distro=rhel-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/gstreamer1-plugins-base-devel-docs?distro=rhel-7
+    affected_versions: vers:rpm/<1.10.4-2.0.3.el7.tuxcare.els1
+    fixed_versions: vers:rpm/1.10.4-2.0.3.el7.tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/gstreamer1-plugins-base-devel-docs@1.10.4-2.0.3.el7.tuxcare.els1?distro=rhel-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/gstreamer1-plugins-base-tools?distro=rhel-7
+    affected_versions: vers:rpm/<1.10.4-2.0.3.el7.tuxcare.els1
+    fixed_versions: vers:rpm/1.10.4-2.0.3.el7.tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/gstreamer1-plugins-base-tools@1.10.4-2.0.3.el7.tuxcare.els1?distro=rhel-7
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/rhel7els/CLSA-2026-1792258320.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-47607
+    reference_type:
+    reference_id: CVE-2024-47607
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-47615
+    reference_type:
+    reference_id: CVE-2024-47615
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-18297
+    reference_type:
+    reference_id: CVE-2026-18297
+exploits: []
+status: Published
+date_published: '2026-11-03 16:32:27+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
