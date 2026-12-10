@@ -1,0 +1,106 @@
+advisory_id: GHSA-cx2f-j9fh-8g68
+datasource_id: github_osv/GHSA-cx2f-j9fh-8g68
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cx2f-j9fh-8g68/GHSA-cx2f-j9fh-8g68.json
+aliases:
+  - CVE-2026-107382
+summary: |
+  MariaDB Connector/Node.js: Uncaught exception crashes the client during ed25519 authentication with zero-configuration TLS
+  ### Description
+  On the zero-configuration TLS path, the connector accepts a self-signed server certificate at the TLS level and then validates the server's identity from the fingerprint hash the server appends to the final OK_Packet (`Authentication.validateFingerPrint`). That validation calls `hash()` on the authentication plugin in use to obtain the password-derived secret both sides combine with the seed and the certificate fingerprint.
+
+  `Ed25519PasswordAuth.hash()` referenced an identifier `seed` that was not in scope: it was neither a parameter of the method nor a module-scope binding, existing only as a parameter of the unrelated static `encryptPassword(password, seed)`. Invoking the method therefore threw `ReferenceError: seed is not defined`.
+
+  The throw happens synchronously inside the socket `data` handler, and no frame between `PacketInputStream.onData()` and the plugin guards it, so the error escapes as an uncaught exception rather than surfacing as a connection error.
+
+  Because the fingerprint hash is what a legitimate MariaDB server sends on this path, ed25519 authentication with zero-configuration TLS never completed successfully — the failure is not limited to a hostile server.
+
+  ### Impact
+  Denial of service against the client process. Under Node's default `uncaughtException` behaviour the process exits, so a long-running service is terminated rather than seeing a failed connection attempt. No credential is disclosed and no data is altered; the impact is availability only.
+
+  An unauthenticated attacker able to intercept the connection (a MitM presenting a self-signed certificate, or a compromised server) can trigger the crash at will, since the self-signed-certificate path is precisely what such an attacker exercises and the rogue server only has to answer the ed25519 challenge with an OK_Packet carrying a `0x01`-prefixed validation hash.
+
+  Exposure requires all of the following: a MariaDB server reached over TCP (not a unix socket), `ssl: true` or an `ssl` object without `rejectUnauthorized: false`, a password set, no `ssl.ca` provided, and `client_ed25519` as the negotiated authentication plugin. Other authentication plugins are unaffected, as is any configuration where the server certificate is verified against a provided CA.
+
+  ### Resolution
+  `Ed25519PasswordAuth.hash()` now returns the Ed25519 public key derived from the password scalar, which is the value the server combines into the fingerprint hash, and the derivation is covered by unit and integration tests.
+
+  Fixed in 3.5.4. The 3.3.x and 3.4.x maintenance branches are not patched; upgrade to 3.5.4 or later.
+
+  ### Workarounds
+  Provide the server certificate to the client (`ssl: { ca: ... }`) so standard certificate validation is used instead of fingerprint validation, or set `ssl: { rejectUnauthorized: false }` to opt into trust mode, or use an authentication plugin other than `client_ed25519`, until upgraded.
+
+  ### Credit
+  Reported by fg0x0.
+impacted_packages:
+  - purl: pkg:npm/mariadb
+    affected_versions: vers:npm/>=3.3.0|<3.5.4
+    fixed_versions: vers:npm/3.5.4
+    affected_packages:
+      - pkg:npm/mariadb@3.3.0
+      - pkg:npm/mariadb@3.3.1
+      - pkg:npm/mariadb@3.3.2
+      - pkg:npm/mariadb@3.3.4
+      - pkg:npm/mariadb@3.3.5
+      - pkg:npm/mariadb@3.4.0
+      - pkg:npm/mariadb@3.4.1
+      - pkg:npm/mariadb@3.4.2
+      - pkg:npm/mariadb@3.4.3
+      - pkg:npm/mariadb@3.4.4
+      - pkg:npm/mariadb@3.4.5
+      - pkg:npm/mariadb@3.4.7
+      - pkg:npm/mariadb@3.4.8
+      - pkg:npm/mariadb@3.5.1
+      - pkg:npm/mariadb@3.5.2
+      - pkg:npm/mariadb@3.5.3
+    fixed_packages:
+      - pkg:npm/mariadb@3.5.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/mariadb-corporation/mariadb-connector-nodejs
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+        commit: 784ca3d757194a05f202d84b0c762321e76a7915
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cx2f-j9fh-8g68/GHSA-cx2f-j9fh-8g68.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+references:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/commit/784ca3d757194a05f202d84b0c762321e76a7915
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/security/advisories/GHSA-cx2f-j9fh-8g68
+    reference_type:
+    reference_id:
+  - url: https://jira.mariadb.org/browse/CONJS-356
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/releases/tag/3.5.4
+    reference_type: other
+    reference_id: 3.5.4
+exploits: []
+status: Published
+date_published: '2026-10-08 19:42:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

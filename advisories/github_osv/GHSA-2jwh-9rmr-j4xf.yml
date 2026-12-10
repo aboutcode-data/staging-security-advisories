@@ -1,0 +1,157 @@
+advisory_id: GHSA-2jwh-9rmr-j4xf
+datasource_id: github_osv/GHSA-2jwh-9rmr-j4xf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2jwh-9rmr-j4xf/GHSA-2jwh-9rmr-j4xf.json
+aliases:
+  - CVE-2026-107228
+summary: |
+  AsyncHttpClient CookieStore Silently Overrides Caller's Explicit Cookie Header via setHeader (Bypass of CVE-2024-53990 Fix)
+  ### Impact
+
+  With the cookie store enabled, which is the default, a `Cookie` header that the caller sets on a request with `setHeader` or `addHeader` is thrown away whenever the store holds any cookie for the request's origin: the request's cookie list is written into that header afterwards and replaces it. CVE-2024-53990 fixed the same problem for cookies added with `addCookie`, but that fix works on the cookie list, and a header set directly never reaches it.
+
+  This is not limited to a cookie of the same name. A store cookie of any name erases the caller's header, so a request meant to carry the caller's session cookie goes out with only the store's cookies, and where the store has a cookie of the caller's name, the store's value is sent instead.
+
+  It matters most where one client acts for several users. An application that puts each user's session on the request itself, and shares one client and its default cookie store, sends one user's request with a session cookie the store took from a response to another user. The request runs as that other user, so a user of such an application can have their request served under someone else's session, or someone else's under theirs.
+
+  ### Affected versions
+
+  * 3.x: up to and including 3.0.13
+  * 2.x: from 2.1.0 up to and including 2.16.1
+
+  ### Patches
+
+  Fixed in 3.0.14. The store's cookies are added to a caller's `Cookie` header instead of replacing it, and where both name the same cookie the caller's is kept. The caller's text is kept as written, and several `Cookie` headers are folded into one, as RFC 6265 Section 5.4 requires.
+
+  The 2.x line is end of life and will not receive a fix. Upgrade to 3.0.14.
+
+  ### Workarounds
+
+  Where requests carry per-user cookies, use a separate client per user, or disable the cookie store with `setCookieStore(null)`.
+
+  ### References
+
+  Incomplete fix of CVE-2024-53990 (GHSA-mfj5-cf8g-g2fv). Reported by @1diot9.
+
+  ### Attribution
+
+  AI-assisted tools were used to support discovery and analysis.
+impacted_packages:
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=3.0.0|<=3.0.13
+    fixed_versions: vers:maven/3.0.14
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.0
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.1
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.2
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.3
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.4
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.5
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.6
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.7
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.8
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.9
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.10
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.11
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.12
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.13
+    fixed_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.14
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=2.1.0|<=2.16.1
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.2.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.2.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.3.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.6
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.7
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.8
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.9
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.6.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.7.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.8.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.8.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.9.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.11.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.14.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.15.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/asynchttpclient/async-http-client
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/asynchttpclient/async-http-client
+        commit: fd9763620725126c1c8bb0af1ceb9a7523099a5f
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2jwh-9rmr-j4xf/GHSA-2jwh-9rmr-j4xf.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-287
+references:
+  - url: https://github.com/AsyncHttpClient/async-http-client
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/commit/fd9763620725126c1c8bb0af1ceb9a7523099a5f
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/releases/tag/async-http-client-project-3.0.14
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/security/advisories/GHSA-2jwh-9rmr-j4xf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-107228
+    reference_type:
+    reference_id: CVE-2026-107228
+exploits: []
+status: Published
+date_published: '2026-10-08 16:50:03+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

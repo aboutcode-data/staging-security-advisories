@@ -1,0 +1,70 @@
+advisory_id: GHSA-6r69-c6wg-7g8m
+datasource_id: github_osv/GHSA-6r69-c6wg-7g8m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6r69-c6wg-7g8m/GHSA-6r69-c6wg-7g8m.json
+aliases:
+  - CVE-2026-107840
+summary: |
+  yopass Prometheus metrics middleware allows remote memory exhaustion through unbounded method labels
+  The Prometheus metrics middleware in pkg/server/server.go used r.Method directly as a label value on request counter and duration histogram metrics. Since the mux catch-all route matches any HTTP method, an unauthenticated attacker can send requests with arbitrary method strings (e.g. curl -X "M1" http://host/), each creating new counter and histogram time series in the Prometheus registry. The registry's internal maps never evict entries.
+
+  An attacker issuing requests with unique method values causes monotonic memory growth until the process is OOM-killed. Additionally, /metrics scrape latency degrades proportionally, eventually timing out and blinding monitoring.
+
+  Remediation: Upgrade to 14.7.0 or later, which clamps the method label to a fixed allowlist (GET, POST, PUT, DELETE, OPTIONS, HEAD, CONNECT, TRACE) and maps everything else to other.
+impacted_packages:
+  - purl: pkg:github/jhaals/yopass
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/jhaals/yopass
+        commit: 78d0c14f7085048130199662a2ec8a18ec8d6ebb
+        patch_text:
+      - vcs_url: https://github.com/jhaals/yopass
+        commit: 61e31ead04a4fc27ce80bed226af41c7c0426ccf
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6r69-c6wg-7g8m/GHSA-6r69-c6wg-7g8m.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/jhaals/yopass
+    reference_type:
+    reference_id:
+  - url: https://github.com/jhaals/yopass/commit/61e31ead04a4fc27ce80bed226af41c7c0426ccf
+    reference_type:
+    reference_id:
+  - url: https://github.com/jhaals/yopass/commit/78d0c14f7085048130199662a2ec8a18ec8d6ebb
+    reference_type:
+    reference_id:
+  - url: https://github.com/jhaals/yopass/pull/3773
+    reference_type:
+    reference_id:
+  - url: https://github.com/jhaals/yopass/releases/tag/14.7.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/jhaals/yopass/security/advisories/GHSA-6r69-c6wg-7g8m
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-107840
+    reference_type:
+    reference_id: CVE-2026-107840
+exploits: []
+status: Published
+date_published: '2026-10-09 20:42:58+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

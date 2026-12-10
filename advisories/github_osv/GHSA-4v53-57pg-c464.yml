@@ -1,0 +1,125 @@
+advisory_id: GHSA-4v53-57pg-c464
+datasource_id: github_osv/GHSA-4v53-57pg-c464
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4v53-57pg-c464/GHSA-4v53-57pg-c464.json
+aliases:
+  - CVE-2026-106452
+summary: |
+  yawkat LZ4 Java: LZ4BlockInputStream allocates an unvalidated compressed length from the stream header
+  ### Summary
+
+  `LZ4BlockInputStream` grows its compressed-input buffer to the attacker-controlled `compressedLen` value from the legacy `LZ4Block` stream header before reading any payload bytes. A header-only input can therefore trigger a near-2 GiB allocation and exhaust the JVM heap.
+
+  ### Details
+
+  In `net.jpountz.lz4.LZ4BlockInputStream`, `refill()` validates that `compressedLen` is nonnegative but does not cap it before allocation:
+
+  ```java
+  case COMPRESSION_METHOD_LZ4:
+    if (compressedBuffer.length < compressedLen) {
+      compressedBuffer = new byte[Math.max(compressedLen, compressedBuffer.length * 3 / 2)];
+    }
+    readFully(compressedBuffer, compressedLen);
+  ```
+
+  The paired `LZ4BlockOutputStream` never emits such a block. If compression is not smaller than the original block, it writes the block as RAW:
+
+  ```java
+  if (compressedLength >= o) {
+    compressMethod = COMPRESSION_METHOD_RAW;
+    compressedLength = o;
+  } else {
+    compressMethod = COMPRESSION_METHOD_LZ4;
+  }
+  ```
+
+  Existing readers generally accept noncanonical LZ4-method blocks where `compressedLen >= originalLen`, but no canonical writer found produces them.
+
+  ### Impact
+
+  Applications that pass attacker-controlled legacy `LZ4Block` streams to `LZ4BlockInputStream` can suffer heap exhaustion from a header-only input. The impact is availability-only and requires no valid compressed payload.
+
+  ### Patch
+
+  As of lz4-java 1.11.2, lz4-java rejects lz4 blocks where the compressed length is larger than uncompressed. Readers would generally emit these as raw blocks instead. You can use the new `acceptOversizedBlocks` flag to restore the old behavior, but this reintroduces the DoS vector.
+impacted_packages:
+  - purl: pkg:maven/at.yawk.lz4/lz4-java
+    affected_versions: vers:maven/<=1.11.1
+    fixed_versions: vers:maven/1.11.2
+    affected_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.8.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.9.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.3
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.4
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.1
+    fixed_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.lz4/lz4-java
+    affected_versions: vers:maven/<=1.8.1
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/org.lz4/lz4-java@1.4
+      - pkg:maven/org.lz4/lz4-java@1.4.1
+      - pkg:maven/org.lz4/lz4-java@1.5.0
+      - pkg:maven/org.lz4/lz4-java@1.5.1
+      - pkg:maven/org.lz4/lz4-java@1.6.0
+      - pkg:maven/org.lz4/lz4-java@1.7.0
+      - pkg:maven/org.lz4/lz4-java@1.7.1
+      - pkg:maven/org.lz4/lz4-java@1.8.0
+      - pkg:maven/org.lz4/lz4-java@1.8.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yawkat/lz4-java
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yawkat/lz4-java
+        commit: bb83dd16163cdb71231af06b0a5651881148a634
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-4v53-57pg-c464/GHSA-4v53-57pg-c464.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/yawkat/lz4-java
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/commit/bb83dd16163cdb71231af06b0a5651881148a634
+    reference_type: other
+    reference_id: bb83dd16163cdb71231af06b0a5651881148a634
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106452
+    reference_type:
+    reference_id: CVE-2026-106452
+  - url: https://github.com/yawkat/lz4-java/security/advisories/GHSA-4v53-57pg-c464
+    reference_type: other
+    reference_id: GHSA-4v53-57pg-c464
+  - url: https://github.com/yawkat/lz4-java/releases/tag/v1.11.2
+    reference_type: other
+    reference_id: v1.11.2
+exploits: []
+status: Published
+date_published: '2026-10-07 16:17:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

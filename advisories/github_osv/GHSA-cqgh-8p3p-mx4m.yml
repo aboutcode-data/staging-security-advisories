@@ -1,0 +1,250 @@
+advisory_id: GHSA-cqgh-8p3p-mx4m
+datasource_id: github_osv/GHSA-cqgh-8p3p-mx4m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cqgh-8p3p-mx4m/GHSA-cqgh-8p3p-mx4m.json
+aliases:
+  - CVE-2026-106121
+summary: "RabbitMQ: JSONReader in the default JSON-RPC mapper never terminates on truncated\
+  \ input, causing DoS\n## Summary\n\n`com.rabbitmq.tools.json.JSONReader.read()` never returns\
+  \ when its input ends inside a quoted string or a `//` line comment. Both scanners walk the\
+  \ input with `StringCharacterIterator.next()` but only compare against a delimiter, so once\
+  \ the iterator reaches `CharacterIterator.DONE` (`\uFFFF`) they loop forever. The string scanner\
+  \ (`string()`, line 210, `while (c != sep)`) also appends `\uFFFF` to a `StringBuilder` every\
+  \ iteration, so it fills the heap and throws `OutOfMemoryError`, taking down the JVM. The\
+  \ comment scanner (`skipWhiteSpace()`, lines 89-92, `while (c != '\\n')`) pins a thread at\
+  \ 100% CPU with no allocation.\n\nThis is reachable with a single message. `JsonRpcServer`\
+  \ and `JsonRpcClient` fall back to `DefaultJsonRpcMapper` whenever no mapper is passed (`JsonRpcServer.java:84`\
+  \ and `:114`, `JsonRpcClient.java:186`), and that mapper hands the raw message body straight\
+  \ to `JSONReader.read()` (`DefaultJsonRpcMapper.java:42` for the server request, `:52` for\
+  \ the client reply). A caller that can publish to the RPC request queue hangs the server;\
+  \ a malicious or MITM'd JSON-RPC service does the same to a client.\n\n## Proof of concept\n\
+  \nAgainst `amqp-client` 5.36.0 from Maven Central:\n\n```java\nimport com.rabbitmq.tools.jsonrpc.DefaultJsonRpcMapper;\n\
+  \npublic class Poc {\n    public static void main(String[] args) {\n        DefaultJsonRpcMapper\
+  \ mapper = new DefaultJsonRpcMapper();\n        mapper.parse(\"{\\\"method\\\":\\\"x\", String.class);\
+  \ // unterminated string\n        // mapper.parse(\"//\", String.class);           // unterminated\
+  \ // comment\n        System.out.println(\"unreachable\");\n    }\n}\n```\n\n`java -Xmx64m\
+  \ -cp amqp-client-5.36.0.jar:. Poc` throws `OutOfMemoryError: Java heap space` in about 0.1s\
+  \ and never prints. Swapping in the `//` line spins at 100% CPU and never returns. A well-formed\
+  \ body such as `{\"method\":\"x\"}` returns immediately.\n\n## Impact\n\nAvailability. One\
+  \ small, unauthenticated message stops a JSON-RPC endpoint: the unterminated string exhausts\
+  \ the heap, the unterminated comment pins a thread forever. Neither is recoverable per request\
+  \ - `JsonRpcServer.doCall` only catches `ClassCastException`, and an `OutOfMemoryError` affects\
+  \ the whole process.\n\n## Scope and fix\n\nOnly applications using the JSON-RPC-over-AMQP\
+  \ tooling (`com.rabbitmq.tools.jsonrpc`) with the default `DefaultJsonRpcMapper` are affected.\
+  \ `DefaultJsonRpcMapper` and `JSONReader` are deprecated in favour of `JacksonJsonRpcMapper`,\
+  \ but both still ship and remain the default when no mapper is supplied. The fix is to stop\
+  \ both loops at `CharacterIterator.DONE`."
+impacted_packages:
+  - purl: pkg:maven/com.rabbitmq/amqp-client
+    affected_versions: vers:maven/<=5.36.0
+    fixed_versions: vers:maven/5.36.1
+    affected_packages:
+      - pkg:maven/com.rabbitmq/amqp-client@1.3.0
+      - pkg:maven/com.rabbitmq/amqp-client@1.5.4
+      - pkg:maven/com.rabbitmq/amqp-client@1.5.5
+      - pkg:maven/com.rabbitmq/amqp-client@1.6.0
+      - pkg:maven/com.rabbitmq/amqp-client@1.7.2
+      - pkg:maven/com.rabbitmq/amqp-client@1.8.0
+      - pkg:maven/com.rabbitmq/amqp-client@1.8.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.0.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.1.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.1.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.2.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.3.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.3.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.4.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.5.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.5.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.6.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.6.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.7.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.7.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.0
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.1
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.2
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.3
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.4
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.5
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.6
+      - pkg:maven/com.rabbitmq/amqp-client@2.8.7
+      - pkg:maven/com.rabbitmq/amqp-client@3.0.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.0.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.0.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.0.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.0.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.1.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.1.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.1.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.1.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.1.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.2.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.2.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.2.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.2.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.2.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.3.5
+      - pkg:maven/com.rabbitmq/amqp-client@3.4.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.4.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.4.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.4.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.4.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.5
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.6
+      - pkg:maven/com.rabbitmq/amqp-client@3.5.7
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.0
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.1
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.2
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.3
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.4
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.5
+      - pkg:maven/com.rabbitmq/amqp-client@3.6.6
+      - pkg:maven/com.rabbitmq/amqp-client@4.0.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.0.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.0.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.0.3
+      - pkg:maven/com.rabbitmq/amqp-client@4.1.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.1.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.2.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.2.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.2.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.3.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.4.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.4.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.4.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.5.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.6.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.7.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.8.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.8.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.8.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.8.3
+      - pkg:maven/com.rabbitmq/amqp-client@4.9.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.9.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.9.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.9.3
+      - pkg:maven/com.rabbitmq/amqp-client@4.10.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.11.0
+      - pkg:maven/com.rabbitmq/amqp-client@4.11.1
+      - pkg:maven/com.rabbitmq/amqp-client@4.11.2
+      - pkg:maven/com.rabbitmq/amqp-client@4.11.3
+      - pkg:maven/com.rabbitmq/amqp-client@4.12.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.0.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.1.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.1.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.1.2
+      - pkg:maven/com.rabbitmq/amqp-client@5.2.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.3.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.4.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.4.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.4.2
+      - pkg:maven/com.rabbitmq/amqp-client@5.4.3
+      - pkg:maven/com.rabbitmq/amqp-client@5.5.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.5.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.5.2
+      - pkg:maven/com.rabbitmq/amqp-client@5.5.3
+      - pkg:maven/com.rabbitmq/amqp-client@5.6.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.7.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.7.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.7.2
+      - pkg:maven/com.rabbitmq/amqp-client@5.7.3
+      - pkg:maven/com.rabbitmq/amqp-client@5.8.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.9.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.10.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.11.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.12.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.13.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.13.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.14.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.14.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.14.2
+      - pkg:maven/com.rabbitmq/amqp-client@5.14.3
+      - pkg:maven/com.rabbitmq/amqp-client@5.15.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.16.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.16.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.17.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.17.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.18.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.19.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.20.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.21.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.22.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.23.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.24.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.25.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.26.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.27.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.27.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.28.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.29.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.30.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.31.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.32.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.33.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.33.1
+      - pkg:maven/com.rabbitmq/amqp-client@5.34.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.35.0
+      - pkg:maven/com.rabbitmq/amqp-client@5.36.0
+    fixed_packages:
+      - pkg:maven/com.rabbitmq/amqp-client@5.36.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/rabbitmq/rabbitmq-java-client
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/rabbitmq/rabbitmq-java-client
+        commit: 25fad817291feff3195c32620117d295598f8b41
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-cqgh-8p3p-mx4m/GHSA-cqgh-8p3p-mx4m.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-835
+references:
+  - url: https://github.com/rabbitmq/rabbitmq-java-client
+    reference_type:
+    reference_id:
+  - url: https://github.com/rabbitmq/rabbitmq-java-client/pull/2100
+    reference_type: other
+    reference_id: 2100
+  - url: https://github.com/rabbitmq/rabbitmq-java-client/commit/25fad817291feff3195c32620117d295598f8b41
+    reference_type: other
+    reference_id: 25fad817291feff3195c32620117d295598f8b41
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106121
+    reference_type:
+    reference_id: CVE-2026-106121
+  - url: https://github.com/rabbitmq/rabbitmq-java-client/security/advisories/GHSA-cqgh-8p3p-mx4m
+    reference_type: other
+    reference_id: GHSA-cqgh-8p3p-mx4m
+  - url: https://github.com/rabbitmq/rabbitmq-java-client/releases/tag/v5.37.0
+    reference_type: other
+    reference_id: v5.37.0
+exploits: []
+status: Published
+date_published: '2026-10-07 20:42:33+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.4'
+  risk_score: '2.2'

@@ -1,0 +1,95 @@
+advisory_id: GHSA-6xp5-7rcx-xfgx
+datasource_id: github_osv/GHSA-6xp5-7rcx-xfgx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6xp5-7rcx-xfgx/GHSA-6xp5-7rcx-xfgx.json
+aliases:
+  - CVE-2026-62252
+summary: |
+  Homer: Hardcoded Default Admin Password 'sipcapture' With No Forced Change on First Login
+  ### Summary
+  On every fresh Homer deployment using internal authentication, the bootstrap process automatically creates an `admin` account with the password `sipcapture` (stored as a legacy SHA-256 hex hash). There is no first-login forced-change mechanism. Any attacker who reaches the login endpoint immediately gains full administrative access.
+
+  ### Details
+  **`config/config.go` lines 858-861:**
+  ```go
+  // DefaultInternalAuthPasswordHash is the SHA-256 hex digest of the default
+  // bootstrap password (cleartext: sipcapture).
+  const DefaultInternalAuthPasswordHash = "883ffc1f37fd0fe542b0fb9740035c4383e7d976c411161d24e62edace280f90"
+  ```
+
+  **`coordinator/services/auth_bootstrap.go` lines 20-71:** `EnsureBootstrapAdminUser()` runs at startup. If no admin user exists, it inserts a row with `username=admin`, `password_hash=DefaultInternalAuthPasswordHash`. No `force_change`, no `first_login` flag, no expiry is set.
+
+  **`coordinator/services/auth_bootstrap_test.go` line 114** confirms the plaintext:
+  ```go
+  u, err := svc.Authenticate(ctx, "admin", "sipcapture")
+  ```
+
+  **`passwordhash/password.go` lines 36-45:** Legacy SHA-256 hex hashes are accepted via `legacySHA256HexEqual`, so the default credential is functional on any deployment.
+
+  ### PoC
+  ```bash
+  # Authenticate with default credentials — works on any fresh Homer deployment
+  curl -s -X POST http://<homer-host>/api/v3/auth \
+    -H 'Content-Type: application/json' \
+    -d '{"username":"admin","password":"sipcapture"}'
+  # Response: {"token":"<admin-jwt>","data":{"userGroup":"admin"}}
+
+  # Use the token to access all admin functionality
+  curl -H "Authorization: Bearer <admin-jwt>" http://<homer-host>/api/v3/users
+  ```
+
+  ### Impact
+  Use of Hard-coded Credentials (CWE-798). Any attacker who can reach a freshly deployed Homer instance gains immediate full administrative access using the publicly documented default password, with no lockout, rate limiting, or forced password change required.
+
+  ### Fix
+  Remove the hardcoded `DefaultInternalAuthPasswordHash` constant. Require operators to provide a hashed admin password in the configuration file. Alternatively, generate a random password on first startup, print it to stdout once, and immediately force a change on first login.
+
+  If possible, please apply for a CVE number when posting.
+impacted_packages:
+  - purl: pkg:github/sipcapture/homer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sipcapture/homer
+        commit: b2e942031ff8cd7435a244ebef306ee97d16b809
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6xp5-7rcx-xfgx/GHSA-6xp5-7rcx-xfgx.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-798
+references:
+  - url: https://github.com/sipcapture/homer
+    reference_type:
+    reference_id:
+  - url: https://github.com/sipcapture/homer/releases/tag/11.0.283
+    reference_type: other
+    reference_id: 11.0.283
+  - url: https://github.com/sipcapture/homer/pull/838
+    reference_type: other
+    reference_id: 838
+  - url: https://github.com/sipcapture/homer/commit/b2e942031ff8cd7435a244ebef306ee97d16b809
+    reference_type: other
+    reference_id: b2e942031ff8cd7435a244ebef306ee97d16b809
+  - url: https://github.com/sipcapture/homer/security/advisories/GHSA-6xp5-7rcx-xfgx
+    reference_type: other
+    reference_id: GHSA-6xp5-7rcx-xfgx
+exploits: []
+status: Published
+date_published: '2026-10-07 16:12:02+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.8'
+  risk_score: '4.4'

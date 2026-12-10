@@ -1,0 +1,223 @@
+advisory_id: GHSA-3wp9-xfwm-rjjf
+datasource_id: github_osv/GHSA-3wp9-xfwm-rjjf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3wp9-xfwm-rjjf/GHSA-3wp9-xfwm-rjjf.json
+aliases:
+  - CVE-2026-107285
+summary: |
+  AsyncHttpClient: WebSocket proxy credentials sent to the origin server over a CONNECT tunnel
+  ### Impact
+  When a ws:// request is routed through an HTTP proxy with proxy authentication configured, the client tunnels the connection with an HTTP CONNECT, the same as it does for https://. Once the tunnel is open, the WebSocket upgrade request that follows is sent through the tunnel directly to the origin server, not to the proxy. The proxy-auth gate and the companion request-target selection keyed only on whether the URI was secured, which is false for ws://, so the tunnelled upgrade request incorrectly carried the proxy's Proxy-Authorization header and an absolute-form request target meant for the proxy. Any origin server reached over a proxied ws:// connection, or anyone positioned on the origin side of the wire, could recover the proxy credentials: directly for Basic, or as a replayable and offline-crackable response for Digest.
+
+  ### Affected versions
+  * 3.x: up to and including 3.0.11
+  * 2.x: up to and including 2.16.0
+
+  ### Patches
+  Fixed in 3.0.12 on the 3.x line and in 2.16.1 on the 2.x line. The preemptive Proxy-Authorization header and the absolute-form request target are no longer attached to a tunnelled ws:// upgrade; a ws:// request is now treated like wss://.
+
+  ### Workarounds
+  Do not use proxy authentication together with ws:// requests through an HTTP proxy, or use wss:// instead.
+
+  ### Details
+  The proxy-auth gate in NettyRequestFactory#newNettyRequest and the sibling branch in requestUri() did not exclude WebSocket URIs, even though the CONNECT-tunnelling check in NettyRequestSender already tunnels ws:// through CONNECT exactly like https://.
+
+  Note that 3.0.12 is itself affected by a separate issue, GHSA-rqf5-2wxv-rjf4, where a Digest challenge the client cannot read downgrades to Basic and sends the password in cleartext. Upgrade to 3.0.13 to pick up both fixes.
+impacted_packages:
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=3.0.0|<=3.0.11
+    fixed_versions: vers:maven/3.0.12
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.0
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.1
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.2
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.3
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.4
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.5
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.6
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.7
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.8
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.9
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.10
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.11
+    fixed_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@3.0.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.asynchttpclient/async-http-client
+    affected_versions: vers:maven/>=2.0.0|<=2.16.0
+    fixed_versions: vers:maven/2.16.1
+    affected_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.6
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.7
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.8
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.9
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.10
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.11
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.12
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.13
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.14
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.15
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.16
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.17
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.18
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.19
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.20
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.21
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.22
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.23
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.24
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.25
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.26
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.27
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.28
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.29
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.30
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.31
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.32
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.33
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.34
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.35
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.36
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.37
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.38
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.39
+      - pkg:maven/org.asynchttpclient/async-http-client@2.0.40
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha6
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha7
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha8
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha9
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha10
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha11
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha12
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha13
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha14
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha15
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha16
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha17
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha18
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha19
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha20
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha21
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha22
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha23
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha24
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha25
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-alpha26
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-RC1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-RC2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-RC3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0-RC4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.1.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.2.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.2.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.3.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.6
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.7
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.8
+      - pkg:maven/org.asynchttpclient/async-http-client@2.4.9
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.5.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.6.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.7.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.8.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.8.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.9.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.10.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.11.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.1
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.2
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.3
+      - pkg:maven/org.asynchttpclient/async-http-client@2.12.4
+      - pkg:maven/org.asynchttpclient/async-http-client@2.14.5
+      - pkg:maven/org.asynchttpclient/async-http-client@2.15.0
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.0
+    fixed_packages:
+      - pkg:maven/org.asynchttpclient/async-http-client@2.16.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/asynchttpclient/async-http-client
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/asynchttpclient/async-http-client
+        commit: 6e9cb75a9b7259353f983fc90ca28b1da3742e18
+        patch_text:
+      - vcs_url: https://github.com/asynchttpclient/async-http-client
+        commit: c4feab0f7f86d61505a48e40d383c8a375a22e18
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3wp9-xfwm-rjjf/GHSA-3wp9-xfwm-rjjf.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-319
+  - CWE-522
+references:
+  - url: https://github.com/AsyncHttpClient/async-http-client
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/commit/6e9cb75a9b7259353f983fc90ca28b1da3742e18
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/commit/c4feab0f7f86d61505a48e40d383c8a375a22e18
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/releases/tag/async-http-client-project-2.16.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/releases/tag/async-http-client-project-3.0.12
+    reference_type:
+    reference_id:
+  - url: https://github.com/AsyncHttpClient/async-http-client/security/advisories/GHSA-3wp9-xfwm-rjjf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-107285
+    reference_type:
+    reference_id: CVE-2026-107285
+exploits: []
+status: Published
+date_published: '2026-10-08 16:30:58+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

@@ -1,0 +1,62 @@
+advisory_id: GHSA-8wvg-r2j4-3737
+datasource_id: github_osv/GHSA-8wvg-r2j4-3737
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-8wvg-r2j4-3737/GHSA-8wvg-r2j4-3737.json
+aliases: []
+summary: |
+  Vikunja: Assignee email addresses disclosed to read-only project members via the task assignees endpoint
+  ### Summary
+  `TaskAssginee.ReadAll` returns assignee user objects without blanking the `Email` field, disclosing assignee email addresses to any read-only project member. Every sibling path that returns user objects obfuscates the email; this one does not.
+
+  ### Details
+  `pkg/models/task_assignees.go` (~lines 306-344) does `Select("users.*")` and returns the result directly. `User.Email` is `json:"email,omitempty"`, so a non-empty value always serializes. The endpoint gates on `task.CanRead`, so a read-only member passes. Sibling paths blank the field: `pkg/models/tasks.go:530`, `pkg/models/project_users.go:216`, `pkg/models/teams.go:177`, `pkg/models/label_task.go:312`, `pkg/models/task_attachment.go:511`. The omission here reads as an oversight, not a decision.
+
+  The same file's `getRawTaskAssigneesForTasks` (~line 56) also selects `users.*` but is safe because its only caller (`addAssigneesToTasks`) blanks the email afterwards.
+
+  ### PoC (verified at runtime against v2.5.0, v1 and v2)
+  ```
+  GET /api/v1/tasks/{id}/assignees   (reader with permission:0)
+  -> [{"id":37,"username":"...","email":"assignee+SECRET@example.test", ...}]
+  ```
+  Same leak on `GET /api/v2/tasks/{id}/assignees` (routes through the identical model method). Contrast: `GET /api/v1/projects/{id}/projectusers` and the project task-embed both return the same users with no email.
+
+  ### Impact
+  Disclosure of assignees' email addresses to users who should only see usernames. Read-only.
+
+  ### Fix
+  Blank `Email` on each returned user in `TaskAssginee.ReadAll` before returning, matching the sibling paths. Covers v1 and v2 at once.
+impacted_packages: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-8wvg-r2j4-3737/GHSA-8wvg-r2j4-3737.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+references:
+  - url: https://github.com/go-vikunja/vikunja
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/pull/3688
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/releases/tag/v2.6.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/security/advisories/GHSA-8wvg-r2j4-3737
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-09 20:54:49+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

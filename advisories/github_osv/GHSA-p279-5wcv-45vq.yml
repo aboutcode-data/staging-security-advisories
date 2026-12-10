@@ -1,0 +1,508 @@
+advisory_id: GHSA-p279-5wcv-45vq
+datasource_id: github_osv/GHSA-p279-5wcv-45vq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-p279-5wcv-45vq/GHSA-p279-5wcv-45vq.json
+aliases:
+  - CVE-2026-104890
+summary: |
+  Kunstmaan CMS: MediaBundle extension blacklist bypass allows authenticated administrators to upload executable PHP files leading to remote code execution
+  ### Summary
+
+  The MediaBundle blocks dangerous upload extensions with a blacklist that was matched
+  case-sensitively, while the stored filename was lowercased afterwards. A file uploaded
+  as `webshell.pHp` therefore bypassed the blacklist and was written to the web-accessible
+  upload directory as `webshell.php`, where the web server executed it. Any authenticated
+  backend user with access to the media section could obtain remote code execution.
+
+  ### Details
+
+  `FileHandler::getFilePath()` rewrote blacklisted extensions to `.txt` using a
+  case-sensitive regex, and only then lowercased the extension when building the stored
+  name — so the check ran against the attacker-controlled casing and the normalisation
+  happened after it.
+
+  Two further weaknesses contributed:
+
+  * The default blacklist contained only `php` and `htaccess`, leaving other
+    server-executable extensions (`phtml`, `php5`, `phar`, `shtml`, `cgi`, …) unblocked
+    regardless of casing.
+  * Configured blacklist values were interpolated into the regex unescaped.
+
+  ### Impact
+
+  An authenticated user with access to the admin media section can upload a file that the
+  web server executes as PHP. The uploaded file is reachable over HTTP without
+  authentication, giving arbitrary code execution as the web server user.
+
+  ### Patches
+
+  Fixed in kunstmaan/media-bundle 7.3.2. The extension is now normalised before it is
+  checked and compared with `in_array()`; the default blacklist is expanded to the full
+  set of server-executable extensions; and a new opt-in `allowed_extensions` option allows
+  projects to enforce a strict allow-list.
+
+  Note that the patch does not rename files already stored on disk. Sites should audit
+  their media upload directory for existing files with an executable extension.
+
+  ### Workarounds
+
+  If you cannot upgrade, configure the web server to refuse to execute scripts in the
+  media upload directory (for example a `location` block in nginx or `php_flag engine off`
+  in Apache).
+impacted_packages:
+  - purl: pkg:composer/kunstmaan/media-bundle
+    affected_versions: vers:composer/<7.3.2
+    fixed_versions: vers:composer/7.3.2
+    affected_packages:
+      - pkg:composer/kunstmaan/media-bundle@1.3.0
+      - pkg:composer/kunstmaan/media-bundle@1.3.1
+      - pkg:composer/kunstmaan/media-bundle@1.3.2
+      - pkg:composer/kunstmaan/media-bundle@1.3.3
+      - pkg:composer/kunstmaan/media-bundle@2.1.0
+      - pkg:composer/kunstmaan/media-bundle@2.1.1
+      - pkg:composer/kunstmaan/media-bundle@2.1.2
+      - pkg:composer/kunstmaan/media-bundle@2.1.3
+      - pkg:composer/kunstmaan/media-bundle@2.2.0
+      - pkg:composer/kunstmaan/media-bundle@2.2.1
+      - pkg:composer/kunstmaan/media-bundle@2.2.2
+      - pkg:composer/kunstmaan/media-bundle@2.2.3
+      - pkg:composer/kunstmaan/media-bundle@2.2.8
+      - pkg:composer/kunstmaan/media-bundle@2.2.9
+      - pkg:composer/kunstmaan/media-bundle@2.2.10
+      - pkg:composer/kunstmaan/media-bundle@2.3.0
+      - pkg:composer/kunstmaan/media-bundle@2.3.1
+      - pkg:composer/kunstmaan/media-bundle@2.3.2
+      - pkg:composer/kunstmaan/media-bundle@2.3.3
+      - pkg:composer/kunstmaan/media-bundle@2.3.4
+      - pkg:composer/kunstmaan/media-bundle@2.3.5
+      - pkg:composer/kunstmaan/media-bundle@2.3.6
+      - pkg:composer/kunstmaan/media-bundle@2.3.7
+      - pkg:composer/kunstmaan/media-bundle@2.3.8
+      - pkg:composer/kunstmaan/media-bundle@2.3.9
+      - pkg:composer/kunstmaan/media-bundle@2.3.10
+      - pkg:composer/kunstmaan/media-bundle@2.3.11
+      - pkg:composer/kunstmaan/media-bundle@2.3.12
+      - pkg:composer/kunstmaan/media-bundle@2.3.13
+      - pkg:composer/kunstmaan/media-bundle@2.3.14
+      - pkg:composer/kunstmaan/media-bundle@2.3.15
+      - pkg:composer/kunstmaan/media-bundle@2.3.16
+      - pkg:composer/kunstmaan/media-bundle@2.3.17
+      - pkg:composer/kunstmaan/media-bundle@2.3.18
+      - pkg:composer/kunstmaan/media-bundle@2.3.19
+      - pkg:composer/kunstmaan/media-bundle@2.3.20
+      - pkg:composer/kunstmaan/media-bundle@2.3.21
+      - pkg:composer/kunstmaan/media-bundle@2.3.22
+      - pkg:composer/kunstmaan/media-bundle@2.3.23
+      - pkg:composer/kunstmaan/media-bundle@3.0.0
+      - pkg:composer/kunstmaan/media-bundle@3.0.1
+      - pkg:composer/kunstmaan/media-bundle@3.0.2
+      - pkg:composer/kunstmaan/media-bundle@3.0.3
+      - pkg:composer/kunstmaan/media-bundle@3.1.0
+      - pkg:composer/kunstmaan/media-bundle@3.1.1
+      - pkg:composer/kunstmaan/media-bundle@3.1.2
+      - pkg:composer/kunstmaan/media-bundle@3.1.3
+      - pkg:composer/kunstmaan/media-bundle@3.1.4
+      - pkg:composer/kunstmaan/media-bundle@3.2.0
+      - pkg:composer/kunstmaan/media-bundle@3.2.1
+      - pkg:composer/kunstmaan/media-bundle@3.2.1%2B1
+      - pkg:composer/kunstmaan/media-bundle@3.2.2
+      - pkg:composer/kunstmaan/media-bundle@3.2.3
+      - pkg:composer/kunstmaan/media-bundle@3.2.4
+      - pkg:composer/kunstmaan/media-bundle@3.2.4%2B1
+      - pkg:composer/kunstmaan/media-bundle@3.2.5
+      - pkg:composer/kunstmaan/media-bundle@3.2.6
+      - pkg:composer/kunstmaan/media-bundle@3.3.0
+      - pkg:composer/kunstmaan/media-bundle@3.3.1
+      - pkg:composer/kunstmaan/media-bundle@3.3.2
+      - pkg:composer/kunstmaan/media-bundle@3.3.3
+      - pkg:composer/kunstmaan/media-bundle@3.3.4
+      - pkg:composer/kunstmaan/media-bundle@3.4.0
+      - pkg:composer/kunstmaan/media-bundle@3.4.1
+      - pkg:composer/kunstmaan/media-bundle@3.4.2
+      - pkg:composer/kunstmaan/media-bundle@3.5.0
+      - pkg:composer/kunstmaan/media-bundle@3.5.1
+      - pkg:composer/kunstmaan/media-bundle@3.5.2
+      - pkg:composer/kunstmaan/media-bundle@3.6.0
+      - pkg:composer/kunstmaan/media-bundle@3.6.1
+      - pkg:composer/kunstmaan/media-bundle@3.6.2
+      - pkg:composer/kunstmaan/media-bundle@3.6.3
+      - pkg:composer/kunstmaan/media-bundle@4.0.0-RC1
+      - pkg:composer/kunstmaan/media-bundle@4.0.0
+      - pkg:composer/kunstmaan/media-bundle@4.0.1
+      - pkg:composer/kunstmaan/media-bundle@4.0.2
+      - pkg:composer/kunstmaan/media-bundle@4.0.3
+      - pkg:composer/kunstmaan/media-bundle@4.1.0
+      - pkg:composer/kunstmaan/media-bundle@4.1.1
+      - pkg:composer/kunstmaan/media-bundle@4.1.2
+      - pkg:composer/kunstmaan/media-bundle@4.1.3
+      - pkg:composer/kunstmaan/media-bundle@4.1.4
+      - pkg:composer/kunstmaan/media-bundle@4.2.0
+      - pkg:composer/kunstmaan/media-bundle@4.2.1
+      - pkg:composer/kunstmaan/media-bundle@4.2.2
+      - pkg:composer/kunstmaan/media-bundle@4.2.3
+      - pkg:composer/kunstmaan/media-bundle@5.0.0-RC1
+      - pkg:composer/kunstmaan/media-bundle@5.0.0-RC2
+      - pkg:composer/kunstmaan/media-bundle@5.0.0
+      - pkg:composer/kunstmaan/media-bundle@5.0.1
+      - pkg:composer/kunstmaan/media-bundle@5.0.2
+      - pkg:composer/kunstmaan/media-bundle@5.0.3
+      - pkg:composer/kunstmaan/media-bundle@5.0.4
+      - pkg:composer/kunstmaan/media-bundle@5.0.5
+      - pkg:composer/kunstmaan/media-bundle@5.0.6
+      - pkg:composer/kunstmaan/media-bundle@5.0.7
+      - pkg:composer/kunstmaan/media-bundle@5.0.9
+      - pkg:composer/kunstmaan/media-bundle@5.0.10
+      - pkg:composer/kunstmaan/media-bundle@5.0.11
+      - pkg:composer/kunstmaan/media-bundle@5.0.12
+      - pkg:composer/kunstmaan/media-bundle@5.0.13
+      - pkg:composer/kunstmaan/media-bundle@5.0.14
+      - pkg:composer/kunstmaan/media-bundle@5.1.0
+      - pkg:composer/kunstmaan/media-bundle@5.1.1
+      - pkg:composer/kunstmaan/media-bundle@5.1.2
+      - pkg:composer/kunstmaan/media-bundle@5.2.0
+      - pkg:composer/kunstmaan/media-bundle@5.2.1
+      - pkg:composer/kunstmaan/media-bundle@5.2.2
+      - pkg:composer/kunstmaan/media-bundle@5.2.3
+      - pkg:composer/kunstmaan/media-bundle@5.2.4
+      - pkg:composer/kunstmaan/media-bundle@5.2.5
+      - pkg:composer/kunstmaan/media-bundle@5.3.0
+      - pkg:composer/kunstmaan/media-bundle@5.3.1
+      - pkg:composer/kunstmaan/media-bundle@5.3.2
+      - pkg:composer/kunstmaan/media-bundle@5.3.3
+      - pkg:composer/kunstmaan/media-bundle@5.3.4
+      - pkg:composer/kunstmaan/media-bundle@5.3.5
+      - pkg:composer/kunstmaan/media-bundle@5.3.7
+      - pkg:composer/kunstmaan/media-bundle@5.3.8
+      - pkg:composer/kunstmaan/media-bundle@5.3.9
+      - pkg:composer/kunstmaan/media-bundle@5.3.10
+      - pkg:composer/kunstmaan/media-bundle@5.3.11
+      - pkg:composer/kunstmaan/media-bundle@5.3.12
+      - pkg:composer/kunstmaan/media-bundle@5.3.13
+      - pkg:composer/kunstmaan/media-bundle@5.3.14
+      - pkg:composer/kunstmaan/media-bundle@5.4.0
+      - pkg:composer/kunstmaan/media-bundle@5.4.1
+      - pkg:composer/kunstmaan/media-bundle@5.4.2
+      - pkg:composer/kunstmaan/media-bundle@5.4.3
+      - pkg:composer/kunstmaan/media-bundle@5.4.4
+      - pkg:composer/kunstmaan/media-bundle@5.4.5
+      - pkg:composer/kunstmaan/media-bundle@5.4.6
+      - pkg:composer/kunstmaan/media-bundle@5.4.7
+      - pkg:composer/kunstmaan/media-bundle@5.5.0
+      - pkg:composer/kunstmaan/media-bundle@5.5.1
+      - pkg:composer/kunstmaan/media-bundle@5.5.2
+      - pkg:composer/kunstmaan/media-bundle@5.5.3
+      - pkg:composer/kunstmaan/media-bundle@5.5.4
+      - pkg:composer/kunstmaan/media-bundle@5.5.5
+      - pkg:composer/kunstmaan/media-bundle@5.5.6
+      - pkg:composer/kunstmaan/media-bundle@5.6.0
+      - pkg:composer/kunstmaan/media-bundle@5.6.1
+      - pkg:composer/kunstmaan/media-bundle@5.6.2
+      - pkg:composer/kunstmaan/media-bundle@5.6.3
+      - pkg:composer/kunstmaan/media-bundle@5.6.4
+      - pkg:composer/kunstmaan/media-bundle@5.6.5
+      - pkg:composer/kunstmaan/media-bundle@5.6.6
+      - pkg:composer/kunstmaan/media-bundle@5.7.0
+      - pkg:composer/kunstmaan/media-bundle@5.7.1
+      - pkg:composer/kunstmaan/media-bundle@5.7.2
+      - pkg:composer/kunstmaan/media-bundle@5.7.3
+      - pkg:composer/kunstmaan/media-bundle@5.8.0
+      - pkg:composer/kunstmaan/media-bundle@5.8.1
+      - pkg:composer/kunstmaan/media-bundle@5.9.0
+      - pkg:composer/kunstmaan/media-bundle@5.9.1
+      - pkg:composer/kunstmaan/media-bundle@5.9.2
+      - pkg:composer/kunstmaan/media-bundle@5.9.3
+      - pkg:composer/kunstmaan/media-bundle@5.10.0
+      - pkg:composer/kunstmaan/media-bundle@5.10.1
+      - pkg:composer/kunstmaan/media-bundle@5.10.2
+      - pkg:composer/kunstmaan/media-bundle@5.10.3
+      - pkg:composer/kunstmaan/media-bundle@5.10.4
+      - pkg:composer/kunstmaan/media-bundle@5.10.5
+      - pkg:composer/kunstmaan/media-bundle@5.10.6
+      - pkg:composer/kunstmaan/media-bundle@5.10.7
+      - pkg:composer/kunstmaan/media-bundle@6.0.0
+      - pkg:composer/kunstmaan/media-bundle@6.0.1
+      - pkg:composer/kunstmaan/media-bundle@6.0.2
+      - pkg:composer/kunstmaan/media-bundle@6.0.3
+      - pkg:composer/kunstmaan/media-bundle@6.0.4
+      - pkg:composer/kunstmaan/media-bundle@6.0.5
+      - pkg:composer/kunstmaan/media-bundle@6.0.6
+      - pkg:composer/kunstmaan/media-bundle@6.1.0
+      - pkg:composer/kunstmaan/media-bundle@6.1.1
+      - pkg:composer/kunstmaan/media-bundle@6.1.2
+      - pkg:composer/kunstmaan/media-bundle@6.1.3
+      - pkg:composer/kunstmaan/media-bundle@6.1.4
+      - pkg:composer/kunstmaan/media-bundle@6.1.5
+      - pkg:composer/kunstmaan/media-bundle@6.1.6
+      - pkg:composer/kunstmaan/media-bundle@6.1.7
+      - pkg:composer/kunstmaan/media-bundle@6.1.8
+      - pkg:composer/kunstmaan/media-bundle@6.1.9
+      - pkg:composer/kunstmaan/media-bundle@6.2.0
+      - pkg:composer/kunstmaan/media-bundle@6.2.1
+      - pkg:composer/kunstmaan/media-bundle@6.2.2
+      - pkg:composer/kunstmaan/media-bundle@6.2.3
+      - pkg:composer/kunstmaan/media-bundle@6.2.4
+      - pkg:composer/kunstmaan/media-bundle@6.2.5
+      - pkg:composer/kunstmaan/media-bundle@6.3.0
+      - pkg:composer/kunstmaan/media-bundle@6.3.1
+      - pkg:composer/kunstmaan/media-bundle@6.4.0-alpha1
+      - pkg:composer/kunstmaan/media-bundle@6.4.0-alpha2
+      - pkg:composer/kunstmaan/media-bundle@6.4.0
+      - pkg:composer/kunstmaan/media-bundle@6.4.1
+      - pkg:composer/kunstmaan/media-bundle@6.4.2
+      - pkg:composer/kunstmaan/media-bundle@6.4.3
+      - pkg:composer/kunstmaan/media-bundle@6.4.4
+      - pkg:composer/kunstmaan/media-bundle@7.0.0-alpha1
+      - pkg:composer/kunstmaan/media-bundle@7.0.0
+      - pkg:composer/kunstmaan/media-bundle@7.0.1
+      - pkg:composer/kunstmaan/media-bundle@7.0.2
+      - pkg:composer/kunstmaan/media-bundle@7.0.3
+      - pkg:composer/kunstmaan/media-bundle@7.0.4
+      - pkg:composer/kunstmaan/media-bundle@7.0.5
+      - pkg:composer/kunstmaan/media-bundle@7.1.0-alpha1
+      - pkg:composer/kunstmaan/media-bundle@7.1.0-alpha2
+      - pkg:composer/kunstmaan/media-bundle@7.1.0
+      - pkg:composer/kunstmaan/media-bundle@7.1.1
+      - pkg:composer/kunstmaan/media-bundle@7.1.2
+      - pkg:composer/kunstmaan/media-bundle@7.1.3
+      - pkg:composer/kunstmaan/media-bundle@7.1.4
+      - pkg:composer/kunstmaan/media-bundle@7.2.0
+      - pkg:composer/kunstmaan/media-bundle@7.2.1
+      - pkg:composer/kunstmaan/media-bundle@7.3.0
+      - pkg:composer/kunstmaan/media-bundle@7.3.1
+    fixed_packages:
+      - pkg:composer/kunstmaan/media-bundle@7.3.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:composer/kunstmaan/bundles-cms
+    affected_versions: vers:composer/<7.3.2
+    fixed_versions: vers:composer/7.3.2
+    affected_packages:
+      - pkg:composer/kunstmaan/bundles-cms@3.0.0
+      - pkg:composer/kunstmaan/bundles-cms@3.0.1
+      - pkg:composer/kunstmaan/bundles-cms@3.0.2
+      - pkg:composer/kunstmaan/bundles-cms@3.0.3
+      - pkg:composer/kunstmaan/bundles-cms@3.1.0
+      - pkg:composer/kunstmaan/bundles-cms@3.1.1
+      - pkg:composer/kunstmaan/bundles-cms@3.1.2
+      - pkg:composer/kunstmaan/bundles-cms@3.1.3
+      - pkg:composer/kunstmaan/bundles-cms@3.1.4
+      - pkg:composer/kunstmaan/bundles-cms@3.2.0
+      - pkg:composer/kunstmaan/bundles-cms@3.2.1
+      - pkg:composer/kunstmaan/bundles-cms@3.2.1%2B1
+      - pkg:composer/kunstmaan/bundles-cms@3.2.2
+      - pkg:composer/kunstmaan/bundles-cms@3.2.3
+      - pkg:composer/kunstmaan/bundles-cms@3.2.4
+      - pkg:composer/kunstmaan/bundles-cms@3.2.4%2B1
+      - pkg:composer/kunstmaan/bundles-cms@3.2.5
+      - pkg:composer/kunstmaan/bundles-cms@3.2.6
+      - pkg:composer/kunstmaan/bundles-cms@3.3.0
+      - pkg:composer/kunstmaan/bundles-cms@3.3.1
+      - pkg:composer/kunstmaan/bundles-cms@3.3.2
+      - pkg:composer/kunstmaan/bundles-cms@3.3.3
+      - pkg:composer/kunstmaan/bundles-cms@3.3.4
+      - pkg:composer/kunstmaan/bundles-cms@3.4.0
+      - pkg:composer/kunstmaan/bundles-cms@3.4.1
+      - pkg:composer/kunstmaan/bundles-cms@3.4.2
+      - pkg:composer/kunstmaan/bundles-cms@3.5.0
+      - pkg:composer/kunstmaan/bundles-cms@3.5.1
+      - pkg:composer/kunstmaan/bundles-cms@3.5.2
+      - pkg:composer/kunstmaan/bundles-cms@3.6.0
+      - pkg:composer/kunstmaan/bundles-cms@3.6.1
+      - pkg:composer/kunstmaan/bundles-cms@3.6.2
+      - pkg:composer/kunstmaan/bundles-cms@3.6.3
+      - pkg:composer/kunstmaan/bundles-cms@4.0.0-RC1
+      - pkg:composer/kunstmaan/bundles-cms@4.0.0
+      - pkg:composer/kunstmaan/bundles-cms@4.0.1
+      - pkg:composer/kunstmaan/bundles-cms@4.0.2
+      - pkg:composer/kunstmaan/bundles-cms@4.0.3
+      - pkg:composer/kunstmaan/bundles-cms@4.1.0
+      - pkg:composer/kunstmaan/bundles-cms@4.1.1
+      - pkg:composer/kunstmaan/bundles-cms@4.1.2
+      - pkg:composer/kunstmaan/bundles-cms@4.1.3
+      - pkg:composer/kunstmaan/bundles-cms@4.1.4
+      - pkg:composer/kunstmaan/bundles-cms@4.2.0
+      - pkg:composer/kunstmaan/bundles-cms@4.2.1
+      - pkg:composer/kunstmaan/bundles-cms@4.2.2
+      - pkg:composer/kunstmaan/bundles-cms@4.2.3
+      - pkg:composer/kunstmaan/bundles-cms@5.0.0-RC1
+      - pkg:composer/kunstmaan/bundles-cms@5.0.0-RC2
+      - pkg:composer/kunstmaan/bundles-cms@5.0.0
+      - pkg:composer/kunstmaan/bundles-cms@5.0.1
+      - pkg:composer/kunstmaan/bundles-cms@5.0.2
+      - pkg:composer/kunstmaan/bundles-cms@5.0.3
+      - pkg:composer/kunstmaan/bundles-cms@5.0.4
+      - pkg:composer/kunstmaan/bundles-cms@5.0.5
+      - pkg:composer/kunstmaan/bundles-cms@5.0.6
+      - pkg:composer/kunstmaan/bundles-cms@5.0.7
+      - pkg:composer/kunstmaan/bundles-cms@5.0.8
+      - pkg:composer/kunstmaan/bundles-cms@5.0.9
+      - pkg:composer/kunstmaan/bundles-cms@5.0.10
+      - pkg:composer/kunstmaan/bundles-cms@5.0.11
+      - pkg:composer/kunstmaan/bundles-cms@5.0.12
+      - pkg:composer/kunstmaan/bundles-cms@5.0.13
+      - pkg:composer/kunstmaan/bundles-cms@5.0.14
+      - pkg:composer/kunstmaan/bundles-cms@5.1.0
+      - pkg:composer/kunstmaan/bundles-cms@5.1.1
+      - pkg:composer/kunstmaan/bundles-cms@5.1.2
+      - pkg:composer/kunstmaan/bundles-cms@5.2.0
+      - pkg:composer/kunstmaan/bundles-cms@5.2.1
+      - pkg:composer/kunstmaan/bundles-cms@5.2.2
+      - pkg:composer/kunstmaan/bundles-cms@5.2.3
+      - pkg:composer/kunstmaan/bundles-cms@5.2.4
+      - pkg:composer/kunstmaan/bundles-cms@5.2.5
+      - pkg:composer/kunstmaan/bundles-cms@5.3.0
+      - pkg:composer/kunstmaan/bundles-cms@5.3.1
+      - pkg:composer/kunstmaan/bundles-cms@5.3.2
+      - pkg:composer/kunstmaan/bundles-cms@5.3.3
+      - pkg:composer/kunstmaan/bundles-cms@5.3.4
+      - pkg:composer/kunstmaan/bundles-cms@5.3.5
+      - pkg:composer/kunstmaan/bundles-cms@5.3.6
+      - pkg:composer/kunstmaan/bundles-cms@5.3.7
+      - pkg:composer/kunstmaan/bundles-cms@5.3.8
+      - pkg:composer/kunstmaan/bundles-cms@5.3.9
+      - pkg:composer/kunstmaan/bundles-cms@5.3.10
+      - pkg:composer/kunstmaan/bundles-cms@5.3.11
+      - pkg:composer/kunstmaan/bundles-cms@5.3.12
+      - pkg:composer/kunstmaan/bundles-cms@5.3.13
+      - pkg:composer/kunstmaan/bundles-cms@5.3.14
+      - pkg:composer/kunstmaan/bundles-cms@5.4.0
+      - pkg:composer/kunstmaan/bundles-cms@5.4.1
+      - pkg:composer/kunstmaan/bundles-cms@5.4.2
+      - pkg:composer/kunstmaan/bundles-cms@5.4.3
+      - pkg:composer/kunstmaan/bundles-cms@5.4.4
+      - pkg:composer/kunstmaan/bundles-cms@5.4.5
+      - pkg:composer/kunstmaan/bundles-cms@5.4.6
+      - pkg:composer/kunstmaan/bundles-cms@5.4.7
+      - pkg:composer/kunstmaan/bundles-cms@5.5.0
+      - pkg:composer/kunstmaan/bundles-cms@5.5.1
+      - pkg:composer/kunstmaan/bundles-cms@5.5.2
+      - pkg:composer/kunstmaan/bundles-cms@5.5.3
+      - pkg:composer/kunstmaan/bundles-cms@5.5.4
+      - pkg:composer/kunstmaan/bundles-cms@5.5.5
+      - pkg:composer/kunstmaan/bundles-cms@5.5.6
+      - pkg:composer/kunstmaan/bundles-cms@5.6.0
+      - pkg:composer/kunstmaan/bundles-cms@5.6.1
+      - pkg:composer/kunstmaan/bundles-cms@5.6.2
+      - pkg:composer/kunstmaan/bundles-cms@5.6.3
+      - pkg:composer/kunstmaan/bundles-cms@5.6.4
+      - pkg:composer/kunstmaan/bundles-cms@5.6.5
+      - pkg:composer/kunstmaan/bundles-cms@5.6.6
+      - pkg:composer/kunstmaan/bundles-cms@5.7.0
+      - pkg:composer/kunstmaan/bundles-cms@5.7.1
+      - pkg:composer/kunstmaan/bundles-cms@5.7.2
+      - pkg:composer/kunstmaan/bundles-cms@5.7.3
+      - pkg:composer/kunstmaan/bundles-cms@5.8.0
+      - pkg:composer/kunstmaan/bundles-cms@5.8.1
+      - pkg:composer/kunstmaan/bundles-cms@5.9.0
+      - pkg:composer/kunstmaan/bundles-cms@5.9.1
+      - pkg:composer/kunstmaan/bundles-cms@5.9.2
+      - pkg:composer/kunstmaan/bundles-cms@5.9.3
+      - pkg:composer/kunstmaan/bundles-cms@5.10.0
+      - pkg:composer/kunstmaan/bundles-cms@5.10.1
+      - pkg:composer/kunstmaan/bundles-cms@5.10.2
+      - pkg:composer/kunstmaan/bundles-cms@5.10.3
+      - pkg:composer/kunstmaan/bundles-cms@5.10.4
+      - pkg:composer/kunstmaan/bundles-cms@5.10.5
+      - pkg:composer/kunstmaan/bundles-cms@5.10.6
+      - pkg:composer/kunstmaan/bundles-cms@5.10.7
+      - pkg:composer/kunstmaan/bundles-cms@6.0.0
+      - pkg:composer/kunstmaan/bundles-cms@6.0.1
+      - pkg:composer/kunstmaan/bundles-cms@6.0.2
+      - pkg:composer/kunstmaan/bundles-cms@6.0.3
+      - pkg:composer/kunstmaan/bundles-cms@6.0.4
+      - pkg:composer/kunstmaan/bundles-cms@6.0.5
+      - pkg:composer/kunstmaan/bundles-cms@6.0.6
+      - pkg:composer/kunstmaan/bundles-cms@6.1.0
+      - pkg:composer/kunstmaan/bundles-cms@6.1.1
+      - pkg:composer/kunstmaan/bundles-cms@6.1.2
+      - pkg:composer/kunstmaan/bundles-cms@6.1.3
+      - pkg:composer/kunstmaan/bundles-cms@6.1.4
+      - pkg:composer/kunstmaan/bundles-cms@6.1.5
+      - pkg:composer/kunstmaan/bundles-cms@6.1.6
+      - pkg:composer/kunstmaan/bundles-cms@6.1.7
+      - pkg:composer/kunstmaan/bundles-cms@6.1.8
+      - pkg:composer/kunstmaan/bundles-cms@6.1.9
+      - pkg:composer/kunstmaan/bundles-cms@6.2.0
+      - pkg:composer/kunstmaan/bundles-cms@6.2.1
+      - pkg:composer/kunstmaan/bundles-cms@6.2.2
+      - pkg:composer/kunstmaan/bundles-cms@6.2.3
+      - pkg:composer/kunstmaan/bundles-cms@6.2.4
+      - pkg:composer/kunstmaan/bundles-cms@6.2.5
+      - pkg:composer/kunstmaan/bundles-cms@6.3.0
+      - pkg:composer/kunstmaan/bundles-cms@6.3.1
+      - pkg:composer/kunstmaan/bundles-cms@6.4.0-alpha1
+      - pkg:composer/kunstmaan/bundles-cms@6.4.0-alpha2
+      - pkg:composer/kunstmaan/bundles-cms@6.4.0
+      - pkg:composer/kunstmaan/bundles-cms@6.4.1
+      - pkg:composer/kunstmaan/bundles-cms@6.4.2
+      - pkg:composer/kunstmaan/bundles-cms@6.4.3
+      - pkg:composer/kunstmaan/bundles-cms@6.4.4
+      - pkg:composer/kunstmaan/bundles-cms@7.0.0-alpha1
+      - pkg:composer/kunstmaan/bundles-cms@7.0.0
+      - pkg:composer/kunstmaan/bundles-cms@7.0.1
+      - pkg:composer/kunstmaan/bundles-cms@7.0.2
+      - pkg:composer/kunstmaan/bundles-cms@7.0.3
+      - pkg:composer/kunstmaan/bundles-cms@7.0.4
+      - pkg:composer/kunstmaan/bundles-cms@7.0.5
+      - pkg:composer/kunstmaan/bundles-cms@7.1.0-alpha1
+      - pkg:composer/kunstmaan/bundles-cms@7.1.0-alpha2
+      - pkg:composer/kunstmaan/bundles-cms@7.1.0
+      - pkg:composer/kunstmaan/bundles-cms@7.1.1
+      - pkg:composer/kunstmaan/bundles-cms@7.1.2
+      - pkg:composer/kunstmaan/bundles-cms@7.1.3
+      - pkg:composer/kunstmaan/bundles-cms@7.1.4
+      - pkg:composer/kunstmaan/bundles-cms@7.2.0
+      - pkg:composer/kunstmaan/bundles-cms@7.2.1
+      - pkg:composer/kunstmaan/bundles-cms@7.3.0
+      - pkg:composer/kunstmaan/bundles-cms@7.3.1
+    fixed_packages:
+      - pkg:composer/kunstmaan/bundles-cms@7.3.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/kunstmaan/kunstmaanbundlescms
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/kunstmaan/kunstmaanbundlescms
+        commit: 1bbdfdeac8e7e91506b1a9271360b9b68d7690d3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-p279-5wcv-45vq/GHSA-p279-5wcv-45vq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-434
+references:
+  - url: https://github.com/Kunstmaan/KunstmaanBundlesCMS
+    reference_type:
+    reference_id:
+  - url: https://github.com/Kunstmaan/KunstmaanBundlesCMS/commit/1bbdfdeac8e7e91506b1a9271360b9b68d7690d3
+    reference_type:
+    reference_id:
+  - url: https://github.com/Kunstmaan/KunstmaanBundlesCMS/releases/tag/7.3.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/Kunstmaan/KunstmaanBundlesCMS/security/advisories/GHSA-p279-5wcv-45vq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-104890
+    reference_type:
+    reference_id: CVE-2026-104890
+exploits: []
+status: Published
+date_published: '2026-10-07 18:05:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.5'
+  risk_score: '3.2'

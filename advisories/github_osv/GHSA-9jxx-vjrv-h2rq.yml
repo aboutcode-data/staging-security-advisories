@@ -1,0 +1,277 @@
+advisory_id: GHSA-9jxx-vjrv-h2rq
+datasource_id: github_osv/GHSA-9jxx-vjrv-h2rq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9jxx-vjrv-h2rq/GHSA-9jxx-vjrv-h2rq.json
+aliases:
+  - CVE-2026-105745
+summary: |
+  Docling imports plugin entry points before the allow_external_plugins check
+  ### Summary
+
+  `allow_external_plugins=False` (the default, and the CLI default) is meant to restrict docling to its own model plugins. However, docling's plugin factories call pluggy's `load_setuptools_entrypoints()`, which imports every module registered under docling's plugin entry-point group. Only afterwards does docling filter out modules outside the `docling.` namespace. Import-time code in any installed third-party plugin therefore runs even though external plugins are disabled.
+
+  ### Details
+
+  In `docling/models/factories/base_factory.py`, `load_from_plugins()` loads all entry points first and applies the `allow_external_plugins` check only to the already-imported modules. The CLI creates these factories when it starts, so running `docling` imports every registered plugin module. A log message says the plugin "will not be loaded", although its module has already been imported.
+
+  ### Affected configurations
+
+  Environments in which a package registering a docling plugin entry point is installed, for example an unvetted or compromised dependency, and which rely on `allow_external_plugins=False` to keep that code from running.
+
+  ### Impact
+
+  Execution of a third-party plugin module's import-time code in the docling process, contrary to the documented behaviour of `allow_external_plugins=False`.
+
+  ### Patches
+
+  Fixed in docling 2.131.0 by [#4413](https://github.com/docling-project/docling/pull/4413). Plugin entry points are now filtered by module name before they are loaded, so with `allow_external_plugins=False` third-party plugin modules are no longer imported.
+
+  ### Workarounds
+
+  Upgrade to 2.131.0. For older versions:
+
+  Only install trusted packages in environments that run docling. Check which packages register docling plugin entry points with `importlib.metadata.entry_points()`.
+impacted_packages:
+  - purl: pkg:github/docling-project/docling
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/docling-project/docling
+        commit: 0f443b3786e98688a2da3b7c8f56fe5e46af876c
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/docling
+    affected_versions: vers:pypi/>=2.27.0|<2.131.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling@2.27.0
+      - pkg:pypi/docling@2.28.0
+      - pkg:pypi/docling@2.28.1
+      - pkg:pypi/docling@2.28.2
+      - pkg:pypi/docling@2.28.3
+      - pkg:pypi/docling@2.28.4
+      - pkg:pypi/docling@2.29.0
+      - pkg:pypi/docling@2.30.0
+      - pkg:pypi/docling@2.31.0
+      - pkg:pypi/docling@2.31.1
+      - pkg:pypi/docling@2.31.2
+      - pkg:pypi/docling@2.32.0
+      - pkg:pypi/docling@2.33.0
+      - pkg:pypi/docling@2.34.0
+      - pkg:pypi/docling@2.35.0
+      - pkg:pypi/docling@2.36.0
+      - pkg:pypi/docling@2.36.1
+      - pkg:pypi/docling@2.37.0
+      - pkg:pypi/docling@2.38.0
+      - pkg:pypi/docling@2.38.1
+      - pkg:pypi/docling@2.39.0
+      - pkg:pypi/docling@2.40.0
+      - pkg:pypi/docling@2.41.0
+      - pkg:pypi/docling@2.42.0
+      - pkg:pypi/docling@2.42.1
+      - pkg:pypi/docling@2.42.2
+      - pkg:pypi/docling@2.43.0
+      - pkg:pypi/docling@2.44.0
+      - pkg:pypi/docling@2.45.0
+      - pkg:pypi/docling@2.46.0
+      - pkg:pypi/docling@2.47.0
+      - pkg:pypi/docling@2.47.1
+      - pkg:pypi/docling@2.48.0
+      - pkg:pypi/docling@2.49.0
+      - pkg:pypi/docling@2.50.0
+      - pkg:pypi/docling@2.51.0
+      - pkg:pypi/docling@2.52.0
+      - pkg:pypi/docling@2.53.0
+      - pkg:pypi/docling@2.54.0
+      - pkg:pypi/docling@2.55.0
+      - pkg:pypi/docling@2.55.1
+      - pkg:pypi/docling@2.56.0
+      - pkg:pypi/docling@2.56.1
+      - pkg:pypi/docling@2.57.0
+      - pkg:pypi/docling@2.58.0
+      - pkg:pypi/docling@2.59.0
+      - pkg:pypi/docling@2.60.0
+      - pkg:pypi/docling@2.60.1
+      - pkg:pypi/docling@2.61.0
+      - pkg:pypi/docling@2.61.1
+      - pkg:pypi/docling@2.61.2
+      - pkg:pypi/docling@2.62.0
+      - pkg:pypi/docling@2.63.0
+      - pkg:pypi/docling@2.64.0
+      - pkg:pypi/docling@2.64.1
+      - pkg:pypi/docling@2.65.0
+      - pkg:pypi/docling@2.66.0
+      - pkg:pypi/docling@2.67.0
+      - pkg:pypi/docling@2.68.0
+      - pkg:pypi/docling@2.69.0
+      - pkg:pypi/docling@2.69.1
+      - pkg:pypi/docling@2.70.0
+      - pkg:pypi/docling@2.71.0
+      - pkg:pypi/docling@2.72.0
+      - pkg:pypi/docling@2.73.0
+      - pkg:pypi/docling@2.73.1
+      - pkg:pypi/docling@2.74.0
+      - pkg:pypi/docling@2.75.0
+      - pkg:pypi/docling@2.76.0
+      - pkg:pypi/docling@2.77.0
+      - pkg:pypi/docling@2.78.0
+      - pkg:pypi/docling@2.79.0
+      - pkg:pypi/docling@2.80.0
+      - pkg:pypi/docling@2.81.0
+      - pkg:pypi/docling@2.82.0
+      - pkg:pypi/docling@2.83.0
+      - pkg:pypi/docling@2.84.0
+      - pkg:pypi/docling@2.85.0
+      - pkg:pypi/docling@2.86.0
+      - pkg:pypi/docling@2.87.0
+      - pkg:pypi/docling@2.88.0
+      - pkg:pypi/docling@2.89.0
+      - pkg:pypi/docling@2.90.0
+      - pkg:pypi/docling@2.91.0
+      - pkg:pypi/docling@2.92.0
+      - pkg:pypi/docling@2.93.0
+      - pkg:pypi/docling@2.94.0
+      - pkg:pypi/docling@2.95.0
+      - pkg:pypi/docling@2.96.0
+      - pkg:pypi/docling@2.96.1
+      - pkg:pypi/docling@2.97.0
+      - pkg:pypi/docling@2.98.0
+      - pkg:pypi/docling@2.99.0
+      - pkg:pypi/docling@2.100.0
+      - pkg:pypi/docling@2.101.0
+      - pkg:pypi/docling@2.102.0
+      - pkg:pypi/docling@2.102.1
+      - pkg:pypi/docling@2.102.2
+      - pkg:pypi/docling@2.103.0
+      - pkg:pypi/docling@2.104.0
+      - pkg:pypi/docling@2.105.0
+      - pkg:pypi/docling@2.106.0
+      - pkg:pypi/docling@2.107.0
+      - pkg:pypi/docling@2.108.0
+      - pkg:pypi/docling@2.109.0
+      - pkg:pypi/docling@2.110.0
+      - pkg:pypi/docling@2.111.0
+      - pkg:pypi/docling@2.112.0
+      - pkg:pypi/docling@2.113.0
+      - pkg:pypi/docling@2.114.0
+      - pkg:pypi/docling@2.115.0
+      - pkg:pypi/docling@2.116.0
+      - pkg:pypi/docling@2.117.0
+      - pkg:pypi/docling@2.118.0
+      - pkg:pypi/docling@2.118.1
+      - pkg:pypi/docling@2.119.0
+      - pkg:pypi/docling@2.120.1
+      - pkg:pypi/docling@2.120.2
+      - pkg:pypi/docling@2.120.3
+      - pkg:pypi/docling@2.121.0
+      - pkg:pypi/docling@2.122.0
+      - pkg:pypi/docling@2.123.0
+      - pkg:pypi/docling@2.123.1
+      - pkg:pypi/docling@2.124.0
+      - pkg:pypi/docling@2.125.0
+      - pkg:pypi/docling@2.126.0
+      - pkg:pypi/docling@2.127.0
+      - pkg:pypi/docling@2.128.0
+      - pkg:pypi/docling@2.129.0
+      - pkg:pypi/docling@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/docling-slim
+    affected_versions: vers:pypi/>=2.92.0|<2.131.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling-slim@2.92.0
+      - pkg:pypi/docling-slim@2.93.0
+      - pkg:pypi/docling-slim@2.94.0
+      - pkg:pypi/docling-slim@2.95.0
+      - pkg:pypi/docling-slim@2.96.0
+      - pkg:pypi/docling-slim@2.96.1
+      - pkg:pypi/docling-slim@2.97.0
+      - pkg:pypi/docling-slim@2.98.0
+      - pkg:pypi/docling-slim@2.99.0
+      - pkg:pypi/docling-slim@2.100.0
+      - pkg:pypi/docling-slim@2.101.0
+      - pkg:pypi/docling-slim@2.102.0
+      - pkg:pypi/docling-slim@2.102.1
+      - pkg:pypi/docling-slim@2.102.2
+      - pkg:pypi/docling-slim@2.103.0
+      - pkg:pypi/docling-slim@2.104.0
+      - pkg:pypi/docling-slim@2.105.0
+      - pkg:pypi/docling-slim@2.106.0
+      - pkg:pypi/docling-slim@2.107.0
+      - pkg:pypi/docling-slim@2.108.0
+      - pkg:pypi/docling-slim@2.109.0
+      - pkg:pypi/docling-slim@2.110.0
+      - pkg:pypi/docling-slim@2.111.0
+      - pkg:pypi/docling-slim@2.112.0
+      - pkg:pypi/docling-slim@2.113.0
+      - pkg:pypi/docling-slim@2.114.0
+      - pkg:pypi/docling-slim@2.115.0
+      - pkg:pypi/docling-slim@2.116.0
+      - pkg:pypi/docling-slim@2.117.0
+      - pkg:pypi/docling-slim@2.118.0
+      - pkg:pypi/docling-slim@2.118.1
+      - pkg:pypi/docling-slim@2.119.0
+      - pkg:pypi/docling-slim@2.120.1
+      - pkg:pypi/docling-slim@2.120.2
+      - pkg:pypi/docling-slim@2.120.3
+      - pkg:pypi/docling-slim@2.121.0
+      - pkg:pypi/docling-slim@2.122.0
+      - pkg:pypi/docling-slim@2.123.0
+      - pkg:pypi/docling-slim@2.123.1
+      - pkg:pypi/docling-slim@2.124.0
+      - pkg:pypi/docling-slim@2.125.0
+      - pkg:pypi/docling-slim@2.126.0
+      - pkg:pypi/docling-slim@2.127.0
+      - pkg:pypi/docling-slim@2.128.0
+      - pkg:pypi/docling-slim@2.129.0
+      - pkg:pypi/docling-slim@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling-slim@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9jxx-vjrv-h2rq/GHSA-9jxx-vjrv-h2rq.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-696
+  - CWE-829
+references:
+  - url: https://github.com/docling-project/docling/commit/0f443b3786e98688a2da3b7c8f56fe5e46af876c
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/pull/4413
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/releases/tag/v2.131.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/security/advisories/GHSA-9jxx-vjrv-h2rq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-105745
+    reference_type:
+    reference_id: CVE-2026-105745
+  - url: https://github.com/docling-project/docling
+    reference_type: other
+    reference_id: docling
+exploits: []
+status: Published
+date_published: '2026-10-07 20:40:56+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.0'
+  risk_score: '3.0'

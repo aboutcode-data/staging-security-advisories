@@ -1,0 +1,163 @@
+advisory_id: GHSA-c3wx-c55w-pxjq
+datasource_id: github_osv/GHSA-c3wx-c55w-pxjq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-c3wx-c55w-pxjq/GHSA-c3wx-c55w-pxjq.json
+aliases:
+  - CVE-2026-106441
+summary: |
+  Hydra logging configuration permits unsafe callable resolution
+  ## Summary
+
+  Hydra passed its Python logging configuration to `logging.config.dictConfig()`. Python's logging configurator can resolve and invoke importable classes and factories named by configuration, including handler `class` values and formatter, filter, handler, queue, and listener `()` factories.
+
+  This logging path was not mediated by Hydra's target policy. In versions that already protected `instantiate()`, logging resolution bypassed those controls because it did not use `instantiate()`.
+
+  An attacker who can control a Hydra logging configuration can use a custom class or factory to execute code with the application's privileges when Hydra configures logging.
+
+  ## Fix
+
+  Hydra now applies its target policy to callable resolution and invocation in Hydra-configured Python logging. It authorizes custom factories, handlers, formatters, filters, queues, listeners, aliases, discovery results, and callable results before they can be used.
+
+  Hydra 1.3.6 uses the hardened blacklist. The Hydra 1.3 blacklist is a best-effort, defense-in-depth measure. It is not a complete security boundary and does not make untrusted logging configuration safe.
+
+  Hydra 1.4.0.dev9 introduces the execution whitelist as the recommended primary boundary, with the blacklist retained as a deprecated compatibility fallback. When an execution whitelist is supplied, Hydra automatically permits targets used by its built-in logging configurations, while custom logging integrations must be explicitly authorized by trusted Python code. If no whitelist is supplied, Hydra warns and preserves legacy fallback behavior.
+
+  ## Remediation
+
+  Upgrade to Hydra 1.3.6, or to Hydra 1.4.0.dev9 or later when testing the 1.4 prerelease line.
+
+  On Hydra 1.3, do not compose logging configuration from untrusted sources. On Hydra 1.4 and later, constrain custom logging targets with a narrow execution whitelist supplied by trusted Python code. The execution whitelist controls callable selection; it is not general validation of all logging settings.
+
+  For Hydra 1.4 execution-whitelist configuration, see:
+
+  https://hydra.cc/docs/advanced/execution_whitelist/
+impacted_packages:
+  - purl: pkg:pypi/hydra-core
+    affected_versions: vers:pypi/<1.3.6
+    fixed_versions: vers:pypi/1.3.6
+    affected_packages:
+      - pkg:pypi/hydra-core@0.1.4
+      - pkg:pypi/hydra-core@0.1.5rc1
+      - pkg:pypi/hydra-core@0.1.5
+      - pkg:pypi/hydra-core@0.9.0
+      - pkg:pypi/hydra-core@0.10.0
+      - pkg:pypi/hydra-core@0.11.0rc1
+      - pkg:pypi/hydra-core@0.11.0
+      - pkg:pypi/hydra-core@0.11.1rc1
+      - pkg:pypi/hydra-core@0.11.1
+      - pkg:pypi/hydra-core@0.11.2rc1
+      - pkg:pypi/hydra-core@0.11.2
+      - pkg:pypi/hydra-core@0.11.3
+      - pkg:pypi/hydra-core@1.0.0rc1
+      - pkg:pypi/hydra-core@1.0.0rc2
+      - pkg:pypi/hydra-core@1.0.0rc3
+      - pkg:pypi/hydra-core@1.0.0rc4
+      - pkg:pypi/hydra-core@1.0.0
+      - pkg:pypi/hydra-core@1.0.1
+      - pkg:pypi/hydra-core@1.0.2
+      - pkg:pypi/hydra-core@1.0.3
+      - pkg:pypi/hydra-core@1.0.4
+      - pkg:pypi/hydra-core@1.0.5
+      - pkg:pypi/hydra-core@1.0.6
+      - pkg:pypi/hydra-core@1.0.7
+      - pkg:pypi/hydra-core@1.1.0.dev1
+      - pkg:pypi/hydra-core@1.1.0.dev2
+      - pkg:pypi/hydra-core@1.1.0.dev3
+      - pkg:pypi/hydra-core@1.1.0.dev4
+      - pkg:pypi/hydra-core@1.1.0.dev5
+      - pkg:pypi/hydra-core@1.1.0.dev6
+      - pkg:pypi/hydra-core@1.1.0.dev7
+      - pkg:pypi/hydra-core@1.1.0rc1
+      - pkg:pypi/hydra-core@1.1.0
+      - pkg:pypi/hydra-core@1.1.1
+      - pkg:pypi/hydra-core@1.1.2.dev0
+      - pkg:pypi/hydra-core@1.1.2
+      - pkg:pypi/hydra-core@1.2.0.dev1
+      - pkg:pypi/hydra-core@1.2.0.dev2
+      - pkg:pypi/hydra-core@1.2.0.dev3
+      - pkg:pypi/hydra-core@1.2.0.dev4
+      - pkg:pypi/hydra-core@1.2.0.dev5
+      - pkg:pypi/hydra-core@1.2.0
+      - pkg:pypi/hydra-core@1.3.0.dev0
+      - pkg:pypi/hydra-core@1.3.0.dev1
+      - pkg:pypi/hydra-core@1.3.0
+      - pkg:pypi/hydra-core@1.3.1
+      - pkg:pypi/hydra-core@1.3.2
+      - pkg:pypi/hydra-core@1.3.3
+      - pkg:pypi/hydra-core@1.3.4
+      - pkg:pypi/hydra-core@1.3.5
+    fixed_packages:
+      - pkg:pypi/hydra-core@1.3.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/hydra-core
+    affected_versions: vers:pypi/>=1.4.0.dev0|<1.4.0.dev9
+    fixed_versions: vers:pypi/1.4.0.dev9
+    affected_packages:
+      - pkg:pypi/hydra-core@1.4.0.dev0
+      - pkg:pypi/hydra-core@1.4.0.dev1
+      - pkg:pypi/hydra-core@1.4.0.dev3
+      - pkg:pypi/hydra-core@1.4.0.dev4
+      - pkg:pypi/hydra-core@1.4.0.dev5
+      - pkg:pypi/hydra-core@1.4.0.dev6
+      - pkg:pypi/hydra-core@1.4.0.dev8
+    fixed_packages:
+      - pkg:pypi/hydra-core@1.4.0.dev9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/hydra-ecosystem/hydra
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/hydra-ecosystem/hydra
+        commit: 76bfc30ce1f3105416941dd2e3a562568e369120
+        patch_text:
+      - vcs_url: https://github.com/hydra-ecosystem/hydra
+        commit: ff3e4dba890c29a21d8c2bb867ee87d37ccf21d0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-c3wx-c55w-pxjq/GHSA-c3wx-c55w-pxjq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+references:
+  - url: https://github.com/hydra-ecosystem/hydra
+    reference_type:
+    reference_id:
+  - url: https://github.com/hydra-ecosystem/hydra/pull/3420
+    reference_type: other
+    reference_id: 3420
+  - url: https://github.com/hydra-ecosystem/hydra/commit/76bfc30ce1f3105416941dd2e3a562568e369120
+    reference_type: other
+    reference_id: 76bfc30ce1f3105416941dd2e3a562568e369120
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106441
+    reference_type:
+    reference_id: CVE-2026-106441
+  - url: https://github.com/hydra-ecosystem/hydra/commit/ff3e4dba890c29a21d8c2bb867ee87d37ccf21d0
+    reference_type: other
+    reference_id: ff3e4dba890c29a21d8c2bb867ee87d37ccf21d0
+  - url: https://github.com/hydra-ecosystem/hydra/security/advisories/GHSA-c3wx-c55w-pxjq
+    reference_type: other
+    reference_id: GHSA-c3wx-c55w-pxjq
+  - url: https://github.com/hydra-ecosystem/hydra/releases/tag/v1.3.6
+    reference_type: other
+    reference_id: v1.3.6
+exploits: []
+status: Published
+date_published: '2026-10-07 18:03:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.0'
+  risk_score: '3.5'

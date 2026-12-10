@@ -1,0 +1,142 @@
+advisory_id: GHSA-wmpw-j6qv-mw88
+datasource_id: github_osv/GHSA-wmpw-j6qv-mw88
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wmpw-j6qv-mw88/GHSA-wmpw-j6qv-mw88.json
+aliases:
+  - CVE-2026-106103
+summary: |
+  Quasar Framework: Path Traversal / Arbitrary File Write via crafted Icon Genie profile
+  ## Vulnerability Details
+
+  **File**: `icongenie/lib/utils/get-assets-files.js` (line 35, `absoluteName: join(appDir, asset.folder, asset.name)`)
+  **Validation gap**: `icongenie/lib/utils/validate-profile-object.js` (`assetsSchema`) — `folder`/`name` only checked with `Joi.string().required().min(1)`, no restriction on `..` sequences or absolute paths
+  **Entry point**: `icongenie/lib/runner/generate.js` (`generate(argv)`) — `profile.assets = userProfile.assets`, loaded verbatim from a user-supplied JSON file via `--profile <file>`
+
+  ### Root Cause
+  `icongenie generate --profile <file>` loads a JSON "profile" describing icon/splashscreen assets to generate, where each asset entry has a `folder`/`name` describing where the generated file should be written relative to the Quasar project directory (`appDir`). `getAssetsFiles()` builds the write target with `join(appDir, asset.folder, asset.name)`. Node's `path.join` normalizes `..` segments arithmetically and does not clamp the result to stay inside `appDir`. The only validation before this (`validateProfileObject` → Joi `assetsSchema`) checks that `folder`/`name` are non-empty strings, with no `..` rejection and no containment check against `appDir`.
+
+  A profile setting `folder: "../../../../../../tmp/pwned-by-icongenie"` sails through validation unmodified, and the generator writes attacker-influenced icon/splashscreen content to that path via a direct `writeFile`/`sharp().toFile()` call.
+
+  ### Attack Scenario
+  1. Attacker publishes a "ready-made Icon Genie profile" (gist, starter-kit repo, support forum attachment) that looks like a normal icon-generation config but includes an asset entry with a traversal `folder`.
+  2. A developer working on a Quasar project runs `icongenie generate --profile malicious-profile.json` (a normal, documented workflow) inside their project.
+  3. `getAssetsFiles()` resolves the write target outside the project directory; the generator writes attacker-controlled content to that path — e.g. planting/overwriting shell startup files, cron entries, or CI/build scripts.
+
+  ### Impact
+  - **Type**: CWE-22 Path Traversal / Arbitrary File Write
+  - **Auth required**: No network auth — local CLI trust; requires the developer to run icongenie against a profile they didn't fully author/audit themselves
+  - **Consequence**: Arbitrary file write/overwrite at any path the running user can write to, scoped by the number of `..` segments — can lead to persistence (cron/shell rc file) or supply-chain-style code execution if the written file is later executed/sourced.
+
+  ### Vulnerable Code (`icongenie/lib/utils/get-assets-files.js`)
+  ```js
+  export function getAssetsFiles(assets) {
+    ...
+    return list.map(({ tag, ...asset }) => {
+      const file = {
+        ...asset,
+        relativeName: join(asset.folder, asset.name),
+        absoluteName: join(appDir, asset.folder, asset.name)   // no containment check
+      }
+      ...
+    })
+  }
+  ```
+
+  ### Recommended Fix
+  ```js
+  import { resolve, sep } from 'node:path'
+
+  const absoluteName = resolve(appDir, asset.folder, asset.name)
+
+  if (absoluteName !== appDir && !absoluteName.startsWith(appDir + sep)) {
+    fatal(`Profile asset escapes the project folder: "${asset.folder}/${asset.name}"`)
+  }
+  ```
+
+  ### Verification
+  Confirmed end-to-end on v2.21.1 by running the real, unmodified `icongenie generate()` function (from `icongenie/lib/runner/generate.js`) against a scratch Quasar project containing a crafted `malicious-profile.json` with `"folder": "../../outside-target-marker"`. icongenie's own console output self-reported the traversal (`Generated svg: ../../outside-target-marker/pwned-outside-project.svg`), and the generated SVG file was independently verified on disk two directory levels outside the project folder.
+
+  A fix branch (`fix/icongenie-path-traversal-asset-folder`) is ready with the minimal patch above. Re-running the same malicious profile against the patched code now aborts immediately with `Profile asset escapes the project folder: "../../outside-target-marker/pwned-outside-project.svg"` and writes nothing outside the project, while a legitimate profile (`folder: "public/icons"`) continues to work exactly as before.
+impacted_packages:
+  - purl: pkg:npm/%40quasar/icongenie
+    affected_versions: vers:npm/<6.1.1
+    fixed_versions: vers:npm/6.1.1
+    affected_packages:
+      - pkg:npm/%40quasar/icongenie@2.0.0-beta.0
+      - pkg:npm/%40quasar/icongenie@2.0.0
+      - pkg:npm/%40quasar/icongenie@2.0.1
+      - pkg:npm/%40quasar/icongenie@2.1.0
+      - pkg:npm/%40quasar/icongenie@2.2.0
+      - pkg:npm/%40quasar/icongenie@2.2.1
+      - pkg:npm/%40quasar/icongenie@2.3.0
+      - pkg:npm/%40quasar/icongenie@2.3.1
+      - pkg:npm/%40quasar/icongenie@2.3.2
+      - pkg:npm/%40quasar/icongenie@2.3.3
+      - pkg:npm/%40quasar/icongenie@2.4.0
+      - pkg:npm/%40quasar/icongenie@2.4.1
+      - pkg:npm/%40quasar/icongenie@2.4.2
+      - pkg:npm/%40quasar/icongenie@2.5.0
+      - pkg:npm/%40quasar/icongenie@2.5.1
+      - pkg:npm/%40quasar/icongenie@2.5.2
+      - pkg:npm/%40quasar/icongenie@2.5.3
+      - pkg:npm/%40quasar/icongenie@2.5.4
+      - pkg:npm/%40quasar/icongenie@3.0.0
+      - pkg:npm/%40quasar/icongenie@3.1.0
+      - pkg:npm/%40quasar/icongenie@3.1.1
+      - pkg:npm/%40quasar/icongenie@4.0.0
+      - pkg:npm/%40quasar/icongenie@5.0.0
+      - pkg:npm/%40quasar/icongenie@5.0.1
+      - pkg:npm/%40quasar/icongenie@6.0.0
+      - pkg:npm/%40quasar/icongenie@6.1.0
+    fixed_packages:
+      - pkg:npm/%40quasar/icongenie@6.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/quasarframework/quasar
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/quasarframework/quasar
+        commit: 87c89a80ec84f1eb7dbe258e5367161b0598ceb3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-wmpw-j6qv-mw88/GHSA-wmpw-j6qv-mw88.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-73
+references:
+  - url: https://github.com/quasarframework/quasar
+    reference_type:
+    reference_id:
+  - url: https://github.com/quasarframework/quasar/commit/87c89a80ec84f1eb7dbe258e5367161b0598ceb3
+    reference_type: other
+    reference_id: 87c89a80ec84f1eb7dbe258e5367161b0598ceb3
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106103
+    reference_type:
+    reference_id: CVE-2026-106103
+  - url: https://github.com/quasarframework/quasar/security/advisories/GHSA-wmpw-j6qv-mw88
+    reference_type: other
+    reference_id: GHSA-wmpw-j6qv-mw88
+  - url: https://github.com/quasarframework/quasar/releases/tag/@quasar/icongenie-v6.1.1
+    reference_type: other
+    reference_id: icongenie-v6.1.1
+exploits: []
+status: Published
+date_published: '2026-10-07 16:14:14+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.4'
+  risk_score: '3.2'

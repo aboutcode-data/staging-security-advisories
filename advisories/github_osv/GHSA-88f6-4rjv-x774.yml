@@ -1,0 +1,77 @@
+advisory_id: GHSA-88f6-4rjv-x774
+datasource_id: github_osv/GHSA-88f6-4rjv-x774
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-88f6-4rjv-x774/GHSA-88f6-4rjv-x774.json
+aliases:
+  - CVE-2026-91982
+summary: |
+  Vikunja: TOTP secret is readable after enrollment, no step-up auth
+  ### Summary
+  Once a user has TOTP enabled, the API still hands back the raw shared secret to anyone holding that account's access token. Reading it doesn't ask for the password, even though disabling TOTP does. So a stolen token, an XSS, or a browser left open is enough to copy the second factor into your own authenticator and keep generating valid codes indefinitely.
+
+  ### Details
+  `GET /api/v1/user/settings/totp` returns the full TOTP object, including the secret field and the otpauth:// provisioning URL. `GET /api/v1/user/settings/totp/qrcode` renders the same secret as a QR image. Neither requires re-authentication, the access token alone is enough.
+
+  This is inconsistent with the rest of the flow: `POST /api/v1/user/settings/totp/disable` calls CheckUserPassword before it will turn TOTP off. So the destructive action is gated behind the password, but reading out the secret that backs the second factor isn't. There's also no reason for the secret to be readable at all once enrollment is finished, the client only needs it during setup.
+
+  The fix is to stop returning secret/url/the QR code once enabled is true (only expose them during the enrollment window). Requiring the password on the read, like disable already does, would also be reasonable.
+
+  ### PoC
+  The attacker needs the victim's access token, from an XSS, a leaked/stolen token, or an unlocked session. TOTP must already be enabled on the account.
+
+  1. With the victim's bearer token, call:
+  ```
+  GET /api/v1/user/settings/totp
+  Authorization: Bearer <victim_token>
+  ```
+  The response contains the shared secret and the otpauth:// URL:
+  ```
+  {"secret": "<base32 secret>", "enabled": true, "url": "otpauth://totp/..."}
+  ```
+  2. Paste that secret (or scan `/api/v1/user/settings/totp/qrcode`) into any authenticator app.
+  3. It now produces the same 6-digit codes as the victim's device. Nothing is logged and the victim gets no notification.
+
+  ### Impact
+  This defeats the purpose of the second factor. 2FA is supposed to survive exactly this situation, a compromised password or a hijacked session, but a single read of the account's own settings hands over the shared secret with no step-up check and no trace. Combined with a known or later-recovered password, it's a durable account takeover that TOTP was meant to prevent.
+impacted_packages: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-88f6-4rjv-x774/GHSA-88f6-4rjv-x774.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-312
+  - CWE-522
+references:
+  - url: https://github.com/go-vikunja/vikunja
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/pull/3688
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/releases/tag/v2.6.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-91982
+    reference_type:
+    reference_id: CVE-2026-91982
+  - url: https://github.com/go-vikunja/vikunja/security/advisories/GHSA-88f6-4rjv-x774
+    reference_type: advisory
+    reference_id: GHSA-88f6-4rjv-x774
+  - url: https://www.vulncheck.com/advisories/vikunja-before-2.6.0-totp-secret-disclosure-via-api
+    reference_type: advisory
+    reference_id: vikunja-before-2.6.0-totp-secret-disclosure-via-api
+exploits: []
+status: Published
+date_published: '2026-10-09 20:51:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

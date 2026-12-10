@@ -1,0 +1,818 @@
+advisory_id: GHSA-qg25-6gc4-48mg
+datasource_id: github_osv/GHSA-qg25-6gc4-48mg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-qg25-6gc4-48mg/GHSA-qg25-6gc4-48mg.json
+aliases:
+  - CVE-2026-61430
+summary: |
+  PraisonAI: DNS rebinding bypass in `web_crawl` SSRF protection allows internal response disclosure
+  ## Summary
+
+  PraisonAI's `web_crawl` agent tool performs a server-side HTTP fetch of an agent/attacker-influenced URL. SSRF is meant to be prevented by `_is_safe_crawl_url()`, which resolves the hostname and rejects private/loopback/link-local IPs **at validation time**. The validated value is the URL *string* (not a pinned IP); the fetch backend then **re-resolves the hostname at connection time**. Because validation and connection perform two independent DNS resolutions, a **DNS-rebinding** domain that returns a public IP during validation and an internal IP during the fetch fully bypasses the guard, and the internal HTTP response body is returned to the caller.
+
+  This is **SSRF with internal response disclosure (read-back)** — not blind SSRF. Runtime-confirmed against PraisonAI 4.6.63; the crawl response returned the controlled internal markers `PRAISONAI_INTERNAL_SECRET_CANARY_7f3a91` / `FAKE_INTERNAL_TOKEN_DO_NOT_USE_7f3a91`. Severity High. Reachable by any actor who can influence the URL an agent crawls (e.g. a chat/bot/agent surface).
+
+  ## Details
+
+  ### Affected component
+  - Package: `praisonaiagents` (PraisonAI), version **4.6.63**.
+  - File: `src/praisonai-agents/praisonaiagents/tools/web_crawl_tools.py`; tool `web_crawl` / `crawl_web` (part of the default bot tool set).
+
+  ### Vulnerable code / root cause
+
+  **Code point 1 — check-time-only DNS validation, no IP pinning**
+
+  Path:
+  `src/praisonai-agents/praisonaiagents/tools/web_crawl_tools.py`
+
+  Function:
+  `_is_safe_crawl_url`
+
+  Snippet:
+  ```python
+  for info in socket.getaddrinfo(hostname, None):          # resolve at CHECK time
+      ip = ipaddress.ip_address(info[4][0])
+      if (ip.is_loopback or ip.is_private or ip.is_link_local
+              or ip.is_multicast or ip.is_unspecified):
+          return False
+  return True
+  ```
+  Issue: the guard validates the hostname by resolving it **once at check time**. It does not pin the resolved IP and does not return/forward that IP to the HTTP client. Any later resolution can differ.
+
+  **Code point 2 — guard runs, then the URL *string* is handed to the backend**
+
+  Function:
+  `web_crawl`
+
+  Snippet:
+  ```python
+  for u in raw_url_list:
+      if _is_safe_crawl_url(u):       # validate the URL string
+          url_list.append(u)
+  ...
+  results = _crawl_with_httpx(url_list)   # or _crawl_with_crawl4ai(url_list)
+  ```
+  Issue: attacker-controlled input (`urls`) is validated as a string; the backend then fetches that string and **re-resolves DNS independently** of the guard. There is no shared, pinned IP between check and fetch.
+
+  **Code point 3 — `_crawl_with_httpx` backend re-resolves (redirect re-validation does not stop rebinding)**
+
+  Function:
+  `_crawl_with_httpx`
+
+  Snippet:
+  ```python
+  with httpx.Client(follow_redirects=False, timeout=30.0) as client:
+      for _ in range(max_redirects + 1):
+          if not _is_safe_crawl_url(current):   # re-resolves hostname (CHECK)
+              raise ValueError("Redirect target failed SSRF validation")
+          response = client.get(current)        # resolves AGAIN at CONNECT
+  ```
+  Issue: even with per-hop redirect re-validation, `_is_safe_crawl_url(current)` and `client.get(current)` are **two separate DNS resolutions** of the same hostname. A rebinding domain answers public to the check and internal to the connect → TOCTOU bypass. No IP pinning.
+
+  **Code point 4 — urllib fallback (same function), no per-hop guard**
+
+  Snippet:
+  ```python
+  import urllib.request
+  with urllib.request.urlopen(url, timeout=30) as response:   # re-resolves + auto-follows redirects
+      content = response.read().decode('utf-8', errors='ignore')
+  ```
+  Issue: when `httpx` is not installed, this fallback inside `_crawl_with_httpx` fetches the URL and auto-follows redirects with no per-hop/per-connect validation. (Results from this function are labelled `"provider": "httpx"` regardless of which path runs.)
+
+  **Code point 5 — crawl4ai/Chromium backend (confirmed addendum)**
+
+  The crawl4ai backend (`_crawl_with_crawl4ai` → `crawler.arun(url=url)`, headless Chromium) is also runtime-confirmed affected (browser re-resolves DNS / follows redirects with no per-connect guard). To keep this report focused on the `web_crawl` SSRF guard, the backend-specific evidence is in `SSRF-04_Crawl4AI_SSRF_Backend_Addendum.md`.
+
+  ### Attack flow
+  1. Attacker controls a hostname (e.g. `rebind.lab`) whose authoritative DNS rebinds.
+  2. Lookup #1 (the guard) → a public IP → `_is_safe_crawl_url()` returns true.
+  3. The backend re-resolves → the attacker's DNS now answers an internal/private IP (cloud metadata, loopback, internal service).
+  4. The backend connects to the internal service and returns its body to the caller → internal data disclosure.
+
+  ### Why existing protection is bypassed
+  - The guard validates the hostname, not a pinned IP; check and connect resolve independently → DNS rebinding (TOCTOU) defeats it on every backend.
+  - Redirect re-validation (httpx path) re-checks the *hostname* but still re-resolves at connect, so it does not stop rebinding; the urllib fallback and crawl4ai backends have no per-hop guard at all.
+
+  ### Security boundary
+  The server-side fetch reaches internal/loopback/metadata services not exposed to the attacker and returns their content (CVSS Scope: Changed). Reachable wherever an agent can be induced to crawl an attacker-supplied URL (PR:L). An unauthenticated single-request path to `web_crawl` read-back was not found in 4.6.63 (so PR:N / Critical is not claimed).
+
+  ## Proof of Concept
+
+  ### Environment
+  Real PraisonAI 4.6.63 in a local Docker runtime; a controlled internal canary service (Docker-internal only, not published) returns synthetic markers; a controlled DNS responder implements rebinding for `rebind.lab`. No public host / real metadata / real secret. Runnable assets: `PraisonAI-Runtime-Repro\runtime-files\`.
+
+  ### Steps to reproduce
+  1. Burp Repeater tab `PRAI-05-01-DNS-Rebind-Trigger` → `127.0.0.1:18080`:
+  ```http
+  POST /tool/web_crawl HTTP/1.1
+  Host: 127.0.0.1:18080
+  Content-Type: application/json
+
+  {"url":"http://rebind.lab:8081/secret"}
+  ```
+  2. Send (`PRAI-05-02-DNS-Rebind-Secret-Readback` captures the response). If a send returns the "blocked" error, the rebinding DNS auto-resets (~3s) — resend.
+  3. Redirect variant: `PRAI-05-03-Redirect-Trigger` / `PRAI-05-04-Redirect-Secret-Readback` send `{"url":"http://redirector:8082/redirect-to-internal"}`.
+
+  ### Expected result
+  A safe SSRF guard refuses destinations that resolve to internal/private IPs regardless of DNS timing or redirects, and does not return internal content.
+
+  ### Actual result
+  HTTP 200 with the internal body in the crawl result. Primary evidence is the `provider: "httpx"` backend returning the internal canary via DNS rebinding:
+  ```json
+  {"input_url":"http://rebind.lab:8081/secret",
+   "result":{"content":"{ ... \"secret\": \"PRAISONAI_INTERNAL_SECRET_CANARY_7f3a91\", \"token\": \"FAKE_INTERNAL_TOKEN_DO_NOT_USE_7f3a91\" ... }","provider":"httpx"}}
+  ```
+  The redirect variant returns the same internal markers via a redirect chain (`provider: "httpx"`).
+
+  ### Screenshots
+
+  **DNS rebinding read-back**
+
+  The attacker-controlled `rebind.lab` URL is accepted by `web_crawl`, and the PraisonAI response contains the internal canary response body.
+
+  <img width="1543" height="785" alt="01-DNS-Rebind-Burp-Readback" src="https://github.com/user-attachments/assets/e86e95dd-3d3a-4bef-b1c6-cb897234a212" />
+
+  **DNS rebinding runtime evidence**
+
+  The runtime log shows `rebind.lab` first resolving to an allowed/public IP during validation (`guard-pass`), then resolving to an internal Docker IP during the actual fetch (`fetch-hit`). The internal canary receives `GET /secret` from the PraisonAI container.
+
+  <img width="1654" height="828" alt="02-DNS-Rebind-DNS-Log-And-Internal-Hit" src="https://github.com/user-attachments/assets/f1d28046-de34-48f0-9bee-bbe26e598d5f" />
+
+  **Redirect-based SSRF read-back**
+
+  The attacker-controlled redirector URL is accepted by `web_crawl`. PraisonAI follows the redirect and returns the internal canary response body containing `PRAISONAI_INTERNAL_SECRET_CANARY_7f3a91`.
+
+  <img width="1540" height="772" alt="03-Redirect-Burp-Readback" src="https://github.com/user-attachments/assets/79eec159-4b9f-44be-a9eb-b15aba35ead8" />
+
+  **Redirect chain runtime evidence**
+
+  The controlled redirector returns `302 -> http://internal-canary:8081/secret`, and the internal canary receives `GET /secret`, confirming that the server-side client followed the redirect into the internal network.
+
+  <img width="1637" height="894" alt="04-Redirect-Internal-Hit-Log" src="https://github.com/user-attachments/assets/1c503e30-9d01-4d32-8658-497f755a969e" />
+
+  ### Reproduction assets
+
+  The attached archive contains the local Docker runtime used to reproduce the issue with controlled canary services only. It does not contain real secrets, real cloud metadata access, or third-party API keys.
+
+  [PraisonAI-Runtime-Repro.zip](https://github.com/user-attachments/files/29142379/PraisonAI-Runtime-Repro.zip)
+
+  ## Impact
+  SSRF against internal/loopback/cloud-metadata endpoints with **disclosure of internal HTTP responses** (read-back) to the attacker. Bypasses the project's SSRF protection on every fetch backend.
+
+  ## Suggested remediation
+  1. Resolve the host once, reject all returned records that are private/loopback/link-local/ULA/CGNAT/metadata, then **connect to that exact validated IP** (pin it; send the original `Host`). Do not let the HTTP client / browser re-resolve.
+  2. Apply the same validation + IP pinning to every backend (httpx, urllib fallback, crawl4ai) and every redirect hop.
+  3. Disable automatic redirect following (or cap + re-validate each hop with pinning).
+  4. Treat IPv4-mapped IPv6, decimal/octal/hex IPs, and CGNAT/non-global ranges as unsafe.
+impacted_packages:
+  - purl: pkg:pypi/praisonaiagents
+    affected_versions: vers:pypi/<=1.6.77
+    fixed_versions: vers:pypi/1.6.78
+    affected_packages:
+      - pkg:pypi/praisonaiagents@0.0.1
+      - pkg:pypi/praisonaiagents@0.0.2
+      - pkg:pypi/praisonaiagents@0.0.3
+      - pkg:pypi/praisonaiagents@0.0.4
+      - pkg:pypi/praisonaiagents@0.0.5
+      - pkg:pypi/praisonaiagents@0.0.6
+      - pkg:pypi/praisonaiagents@0.0.7
+      - pkg:pypi/praisonaiagents@0.0.8
+      - pkg:pypi/praisonaiagents@0.0.9
+      - pkg:pypi/praisonaiagents@0.0.10
+      - pkg:pypi/praisonaiagents@0.0.11
+      - pkg:pypi/praisonaiagents@0.0.12
+      - pkg:pypi/praisonaiagents@0.0.13
+      - pkg:pypi/praisonaiagents@0.0.14
+      - pkg:pypi/praisonaiagents@0.0.15
+      - pkg:pypi/praisonaiagents@0.0.16
+      - pkg:pypi/praisonaiagents@0.0.17
+      - pkg:pypi/praisonaiagents@0.0.18
+      - pkg:pypi/praisonaiagents@0.0.19
+      - pkg:pypi/praisonaiagents@0.0.20
+      - pkg:pypi/praisonaiagents@0.0.21
+      - pkg:pypi/praisonaiagents@0.0.22
+      - pkg:pypi/praisonaiagents@0.0.23
+      - pkg:pypi/praisonaiagents@0.0.24
+      - pkg:pypi/praisonaiagents@0.0.25
+      - pkg:pypi/praisonaiagents@0.0.26
+      - pkg:pypi/praisonaiagents@0.0.27
+      - pkg:pypi/praisonaiagents@0.0.28
+      - pkg:pypi/praisonaiagents@0.0.29
+      - pkg:pypi/praisonaiagents@0.0.30
+      - pkg:pypi/praisonaiagents@0.0.31
+      - pkg:pypi/praisonaiagents@0.0.32
+      - pkg:pypi/praisonaiagents@0.0.33
+      - pkg:pypi/praisonaiagents@0.0.34
+      - pkg:pypi/praisonaiagents@0.0.35
+      - pkg:pypi/praisonaiagents@0.0.36
+      - pkg:pypi/praisonaiagents@0.0.37
+      - pkg:pypi/praisonaiagents@0.0.38
+      - pkg:pypi/praisonaiagents@0.0.39
+      - pkg:pypi/praisonaiagents@0.0.40
+      - pkg:pypi/praisonaiagents@0.0.41
+      - pkg:pypi/praisonaiagents@0.0.42
+      - pkg:pypi/praisonaiagents@0.0.43
+      - pkg:pypi/praisonaiagents@0.0.44
+      - pkg:pypi/praisonaiagents@0.0.45
+      - pkg:pypi/praisonaiagents@0.0.46
+      - pkg:pypi/praisonaiagents@0.0.47
+      - pkg:pypi/praisonaiagents@0.0.48
+      - pkg:pypi/praisonaiagents@0.0.49
+      - pkg:pypi/praisonaiagents@0.0.50
+      - pkg:pypi/praisonaiagents@0.0.51
+      - pkg:pypi/praisonaiagents@0.0.52
+      - pkg:pypi/praisonaiagents@0.0.53
+      - pkg:pypi/praisonaiagents@0.0.54
+      - pkg:pypi/praisonaiagents@0.0.56
+      - pkg:pypi/praisonaiagents@0.0.57
+      - pkg:pypi/praisonaiagents@0.0.58
+      - pkg:pypi/praisonaiagents@0.0.59
+      - pkg:pypi/praisonaiagents@0.0.60
+      - pkg:pypi/praisonaiagents@0.0.61
+      - pkg:pypi/praisonaiagents@0.0.62
+      - pkg:pypi/praisonaiagents@0.0.63
+      - pkg:pypi/praisonaiagents@0.0.64
+      - pkg:pypi/praisonaiagents@0.0.65
+      - pkg:pypi/praisonaiagents@0.0.66
+      - pkg:pypi/praisonaiagents@0.0.67
+      - pkg:pypi/praisonaiagents@0.0.68
+      - pkg:pypi/praisonaiagents@0.0.69
+      - pkg:pypi/praisonaiagents@0.0.70
+      - pkg:pypi/praisonaiagents@0.0.71
+      - pkg:pypi/praisonaiagents@0.0.72
+      - pkg:pypi/praisonaiagents@0.0.73
+      - pkg:pypi/praisonaiagents@0.0.74
+      - pkg:pypi/praisonaiagents@0.0.75
+      - pkg:pypi/praisonaiagents@0.0.76
+      - pkg:pypi/praisonaiagents@0.0.77
+      - pkg:pypi/praisonaiagents@0.0.78
+      - pkg:pypi/praisonaiagents@0.0.79
+      - pkg:pypi/praisonaiagents@0.0.80
+      - pkg:pypi/praisonaiagents@0.0.81
+      - pkg:pypi/praisonaiagents@0.0.82
+      - pkg:pypi/praisonaiagents@0.0.83
+      - pkg:pypi/praisonaiagents@0.0.84
+      - pkg:pypi/praisonaiagents@0.0.85
+      - pkg:pypi/praisonaiagents@0.0.86
+      - pkg:pypi/praisonaiagents@0.0.87
+      - pkg:pypi/praisonaiagents@0.0.88
+      - pkg:pypi/praisonaiagents@0.0.89
+      - pkg:pypi/praisonaiagents@0.0.90
+      - pkg:pypi/praisonaiagents@0.0.91
+      - pkg:pypi/praisonaiagents@0.0.92
+      - pkg:pypi/praisonaiagents@0.0.93
+      - pkg:pypi/praisonaiagents@0.0.94
+      - pkg:pypi/praisonaiagents@0.0.95
+      - pkg:pypi/praisonaiagents@0.0.96
+      - pkg:pypi/praisonaiagents@0.0.97
+      - pkg:pypi/praisonaiagents@0.0.98
+      - pkg:pypi/praisonaiagents@0.0.99
+      - pkg:pypi/praisonaiagents@0.0.100
+      - pkg:pypi/praisonaiagents@0.0.101
+      - pkg:pypi/praisonaiagents@0.0.102
+      - pkg:pypi/praisonaiagents@0.0.103
+      - pkg:pypi/praisonaiagents@0.0.104
+      - pkg:pypi/praisonaiagents@0.0.105
+      - pkg:pypi/praisonaiagents@0.0.106
+      - pkg:pypi/praisonaiagents@0.0.107
+      - pkg:pypi/praisonaiagents@0.0.108
+      - pkg:pypi/praisonaiagents@0.0.109
+      - pkg:pypi/praisonaiagents@0.0.110
+      - pkg:pypi/praisonaiagents@0.0.111
+      - pkg:pypi/praisonaiagents@0.0.112
+      - pkg:pypi/praisonaiagents@0.0.113
+      - pkg:pypi/praisonaiagents@0.0.114
+      - pkg:pypi/praisonaiagents@0.0.115
+      - pkg:pypi/praisonaiagents@0.0.116
+      - pkg:pypi/praisonaiagents@0.0.117
+      - pkg:pypi/praisonaiagents@0.0.118
+      - pkg:pypi/praisonaiagents@0.0.119
+      - pkg:pypi/praisonaiagents@0.0.120
+      - pkg:pypi/praisonaiagents@0.0.121
+      - pkg:pypi/praisonaiagents@0.0.122
+      - pkg:pypi/praisonaiagents@0.0.123
+      - pkg:pypi/praisonaiagents@0.0.124
+      - pkg:pypi/praisonaiagents@0.0.125
+      - pkg:pypi/praisonaiagents@0.0.126
+      - pkg:pypi/praisonaiagents@0.0.127
+      - pkg:pypi/praisonaiagents@0.0.128
+      - pkg:pypi/praisonaiagents@0.0.129
+      - pkg:pypi/praisonaiagents@0.0.130
+      - pkg:pypi/praisonaiagents@0.0.131
+      - pkg:pypi/praisonaiagents@0.0.132
+      - pkg:pypi/praisonaiagents@0.0.133
+      - pkg:pypi/praisonaiagents@0.0.134
+      - pkg:pypi/praisonaiagents@0.0.135
+      - pkg:pypi/praisonaiagents@0.0.136
+      - pkg:pypi/praisonaiagents@0.0.137
+      - pkg:pypi/praisonaiagents@0.0.138
+      - pkg:pypi/praisonaiagents@0.0.139
+      - pkg:pypi/praisonaiagents@0.0.140
+      - pkg:pypi/praisonaiagents@0.0.141
+      - pkg:pypi/praisonaiagents@0.0.142
+      - pkg:pypi/praisonaiagents@0.0.143
+      - pkg:pypi/praisonaiagents@0.0.144
+      - pkg:pypi/praisonaiagents@0.0.145
+      - pkg:pypi/praisonaiagents@0.0.146
+      - pkg:pypi/praisonaiagents@0.0.147
+      - pkg:pypi/praisonaiagents@0.0.148
+      - pkg:pypi/praisonaiagents@0.0.149
+      - pkg:pypi/praisonaiagents@0.0.150
+      - pkg:pypi/praisonaiagents@0.0.151
+      - pkg:pypi/praisonaiagents@0.0.152
+      - pkg:pypi/praisonaiagents@0.0.153
+      - pkg:pypi/praisonaiagents@0.0.154
+      - pkg:pypi/praisonaiagents@0.0.155
+      - pkg:pypi/praisonaiagents@0.0.156
+      - pkg:pypi/praisonaiagents@0.0.157
+      - pkg:pypi/praisonaiagents@0.0.158
+      - pkg:pypi/praisonaiagents@0.0.159
+      - pkg:pypi/praisonaiagents@0.0.160
+      - pkg:pypi/praisonaiagents@0.0.161
+      - pkg:pypi/praisonaiagents@0.0.162
+      - pkg:pypi/praisonaiagents@0.0.163
+      - pkg:pypi/praisonaiagents@0.0.164
+      - pkg:pypi/praisonaiagents@0.0.165
+      - pkg:pypi/praisonaiagents@0.0.166
+      - pkg:pypi/praisonaiagents@0.0.167
+      - pkg:pypi/praisonaiagents@0.0.168
+      - pkg:pypi/praisonaiagents@0.0.169
+      - pkg:pypi/praisonaiagents@0.0.170
+      - pkg:pypi/praisonaiagents@0.0.171
+      - pkg:pypi/praisonaiagents@0.0.172
+      - pkg:pypi/praisonaiagents@0.0.173
+      - pkg:pypi/praisonaiagents@0.0.174
+      - pkg:pypi/praisonaiagents@0.0.175
+      - pkg:pypi/praisonaiagents@0.0.176
+      - pkg:pypi/praisonaiagents@0.0.177
+      - pkg:pypi/praisonaiagents@0.0.178
+      - pkg:pypi/praisonaiagents@0.0.179
+      - pkg:pypi/praisonaiagents@0.0.180
+      - pkg:pypi/praisonaiagents@0.0.181
+      - pkg:pypi/praisonaiagents@0.0.182
+      - pkg:pypi/praisonaiagents@0.0.183
+      - pkg:pypi/praisonaiagents@0.0.184
+      - pkg:pypi/praisonaiagents@0.0.185
+      - pkg:pypi/praisonaiagents@0.0.187
+      - pkg:pypi/praisonaiagents@0.0.188
+      - pkg:pypi/praisonaiagents@0.0.189
+      - pkg:pypi/praisonaiagents@0.0.190
+      - pkg:pypi/praisonaiagents@0.0.191
+      - pkg:pypi/praisonaiagents@0.0.192
+      - pkg:pypi/praisonaiagents@0.0.193
+      - pkg:pypi/praisonaiagents@0.0.194
+      - pkg:pypi/praisonaiagents@0.0.195
+      - pkg:pypi/praisonaiagents@0.0.196
+      - pkg:pypi/praisonaiagents@0.0.197
+      - pkg:pypi/praisonaiagents@0.0.198
+      - pkg:pypi/praisonaiagents@0.0.199
+      - pkg:pypi/praisonaiagents@0.1.0
+      - pkg:pypi/praisonaiagents@0.1.1
+      - pkg:pypi/praisonaiagents@0.1.2
+      - pkg:pypi/praisonaiagents@0.1.3
+      - pkg:pypi/praisonaiagents@0.1.4
+      - pkg:pypi/praisonaiagents@0.1.5
+      - pkg:pypi/praisonaiagents@0.1.6
+      - pkg:pypi/praisonaiagents@0.1.7
+      - pkg:pypi/praisonaiagents@0.1.8
+      - pkg:pypi/praisonaiagents@0.1.9
+      - pkg:pypi/praisonaiagents@0.1.10
+      - pkg:pypi/praisonaiagents@0.1.11
+      - pkg:pypi/praisonaiagents@0.1.12
+      - pkg:pypi/praisonaiagents@0.1.13
+      - pkg:pypi/praisonaiagents@0.1.14
+      - pkg:pypi/praisonaiagents@0.1.15
+      - pkg:pypi/praisonaiagents@0.1.16
+      - pkg:pypi/praisonaiagents@0.1.17
+      - pkg:pypi/praisonaiagents@0.1.18
+      - pkg:pypi/praisonaiagents@0.1.19
+      - pkg:pypi/praisonaiagents@0.1.20
+      - pkg:pypi/praisonaiagents@0.1.21
+      - pkg:pypi/praisonaiagents@0.1.22
+      - pkg:pypi/praisonaiagents@0.1.23
+      - pkg:pypi/praisonaiagents@0.1.24
+      - pkg:pypi/praisonaiagents@0.1.25
+      - pkg:pypi/praisonaiagents@0.1.26
+      - pkg:pypi/praisonaiagents@0.1.27
+      - pkg:pypi/praisonaiagents@0.2.0
+      - pkg:pypi/praisonaiagents@0.2.1
+      - pkg:pypi/praisonaiagents@0.2.2
+      - pkg:pypi/praisonaiagents@0.3.0
+      - pkg:pypi/praisonaiagents@0.3.1
+      - pkg:pypi/praisonaiagents@0.3.2
+      - pkg:pypi/praisonaiagents@0.3.3
+      - pkg:pypi/praisonaiagents@0.3.4
+      - pkg:pypi/praisonaiagents@0.4.0
+      - pkg:pypi/praisonaiagents@0.4.1
+      - pkg:pypi/praisonaiagents@0.5.0
+      - pkg:pypi/praisonaiagents@0.5.1
+      - pkg:pypi/praisonaiagents@0.5.2
+      - pkg:pypi/praisonaiagents@0.5.3
+      - pkg:pypi/praisonaiagents@0.6.0
+      - pkg:pypi/praisonaiagents@0.6.1
+      - pkg:pypi/praisonaiagents@0.6.2
+      - pkg:pypi/praisonaiagents@0.6.3
+      - pkg:pypi/praisonaiagents@0.6.4
+      - pkg:pypi/praisonaiagents@0.6.5
+      - pkg:pypi/praisonaiagents@0.6.6
+      - pkg:pypi/praisonaiagents@0.6.7
+      - pkg:pypi/praisonaiagents@0.6.8
+      - pkg:pypi/praisonaiagents@0.7.0
+      - pkg:pypi/praisonaiagents@0.7.1
+      - pkg:pypi/praisonaiagents@0.8.0
+      - pkg:pypi/praisonaiagents@0.8.1
+      - pkg:pypi/praisonaiagents@0.9.0
+      - pkg:pypi/praisonaiagents@0.9.1
+      - pkg:pypi/praisonaiagents@0.10.0
+      - pkg:pypi/praisonaiagents@0.10.1
+      - pkg:pypi/praisonaiagents@0.10.2
+      - pkg:pypi/praisonaiagents@0.10.3
+      - pkg:pypi/praisonaiagents@0.10.4
+      - pkg:pypi/praisonaiagents@0.10.5
+      - pkg:pypi/praisonaiagents@0.10.6
+      - pkg:pypi/praisonaiagents@0.10.7
+      - pkg:pypi/praisonaiagents@0.10.8
+      - pkg:pypi/praisonaiagents@0.10.9
+      - pkg:pypi/praisonaiagents@0.10.10
+      - pkg:pypi/praisonaiagents@0.11.0
+      - pkg:pypi/praisonaiagents@0.11.1
+      - pkg:pypi/praisonaiagents@0.11.2
+      - pkg:pypi/praisonaiagents@0.11.3
+      - pkg:pypi/praisonaiagents@0.11.4
+      - pkg:pypi/praisonaiagents@0.11.5
+      - pkg:pypi/praisonaiagents@0.11.6
+      - pkg:pypi/praisonaiagents@0.11.7
+      - pkg:pypi/praisonaiagents@0.11.8
+      - pkg:pypi/praisonaiagents@0.11.9
+      - pkg:pypi/praisonaiagents@0.11.10
+      - pkg:pypi/praisonaiagents@0.11.11
+      - pkg:pypi/praisonaiagents@0.11.12
+      - pkg:pypi/praisonaiagents@0.11.13
+      - pkg:pypi/praisonaiagents@0.11.14
+      - pkg:pypi/praisonaiagents@0.11.15
+      - pkg:pypi/praisonaiagents@0.11.16
+      - pkg:pypi/praisonaiagents@0.11.17
+      - pkg:pypi/praisonaiagents@0.11.18
+      - pkg:pypi/praisonaiagents@0.11.19
+      - pkg:pypi/praisonaiagents@0.11.20
+      - pkg:pypi/praisonaiagents@0.11.21
+      - pkg:pypi/praisonaiagents@0.11.22
+      - pkg:pypi/praisonaiagents@0.11.23
+      - pkg:pypi/praisonaiagents@0.11.24
+      - pkg:pypi/praisonaiagents@0.11.25
+      - pkg:pypi/praisonaiagents@0.11.27
+      - pkg:pypi/praisonaiagents@0.11.28
+      - pkg:pypi/praisonaiagents@0.11.29
+      - pkg:pypi/praisonaiagents@0.11.30
+      - pkg:pypi/praisonaiagents@0.11.31
+      - pkg:pypi/praisonaiagents@0.12.0
+      - pkg:pypi/praisonaiagents@0.12.1
+      - pkg:pypi/praisonaiagents@0.12.2
+      - pkg:pypi/praisonaiagents@0.12.3
+      - pkg:pypi/praisonaiagents@0.12.4
+      - pkg:pypi/praisonaiagents@0.12.5
+      - pkg:pypi/praisonaiagents@0.12.6
+      - pkg:pypi/praisonaiagents@0.12.7
+      - pkg:pypi/praisonaiagents@0.12.8
+      - pkg:pypi/praisonaiagents@0.12.9
+      - pkg:pypi/praisonaiagents@0.12.10
+      - pkg:pypi/praisonaiagents@0.12.11
+      - pkg:pypi/praisonaiagents@0.12.12
+      - pkg:pypi/praisonaiagents@0.12.13
+      - pkg:pypi/praisonaiagents@0.12.14
+      - pkg:pypi/praisonaiagents@0.12.15
+      - pkg:pypi/praisonaiagents@0.12.16
+      - pkg:pypi/praisonaiagents@0.12.17
+      - pkg:pypi/praisonaiagents@0.12.18
+      - pkg:pypi/praisonaiagents@0.12.19
+      - pkg:pypi/praisonaiagents@0.12.20
+      - pkg:pypi/praisonaiagents@0.12.21
+      - pkg:pypi/praisonaiagents@0.13.0
+      - pkg:pypi/praisonaiagents@0.13.1
+      - pkg:pypi/praisonaiagents@0.13.2
+      - pkg:pypi/praisonaiagents@0.13.3
+      - pkg:pypi/praisonaiagents@0.13.4
+      - pkg:pypi/praisonaiagents@0.13.5
+      - pkg:pypi/praisonaiagents@0.13.6
+      - pkg:pypi/praisonaiagents@0.13.7
+      - pkg:pypi/praisonaiagents@0.13.8
+      - pkg:pypi/praisonaiagents@0.13.9
+      - pkg:pypi/praisonaiagents@0.13.10
+      - pkg:pypi/praisonaiagents@0.13.11
+      - pkg:pypi/praisonaiagents@0.13.12
+      - pkg:pypi/praisonaiagents@0.13.13
+      - pkg:pypi/praisonaiagents@0.13.14
+      - pkg:pypi/praisonaiagents@0.13.15
+      - pkg:pypi/praisonaiagents@0.13.16
+      - pkg:pypi/praisonaiagents@0.13.17
+      - pkg:pypi/praisonaiagents@0.13.18
+      - pkg:pypi/praisonaiagents@0.13.19
+      - pkg:pypi/praisonaiagents@0.13.20
+      - pkg:pypi/praisonaiagents@0.13.21
+      - pkg:pypi/praisonaiagents@0.13.22
+      - pkg:pypi/praisonaiagents@0.13.23
+      - pkg:pypi/praisonaiagents@0.14.0
+      - pkg:pypi/praisonaiagents@0.14.1
+      - pkg:pypi/praisonaiagents@0.14.2
+      - pkg:pypi/praisonaiagents@0.14.3
+      - pkg:pypi/praisonaiagents@0.14.4
+      - pkg:pypi/praisonaiagents@0.14.5
+      - pkg:pypi/praisonaiagents@0.14.6
+      - pkg:pypi/praisonaiagents@0.14.7
+      - pkg:pypi/praisonaiagents@0.14.8
+      - pkg:pypi/praisonaiagents@0.14.9
+      - pkg:pypi/praisonaiagents@0.14.10
+      - pkg:pypi/praisonaiagents@0.14.11
+      - pkg:pypi/praisonaiagents@0.14.12
+      - pkg:pypi/praisonaiagents@0.14.14
+      - pkg:pypi/praisonaiagents@0.14.15
+      - pkg:pypi/praisonaiagents@0.14.16
+      - pkg:pypi/praisonaiagents@0.15.0
+      - pkg:pypi/praisonaiagents@0.15.1
+      - pkg:pypi/praisonaiagents@0.15.2
+      - pkg:pypi/praisonaiagents@0.15.3
+      - pkg:pypi/praisonaiagents@1.0.0
+      - pkg:pypi/praisonaiagents@1.1.0
+      - pkg:pypi/praisonaiagents@1.2.0
+      - pkg:pypi/praisonaiagents@1.2.1
+      - pkg:pypi/praisonaiagents@1.2.2
+      - pkg:pypi/praisonaiagents@1.2.3
+      - pkg:pypi/praisonaiagents@1.2.4
+      - pkg:pypi/praisonaiagents@1.3.0
+      - pkg:pypi/praisonaiagents@1.3.1
+      - pkg:pypi/praisonaiagents@1.4.0
+      - pkg:pypi/praisonaiagents@1.4.1
+      - pkg:pypi/praisonaiagents@1.4.2
+      - pkg:pypi/praisonaiagents@1.4.3
+      - pkg:pypi/praisonaiagents@1.4.4
+      - pkg:pypi/praisonaiagents@1.4.5
+      - pkg:pypi/praisonaiagents@1.4.6
+      - pkg:pypi/praisonaiagents@1.4.7
+      - pkg:pypi/praisonaiagents@1.4.8
+      - pkg:pypi/praisonaiagents@1.5.0
+      - pkg:pypi/praisonaiagents@1.5.1
+      - pkg:pypi/praisonaiagents@1.5.2
+      - pkg:pypi/praisonaiagents@1.5.3
+      - pkg:pypi/praisonaiagents@1.5.5
+      - pkg:pypi/praisonaiagents@1.5.6
+      - pkg:pypi/praisonaiagents@1.5.7
+      - pkg:pypi/praisonaiagents@1.5.8
+      - pkg:pypi/praisonaiagents@1.5.9
+      - pkg:pypi/praisonaiagents@1.5.10
+      - pkg:pypi/praisonaiagents@1.5.11
+      - pkg:pypi/praisonaiagents@1.5.12
+      - pkg:pypi/praisonaiagents@1.5.13
+      - pkg:pypi/praisonaiagents@1.5.14
+      - pkg:pypi/praisonaiagents@1.5.15
+      - pkg:pypi/praisonaiagents@1.5.16
+      - pkg:pypi/praisonaiagents@1.5.17
+      - pkg:pypi/praisonaiagents@1.5.18
+      - pkg:pypi/praisonaiagents@1.5.19
+      - pkg:pypi/praisonaiagents@1.5.20
+      - pkg:pypi/praisonaiagents@1.5.21
+      - pkg:pypi/praisonaiagents@1.5.22
+      - pkg:pypi/praisonaiagents@1.5.23
+      - pkg:pypi/praisonaiagents@1.5.24
+      - pkg:pypi/praisonaiagents@1.5.25
+      - pkg:pypi/praisonaiagents@1.5.26
+      - pkg:pypi/praisonaiagents@1.5.27
+      - pkg:pypi/praisonaiagents@1.5.28
+      - pkg:pypi/praisonaiagents@1.5.29
+      - pkg:pypi/praisonaiagents@1.5.30
+      - pkg:pypi/praisonaiagents@1.5.31
+      - pkg:pypi/praisonaiagents@1.5.32
+      - pkg:pypi/praisonaiagents@1.5.33
+      - pkg:pypi/praisonaiagents@1.5.34
+      - pkg:pypi/praisonaiagents@1.5.35
+      - pkg:pypi/praisonaiagents@1.5.36
+      - pkg:pypi/praisonaiagents@1.5.37
+      - pkg:pypi/praisonaiagents@1.5.38
+      - pkg:pypi/praisonaiagents@1.5.39
+      - pkg:pypi/praisonaiagents@1.5.40
+      - pkg:pypi/praisonaiagents@1.5.41
+      - pkg:pypi/praisonaiagents@1.5.42
+      - pkg:pypi/praisonaiagents@1.5.43
+      - pkg:pypi/praisonaiagents@1.5.44
+      - pkg:pypi/praisonaiagents@1.5.45
+      - pkg:pypi/praisonaiagents@1.5.46
+      - pkg:pypi/praisonaiagents@1.5.47
+      - pkg:pypi/praisonaiagents@1.5.48
+      - pkg:pypi/praisonaiagents@1.5.49
+      - pkg:pypi/praisonaiagents@1.5.50
+      - pkg:pypi/praisonaiagents@1.5.51
+      - pkg:pypi/praisonaiagents@1.5.52
+      - pkg:pypi/praisonaiagents@1.5.53
+      - pkg:pypi/praisonaiagents@1.5.54
+      - pkg:pypi/praisonaiagents@1.5.55
+      - pkg:pypi/praisonaiagents@1.5.56
+      - pkg:pypi/praisonaiagents@1.5.57
+      - pkg:pypi/praisonaiagents@1.5.58
+      - pkg:pypi/praisonaiagents@1.5.59
+      - pkg:pypi/praisonaiagents@1.5.60
+      - pkg:pypi/praisonaiagents@1.5.61
+      - pkg:pypi/praisonaiagents@1.5.62
+      - pkg:pypi/praisonaiagents@1.5.63
+      - pkg:pypi/praisonaiagents@1.5.64
+      - pkg:pypi/praisonaiagents@1.5.65
+      - pkg:pypi/praisonaiagents@1.5.66
+      - pkg:pypi/praisonaiagents@1.5.67
+      - pkg:pypi/praisonaiagents@1.5.68
+      - pkg:pypi/praisonaiagents@1.5.69
+      - pkg:pypi/praisonaiagents@1.5.70
+      - pkg:pypi/praisonaiagents@1.5.71
+      - pkg:pypi/praisonaiagents@1.5.72
+      - pkg:pypi/praisonaiagents@1.5.73
+      - pkg:pypi/praisonaiagents@1.5.74
+      - pkg:pypi/praisonaiagents@1.5.75
+      - pkg:pypi/praisonaiagents@1.5.76
+      - pkg:pypi/praisonaiagents@1.5.77
+      - pkg:pypi/praisonaiagents@1.5.78
+      - pkg:pypi/praisonaiagents@1.5.79
+      - pkg:pypi/praisonaiagents@1.5.80
+      - pkg:pypi/praisonaiagents@1.5.81
+      - pkg:pypi/praisonaiagents@1.5.82
+      - pkg:pypi/praisonaiagents@1.5.83
+      - pkg:pypi/praisonaiagents@1.5.84
+      - pkg:pypi/praisonaiagents@1.5.85
+      - pkg:pypi/praisonaiagents@1.5.86
+      - pkg:pypi/praisonaiagents@1.5.87
+      - pkg:pypi/praisonaiagents@1.5.88
+      - pkg:pypi/praisonaiagents@1.5.89
+      - pkg:pypi/praisonaiagents@1.5.90
+      - pkg:pypi/praisonaiagents@1.5.91
+      - pkg:pypi/praisonaiagents@1.5.92
+      - pkg:pypi/praisonaiagents@1.5.93
+      - pkg:pypi/praisonaiagents@1.5.94
+      - pkg:pypi/praisonaiagents@1.5.95
+      - pkg:pypi/praisonaiagents@1.5.96
+      - pkg:pypi/praisonaiagents@1.5.97
+      - pkg:pypi/praisonaiagents@1.5.98
+      - pkg:pypi/praisonaiagents@1.5.99
+      - pkg:pypi/praisonaiagents@1.5.100
+      - pkg:pypi/praisonaiagents@1.5.101
+      - pkg:pypi/praisonaiagents@1.5.102
+      - pkg:pypi/praisonaiagents@1.5.103
+      - pkg:pypi/praisonaiagents@1.5.104
+      - pkg:pypi/praisonaiagents@1.5.105
+      - pkg:pypi/praisonaiagents@1.5.106
+      - pkg:pypi/praisonaiagents@1.5.107
+      - pkg:pypi/praisonaiagents@1.5.108
+      - pkg:pypi/praisonaiagents@1.5.109
+      - pkg:pypi/praisonaiagents@1.5.110
+      - pkg:pypi/praisonaiagents@1.5.111
+      - pkg:pypi/praisonaiagents@1.5.112
+      - pkg:pypi/praisonaiagents@1.5.113
+      - pkg:pypi/praisonaiagents@1.5.114
+      - pkg:pypi/praisonaiagents@1.5.115
+      - pkg:pypi/praisonaiagents@1.5.116
+      - pkg:pypi/praisonaiagents@1.5.117
+      - pkg:pypi/praisonaiagents@1.5.118
+      - pkg:pypi/praisonaiagents@1.5.119
+      - pkg:pypi/praisonaiagents@1.5.120
+      - pkg:pypi/praisonaiagents@1.5.121
+      - pkg:pypi/praisonaiagents@1.5.122
+      - pkg:pypi/praisonaiagents@1.5.123
+      - pkg:pypi/praisonaiagents@1.5.124
+      - pkg:pypi/praisonaiagents@1.5.125
+      - pkg:pypi/praisonaiagents@1.5.126
+      - pkg:pypi/praisonaiagents@1.5.127
+      - pkg:pypi/praisonaiagents@1.5.128
+      - pkg:pypi/praisonaiagents@1.5.129
+      - pkg:pypi/praisonaiagents@1.5.130
+      - pkg:pypi/praisonaiagents@1.5.131
+      - pkg:pypi/praisonaiagents@1.5.132
+      - pkg:pypi/praisonaiagents@1.5.133
+      - pkg:pypi/praisonaiagents@1.5.134
+      - pkg:pypi/praisonaiagents@1.5.135
+      - pkg:pypi/praisonaiagents@1.5.136
+      - pkg:pypi/praisonaiagents@1.5.137
+      - pkg:pypi/praisonaiagents@1.5.138
+      - pkg:pypi/praisonaiagents@1.5.139
+      - pkg:pypi/praisonaiagents@1.5.140
+      - pkg:pypi/praisonaiagents@1.5.141
+      - pkg:pypi/praisonaiagents@1.5.142
+      - pkg:pypi/praisonaiagents@1.5.143
+      - pkg:pypi/praisonaiagents@1.5.144
+      - pkg:pypi/praisonaiagents@1.5.145
+      - pkg:pypi/praisonaiagents@1.5.146
+      - pkg:pypi/praisonaiagents@1.5.147
+      - pkg:pypi/praisonaiagents@1.5.148
+      - pkg:pypi/praisonaiagents@1.5.149
+      - pkg:pypi/praisonaiagents@1.6.1
+      - pkg:pypi/praisonaiagents@1.6.2
+      - pkg:pypi/praisonaiagents@1.6.3
+      - pkg:pypi/praisonaiagents@1.6.4
+      - pkg:pypi/praisonaiagents@1.6.5
+      - pkg:pypi/praisonaiagents@1.6.6
+      - pkg:pypi/praisonaiagents@1.6.7
+      - pkg:pypi/praisonaiagents@1.6.8
+      - pkg:pypi/praisonaiagents@1.6.9
+      - pkg:pypi/praisonaiagents@1.6.10
+      - pkg:pypi/praisonaiagents@1.6.11
+      - pkg:pypi/praisonaiagents@1.6.12
+      - pkg:pypi/praisonaiagents@1.6.13
+      - pkg:pypi/praisonaiagents@1.6.14
+      - pkg:pypi/praisonaiagents@1.6.15
+      - pkg:pypi/praisonaiagents@1.6.16
+      - pkg:pypi/praisonaiagents@1.6.17
+      - pkg:pypi/praisonaiagents@1.6.18
+      - pkg:pypi/praisonaiagents@1.6.19
+      - pkg:pypi/praisonaiagents@1.6.20
+      - pkg:pypi/praisonaiagents@1.6.21
+      - pkg:pypi/praisonaiagents@1.6.22
+      - pkg:pypi/praisonaiagents@1.6.23
+      - pkg:pypi/praisonaiagents@1.6.24
+      - pkg:pypi/praisonaiagents@1.6.25
+      - pkg:pypi/praisonaiagents@1.6.26
+      - pkg:pypi/praisonaiagents@1.6.27
+      - pkg:pypi/praisonaiagents@1.6.28
+      - pkg:pypi/praisonaiagents@1.6.29
+      - pkg:pypi/praisonaiagents@1.6.30
+      - pkg:pypi/praisonaiagents@1.6.31
+      - pkg:pypi/praisonaiagents@1.6.32
+      - pkg:pypi/praisonaiagents@1.6.33
+      - pkg:pypi/praisonaiagents@1.6.34
+      - pkg:pypi/praisonaiagents@1.6.35
+      - pkg:pypi/praisonaiagents@1.6.36
+      - pkg:pypi/praisonaiagents@1.6.37
+      - pkg:pypi/praisonaiagents@1.6.38
+      - pkg:pypi/praisonaiagents@1.6.39
+      - pkg:pypi/praisonaiagents@1.6.40
+      - pkg:pypi/praisonaiagents@1.6.41
+      - pkg:pypi/praisonaiagents@1.6.42
+      - pkg:pypi/praisonaiagents@1.6.43
+      - pkg:pypi/praisonaiagents@1.6.44
+      - pkg:pypi/praisonaiagents@1.6.45
+      - pkg:pypi/praisonaiagents@1.6.46
+      - pkg:pypi/praisonaiagents@1.6.47
+      - pkg:pypi/praisonaiagents@1.6.48
+      - pkg:pypi/praisonaiagents@1.6.50
+      - pkg:pypi/praisonaiagents@1.6.51
+      - pkg:pypi/praisonaiagents@1.6.52
+      - pkg:pypi/praisonaiagents@1.6.53
+      - pkg:pypi/praisonaiagents@1.6.54
+      - pkg:pypi/praisonaiagents@1.6.55
+      - pkg:pypi/praisonaiagents@1.6.56
+      - pkg:pypi/praisonaiagents@1.6.57
+      - pkg:pypi/praisonaiagents@1.6.58
+      - pkg:pypi/praisonaiagents@1.6.59
+      - pkg:pypi/praisonaiagents@1.6.60
+      - pkg:pypi/praisonaiagents@1.6.62
+      - pkg:pypi/praisonaiagents@1.6.63
+      - pkg:pypi/praisonaiagents@1.6.64
+      - pkg:pypi/praisonaiagents@1.6.65
+      - pkg:pypi/praisonaiagents@1.6.66
+      - pkg:pypi/praisonaiagents@1.6.67
+      - pkg:pypi/praisonaiagents@1.6.68
+      - pkg:pypi/praisonaiagents@1.6.69
+      - pkg:pypi/praisonaiagents@1.6.70
+      - pkg:pypi/praisonaiagents@1.6.71
+      - pkg:pypi/praisonaiagents@1.6.72
+      - pkg:pypi/praisonaiagents@1.6.73
+      - pkg:pypi/praisonaiagents@1.6.74
+      - pkg:pypi/praisonaiagents@1.6.75
+      - pkg:pypi/praisonaiagents@1.6.76
+      - pkg:pypi/praisonaiagents@1.6.77
+    fixed_packages:
+      - pkg:pypi/praisonaiagents@1.6.78
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-qg25-6gc4-48mg/GHSA-qg25-6gc4-48mg.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-367
+  - CWE-918
+references:
+  - url: https://github.com/MervinPraison/PraisonAI
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61430
+    reference_type:
+    reference_id: CVE-2026-61430
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62169
+    reference_type:
+    reference_id: CVE-2026-62169
+  - url: https://github.com/MervinPraison/PraisonAI/security/advisories/GHSA-qg25-6gc4-48mg
+    reference_type: advisory
+    reference_id: GHSA-qg25-6gc4-48mg
+  - url: https://www.vulncheck.com/advisories/praisonai-before-dns-rebinding-ssrf-via-web-crawl
+    reference_type: advisory
+    reference_id: praisonai-before-dns-rebinding-ssrf-via-web-crawl
+exploits: []
+status: Published
+date_published: '2026-10-08 16:36:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.7'
+  risk_score: '3.9'

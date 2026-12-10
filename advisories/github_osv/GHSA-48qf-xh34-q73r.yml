@@ -1,0 +1,194 @@
+advisory_id: GHSA-48qf-xh34-q73r
+datasource_id: github_osv/GHSA-48qf-xh34-q73r
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-48qf-xh34-q73r/GHSA-48qf-xh34-q73r.json
+aliases:
+  - CVE-2026-107383
+summary: "MariaDB Connector/Node.js exposes uninitialized process memory through malformed GeoJSON\
+  \ parameters\n### Description\nWhen encoding a GeoJSON Polygon or MultiPolygon parameter for\
+  \ the binary protocol, the connector sized its output buffer from the length property of each\
+  \ ring, then wrote each ring only if it was a real array. The two loops disagreed: any non-array\
+  \ ring carrying a numeric length (a string, or an object such as {\"length\": 4000}) still\
+  \ reserved 4 + 16 * length bytes, but wrote none of them. The buffer came from Buffer.allocUnsafe()\
+  \ and was returned in full regardless of how far the write position had advanced, so every\
+  \ reserved-but-unwritten byte was uninitialized Node.js heap.\n\nThe sibling LineString case\
+  \ handled this correctly, aborting with null on the first malformed point, so no reserved\
+  \ byte could escape unwritten.\n\nThe only gate on this path is value.type naming a GeoJSON\
+  \ type, so any object shaped like {\"type\": \"Polygon\", ...} reached the encoder.\n\n###\
+  \ Impact\nAn application that passes an attacker-influenced object as a parameter to execute()\
+  \ or batch() writes uninitialized process memory into the database, where it is readable by\
+  \ anyone who can read that row and persists into backups and replicas. Applications accepting\
+  \ GeoJSON for map or location features are the natural case, as the attacker controls coordinates\
+  \ directly.\n\nThe disclosed memory is not scoped to the requesting user: in a shared Node.js\
+  \ process the heap may hold other users' request and response bodies, session tokens and cookies,\
+  \ database credentials and TLS key material. The leak is silent — the insert succeeds and\
+  \ the column simply holds more bytes than it should.\n\nNo non-default connector option and\
+  \ no particular server configuration are required. query() is not affected: the text encoder\
+  \ builds geometry as strings rather than through Buffer.allocUnsafe().\n\n### Resolution\n\
+  Both the Polygon and MultiPolygon encoders now reject a non-array ring before reserving space\
+  \ for it, so no byte of the allocation can be left uninitialized by the writing loop, matching\
+  \ the existing LineString behaviour.\n\n### \nWorkarounds\nValidate that GeoJSON coordinates\
+  \ are properly nested arrays of numbers before passing the object as a parameter, or use query(),\
+  \ until upgraded."
+impacted_packages:
+  - purl: pkg:npm/mariadb
+    affected_versions: vers:npm/>=3.3.0|<3.3.4
+    fixed_versions: vers:npm/3.3.4
+    affected_packages:
+      - pkg:npm/mariadb@3.3.0
+      - pkg:npm/mariadb@3.3.1
+      - pkg:npm/mariadb@3.3.2
+    fixed_packages:
+      - pkg:npm/mariadb@3.3.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mariadb
+    affected_versions: vers:npm/>=3.4.0|<3.4.7
+    fixed_versions: vers:npm/3.4.7
+    affected_packages:
+      - pkg:npm/mariadb@3.4.0
+      - pkg:npm/mariadb@3.4.1
+      - pkg:npm/mariadb@3.4.2
+      - pkg:npm/mariadb@3.4.3
+      - pkg:npm/mariadb@3.4.4
+      - pkg:npm/mariadb@3.4.5
+    fixed_packages:
+      - pkg:npm/mariadb@3.4.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mariadb
+    affected_versions: vers:npm/>=3.5.0-rc.0|<3.5.4
+    fixed_versions: vers:npm/3.5.4
+    affected_packages:
+      - pkg:npm/mariadb@3.5.0-rc.0
+      - pkg:npm/mariadb@3.5.1
+      - pkg:npm/mariadb@3.5.2
+      - pkg:npm/mariadb@3.5.3
+    fixed_packages:
+      - pkg:npm/mariadb@3.5.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/mariadb
+    affected_versions: vers:npm/<3.2.5
+    fixed_versions: vers:npm/3.2.5
+    affected_packages:
+      - pkg:npm/mariadb@0.0.1-security
+      - pkg:npm/mariadb@0.0.2-security
+      - pkg:npm/mariadb@0.7.0
+      - pkg:npm/mariadb@1.0.1
+      - pkg:npm/mariadb@1.0.2
+      - pkg:npm/mariadb@2.0.0-alpha
+      - pkg:npm/mariadb@2.0.1-beta
+      - pkg:npm/mariadb@2.0.2-rc
+      - pkg:npm/mariadb@2.0.3
+      - pkg:npm/mariadb@2.0.4
+      - pkg:npm/mariadb@2.0.5
+      - pkg:npm/mariadb@2.1.0
+      - pkg:npm/mariadb@2.1.1
+      - pkg:npm/mariadb@2.1.2
+      - pkg:npm/mariadb@2.1.3
+      - pkg:npm/mariadb@2.1.4
+      - pkg:npm/mariadb@2.1.5
+      - pkg:npm/mariadb@2.2.0
+      - pkg:npm/mariadb@2.3.0
+      - pkg:npm/mariadb@2.3.1
+      - pkg:npm/mariadb@2.4.0
+      - pkg:npm/mariadb@2.4.1
+      - pkg:npm/mariadb@2.4.2
+      - pkg:npm/mariadb@2.5.0
+      - pkg:npm/mariadb@2.5.1
+      - pkg:npm/mariadb@2.5.2
+      - pkg:npm/mariadb@2.5.3
+      - pkg:npm/mariadb@2.5.4
+      - pkg:npm/mariadb@2.5.5
+      - pkg:npm/mariadb@2.5.6
+      - pkg:npm/mariadb@3.0.0-beta
+      - pkg:npm/mariadb@3.0.0-rc.0
+      - pkg:npm/mariadb@3.0.0
+      - pkg:npm/mariadb@3.0.1
+      - pkg:npm/mariadb@3.0.2
+      - pkg:npm/mariadb@3.1.0
+      - pkg:npm/mariadb@3.1.1
+      - pkg:npm/mariadb@3.1.2
+      - pkg:npm/mariadb@3.2.0
+      - pkg:npm/mariadb@3.2.1
+      - pkg:npm/mariadb@3.2.2
+      - pkg:npm/mariadb@3.2.3
+    fixed_packages:
+      - pkg:npm/mariadb@3.2.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/mariadb-corporation/mariadb-connector-nodejs
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+        commit: a4aa048b57dc47309b80e5cc25a4a8eedb32fd9f
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+        commit: 2314c03b785db482599d2befd06f4992e5fc46b3
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+        commit: b2ca628864b0fc2e3e94ea96910f6b693ad5bd30
+        patch_text:
+      - vcs_url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+        commit: faa27d1b2b7753a54000f586d5148089b60d1284
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-48qf-xh34-q73r/GHSA-48qf-xh34-q73r.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+references:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/commit/2314c03b785db482599d2befd06f4992e5fc46b3
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/commit/a4aa048b57dc47309b80e5cc25a4a8eedb32fd9f
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/commit/b2ca628864b0fc2e3e94ea96910f6b693ad5bd30
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/commit/faa27d1b2b7753a54000f586d5148089b60d1284
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/security/advisories/GHSA-48qf-xh34-q73r
+    reference_type:
+    reference_id:
+  - url: https://jira.mariadb.org/browse/CONJS-367
+    reference_type:
+    reference_id:
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/releases/tag/3.2.5
+    reference_type: other
+    reference_id: 3.2.5
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/releases/tag/3.3.4
+    reference_type: other
+    reference_id: 3.3.4
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/releases/tag/3.4.7
+    reference_type: other
+    reference_id: 3.4.7
+  - url: https://github.com/mariadb-corporation/mariadb-connector-nodejs/releases/tag/3.5.4
+    reference_type: other
+    reference_id: 3.5.4
+exploits: []
+status: Published
+date_published: '2026-10-08 19:42:11+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

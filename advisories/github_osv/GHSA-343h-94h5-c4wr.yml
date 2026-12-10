@@ -1,0 +1,124 @@
+advisory_id: GHSA-343h-94h5-c4wr
+datasource_id: github_osv/GHSA-343h-94h5-c4wr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-343h-94h5-c4wr/GHSA-343h-94h5-c4wr.json
+aliases:
+  - CVE-2026-106449
+summary: |
+  yawkat LZ4 Java: LZ4BlockInputStream with stopOnEmptyBlock=false recurses once per empty block, causing StackOverflowError
+  ### Summary
+
+  When `LZ4BlockInputStream` is configured with `stopOnEmptyBlock = false` (the mode for reading concatenated block streams), it handles each empty block by calling `refill()` recursively. A long run of empty blocks exhausts the thread stack and throws `StackOverflowError` out of `read()` or `skip()`.
+
+  ### Details
+
+  In `net.jpountz.lz4.LZ4BlockInputStream.refill()`:
+
+  ```java
+  if (originalLen == 0 && compressedLen == 0) {
+    if (check != 0) {
+      throw new IOException("Stream is corrupted");
+    }
+    if (!stopOnEmptyBlock) {
+      refill();
+    } else {
+      finished = true;
+    }
+    return;
+  }
+  ```
+
+  Each well-formed empty block is 21 bytes and adds one stack frame, with no limit on nesting depth. In local testing, around 10,000 to 100,000 consecutive empty blocks (about 210 KB to 2.1 MB, depending on JIT state and thread stack size) threw `StackOverflowError`. `StackOverflowError` is an `Error`, not an `IOException`, so callers that only handle I/O errors for corrupt input don't catch it.
+
+  ### Impact
+
+  Applications that decode attacker-controlled `LZ4Block` streams with `LZ4BlockInputStream.newBuilder().withStopOnEmptyBlock(false)` or the deprecated `LZ4BlockInputStream(InputStream, boolean)` constructor can have the decoding thread fail with `StackOverflowError`. The default configuration (`stopOnEmptyBlock = true`) is not affected. There is no memory corruption. Availability impact only.
+
+  ### Patch
+
+  Fixed in lz4-java 1.11.4. Empty blocks are now skipped in a loop instead of by recursion, so any number of consecutive empty blocks uses constant stack space.
+
+  For older versions, the workaround is to use the default `stopOnEmptyBlock = true` for untrusted input, or catch `StackOverflowError` around the read loop.
+impacted_packages:
+  - purl: pkg:maven/at.yawk.lz4/lz4-java
+    affected_versions: vers:maven/<=1.11.3
+    fixed_versions: vers:maven/1.11.4
+    affected_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.8.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.9.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.3
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.4
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.3
+    fixed_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.lz4/lz4-java
+    affected_versions: vers:maven/<=1.8.1
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/org.lz4/lz4-java@1.4
+      - pkg:maven/org.lz4/lz4-java@1.4.1
+      - pkg:maven/org.lz4/lz4-java@1.5.0
+      - pkg:maven/org.lz4/lz4-java@1.5.1
+      - pkg:maven/org.lz4/lz4-java@1.6.0
+      - pkg:maven/org.lz4/lz4-java@1.7.0
+      - pkg:maven/org.lz4/lz4-java@1.7.1
+      - pkg:maven/org.lz4/lz4-java@1.8.0
+      - pkg:maven/org.lz4/lz4-java@1.8.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yawkat/lz4-java
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yawkat/lz4-java
+        commit: c8ebf97d504fb34434fda46fc761e8202570e0d8
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-343h-94h5-c4wr/GHSA-343h-94h5-c4wr.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-674
+references:
+  - url: https://github.com/yawkat/lz4-java
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/commit/c8ebf97d504fb34434fda46fc761e8202570e0d8
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/security/advisories/GHSA-343h-94h5-c4wr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106449
+    reference_type:
+    reference_id: CVE-2026-106449
+  - url: https://github.com/yawkat/lz4-java/releases/tag/v1.11.4
+    reference_type: other
+    reference_id: v1.11.4
+exploits: []
+status: Published
+date_published: '2026-10-07 20:35:46+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

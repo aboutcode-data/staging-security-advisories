@@ -1,0 +1,79 @@
+advisory_id: GHSA-39p5-2wrr-xh29
+datasource_id: github_osv/GHSA-39p5-2wrr-xh29
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-39p5-2wrr-xh29/GHSA-39p5-2wrr-xh29.json
+aliases:
+  - CVE-2026-91980
+summary: |
+  Vikunja: Any user can enumerate every team and its members by attaching arbitrary teams to a throwaway project
+  ### Summary
+  When you share a project with a team, the API lets you attach any team on the instance, including teams you have nothing to do with, as long as you're an admin of the project. Listing a project's teams then returns each team's full member roster. So any logged-in user can spin up a throwaway project, attach team IDs one by one, and read back the name, description, and complete member list of every team on the instance. Normally you can only see teams you belong to; this path ignores that.
+
+  ### Details
+  Sharing a project with a team is a two-step flow: you PUT a team to the project, then you GET the project's teams to see them. The share endpoint only enforces that you're an admin of the target project, it doesn't care whether the team you're referencing is one you're allowed to see. Any existing team ID is accepted.
+
+  The listing endpoint is even more permissive: read access to the project is enough, which you obviously have on a project you created. And its response isn't just a list of team names, it includes each team's description, creator, and a full members array with every member's username, display name, and admin flag.
+
+  Put together, an attacker who owns a single project can walk the team ID space and pull the roster of every team in the instance, including teams they aren't a member of. This contradicts how team visibility works everywhere else in the product, where you only ever see teams you belong to. Emails are stripped from the roster, so what leaks is identities and org structure rather than contact details.
+
+  The fix is to require that the caller actually has access to the team they're attaching, not just to the project.
+
+  ### PoC
+  The attacker needs nothing but an ordinary account.
+
+  1. Create a throwaway project you own:
+  2. Attach team IDs one by one (sweep the range you want):
+  ```
+  PUT /api/v1/projects/<your_project_id>/teams
+  {<SNIP>, "team_id": <N>, <SNIP>}
+  ```
+  3. Read them back with their rosters:
+  ```
+  GET /api/v1/projects/<your_project_id>/teams
+  ```
+  Each entry contains the team name, description, creator, and a members array with every member's username, display name, and admin flag, for teams you are not a member of.
+
+  ### Impact
+  Information disclosure of the instance-wide team directory: team names, descriptions, and full membership, for teams the attacker has no relationship with. This maps out the organisation's group structure and who belongs where, useful for targeting and social engineering. Any authenticated account is enough; no share link, no admin rights, no victim interaction.
+impacted_packages: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-39p5-2wrr-xh29/GHSA-39p5-2wrr-xh29.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-639
+references:
+  - url: https://github.com/go-vikunja/vikunja
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/pull/3688
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/releases/tag/v2.6.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-91980
+    reference_type:
+    reference_id: CVE-2026-91980
+  - url: https://github.com/go-vikunja/vikunja/security/advisories/GHSA-39p5-2wrr-xh29
+    reference_type: advisory
+    reference_id: GHSA-39p5-2wrr-xh29
+  - url: https://www.vulncheck.com/advisories/vikunja-before-2.6.0-team-enumeration-via-project-share
+    reference_type: advisory
+    reference_id: vikunja-before-2.6.0-team-enumeration-via-project-share
+exploits: []
+status: Published
+date_published: '2026-10-09 20:52:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

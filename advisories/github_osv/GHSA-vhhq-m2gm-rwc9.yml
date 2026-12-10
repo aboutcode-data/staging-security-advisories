@@ -1,0 +1,80 @@
+advisory_id: GHSA-vhhq-m2gm-rwc9
+datasource_id: github_osv/GHSA-vhhq-m2gm-rwc9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vhhq-m2gm-rwc9/GHSA-vhhq-m2gm-rwc9.json
+aliases:
+  - CVE-2026-106108
+summary: |
+  Quasar Framework: App Vite SSG page output paths can escape the configured distribution directory
+  ## Summary
+
+  During an SSG build, page definitions returned by `getSsgPages()` can provide custom `dir` and `filename` values. The builder joined those values to `build.distDir` and wrote the generated page without verifying that the final destination remained inside the distribution directory.
+
+  ## Details
+
+  A page definition containing parent-directory traversal could cause the build to create a new HTML file outside `build.distDir`. An existing symlink below the distribution directory could also redirect a generated file or newly created directories outside the output tree.
+
+  Quasar application configuration and SSG page definitions are trusted input by default, so this is not normally a remote file-write primitive. The issue becomes relevant when an application derives SSG page definitions from external or otherwise untrusted content, or when build configuration is compromised. Existing files are protected by the SSG renderer's no-overwrite behavior, but new files and directories can be created with the permissions of the build user.
+
+  ## Impact
+
+  An attacker able to influence an application's SSG page definitions could create files outside the intended build output directory during `quasar build -m ssg`.
+
+  ## Remediation
+
+  Resolve each page destination against the real `build.distDir`, reject absolute and parent-traversing paths, reject destinations that resolve to the output root where a file is expected, and verify existing ancestors after resolving symlinks.
+impacted_packages:
+  - purl: pkg:npm/%40quasar/app-vite
+    affected_versions: vers:npm/>=3.1.0|<=3.2.0
+    fixed_versions: vers:npm/3.3.0
+    affected_packages:
+      - pkg:npm/%40quasar/app-vite@3.1.0
+      - pkg:npm/%40quasar/app-vite@3.2.0
+    fixed_packages:
+      - pkg:npm/%40quasar/app-vite@3.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/quasarframework/quasar
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/quasarframework/quasar
+        commit: cdd4daeec839215540221122763c7a17cd478abc
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:H/AT:P/PR:N/UI:A/VC:N/VI:H/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vhhq-m2gm-rwc9/GHSA-vhhq-m2gm-rwc9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/quasarframework/quasar
+    reference_type:
+    reference_id:
+  - url: https://github.com/quasarframework/quasar/commit/cdd4daeec839215540221122763c7a17cd478abc
+    reference_type:
+    reference_id:
+  - url: https://github.com/quasarframework/quasar/releases/tag/@quasar/app-vite-v3.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/quasarframework/quasar/security/advisories/GHSA-vhhq-m2gm-rwc9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-07 16:14:41+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.1'
+  risk_score: '2.5'

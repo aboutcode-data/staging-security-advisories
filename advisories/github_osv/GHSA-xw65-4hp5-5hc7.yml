@@ -1,0 +1,161 @@
+advisory_id: GHSA-xw65-4hp5-5hc7
+datasource_id: github_osv/GHSA-xw65-4hp5-5hc7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xw65-4hp5-5hc7/GHSA-xw65-4hp5-5hc7.json
+aliases:
+  - CVE-2026-106444
+summary: |
+  Handlebars: JavaScript Injection via Unsafe Inline Embedding of Precompiled Templates
+  ## Summary
+
+  `Handlebars.precompile()` generates JavaScript source that is commonly embedded in browser `<script>` elements. Before the fix, static template text containing `</script>` was emitted unchanged. HTML parsers recognize `</script>` even inside a JavaScript string literal, closing the surrounding script element and allowing following attacker-controlled markup to be parsed and executed.
+
+  This affects applications that precompile attacker-controlled templates and embed the generated source directly in an HTML `<script>` element. It does not affect ordinary server-side rendering or precompiled templates delivered as external JavaScript files.
+
+  ## Details
+
+  Static text is serialized by `quotedString()` in `lib/handlebars/compiler/code-gen.js`. The generated JavaScript is valid, but JavaScript quoting alone does not make it safe to embed in HTML. In HTML script data, the sequence `</script>` terminates the element regardless of JavaScript string context.
+
+  On affected releases, this template:
+
+  ```handlebars
+  safe</script><script>alert("XSS")</script><script>
+  ```
+
+  could produce generated source containing:
+
+  ```js
+  return 'safe</script><script>alert("XSS")</script><script>';
+  ```
+
+  When included inline in an HTML document, the first `</script>` closes the script containing the precompiled template. The next `<script>` element is then parsed as HTML and executes.
+
+  ## Proof of Concept
+
+  ```js
+  const Handlebars = require('handlebars');
+
+  const template = 'safe</script><script>alert("XSS")</script><script>';
+  const output = Handlebars.precompile(template);
+
+  console.log(output.includes('</script>'));
+  ```
+
+  Affected versions print `true`. Embedding `output` directly in an inline `<script>` element allows the injected script tag to be parsed by the browser.
+
+  ## Workarounds
+
+  - Do not inline precompiled output from untrusted templates into HTML documents.
+  - Serve generated precompiled templates as external JavaScript files where practical.
+
+  ## Credits
+
+  Reported by Curly-Haired-Baboon Aka Laplas
+impacted_packages:
+  - purl: pkg:npm/handlebars
+    affected_versions: vers:npm/>=4.0.0|<=4.7.9
+    fixed_versions: vers:npm/4.7.10
+    affected_packages:
+      - pkg:npm/handlebars@4.0.0
+      - pkg:npm/handlebars@4.0.1
+      - pkg:npm/handlebars@4.0.2
+      - pkg:npm/handlebars@4.0.3
+      - pkg:npm/handlebars@4.0.4
+      - pkg:npm/handlebars@4.0.5
+      - pkg:npm/handlebars@4.0.6
+      - pkg:npm/handlebars@4.0.7
+      - pkg:npm/handlebars@4.0.8
+      - pkg:npm/handlebars@4.0.9
+      - pkg:npm/handlebars@4.0.10
+      - pkg:npm/handlebars@4.0.11
+      - pkg:npm/handlebars@4.0.12
+      - pkg:npm/handlebars@4.0.13
+      - pkg:npm/handlebars@4.0.14
+      - pkg:npm/handlebars@4.1.0
+      - pkg:npm/handlebars@4.1.1
+      - pkg:npm/handlebars@4.1.2-0
+      - pkg:npm/handlebars@4.1.2
+      - pkg:npm/handlebars@4.2.0
+      - pkg:npm/handlebars@4.2.1
+      - pkg:npm/handlebars@4.2.2
+      - pkg:npm/handlebars@4.3.0
+      - pkg:npm/handlebars@4.3.1
+      - pkg:npm/handlebars@4.3.2
+      - pkg:npm/handlebars@4.3.3
+      - pkg:npm/handlebars@4.3.4
+      - pkg:npm/handlebars@4.3.5
+      - pkg:npm/handlebars@4.4.0
+      - pkg:npm/handlebars@4.4.1
+      - pkg:npm/handlebars@4.4.2
+      - pkg:npm/handlebars@4.4.3
+      - pkg:npm/handlebars@4.4.4
+      - pkg:npm/handlebars@4.4.5
+      - pkg:npm/handlebars@4.5.0
+      - pkg:npm/handlebars@4.5.1
+      - pkg:npm/handlebars@4.5.2
+      - pkg:npm/handlebars@4.5.3
+      - pkg:npm/handlebars@4.6.0
+      - pkg:npm/handlebars@4.7.0
+      - pkg:npm/handlebars@4.7.1
+      - pkg:npm/handlebars@4.7.2
+      - pkg:npm/handlebars@4.7.3
+      - pkg:npm/handlebars@4.7.4
+      - pkg:npm/handlebars@4.7.5
+      - pkg:npm/handlebars@4.7.6
+      - pkg:npm/handlebars@4.7.7
+      - pkg:npm/handlebars@4.7.8
+      - pkg:npm/handlebars@4.7.9
+    fixed_packages:
+      - pkg:npm/handlebars@4.7.10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/handlebars-lang/handlebars.js
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/handlebars-lang/handlebars.js
+        commit: 609d1b11c833c9a3e00f56f2f34d22f425446725
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-xw65-4hp5-5hc7/GHSA-xw65-4hp5-5hc7.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+references:
+  - url: https://github.com/handlebars-lang/handlebars.js
+    reference_type:
+    reference_id:
+  - url: https://github.com/handlebars-lang/handlebars.js/pull/2185
+    reference_type: other
+    reference_id: 2185
+  - url: https://github.com/handlebars-lang/handlebars.js/commit/609d1b11c833c9a3e00f56f2f34d22f425446725
+    reference_type: other
+    reference_id: 609d1b11c833c9a3e00f56f2f34d22f425446725
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106444
+    reference_type:
+    reference_id: CVE-2026-106444
+  - url: https://github.com/handlebars-lang/handlebars.js/security/advisories/GHSA-xw65-4hp5-5hc7
+    reference_type: other
+    reference_id: GHSA-xw65-4hp5-5hc7
+  - url: https://github.com/handlebars-lang/handlebars.js/releases/tag/v4.7.10
+    reference_type: other
+    reference_id: v4.7.10
+exploits: []
+status: Published
+date_published: '2026-10-08 17:52:37+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.2'
+  risk_score: '2.1'

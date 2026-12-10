@@ -1,0 +1,121 @@
+advisory_id: GHSA-gm45-99xc-r7wv
+datasource_id: github_osv/GHSA-gm45-99xc-r7wv
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-gm45-99xc-r7wv/GHSA-gm45-99xc-r7wv.json
+aliases:
+  - CVE-2026-106450
+summary: |
+  yawkat LZ4 Java: LZ4FrameInputStream reallocates block buffers for every frame, allowing CPU and GC amplification from small inputs
+  ### Summary
+
+  `LZ4FrameInputStream` allocates two new buffers of the frame's maximum block size, up to 4 MiB each, every time it reads a frame header. Because concatenated frames are read by default, an input made of many minimal empty frames forces about 8 MiB of zeroed heap allocation for every 11 input bytes.
+
+  ### Details
+
+  In `net.jpountz.lz4.LZ4FrameInputStream.readHeader()`:
+
+  ```java
+  maxBlockSize = frameInfo.getBD().getBlockMaximumSize();
+  compressedBuffer = new byte[maxBlockSize]; // Reused during different compressions
+  rawBuffer = new byte[maxBlockSize];
+  buffer = ByteBuffer.wrap(rawBuffer);
+  ```
+
+  This runs for every frame, and the previous frame's arrays are never reused. A valid 11-byte frame consists of the magic number, FLG `0x60`, BD `0x70` (4 MiB blocks), the header checksum, and an immediate end mark. It carries no data, yet triggers the full 8 MiB allocation. `new LZ4FrameInputStream(in)` reads concatenated frames by default.
+
+  In local measurements on JDK 25, 10,000 such frames (110 KB of input) took about 8 seconds of CPU to read, roughly 70 seconds per MiB of input. This was similar under G1, Parallel, Serial and ZGC. A legitimate stream costs orders of magnitude less per input byte.
+
+  ### Impact
+
+  Applications that decode attacker-controlled LZ4 frame data with `LZ4FrameInputStream` can be made to spend large amounts of CPU and GC time relative to the input size. Live heap stays bounded at about 8 MiB and the stream produces no output, so decompressed-size limits do not help. Cost grows linearly with input size, so the practical limit is the compressed input size the application accepts. Availability impact only.
+
+  Applications using `readSingleFrame = true` perform only one allocation and are not affected.
+
+  ### Patch
+
+  Fixed in lz4-java 1.11.4. `LZ4FrameInputStream` now allocates its block buffers only when a block needs them and reuses them across frames, never shrinking them. The content checksum hash and the skippable-frame skip buffer are also reused instead of being created for every frame. Decompression is limited to the current frame's maximum block size.
+
+  For older versions, the workaround is to limit the compressed input size accepted from untrusted sources, or use single-frame mode where that is sufficient.
+impacted_packages:
+  - purl: pkg:maven/at.yawk.lz4/lz4-java
+    affected_versions: vers:maven/<=1.11.3
+    fixed_versions: vers:maven/1.11.4
+    affected_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.8.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.9.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.3
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.4
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.3
+    fixed_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.lz4/lz4-java
+    affected_versions: vers:maven/<=1.8.1
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/org.lz4/lz4-java@1.4
+      - pkg:maven/org.lz4/lz4-java@1.4.1
+      - pkg:maven/org.lz4/lz4-java@1.5.0
+      - pkg:maven/org.lz4/lz4-java@1.5.1
+      - pkg:maven/org.lz4/lz4-java@1.6.0
+      - pkg:maven/org.lz4/lz4-java@1.7.0
+      - pkg:maven/org.lz4/lz4-java@1.7.1
+      - pkg:maven/org.lz4/lz4-java@1.8.0
+      - pkg:maven/org.lz4/lz4-java@1.8.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yawkat/lz4-java
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yawkat/lz4-java
+        commit: 2acc0ec1ead226145c62a817c18c8ed49233a283
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-gm45-99xc-r7wv/GHSA-gm45-99xc-r7wv.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-770
+references:
+  - url: https://github.com/yawkat/lz4-java
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/commit/2acc0ec1ead226145c62a817c18c8ed49233a283
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106450
+    reference_type:
+    reference_id: CVE-2026-106450
+  - url: https://github.com/yawkat/lz4-java/releases/tag/v1.11.4
+    reference_type: other
+    reference_id: v1.11.4
+exploits: []
+status: Published
+date_published: '2026-10-07 20:35:40+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

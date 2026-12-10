@@ -1,0 +1,72 @@
+advisory_id: GHSA-9h23-53f4-q947
+datasource_id: github_osv/GHSA-9h23-53f4-q947
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9h23-53f4-q947/GHSA-9h23-53f4-q947.json
+aliases:
+  - CVE-2026-107804
+summary: |
+  Nginx UI: Bundled reverse proxy can bypass IP allowlists and enable shared login lockout
+  ## Summary
+
+  In Nginx UI versions 2.2.0 through 2.5.x, the official bundled reverse-proxy topology did not preserve the external client identity used by Gin. The backend treated the local proxy peer as the client because no trusted proxy was configured, while the proxy supplied the actual address in forwarding headers.
+
+  ## Impact
+
+  This has two distinct effects in bundled-proxy deployments:
+
+  * **IP allowlist enforcement:** management API requests forwarded by the bundled proxy were identified as loopback and could pass the loopback exception even when the external source was not in the configured allowlist. Protected management operations still required valid credentials; this did not grant unauthenticated administrator access.
+  * **Login availability:** failed login attempts from different external sources were attributed to one loopback address. An unauthenticated attacker could therefore trigger the shared temporary login-ban threshold and deny password or OTP login to other users behind the proxy until the ban expired. Existing authenticated sessions were not invalidated.
+
+  ## Remediation
+
+  Upgrade to Nginx UI 2.6.0 or later. The fix explicitly trusts only the intended bundled proxy, validates configured trusted proxies, uses the resolved client address consistently, and fails closed when an IP allowlist is enabled but the client address is invalid.
+
+  Fix commit: https://github.com/0xJacky/nginx-ui/commit/e30e331303fc21cf077a2bea724bd79e66892eaf
+impacted_packages:
+  - purl: pkg:github/0xjacky/nginx-ui
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/0xjacky/nginx-ui
+        commit: e30e331303fc21cf077a2bea724bd79e66892eaf
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9h23-53f4-q947/GHSA-9h23-53f4-q947.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-346
+references:
+  - url: https://github.com/0xJacky/nginx-ui
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-107804
+    reference_type:
+    reference_id: CVE-2026-107804
+  - url: https://github.com/0xJacky/nginx-ui/commit/e30e331303fc21cf077a2bea724bd79e66892eaf
+    reference_type: other
+    reference_id: e30e331303fc21cf077a2bea724bd79e66892eaf
+  - url: https://github.com/0xJacky/nginx-ui/security/advisories/GHSA-9h23-53f4-q947
+    reference_type: other
+    reference_id: GHSA-9h23-53f4-q947
+  - url: https://github.com/0xJacky/nginx-ui/releases/tag/v2.6.0
+    reference_type: other
+    reference_id: v2.6.0
+exploits: []
+status: Published
+date_published: '2026-10-09 20:57:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

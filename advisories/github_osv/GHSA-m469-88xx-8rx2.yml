@@ -1,0 +1,65 @@
+advisory_id: GHSA-m469-88xx-8rx2
+datasource_id: github_osv/GHSA-m469-88xx-8rx2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-m469-88xx-8rx2/GHSA-m469-88xx-8rx2.json
+aliases:
+  - CVE-2026-91973
+summary: |
+  Vikunja: CalDAV and feeds BasicAuth endpoints have no rate limit, bypassing the anti-brute-force floor on account passwords
+  ### Summary
+  The `/dav`, `/.well-known`, and `/feeds` groups are registered on the root Echo instance with only BasicAuth and no rate limiter. CalDAV BasicAuth accepts the plain account password, so password guessing over `/dav` is unbounded and never returns 429, while `/api/v1/login` is throttled from the tenth attempt. The only anti-brute-force control on the instance is therefore bypassable.
+
+  ### Details
+  `pkg/routes/routes.go` (~lines 238-249) registers `/.well-known`, `/dav`, and `/feeds` with `middleware.BasicAuth(...)` and nothing else; `registerCalDavRoutes` adds no limiter. `pkg/routes/caldav/auth.go` (~lines 88-93) falls through to `user.CheckUserCredentials` with the plain account password when no CalDAV token matches. In contrast, `/register`, `/login`, etc. are wrapped by `unauthRateLimit()` — an unconditional 10/min/IP pre-auth floor that ignores `ratelimit.enabled` (default false).
+
+  TOTP-enabled accounts and bot users are correctly refused, so this targets password-only accounts.
+
+  ### PoC (verified at runtime against v2.5.0)
+  ```
+  POST /api/v1/login  x25 wrong passwords  -> 429 from attempt 2 (throttled)
+  PROPFIND /dav/principals/{user}/  x60 wrong passwords  -> 401 x60, 429 x0
+  GET /feeds/notifications.atom  x30 wrong passwords  -> 401 x30, 429 x0
+  PROPFIND /dav/... with correct password -> 207 (proves the 401s are real auth failures)
+  ```
+
+  ### Impact
+  The anti-brute-force floor guarding `/login` is entirely absent on `/dav`, `/feeds`, and `/.well-known`, giving an unbounded credential-guessing surface against account passwords. (bcrypt caps throughput to a few guesses/second, but nothing caps the number of attempts.) Reported as an authentication-control bypass, not a DoS.
+
+  ### Fix
+  Apply the unconditional pre-auth rate-limit floor to the `/dav`, `/.well-known`, and `/feeds` groups.
+impacted_packages: []
+severities:
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-307
+references:
+  - url: https://github.com/go-vikunja/vikunja
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/pull/3688
+    reference_type:
+    reference_id:
+  - url: https://github.com/go-vikunja/vikunja/releases/tag/v2.6.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-91973
+    reference_type:
+    reference_id: CVE-2026-91973
+  - url: https://github.com/go-vikunja/vikunja/security/advisories/GHSA-m469-88xx-8rx2
+    reference_type: advisory
+    reference_id: GHSA-m469-88xx-8rx2
+  - url: https://www.vulncheck.com/advisories/vikunja-before-2.6.0-authentication-bypass-via-caldav-basicauth
+    reference_type: advisory
+    reference_id: vikunja-before-2.6.0-authentication-bypass-via-caldav-basicauth
+exploits: []
+status: Published
+date_published: '2026-10-09 20:52:04+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

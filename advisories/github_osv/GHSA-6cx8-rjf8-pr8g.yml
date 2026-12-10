@@ -1,0 +1,119 @@
+advisory_id: GHSA-6cx8-rjf8-pr8g
+datasource_id: github_osv/GHSA-6cx8-rjf8-pr8g
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6cx8-rjf8-pr8g/GHSA-6cx8-rjf8-pr8g.json
+aliases:
+  - CVE-2026-106453
+summary: |
+  yawkat LZ4 Java: LZ4DecompressorWithLength allocates the unvalidated size from the 4-byte length header, so a 5-byte input triggers a 1 GiB allocation and OutOfMemoryError
+  ### Summary
+
+  `LZ4DecompressorWithLength.decompress(byte[], int)` allocates whatever size the 4-byte length header declares, before it reads a single byte of compressed data. A 5-byte input whose header says `0x40000000` makes the JVM commit a gigabyte and can cause heap exhaustion.
+
+  ### Details
+
+  `net.jpountz.lz4.LZ4DecompressorWithLength` reads the header and passes it straight on:
+
+  ```java
+  final int destLen = getDecompressedLength(src, srcOff);
+  return fastDecompressor.decompress(src, srcOff + 4, destLen);
+  ```
+
+  and `net.jpountz.lz4.LZ4FastDecompressor` allocates it:
+
+  ```java
+  public final byte[] decompress(byte[] src, int srcOff, int destLen) {
+    final byte[] decompressed = new byte[destLen];
+    decompress(src, srcOff, decompressed, 0, destLen);
+    return decompressed;
+  }
+  ```
+
+  `getDecompressedLength` performs no validation: no comparison against `src.length`, no ceiling, no rejection of negatives. `LZ4SafeDecompressor.decompress(byte[], int, int, int)` has the same shape with `maxDestLen`.
+
+  The sibling overload that callers pass their own buffer to, `decompress(src, srcOff, dest, destOff, destLen)`, is fine, because there `destLen` is chosen by the caller rather than by the input. The bug is specific to the convenience overloads that take the size from the header, and that difference is the whole finding.
+
+  ### Impact
+
+  Any application that decompresses attacker-supplied LZ4 frames through the with-length convenience API can be made to allocate up to 2 GiB per call from a 5-byte message. On a service that decompresses request bodies, a few concurrent 5-byte requests exhaust the heap. No privileges are needed, only the ability to get bytes into the decompressor. Confidentiality and integrity are untouched.
+impacted_packages:
+  - purl: pkg:maven/at.yawk.lz4/lz4-java
+    affected_versions: vers:maven/<=1.11.1
+    fixed_versions: vers:maven/1.11.2
+    affected_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.8.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.9.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.1
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.2
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.3
+      - pkg:maven/at.yawk.lz4/lz4-java@1.10.4
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.0
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.1
+    fixed_packages:
+      - pkg:maven/at.yawk.lz4/lz4-java@1.11.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.lz4/lz4-java
+    affected_versions: vers:maven/<=1.8.1
+    fixed_versions:
+    affected_packages:
+      - pkg:maven/org.lz4/lz4-java@1.4
+      - pkg:maven/org.lz4/lz4-java@1.4.1
+      - pkg:maven/org.lz4/lz4-java@1.5.0
+      - pkg:maven/org.lz4/lz4-java@1.5.1
+      - pkg:maven/org.lz4/lz4-java@1.6.0
+      - pkg:maven/org.lz4/lz4-java@1.7.0
+      - pkg:maven/org.lz4/lz4-java@1.7.1
+      - pkg:maven/org.lz4/lz4-java@1.8.0
+      - pkg:maven/org.lz4/lz4-java@1.8.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yawkat/lz4-java
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yawkat/lz4-java
+        commit: 6492ce5aca6bd03ff9e08ee18a2beb94c431371a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-6cx8-rjf8-pr8g/GHSA-6cx8-rjf8-pr8g.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-789
+references:
+  - url: https://github.com/yawkat/lz4-java
+    reference_type:
+    reference_id:
+  - url: https://github.com/yawkat/lz4-java/commit/6492ce5aca6bd03ff9e08ee18a2beb94c431371a
+    reference_type: other
+    reference_id: 6492ce5aca6bd03ff9e08ee18a2beb94c431371a
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106453
+    reference_type:
+    reference_id: CVE-2026-106453
+  - url: https://github.com/yawkat/lz4-java/security/advisories/GHSA-6cx8-rjf8-pr8g
+    reference_type: other
+    reference_id: GHSA-6cx8-rjf8-pr8g
+  - url: https://github.com/yawkat/lz4-java/releases/tag/v1.11.2
+    reference_type: other
+    reference_id: v1.11.2
+exploits: []
+status: Published
+date_published: '2026-10-07 16:17:47+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'
