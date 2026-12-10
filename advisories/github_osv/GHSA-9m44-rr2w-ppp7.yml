@@ -5,58 +5,19 @@ aliases:
   - CVE-2026-28815
 summary: |
   Swift Crypto: X-Wing HPKE Decapsulation Accepts Malformed Ciphertext Length
+  Impact: A remote attacker may be able to leak memory
+  Description: An out-of-bounds read was addressed with improved input validation.
+  CVE-2026-28815: Cantina
+
+  We would like to thank Cantina for providing a detailed report. A portion of their report is provided below.
+
   ### Summary
 
-  The X-Wing decapsulation path accepts attacker-controlled encapsulated ciphertext bytes without enforcing the required fixed ciphertext length. The decapsulation call is forwarded into a C API, which expects a compile-time fixed-size ciphertext buffer of 1120 bytes. This creates an FFI memory-safety boundary issue when a shorter `Data` value is passed in, because the C code may read beyond the Swift buffer.
+  The X-Wing decapsulation path accepts attacker-controlled encapsulated ciphertext without enforcing the required fixed ciphertext length. The decapsulation call is forwarded into a C API, which expects a compile-time fixed-size ciphertext buffer of 1120 bytes. This creates an FFI memory-safety boundary issue when a shorter `Data` value is passed in, because the C code may read beyond the Swift buffer.
 
   The issue is reachable through initialization of an `HPKE.Recipient`, which decapsulates the provided `encapsulatedKey` during construction. A malformed `encapsulatedKey` can therefore trigger undefined behavior instead of a safe length-validation error.
 
-  ### Details
-
-  The `decapsulate` function of `OpenSSLXWingPrivateKeyImpl`  does not perform a length check before passing the `encapsulated` data to the C API.
-
-  ```swift
-  func decapsulate(_ encapsulated: Data) throws -> SymmetricKey {
-      try SymmetricKey(unsafeUninitializedCapacity: Int(XWING_SHARED_SECRET_BYTES)) { sharedSecretBytes, count in
-          try encapsulated.withUnsafeBytes { encapsulatedSecretBytes in
-              let rc = CCryptoBoringSSL_XWING_decap(
-                  sharedSecretBytes.baseAddress,
-                  encapsulatedSecretBytes.baseAddress,
-                  &self.privateKey
-              )
-              guard rc == 1 else {
-                  throw CryptoKitError.internalBoringSSLError()
-              }
-              count = Int(XWING_SHARED_SECRET_BYTES)
-          }
-      }
-  }
-  ```
-
-  The C API does not have a runtime length parameter and instead expects a fixed-size buffer of 1120 bytes.
-
-  ```c
-  #define XWING_CIPHERTEXT_BYTES 1120
-
-  OPENSSL_EXPORT int XWING_decap(
-      uint8_t out_shared_secret[XWING_SHARED_SECRET_BYTES],
-      const uint8_t ciphertext[XWING_CIPHERTEXT_BYTES],
-      const struct XWING_private_key *private_key);
-  ```
-
-  Since `decapsulate` accepts arguments of any length, an attacker controlled input can trigger an out-of-bounds read. The vulnerable code path can be reached through by initializing a `HPKE.Recipient`. This creates a new `HPKE.Context`, which decapsulates the attacker-controlled `enc` argument:
-
-  ```swift
-  init<PrivateKey: HPKEKEMPrivateKey>(recipientRoleWithCiphersuite ciphersuite: Ciphersuite, mode: Mode, enc: Data, psk: SymmetricKey?, pskID: Data?, skR: PrivateKey, info: Data, pkS: PrivateKey.PublicKey?) throws {
-      let sharedSecret = try skR.decapsulate(enc)
-      self.encapsulated = enc
-      self.keySchedule = try KeySchedule(mode: mode, sharedSecret: sharedSecret, info: info, psk: psk, pskID: pskID, ciphersuite: ciphersuite)
-  }
-  ```
-
-  ### PoC
-
-  This PoC constructs an `HPKE.Recipient` using the X-Wing ciphersuite and deliberately passes a 1-byte `encapsulatedKey` instead of the required 1120 bytes. In a normal run, the malformed input is accepted and it reaches the vulnerable decapsulation path, i.e., no size rejection occurs. In an AddressSanitizer run, the same PoC produces a `dynamic-stack-buffer-overflow` read, confirming memory-unsafe behavior.
+  ### Proof-of-concept
 
   ```swift
   //===----------------------------------------------------------------------===//
@@ -107,48 +68,17 @@ summary: |
 
   #endif // CRYPTO_IN_SWIFTPM
   ```
-
-  #### Steps
-
-  1. Add the PoC XCTest above to the test suite.
-  2. Run the PoC normally to verify that malformed input is not rejected by length:
-     ```bash
-     swift test --filter XWingMalformedEncapsulationPoCTests/testShortEncapsulatedKeyHPKERecipientInit
-     ```
-  3. Run the same PoC with AddressSanitizer enabled to detect out-of-bounds memory access:
-     ```bash
-     swift test --sanitize=address --filter XWingMalformedEncapsulationPoCTests/testShortEncapsulatedKeyHPKERecipientInit
-     ```
-
-  #### Results
-
-  ##### Normal run
-
-  The PoC test reaches the `XCTFail` path. `HPKE.Recipient(...)` accepted a `1`-byte X-Wing encapsulated key instead of rejecting it for incorrect length.
-
-  ```text
-  Test Case 'XWingMalformedEncapsulationPoCTests.testShortEncapsulatedKeyHPKERecipientInit' started
-  ... failed - Unexpectedly returned from malformed decapsulation path
-  ```
-
-  ##### AddressSanitizer run
-
-  The sanitizer run aborts with a read overflow while executing the same PoC path. This confirms the memory-safety violation. The malformed ciphertext reaches memory-unsafe behavior in the decapsulation chain.
-
-  ```text
-  ERROR: AddressSanitizer: dynamic-stack-buffer-overflow
-  READ of size 1
-  ...
-  SUMMARY: AddressSanitizer: dynamic-stack-buffer-overflow
-  ==...==ABORTING
-  ```
-
-  ### Impact
-
-  A remote attacker can supply a short X-Wing HPKE encapsulated key and trigger an out-of-bounds read in the C decapsulation path, potentially causing a crash or memory disclosure depending on runtime protections.
-
-  Reported by Cantina.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:github/apple/swift-crypto
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/apple/swift-crypto
+        commit: bb4ba815dab96d4edc1e0b86d7b9acf9ff973a84
+        patch_text:
+    introduced_in_commits: []
 severities:
   - score: '8.8'
     scoring_system: cvssv4
@@ -162,13 +92,29 @@ severities:
     url:
 weaknesses:
   - CWE-787
+  - CWE-125
 references:
   - url: https://github.com/apple/swift-crypto
     reference_type:
     reference_id:
-  - url: https://github.com/apple/swift-crypto/security/advisories/GHSA-9m44-rr2w-ppp7
+  - url: https://github.com/apple/swift-crypto/commit/bb4ba815dab96d4edc1e0b86d7b9acf9ff973a84
+    reference_type:
+    reference_id:
+  - url: https://github.com/apple/swift-crypto/releases/tag/4.3.1
     reference_type:
     reference_id:
   - url: https://nvd.nist.gov/vuln/detail/CVE-2026-28815
     reference_type:
-    reference_id:
+    reference_id: CVE-2026-28815
+  - url: https://github.com/apple/swift-crypto/security/advisories/GHSA-9m44-rr2w-ppp7
+    reference_type: other
+    reference_id: GHSA-9m44-rr2w-ppp7
+exploits: []
+status: Published
+date_published: '2026-04-03 03:39:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'
