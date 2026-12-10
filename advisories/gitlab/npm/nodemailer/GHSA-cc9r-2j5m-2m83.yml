@@ -1,0 +1,102 @@
+advisory_id: npm/nodemailer/GHSA-cc9r-2j5m-2m83
+datasource_id: gitlab/npm/nodemailer/GHSA-cc9r-2j5m-2m83
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-cc9r-2j5m-2m83.yml
+aliases:
+  - GHSA-cc9r-2j5m-2m83
+summary: |
+  Nodemailer: Recipient-domain validation bypass via RFC 5322 comment mis-parsing leads to email delivery to an attacker-controlled domain
+  Nodemailer's email-address parser treats an **RFC 5322 comment** `( ... )` inside the domain as a point to **concatenate** the surrounding text, rather than as folding whitespace (CFWS) that **terminates** the domain. Consequently a recipient address such as `user@good-corp.com(x)evil.com` is parsed and **delivered to `good-corp.comevil.com`** (registrable domain `comevil.com`, attacker‑controlled), while a conformant RFC 5322 parser terminates the domain at the comment and reads `good-corp.com`.
+
+  An application that decides *whether it is allowed to email a recipient* by parsing/validating the recipient's domain — with a strict RFC 5322 parser (used without inspecting parse defects) or with a naive prefix/substring allow‑list — and then hands the raw address to Nodemailer for delivery, can be induced to send mail to a domain the attacker controls. This is an **Interpretation Conflict (CWE‑436)**, the same class as CVE‑2025‑13033, reached through the RFC 5322 *comment* construct (the "Comments" technique in PortSwigger's *Splitting the email atom* research, which produced a Postfix fix).
+
+  Severity is **Moderate**: exploitation requires the app's domain check to disagree with Nodemailer (see **Impact** for exactly which parsers do and do not). Verified end‑to‑end against a real RFC 5321 SMTP server (nodemailer 9.0.6 → `aiosmtpd`).
+impacted_packages:
+  - purl: pkg:npm/nodemailer
+    affected_versions: vers:npm/>=6.9.16|<9.1.0
+    fixed_versions: vers:npm/9.1.0
+    affected_packages:
+      - pkg:npm/nodemailer@6.9.16
+      - pkg:npm/nodemailer@6.10.0
+      - pkg:npm/nodemailer@6.10.1
+      - pkg:npm/nodemailer@7.0.0
+      - pkg:npm/nodemailer@7.0.1
+      - pkg:npm/nodemailer@7.0.2
+      - pkg:npm/nodemailer@7.0.3
+      - pkg:npm/nodemailer@7.0.4
+      - pkg:npm/nodemailer@7.0.5
+      - pkg:npm/nodemailer@7.0.6
+      - pkg:npm/nodemailer@7.0.7
+      - pkg:npm/nodemailer@7.0.9
+      - pkg:npm/nodemailer@7.0.10
+      - pkg:npm/nodemailer@7.0.11
+      - pkg:npm/nodemailer@7.0.12
+      - pkg:npm/nodemailer@7.0.13
+      - pkg:npm/nodemailer@8.0.0
+      - pkg:npm/nodemailer@8.0.1
+      - pkg:npm/nodemailer@8.0.2
+      - pkg:npm/nodemailer@8.0.3
+      - pkg:npm/nodemailer@8.0.4
+      - pkg:npm/nodemailer@8.0.5
+      - pkg:npm/nodemailer@8.0.6
+      - pkg:npm/nodemailer@8.0.7
+      - pkg:npm/nodemailer@8.0.8
+      - pkg:npm/nodemailer@8.0.9
+      - pkg:npm/nodemailer@8.0.10
+      - pkg:npm/nodemailer@8.0.11
+      - pkg:npm/nodemailer@9.0.0
+      - pkg:npm/nodemailer@9.0.1
+      - pkg:npm/nodemailer@9.0.2
+      - pkg:npm/nodemailer@9.0.3
+      - pkg:npm/nodemailer@9.0.4
+      - pkg:npm/nodemailer@9.0.5
+      - pkg:npm/nodemailer@9.0.6
+    fixed_packages:
+      - pkg:npm/nodemailer@9.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodemailer/nodemailer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodemailer/nodemailer
+        commit: 902b63e935435c30f4025901c0902dce64cd8880
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-cc9r-2j5m-2m83.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-20
+  - CWE-436
+references:
+  - url: https://github.com/nodemailer/nodemailer/commit/902b63e935435c30f4025901c0902dce64cd8880
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/pull/1848
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/releases/tag/v9.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/security/advisories/GHSA-cc9r-2j5m-2m83
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-cc9r-2j5m-2m83
+    reference_type:
+    reference_id: GHSA-cc9r-2j5m-2m83
+exploits: []
+status: Published
+date_published: '2026-09-08 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
