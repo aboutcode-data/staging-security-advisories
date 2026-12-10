@@ -1,0 +1,128 @@
+advisory_id: GHSA-m6qr-m48x-3xhh
+datasource_id: github_osv/GHSA-m6qr-m48x-3xhh
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-m6qr-m48x-3xhh/GHSA-m6qr-m48x-3xhh.json
+aliases:
+  - CVE-2026-137198
+summary: |
+  cross-spawn: Argument injection on Windows via backslashes before a double quote
+  ### Impact
+
+  On Windows, when `cross-spawn` runs a command through `cmd.exe`, it quotes each argument and doubles the backslashes that precede a double quote or the end of the argument, so that they aren't taken as escaping the quote.
+
+  Since `7.0.4`, `7.0.5` and `6.0.6`, which changed the regular expressions to fix a ReDoS vulnerability (GHSA-3xgq-45jj-v275), backslash runs weren't doubled correctly: `7.0.4` didn't double them at all, and `7.0.5`, `7.0.6` and `6.0.6` added only one backslash to each run. An argument with two or more backslashes before a double quote, or at its end, had its closing quote escaped, which let it split into extra arguments or swallow the next ones:
+
+  ```js
+  const spawn = require('cross-spawn');
+
+  // On Windows, the program received two arguments: `x\\` and `--evil`
+  spawn.sync('foo.cmd', ['x\\\\" --evil']);
+  ```
+
+  The caller can't tell: the command still exits successfully and nothing is written to stderr. Even an ordinary directory path such as `C:\some\dir\\` makes the caller's following arguments disappear.
+
+  Applications are affected if they pass untrusted input as arguments to a command that runs through `cmd.exe` on Windows, which includes every npm cmd-shim in `node_modules/.bin`. The impact depends on the program: one that accepts extra arguments may act on the injected ones, e.g. a tool called with `--check` receiving an injected `--write`, while one that rejects an unexpected argument fails instead. This doesn't allow running other commands. Other platforms aren't affected.
+
+  ### Patches
+
+  This is fixed in `7.1.0` and `6.0.7`, which escape backslashes with a loop that handles any number of them in linear time.
+
+  ### Workarounds
+
+  Validate untrusted input so that only a safe subset is allowed.
+
+  ### Credits
+
+  MOXY Studio thanks Duong Bui Thai ([LinkedIn](https://www.linkedin.com/in/thaiducng/)) for privately reporting this vulnerability, and both @trackoor and @ogffx for independently reporting and fixing it in #188 and #190.
+impacted_packages:
+  - purl: pkg:npm/cross-spawn
+    affected_versions: vers:npm/>=7.0.4|<7.1.0
+    fixed_versions: vers:npm/7.1.0
+    affected_packages:
+      - pkg:npm/cross-spawn@7.0.4
+      - pkg:npm/cross-spawn@7.0.5
+      - pkg:npm/cross-spawn@7.0.6
+    fixed_packages:
+      - pkg:npm/cross-spawn@7.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/cross-spawn
+    affected_versions: vers:npm/6.0.6
+    fixed_versions: vers:npm/6.0.7
+    affected_packages:
+      - pkg:npm/cross-spawn@6.0.6
+    fixed_packages:
+      - pkg:npm/cross-spawn@6.0.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/moxystudio/node-cross-spawn
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/moxystudio/node-cross-spawn
+        commit: 244ffeaa8473de0080c93ebbf779bb953b94114b
+        patch_text:
+      - vcs_url: https://github.com/moxystudio/node-cross-spawn
+        commit: 1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:N/VI:H/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-m6qr-m48x-3xhh/GHSA-m6qr-m48x-3xhh.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-88
+references:
+  - url: https://github.com/moxystudio/node-cross-spawn
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/commit/1b71aa519a2e4f97d1f3ee27f0e2fc24ba17cf1a
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/commit/244ffeaa8473de0080c93ebbf779bb953b94114b
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/issues/188
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/160
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/162
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/191
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/pull/192
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/releases/tag/v6.0.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-m6qr-m48x-3xhh
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-137198
+    reference_type:
+    reference_id: CVE-2026-137198
+exploits: []
+status: Published
+date_published: '2026-12-04 00:14:09+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.5'
+  risk_score: '3.8'

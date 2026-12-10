@@ -1,0 +1,197 @@
+advisory_id: gems/oauth2/GHSA-h4fh-g8xf-8255
+datasource_id: ruby_advisory_db/gems/oauth2/GHSA-h4fh-g8xf-8255
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/oauth2/GHSA-h4fh-g8xf-8255.yml
+aliases:
+  - GHSA-h4fh-g8xf-8255
+summary: |
+  OAuth credentials can leak across cross-origin redirects
+  ## Summary
+
+  `OAuth2::Client#request` follows cross-origin HTTP redirects (301, 302, 303,
+  307). The redirect hardening shipped in 2.0.22 for CVE-2026-54603 /
+  GHSA-pp92-crg2-gfv9 added `sanitize_redirect_options`, which strips **only**
+  the `Authorization` request header.
+
+  The leak occurs under the default configuration (`token_method: :post`,
+  `auth_scheme: :basic_auth`): the default token refresh sends the long-lived
+  `refresh_token` in the POST body.
+
+  ## Affected Versions / Fixed In
+
+  - **Vulnerable**: `oauth2` `>= 2.0.22, < 2.1.0` (the header-only sanitizer was
+    introduced by the 2.0.22 fix; versions `<= 2.0.21` are covered by
+    CVE-2026-54603 itself).
+  - **Vulnerable on the 1.4.x line**: `oauth2` `>= 1.4.0, < 1.4.12`.
+  - **Fixed**: `1.4.12` and `2.1.0`. Version `2.1.0` rejects cross-origin
+    redirects by default before any credential channel can be replayed.
+  - **2.0.26** ships the protection as an opt-in for compatibility: set
+    `allow_cross_origin_redirects: false` on `OAuth2::Client.new` to get the
+    2.1.0 behavior. On 2.0.26 with the default option value the client remains
+    vulnerable.
+  - **Interim mitigation** (any version): `max_redirects: 0` disables redirect
+    following entirely.
+
+  ## The Fix
+
+  `OAuth2::Client` gains an `allow_cross_origin_redirects` option, defaulting to
+  `false` in 2.1.0. When a redirect crosses scheme, host, or port, the client
+  raises `OAuth2::CrossOriginRedirectError` (an `OAuth2::Error` subclass with
+  stable `code == "cross_origin_redirect_blocked"`) **before** the request is
+  replayed — covering headers, body, query params, and connection defaults
+  alike, per RFC 6749 §3.2, RFC 9700 (OAuth 2.0 Security BCP) §§2.1 and 4.12,
+  and draft-ietf-oauth-v2-1 §7.5.3. The error message never includes the
+  redirect `Location` value and the redirect response body is never parsed.
+  Same-origin redirects continue to work; `allow_cross_origin_redirects: true`
+  restores the legacy behavior (and its risk) where a trusted cross-origin
+  target genuinely requires it — in that case configure the final HTTPS endpoint
+  directly where possible, and never rely on credential stripping.
+impacted_packages:
+  - purl: pkg:gem/oauth2
+    affected_versions: vers:gem/>=1.4.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/oauth2@1.4.0
+      - pkg:gem/oauth2@1.4.1
+      - pkg:gem/oauth2@1.4.2
+      - pkg:gem/oauth2@1.4.3
+      - pkg:gem/oauth2@1.4.4
+      - pkg:gem/oauth2@1.4.5
+      - pkg:gem/oauth2@1.4.6
+      - pkg:gem/oauth2@1.4.7
+      - pkg:gem/oauth2@1.4.8
+      - pkg:gem/oauth2@1.4.9
+      - pkg:gem/oauth2@1.4.10
+      - pkg:gem/oauth2@1.4.11
+      - pkg:gem/oauth2@2.0.0.rc1
+      - pkg:gem/oauth2@2.0.0.rc2
+      - pkg:gem/oauth2@2.0.0.rc3
+      - pkg:gem/oauth2@2.0.0
+      - pkg:gem/oauth2@2.0.1
+      - pkg:gem/oauth2@2.0.2
+      - pkg:gem/oauth2@2.0.3
+      - pkg:gem/oauth2@2.0.4
+      - pkg:gem/oauth2@2.0.5
+      - pkg:gem/oauth2@2.0.6
+      - pkg:gem/oauth2@2.0.7
+      - pkg:gem/oauth2@2.0.8
+      - pkg:gem/oauth2@2.0.9
+      - pkg:gem/oauth2@2.0.10
+      - pkg:gem/oauth2@2.0.11
+      - pkg:gem/oauth2@2.0.12
+      - pkg:gem/oauth2@2.0.13
+      - pkg:gem/oauth2@2.0.14
+      - pkg:gem/oauth2@2.0.15
+      - pkg:gem/oauth2@2.0.16
+      - pkg:gem/oauth2@2.0.17
+      - pkg:gem/oauth2@2.0.18
+      - pkg:gem/oauth2@2.0.19
+      - pkg:gem/oauth2@2.0.20
+      - pkg:gem/oauth2@2.0.21
+      - pkg:gem/oauth2@2.0.22
+      - pkg:gem/oauth2@2.0.23
+      - pkg:gem/oauth2@2.0.24
+      - pkg:gem/oauth2@2.0.25
+      - pkg:gem/oauth2@2.0.26
+      - pkg:gem/oauth2@2.1.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/oauth2
+    affected_versions: vers:gem/<1.5|>=2.0.22
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/oauth2@0.0.1
+      - pkg:gem/oauth2@0.0.2
+      - pkg:gem/oauth2@0.0.3
+      - pkg:gem/oauth2@0.0.4
+      - pkg:gem/oauth2@0.0.5
+      - pkg:gem/oauth2@0.0.6
+      - pkg:gem/oauth2@0.0.7
+      - pkg:gem/oauth2@0.0.8
+      - pkg:gem/oauth2@0.0.9
+      - pkg:gem/oauth2@0.0.10
+      - pkg:gem/oauth2@0.0.11
+      - pkg:gem/oauth2@0.0.12
+      - pkg:gem/oauth2@0.0.13
+      - pkg:gem/oauth2@0.1.0
+      - pkg:gem/oauth2@0.1.1
+      - pkg:gem/oauth2@0.2.0
+      - pkg:gem/oauth2@0.3.0
+      - pkg:gem/oauth2@0.4.0
+      - pkg:gem/oauth2@0.4.1
+      - pkg:gem/oauth2@0.5.0
+      - pkg:gem/oauth2@0.5.1
+      - pkg:gem/oauth2@0.5.2
+      - pkg:gem/oauth2@0.6.0
+      - pkg:gem/oauth2@0.6.1
+      - pkg:gem/oauth2@0.7.0
+      - pkg:gem/oauth2@0.7.1
+      - pkg:gem/oauth2@0.8.0
+      - pkg:gem/oauth2@0.8.1
+      - pkg:gem/oauth2@0.9.0
+      - pkg:gem/oauth2@0.9.1
+      - pkg:gem/oauth2@0.9.2
+      - pkg:gem/oauth2@0.9.3
+      - pkg:gem/oauth2@0.9.4
+      - pkg:gem/oauth2@1.0.0
+      - pkg:gem/oauth2@1.1.0
+      - pkg:gem/oauth2@1.2.0
+      - pkg:gem/oauth2@1.3.0
+      - pkg:gem/oauth2@1.3.1
+      - pkg:gem/oauth2@1.4.0
+      - pkg:gem/oauth2@1.4.1
+      - pkg:gem/oauth2@1.4.2
+      - pkg:gem/oauth2@1.4.3
+      - pkg:gem/oauth2@1.4.4
+      - pkg:gem/oauth2@1.4.5
+      - pkg:gem/oauth2@1.4.6
+      - pkg:gem/oauth2@1.4.7
+      - pkg:gem/oauth2@1.4.8
+      - pkg:gem/oauth2@1.4.9
+      - pkg:gem/oauth2@1.4.10
+      - pkg:gem/oauth2@1.4.11
+      - pkg:gem/oauth2@2.0.22
+      - pkg:gem/oauth2@2.0.23
+      - pkg:gem/oauth2@2.0.24
+      - pkg:gem/oauth2@2.0.25
+      - pkg:gem/oauth2@2.0.26
+      - pkg:gem/oauth2@2.1.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/oauth2
+    affected_versions:
+    fixed_versions: vers:gem/>=2.1.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/oauth2@2.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/oauth2
+    affected_versions:
+    fixed_versions: vers:gem/>=1.4.12|<1.5
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/oauth2@1.4.12
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '9.3'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/ruby-oauth/oauth2/security/advisories/GHSA-h4fh-g8xf-8255
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-26 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
