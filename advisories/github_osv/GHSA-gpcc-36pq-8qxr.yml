@@ -1,0 +1,74 @@
+advisory_id: GHSA-gpcc-36pq-8qxr
+datasource_id: github_osv/GHSA-gpcc-36pq-8qxr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gpcc-36pq-8qxr/GHSA-gpcc-36pq-8qxr.json
+aliases:
+  - CVE-2026-76090
+summary: |
+  Tapir: Construction/decode RCE via property name -> raw case-class field (tapir-openapi-codegen)
+  The OpenAPI code generator (tapir-openapi-codegen-core) builds Scala source by string templating and emitted several names/values from the (untrusted) OpenAPI document without escaping or validation, allowing injection of arbitrary Scala that runs at generated-code compile time and/or endpoint-assembly time (build/codegen-time RCE from an attacker-controlled spec).
+
+  This advisory covers the full class of sinks, all sharing one root cause and one fix (PR #5395, commit e015939b7): object property names (-> case-class fields), query/header/path parameter names (-> endpoint input DSL), and operation tags (-> .tags(List(...))). The fix routes identifier-position names through validation/quoting and string-literal values through JavaEscape.escapeString.
+
+  Consolidates the separately-reported query-param (GHSA-h3vr-jggp-jw5v), header-param (GHSA-3pjr-m3pf-r66v) and tag (GHSA-jc99-w66r-pcx5) sinks, which are the same issue.
+impacted_packages:
+  - purl: pkg:github/softwaremill/tapir
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/softwaremill/tapir
+        commit: e015939b78df2de0fa3d3b8ed02961425e02145e
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:maven/com.softwaremill.sttp.tapir/tapir-openapi-codegen-core
+    affected_versions: vers:maven/<1.13.27
+    fixed_versions: vers:maven/1.13.27
+    affected_packages: []
+    fixed_packages:
+      - pkg:maven/com.softwaremill.sttp.tapir/tapir-openapi-codegen-core@1.13.27
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.4'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gpcc-36pq-8qxr/GHSA-gpcc-36pq-8qxr.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-116
+  - CWE-94
+  - CWE-95
+references:
+  - url: https://github.com/softwaremill/tapir
+    reference_type:
+    reference_id:
+  - url: https://github.com/softwaremill/tapir/commit/e015939b78df2de0fa3d3b8ed02961425e02145e
+    reference_type:
+    reference_id:
+  - url: https://github.com/softwaremill/tapir/pull/5395
+    reference_type:
+    reference_id:
+  - url: https://github.com/softwaremill/tapir/releases/tag/v1.13.27
+    reference_type:
+    reference_id:
+  - url: https://github.com/softwaremill/tapir/security/advisories/GHSA-gpcc-36pq-8qxr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-76090
+    reference_type:
+    reference_id: CVE-2026-76090
+exploits: []
+status: Published
+date_published: '2026-11-19 20:39:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.6'
+  risk_score: '3.8'

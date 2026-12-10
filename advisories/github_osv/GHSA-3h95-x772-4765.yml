@@ -1,0 +1,128 @@
+advisory_id: GHSA-3h95-x772-4765
+datasource_id: github_osv/GHSA-3h95-x772-4765
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3h95-x772-4765/GHSA-3h95-x772-4765.json
+aliases:
+  - CVE-2026-129224
+summary: |
+  NLTK: Uncontrolled recursion in CCG lexicon parser causes denial of service via deeply nested category input
+  ## Root Cause
+  The CCG lexicon parser recurses on nested parenthesised categories without any depth
+  bound. `matchBrackets` (`nltk/ccg/lexicon.py:154`) calls itself once per nested `(`, and
+  `augParseCategory` (`nltk/ccg/lexicon.py:228,242`) recurses once per bracketed
+  sub-category. Neither function tracks recursion depth nor checks
+  `sys.getrecursionlimit()`, and the public entry point `fromstring`
+  (`nltk/ccg/lexicon.py:252`, also re-exported via `nltk.ccg.chart.fromstring`) applies no
+  length or nesting cap before handing the text to the parser.
+
+  ## Impact
+  An application that parses an untrusted lexicon string aborts with an unhandled
+  `RecursionError`, terminating the affected parse operation or request worker
+  (denial of service, CWE-674). The recursion is pure Python, so CPython raises a catchable
+  `RecursionError` rather than crashing the process; there is no memory-corruption or
+  code-execution primitive. Confidentiality and integrity are unaffected. Plausibly, a
+  service that does not wrap the parse in a handler will surface the error to the caller and
+  drop the in-flight request.
+
+  ## Attack Chain
+  1. The application calls `nltk.ccg.lexicon.fromstring(lex_str)` with attacker-supplied
+     text such as `":- S\nw => " + "(" * 2000 + "S" + ")" * 2000 + "\n"`.
+  2. `fromstring` splits the input into lines; `LEX_RE`/`RHS_RE`
+     (`nltk/ccg/lexicon.py:275-276`) match and route the parenthesised category into
+     `augParseCategory` (`nltk/ccg/lexicon.py:277`) with no depth or length guard.
+  3. Because the category starts with `(`, `nextCategory` dispatches to `matchBrackets`,
+     which recurses once per nested `(`; `augParseCategory` recurses once per bracketed
+     sub-category. Each nesting level consumes call-stack frames.
+  4. Once the depth exceeds the interpreter recursion limit, an unhandled `RecursionError`
+     propagates out of the public API and aborts the parse.
+
+  ## Bypass Evidence
+  Running the dependency-free `matchBrackets` body verbatim from the shipped source at the
+  default recursion limit (1000): a well-formed balanced input at depth 5 and 500 parses
+  cleanly, while depth 2000 and 5000 raise an unhandled `RecursionError`. Because shallow,
+  balanced input parses without error, the failure is depth-driven rather than a generic
+  parse error. The crash triggers near ~1000 nesting levels at the default limit, so the
+  payload need not be extreme. A repository-wide search confirms no depth/recursion guard
+  exists anywhere under `nltk/ccg/` (the only recent change to this file routed regexes
+  through `nltk.redos` and added no recursion bound).
+
+  ## Suggested Fix
+  Add a recursion-depth choke point on the lexicon-parsing path — for example a depth
+  counter that raises a bounded `ValueError` past a configurable maximum, mirroring the
+  existing guards on `FeatStructReader` (`nltk/featstruct.py`), `Tree.fromstring`
+  (`MAX_TREE_DEPTH`, `nltk/tree/tree.py`), and `LogicParser` (`MAX_PARSE_DEPTH`,
+  `nltk/sem/logic.py`).
+
+  Reported by pi (GitHub: @manus-pi).
+
+  ## Fix status (2026-09-28)
+
+  Status: MERGED on develop (unreleased; v3.10.3 of 2026-08-12 predates the fix).
+
+  PR: #3885 "Bound recursion depth in parsers and traversal helpers" (ekaf), merged 2026-09-11, merge commit e521ecafc on develop.
+
+  Fix commit: 30e93eb7b (nltk/ccg/lexicon.py: matchBrackets and the category parser stop at MAX_PARSE_DEPTH=500 with ValueError).
+
+  Probe: nltk/test/unit/security_probes/ghsa_3h95_x772_4765.py (added in 2a6704952 on that PR); verdict on develop 2fa3f48fe: FIXED (bounded (ValueError)).
+
+  Release: none yet; no release tag contains e521ecafc.
+impacted_packages:
+  - purl: pkg:github/nltk/nltk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nltk/nltk
+        commit: 30e93eb7b69021293e019042fe0cedb99c95b054
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/nltk
+    affected_versions: vers:pypi/<=3.10.3
+    fixed_versions: vers:pypi/3.10.4
+    affected_packages:
+      - pkg:pypi/nltk@3.10.3
+    fixed_packages:
+      - pkg:pypi/nltk@3.10.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-3h95-x772-4765/GHSA-3h95-x772-4765.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-674
+references:
+  - url: https://github.com/nltk/nltk
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/commit/30e93eb7b69021293e019042fe0cedb99c95b054
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/pull/3885
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/releases/tag/v3.10.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/security/advisories/GHSA-3h95-x772-4765
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129224
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-19 23:52:54+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

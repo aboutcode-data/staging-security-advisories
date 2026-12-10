@@ -1,0 +1,96 @@
+advisory_id: GHSA-gfwj-45pc-w6r5
+datasource_id: github_osv/GHSA-gfwj-45pc-w6r5
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gfwj-45pc-w6r5/GHSA-gfwj-45pc-w6r5.json
+aliases:
+  - CVE-2026-103033
+summary: |
+  ALTCHA: Nil-map panic (pre-verification DoS) in v1 parseServerSignature on malformed VerificationData
+  ### Summary
+
+  `parseServerSignature` in the v1 module only initializes `ServerSignatureVerificationData.Extra` inside the `if err == nil` branch after `url.ParseQuery(parsedPayload.VerificationData)`. Go's `url.ParseQuery` returns the successfully-parsed pairs together with a non-nil error when the query string contains a malformed percent-escape. A subsequent loop unconditionally writes unknown keys into `Extra`, regardless of `err`, causing a nil-map write panic (assignment to entry in nil map) whenever an attacker supplies a `VerificationData` string with a bad %-escape (e.g. `x=1&%zz=2`).
+
+  This is reachable pre-authentication: `parseServerSignature` is called by the exported `VerifyServerSignature` / `VerifyServerSignatureSafe` before any HMAC/signature check, and `VerificationData` is attacker-controlled data forwarded by the client as part of the ALTCHA server-signature payload.
+
+  ### Impact
+
+  Any application calling `VerifyServerSignature` or `VerifyServerSignatureSafe` on unauthenticated input can be made to panic by submitting a crafted payload. Under standard net/http, the per-request goroutine panic is recovered and the request aborts (a log-flood / per-request DoS); it escalates to a full process crash if verification runs in an application-spawned goroutine or a non-recovering framework.
+
+  ### Proof Of Concept
+
+  ```go
+  payload, _ := json.Marshal(ServerSignaturePayload{
+      Algorithm:        SHA256,
+      VerificationData: "x=1&%zz=2",
+      Signature:        "irrelevant",
+      Verified:         true,
+  })
+  encoded := base64.StdEncoding.EncodeToString(payload)
+  VerifyServerSignature(encoded, "some-secret") // panics: assignment to entry in nil map
+
+  ```
+
+  ### Patch
+
+  `Extra` is now initialized unconditionally before the `url.ParseQuery` error check, so it's always safe to write into regardless of parse errors.
+
+  ### Workarounds
+
+  Recover from panics around calls to `VerifyServerSignature`/`VerifyServerSignatureSafe`, or reject/sanitize `VerificationData` before calling them, until upgrading.
+
+  ### Patch
+
+  Patch commit: 2c4fc27
+
+  ### Credit
+
+  Reported by Arpit Jain (@arpitjain099) via private disclosure.
+impacted_packages:
+  - purl: pkg:github/altcha-org/altcha-lib-go
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/altcha-org/altcha-lib-go
+        commit: 2c4fc27a7b2d5b89f7175676445efcacc564c27c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-gfwj-45pc-w6r5/GHSA-gfwj-45pc-w6r5.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-248
+  - CWE-476
+references:
+  - url: https://github.com/altcha-org/altcha-lib-go
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-go/commit/2c4fc27a7b2d5b89f7175676445efcacc564c27c
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-go/releases/tag/v2.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/altcha-org/altcha-lib-go/security/advisories/GHSA-gfwj-45pc-w6r5
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-103033
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-20 00:21:19+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

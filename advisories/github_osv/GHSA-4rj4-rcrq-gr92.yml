@@ -1,0 +1,201 @@
+advisory_id: GHSA-4rj4-rcrq-gr92
+datasource_id: github_osv/GHSA-4rj4-rcrq-gr92
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4rj4-rcrq-gr92/GHSA-4rj4-rcrq-gr92.json
+aliases: []
+summary: |
+  Safari MCP: JavaScript injection through single-quoted tool arguments (backslash not escaped)
+  ### Impact
+
+  Sixteen places in `safari.js` placed a tool argument inside a single-quoted JavaScript string literal and escaped the single quote without first escaping backslashes. An argument containing a backslash followed by a quote therefore closed the literal, and the rest of the argument ran as JavaScript in the page.
+
+  Seven of the affected arguments belong to read-only tools that are exempt from the tab-ownership check: `filter` in `safari_network_details` and `safari_extract_links`, `level` in `safari_console_filter`, `selector` in `safari_snapshot`, `safari_accessibility_snapshot` and `safari_extract_tables`, and `dbName` / `storeName` in `safari_get_indexed_db`. An MCP client limited to read-only tools (with `safari_evaluate` and `safari_run_script` excluded from its allowlist) could still run arbitrary page JavaScript through them, including in a tab the session does not own. The other affected arguments are `ref` in `safari_select_option`, `safari_react_select_set` and `safari_react_select_list_options`, the key in `safari_press_key`, the file name in `safari_upload_file` and `safari_paste_image`, and the first line of the text in `safari_replace_editor`.
+
+  ### Patches
+
+  Fixed in 2.22.15: every affected site uses the shared `escJsSingleQuote`, which escapes the backslash before the quote, and a test fails the build if a quote-only escape returns.
+
+  ### Workarounds
+
+  Upgrade to 2.22.15. There is no configuration workaround: excluding `safari_evaluate` and `safari_run_script` from a client's tool list did not prevent the injection.
+
+  ### Credits
+
+  Reported privately on 2026-10-09 by Aliaksandr Palei (@fakepooh) under the coordinated-disclosure process in SECURITY.md.
+impacted_packages:
+  - purl: pkg:github/achiya-automation/safari-mcp
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/achiya-automation/safari-mcp
+        commit: 23f1319defefd2c5cbd06b23189ab01876a8c5d3
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/safari-mcp
+    affected_versions: vers:npm/<2.22.15
+    fixed_versions: vers:npm/2.22.15
+    affected_packages:
+      - pkg:npm/safari-mcp@2.0.0
+      - pkg:npm/safari-mcp@2.1.0
+      - pkg:npm/safari-mcp@2.1.1
+      - pkg:npm/safari-mcp@2.1.2
+      - pkg:npm/safari-mcp@2.1.3
+      - pkg:npm/safari-mcp@2.1.4
+      - pkg:npm/safari-mcp@2.1.5
+      - pkg:npm/safari-mcp@2.1.6
+      - pkg:npm/safari-mcp@2.1.7
+      - pkg:npm/safari-mcp@2.1.8
+      - pkg:npm/safari-mcp@2.2.0
+      - pkg:npm/safari-mcp@2.3.0
+      - pkg:npm/safari-mcp@2.3.1
+      - pkg:npm/safari-mcp@2.4.0
+      - pkg:npm/safari-mcp@2.5.0
+      - pkg:npm/safari-mcp@2.5.1
+      - pkg:npm/safari-mcp@2.5.2
+      - pkg:npm/safari-mcp@2.5.3
+      - pkg:npm/safari-mcp@2.6.0
+      - pkg:npm/safari-mcp@2.6.1
+      - pkg:npm/safari-mcp@2.7.0
+      - pkg:npm/safari-mcp@2.7.1
+      - pkg:npm/safari-mcp@2.7.3
+      - pkg:npm/safari-mcp@2.7.4
+      - pkg:npm/safari-mcp@2.7.5
+      - pkg:npm/safari-mcp@2.7.6
+      - pkg:npm/safari-mcp@2.7.7
+      - pkg:npm/safari-mcp@2.7.8
+      - pkg:npm/safari-mcp@2.7.9
+      - pkg:npm/safari-mcp@2.7.10
+      - pkg:npm/safari-mcp@2.7.11
+      - pkg:npm/safari-mcp@2.7.12
+      - pkg:npm/safari-mcp@2.7.13
+      - pkg:npm/safari-mcp@2.7.14
+      - pkg:npm/safari-mcp@2.7.15
+      - pkg:npm/safari-mcp@2.7.16
+      - pkg:npm/safari-mcp@2.8.0
+      - pkg:npm/safari-mcp@2.8.1
+      - pkg:npm/safari-mcp@2.8.2
+      - pkg:npm/safari-mcp@2.8.3
+      - pkg:npm/safari-mcp@2.8.4
+      - pkg:npm/safari-mcp@2.8.8
+      - pkg:npm/safari-mcp@2.8.9
+      - pkg:npm/safari-mcp@2.9.0
+      - pkg:npm/safari-mcp@2.9.1
+      - pkg:npm/safari-mcp@2.9.2
+      - pkg:npm/safari-mcp@2.9.3
+      - pkg:npm/safari-mcp@2.10.0
+      - pkg:npm/safari-mcp@2.10.1
+      - pkg:npm/safari-mcp@2.10.2
+      - pkg:npm/safari-mcp@2.10.3
+      - pkg:npm/safari-mcp@2.10.5
+      - pkg:npm/safari-mcp@2.10.6
+      - pkg:npm/safari-mcp@2.10.7
+      - pkg:npm/safari-mcp@2.10.8
+      - pkg:npm/safari-mcp@2.10.9
+      - pkg:npm/safari-mcp@2.10.10
+      - pkg:npm/safari-mcp@2.11.0
+      - pkg:npm/safari-mcp@2.11.1
+      - pkg:npm/safari-mcp@2.11.2
+      - pkg:npm/safari-mcp@2.11.3
+      - pkg:npm/safari-mcp@2.11.4
+      - pkg:npm/safari-mcp@2.11.5
+      - pkg:npm/safari-mcp@2.11.6
+      - pkg:npm/safari-mcp@2.11.8
+      - pkg:npm/safari-mcp@2.11.9
+      - pkg:npm/safari-mcp@2.12.0
+      - pkg:npm/safari-mcp@2.13.0
+      - pkg:npm/safari-mcp@2.14.0
+      - pkg:npm/safari-mcp@2.15.0
+      - pkg:npm/safari-mcp@2.15.1
+      - pkg:npm/safari-mcp@2.15.2
+      - pkg:npm/safari-mcp@2.15.3
+      - pkg:npm/safari-mcp@2.15.4
+      - pkg:npm/safari-mcp@2.15.5
+      - pkg:npm/safari-mcp@2.15.6
+      - pkg:npm/safari-mcp@2.15.7
+      - pkg:npm/safari-mcp@2.15.8
+      - pkg:npm/safari-mcp@2.15.9
+      - pkg:npm/safari-mcp@2.15.10
+      - pkg:npm/safari-mcp@2.15.11
+      - pkg:npm/safari-mcp@2.15.12
+      - pkg:npm/safari-mcp@2.16.0
+      - pkg:npm/safari-mcp@2.16.1
+      - pkg:npm/safari-mcp@2.16.2
+      - pkg:npm/safari-mcp@2.16.3
+      - pkg:npm/safari-mcp@2.17.0
+      - pkg:npm/safari-mcp@2.17.1
+      - pkg:npm/safari-mcp@2.18.0
+      - pkg:npm/safari-mcp@2.18.1
+      - pkg:npm/safari-mcp@2.19.0
+      - pkg:npm/safari-mcp@2.19.1
+      - pkg:npm/safari-mcp@2.20.0
+      - pkg:npm/safari-mcp@2.21.0
+      - pkg:npm/safari-mcp@2.21.1
+      - pkg:npm/safari-mcp@2.21.2
+      - pkg:npm/safari-mcp@2.21.3
+      - pkg:npm/safari-mcp@2.21.4
+      - pkg:npm/safari-mcp@2.21.5
+      - pkg:npm/safari-mcp@2.21.6
+      - pkg:npm/safari-mcp@2.21.7
+      - pkg:npm/safari-mcp@2.21.8
+      - pkg:npm/safari-mcp@2.21.9
+      - pkg:npm/safari-mcp@2.21.10
+      - pkg:npm/safari-mcp@2.21.11
+      - pkg:npm/safari-mcp@2.21.12
+      - pkg:npm/safari-mcp@2.21.13
+      - pkg:npm/safari-mcp@2.21.14
+      - pkg:npm/safari-mcp@2.22.0
+      - pkg:npm/safari-mcp@2.22.1
+      - pkg:npm/safari-mcp@2.22.2
+      - pkg:npm/safari-mcp@2.22.3
+      - pkg:npm/safari-mcp@2.22.4
+      - pkg:npm/safari-mcp@2.22.5
+      - pkg:npm/safari-mcp@2.22.6
+      - pkg:npm/safari-mcp@2.22.7
+      - pkg:npm/safari-mcp@2.22.8
+      - pkg:npm/safari-mcp@2.22.9
+      - pkg:npm/safari-mcp@2.22.10
+      - pkg:npm/safari-mcp@2.22.11
+      - pkg:npm/safari-mcp@2.22.12
+      - pkg:npm/safari-mcp@2.22.13
+      - pkg:npm/safari-mcp@2.22.14
+    fixed_packages:
+      - pkg:npm/safari-mcp@2.22.15
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:N/VI:N/VA:N/SC:H/SI:H/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-4rj4-rcrq-gr92/GHSA-4rj4-rcrq-gr92.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-94
+  - CWE-116
+references:
+  - url: https://github.com/achiya-automation/safari-mcp
+    reference_type:
+    reference_id:
+  - url: https://github.com/achiya-automation/safari-mcp/commit/23f1319defefd2c5cbd06b23189ab01876a8c5d3
+    reference_type:
+    reference_id:
+  - url: https://github.com/achiya-automation/safari-mcp/releases/tag/v2.22.15
+    reference_type:
+    reference_id:
+  - url: https://github.com/achiya-automation/safari-mcp/security/advisories/GHSA-4rj4-rcrq-gr92
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-19 22:17:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.6'
+  risk_score: '2.8'

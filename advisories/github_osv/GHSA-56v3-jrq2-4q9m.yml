@@ -1,0 +1,111 @@
+advisory_id: GHSA-56v3-jrq2-4q9m
+datasource_id: github_osv/GHSA-56v3-jrq2-4q9m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-56v3-jrq2-4q9m/GHSA-56v3-jrq2-4q9m.json
+aliases:
+  - CVE-2026-77597
+summary: "iSponsorBlockTV: SSRF via Malicious SSDP Response Spoofing in Local Device Discovery\n\
+  ### Summary\niSponsorBlockTV discovers local smart TV devices via SSDP (Simple Service Discovery\
+  \ Protocol). The `LOCATION` URL from SSDP responses is used to fetch device capabilities without\
+  \ URL validation. A local network attacker can craft a malicious SSDP response with a `LOCATION`\
+  \ pointing to any internal HTTP service, causing SSRF when the application fetches device\
+  \ information.\n\n### Details\nIn `src/iSponsorBlockTV/dial_client.py:92-96`, upon receiving\
+  \ an SSDP M-SEARCH response, the code extracts the `LOCATION` header and makes an HTTP GET\
+  \ request to that URL to retrieve DIAL device description XML. The URL is not validated against\
+  \ expected device IP ranges, expected schemes, or private/internal IP blocklists. Any device\
+  \ on the LAN (or a rogue WiFi access point) can respond to SSDP M-SEARCH queries with a `LOCATION`\
+  \ pointing to internal services.\n\n### Impact\nBlind SSRF against internal network services;\
+  \ access to home router admin interfaces, smart home controllers, NAS admin pages, and other\
+  \ local services; potential credential disclosure from fetched responses.\nIt'd be able to\
+  \ either:\n- show a debug log  line `- __main__ - DEBUG - Discovered device at <attacker controlled\
+  \ URL>, processing...` (which is normally disabled and won't be shown in the actual configurator\
+  \ since textual doesn't show logs unless running in dev mode and launching a second terminal\
+  \ to inspect log output), and make a single GET request to an \"attacker controlled\" url\
+  \ which does not leak any information back to iSponsorBlockTV itself and swallows any sort\
+  \ of error (parsing or an invalid response from not being a real DIAL server) (`dial_client.py`\
+  \ L131-L133) \n- make single POST request to a partly \"attacker controlled\" url since it'll\
+  \ always have the suffix `/YouTube` appended (`dial_client.py` L139) , with predefined headers\
+  \ `{\"Origin\": \"https://www.youtube.com\",\"Content-Type\": \"application/x-www-form-urlencoded\"\
+  ,}` (`dial_client.py` L158-L161) and a predefined payload `{\"pairingCode\": <random 12 digit\
+  \ code>, \"theme\": \"cl\"}` which also does not leak any information back to iSponsorBlockTV\
+  \ itself and swallows any sort of error (parsing or an invalid response from not being a real\
+  \ DIAL server with a YouTube app running on it) (`dial_client.py` L162)\n\n### Fix\nValidate\
+  \ SSDP `LOCATION` URLs: allow only `http{s}://` scheme, extract the IP address, and verify\
+  \ it matches the SSDP sender's IP address. Reject `LOCATION` values pointing to private IP\
+  \ ranges other than the expected device subnet. (Done on v2.11.0)"
+impacted_packages:
+  - purl: pkg:github/dmunozv04/isponsorblocktv
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/dmunozv04/isponsorblocktv
+        commit: 7d315115f41523632588fb0b22d46d85807172b7
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/isponsorblocktv
+    affected_versions: vers:pypi/<=2.10.0
+    fixed_versions: vers:pypi/2.11.0
+    affected_packages:
+      - pkg:pypi/isponsorblocktv@2.0.3
+      - pkg:pypi/isponsorblocktv@2.0.5
+      - pkg:pypi/isponsorblocktv@2.0.6
+      - pkg:pypi/isponsorblocktv@2.0.7
+      - pkg:pypi/isponsorblocktv@2.0.8
+      - pkg:pypi/isponsorblocktv@2.1.0
+      - pkg:pypi/isponsorblocktv@2.1.1
+      - pkg:pypi/isponsorblocktv@2.2.1
+      - pkg:pypi/isponsorblocktv@2.3.0
+      - pkg:pypi/isponsorblocktv@2.3.1
+      - pkg:pypi/isponsorblocktv@2.4.0
+      - pkg:pypi/isponsorblocktv@2.5.1
+      - pkg:pypi/isponsorblocktv@2.5.2
+      - pkg:pypi/isponsorblocktv@2.5.3
+      - pkg:pypi/isponsorblocktv@2.6.0
+      - pkg:pypi/isponsorblocktv@2.6.1
+      - pkg:pypi/isponsorblocktv@2.7.0
+      - pkg:pypi/isponsorblocktv@2.8.1
+      - pkg:pypi/isponsorblocktv@2.9.0
+      - pkg:pypi/isponsorblocktv@2.10.0
+    fixed_packages:
+      - pkg:pypi/isponsorblocktv@2.11.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:A/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-56v3-jrq2-4q9m/GHSA-56v3-jrq2-4q9m.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-918
+references:
+  - url: https://github.com/dmunozv04/iSponsorBlockTV
+    reference_type:
+    reference_id:
+  - url: https://github.com/dmunozv04/iSponsorBlockTV/commit/7d315115f41523632588fb0b22d46d85807172b7
+    reference_type:
+    reference_id:
+  - url: https://github.com/dmunozv04/iSponsorBlockTV/releases/tag/v2.11.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/dmunozv04/iSponsorBlockTV/security/advisories/GHSA-56v3-jrq2-4q9m
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77597
+    reference_type:
+    reference_id: CVE-2026-77597
+exploits: []
+status: Published
+date_published: '2026-11-19 20:50:12+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.1'
+  risk_score: '1.6'

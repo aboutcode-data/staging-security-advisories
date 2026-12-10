@@ -1,0 +1,201 @@
+advisory_id: GHSA-qx49-fqc8-xw99
+datasource_id: github_osv/GHSA-qx49-fqc8-xw99
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-qx49-fqc8-xw99/GHSA-qx49-fqc8-xw99.json
+aliases:
+  - CVE-2026-115563
+summary: |
+  Model Context Protocol Python SDK: OAuth client could send credentials to an authorization server chosen by the MCP server
+  ### Summary
+  In affected versions, the SDK's OAuth client support (`mcp.client.auth`) let the MCP server a client connected to decide where the client's OAuth credentials were sent:
+
+  - the authorization server metadata `issuer` was not validated on every discovery path, and
+  - stored or pre-provisioned client credentials were not bound to the authorization server they belong to.
+
+  A malicious or compromised MCP server could therefore direct them to a token endpoint of its choosing:
+
+  - by naming its own authorization server in its protected resource metadata, or
+  - by publishing none and serving metadata that presents the user's real authorization server as the `issuer`.
+
+  It would then receive the `client_secret`, authorization code and PKCE `code_verifier` meant for that real server (or, with `PrivateKeyJWTOAuthProvider`, a signed client assertion).
+
+  ### Am I affected?
+  Yes, if both of these hold:
+
+  - your application uses the SDK as an MCP client over HTTP with `OAuthClientProvider`, `ClientCredentialsOAuthProvider`, `PrivateKeyJWTOAuthProvider` or the deprecated 1.x `RFC7523OAuthClientProvider` as the transport's `auth` handler;
+  - it may connect to an MCP server you do not fully trust while holding credentials for a legitimate authorization server (a pre-provisioned secret or signing key, or a stored client registration).
+
+  Affected versions:
+
+  - 1.9.1 through 1.29.1: no `issuer` check and no credential binding on any path.
+  - 2.0.0 through 2.1.1: both missing whenever the server publishes no protected resource metadata (the legacy fallback) or answers `403 insufficient_scope`.
+  - Both lines, on every path: `ClientCredentialsOAuthProvider` and `PrivateKeyJWTOAuthProvider` had no way to name the authorization server their credentials belong to.
+
+  Not affected:
+
+  - MCP servers built with the SDK
+  - stdio clients
+  - clients that attach their own tokens or headers
+
+  The rating is scored for the unattended providers. With the interactive `OAuthClientProvider` a person has to start the sign-in; scored that way it is 6.5 (`CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N`).
+
+  ### Fix
+  Upgrade to `mcp` 2.2.0 (2.x) or 1.30.0 (1.x) or later.
+
+  If you use `ClientCredentialsOAuthProvider` or `PrivateKeyJWTOAuthProvider`, upgrading changes nothing until you also pass `issuer=` (for example `issuer="https://auth.example.com"`):
+
+  - Without it they still follow whichever authorization server the MCP server advertises.
+  - Omitting it now emits a deprecation warning, and it becomes required in 3.0. On 1.30.0 it is a `DeprecationWarning`, which Python hides by default.
+  - The deprecated 1.x `RFC7523OAuthClientProvider` has no `issuer` option. Move to one of these two providers.
+
+  In the fixed versions the client also:
+
+  - works out which issuer it expects before fetching any authorization server metadata, on every path;
+  - refuses metadata whose `issuer` differs, with `OAuthFlowError`;
+  - binds stored registrations to that issuer, and discards one bound to a different issuer so the client registers again.
+
+  After upgrading:
+
+  - **Stored registrations:** a registration stored without an issuer stays unbound. That includes everything 1.x stored before 1.30.0. Clear stored OAuth client information once so the client registers again. If you placed a pre-registered client in storage yourself, set `issuer` on that record instead.
+  - **Past exposure:** if such a client may have connected to an untrusted MCP server, rotate its client secret and revoke its tokens at the authorization server.
+
+  On earlier versions there is no workaround other than connecting OAuth-enabled clients only to MCP servers you trust.
+impacted_packages:
+  - purl: pkg:github/modelcontextprotocol/python-sdk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/modelcontextprotocol/python-sdk
+        commit: d060b36e1d095ef6e93e07ba5d59bb69b2ad449a
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/python-sdk
+        commit: 979208c1157661eac0151f90974a1f96528003fa
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/python-sdk
+        commit: 3eed7ce0a6aba76e8d94c4cfb9b266f41935392c
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/mcp
+    affected_versions: vers:pypi/>=2.0.0a1|<2.2.0
+    fixed_versions: vers:pypi/2.2.0
+    affected_packages:
+      - pkg:pypi/mcp@2.0.0a1
+      - pkg:pypi/mcp@2.0.0a2
+      - pkg:pypi/mcp@2.0.0a3
+      - pkg:pypi/mcp@2.0.0b1
+      - pkg:pypi/mcp@2.0.0b2
+      - pkg:pypi/mcp@2.0.0rc1
+      - pkg:pypi/mcp@2.0.0
+      - pkg:pypi/mcp@2.0.1
+      - pkg:pypi/mcp@2.1.0
+      - pkg:pypi/mcp@2.1.1
+    fixed_packages:
+      - pkg:pypi/mcp@2.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:pypi/mcp
+    affected_versions: vers:pypi/>=1.9.1|<1.30.0
+    fixed_versions: vers:pypi/1.30.0
+    affected_packages:
+      - pkg:pypi/mcp@1.9.1
+      - pkg:pypi/mcp@1.9.2
+      - pkg:pypi/mcp@1.9.3
+      - pkg:pypi/mcp@1.9.4
+      - pkg:pypi/mcp@1.10.0
+      - pkg:pypi/mcp@1.10.1
+      - pkg:pypi/mcp@1.11.0
+      - pkg:pypi/mcp@1.12.0
+      - pkg:pypi/mcp@1.12.1
+      - pkg:pypi/mcp@1.12.2
+      - pkg:pypi/mcp@1.12.3
+      - pkg:pypi/mcp@1.12.4
+      - pkg:pypi/mcp@1.13.0
+      - pkg:pypi/mcp@1.13.1
+      - pkg:pypi/mcp@1.14.0
+      - pkg:pypi/mcp@1.14.1
+      - pkg:pypi/mcp@1.15.0
+      - pkg:pypi/mcp@1.16.0
+      - pkg:pypi/mcp@1.17.0
+      - pkg:pypi/mcp@1.18.0
+      - pkg:pypi/mcp@1.19.0
+      - pkg:pypi/mcp@1.20.0
+      - pkg:pypi/mcp@1.21.0
+      - pkg:pypi/mcp@1.21.1
+      - pkg:pypi/mcp@1.21.2
+      - pkg:pypi/mcp@1.22.0
+      - pkg:pypi/mcp@1.23.0
+      - pkg:pypi/mcp@1.23.1
+      - pkg:pypi/mcp@1.23.2
+      - pkg:pypi/mcp@1.23.3
+      - pkg:pypi/mcp@1.24.0
+      - pkg:pypi/mcp@1.25.0
+      - pkg:pypi/mcp@1.26.0
+      - pkg:pypi/mcp@1.27.0
+      - pkg:pypi/mcp@1.27.1
+      - pkg:pypi/mcp@1.27.2
+      - pkg:pypi/mcp@1.28.0
+      - pkg:pypi/mcp@1.28.1
+      - pkg:pypi/mcp@1.29.0
+      - pkg:pypi/mcp@1.29.1
+    fixed_packages:
+      - pkg:pypi/mcp@1.30.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-qx49-fqc8-xw99/GHSA-qx49-fqc8-xw99.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-345
+  - CWE-522
+references:
+  - url: https://github.com/modelcontextprotocol/python-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/releases/tag/v1.30.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/releases/tag/v2.2.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/python-sdk/pull/3398
+    reference_type: other
+    reference_id: 3398
+  - url: https://github.com/modelcontextprotocol/python-sdk/pull/3431
+    reference_type: other
+    reference_id: 3431
+  - url: https://github.com/modelcontextprotocol/python-sdk/pull/3435
+    reference_type: other
+    reference_id: 3435
+  - url: https://github.com/modelcontextprotocol/python-sdk/commit/3eed7ce0a6aba76e8d94c4cfb9b266f41935392c
+    reference_type: other
+    reference_id: 3eed7ce0a6aba76e8d94c4cfb9b266f41935392c
+  - url: https://github.com/modelcontextprotocol/python-sdk/commit/979208c1157661eac0151f90974a1f96528003fa
+    reference_type: other
+    reference_id: 979208c1157661eac0151f90974a1f96528003fa
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-115563
+    reference_type:
+    reference_id: CVE-2026-115563
+  - url: https://github.com/modelcontextprotocol/python-sdk/commit/d060b36e1d095ef6e93e07ba5d59bb69b2ad449a
+    reference_type: other
+    reference_id: d060b36e1d095ef6e93e07ba5d59bb69b2ad449a
+  - url: https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-qx49-fqc8-xw99
+    reference_type: other
+    reference_id: GHSA-qx49-fqc8-xw99
+exploits: []
+status: Published
+date_published: '2026-11-19 22:45:40+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

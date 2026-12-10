@@ -1,0 +1,118 @@
+advisory_id: GHSA-jmmc-wjpc-pg34
+datasource_id: github_osv/GHSA-jmmc-wjpc-pg34
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-jmmc-wjpc-pg34/GHSA-jmmc-wjpc-pg34.json
+aliases:
+  - CVE-2026-61689
+summary: |
+  XWiki Platform: HQL injection in search allows unauthenticated database extraction including password hashes
+  ### Impact
+  The query REST API allows executing HQL queries to filter the listed pages. While this properly checks access rights for the current user, the query can be used to combine when clauses and blind queries, to recover values, through FROM clause injection to join BaseObject and StringProperty tables, bypassing the HQL validator's SELECT column whitelist. This allows recovering any data that is stored in the database, including data from inaccessible pages, password hashes and passwords stored in configuration properties. For a typical password hash, this requires about 800 requests to the REST API (about one per bit). It should be assumed that when using more complex techniques, this even works when the attacker cannot read any wiki page. Password hashes use salted SHA1 in XWiki which can be cracked offline for weak passwords. Further, the executed database queries could be slow, affecting the availability of the system.
+
+  ### Patches
+  The vulnerability has been fixed in XWiki 16.10.18, 17.10.5 and 18.2.0 by disabling the HQL and WXQL queries in the REST API by default.
+
+  ### Workarounds
+  The requests to the `/rest/wikis/{wikiName}/query` endpoint could be blocked at the web server/reverse proxy level.
+impacted_packages:
+  - purl: pkg:github/xwiki/xwiki-platform
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/xwiki/xwiki-platform
+        commit: ae540bc3def0d4a30210eb9bead4e559984b4462
+        patch_text:
+      - vcs_url: https://github.com/xwiki/xwiki-platform
+        commit: 4d6a2cd9cd049d0c31823ce47bff0a95667967e3
+        patch_text:
+      - vcs_url: https://github.com/xwiki/xwiki-platform
+        commit: b63d383f2e2a41826c21a76d678b9b0e1ab0ce52
+        patch_text:
+      - vcs_url: https://github.com/xwiki/xwiki-platform
+        commit: 62b034daceead8e292244d6c9e651c0ee8b1354c
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:maven/org.xwiki.platform/xwiki-platform-rest-server
+    affected_versions: vers:maven/>=4.3-milestone-1|<16.10.18
+    fixed_versions: vers:maven/16.10.18
+    affected_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@4.3-milestone-1
+    fixed_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@16.10.18
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.xwiki.platform/xwiki-platform-rest-server
+    affected_versions: vers:maven/>=18.0.0-rc-1|<18.2.0
+    fixed_versions: vers:maven/18.2.0
+    affected_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@18.0.0-rc-1
+    fixed_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@18.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.xwiki.platform/xwiki-platform-rest-server
+    affected_versions: vers:maven/>=17.0.0-rc-1|<17.10.5
+    fixed_versions: vers:maven/17.10.5
+    affected_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@17.0.0-rc-1
+    fixed_packages:
+      - pkg:maven/org.xwiki.platform/xwiki-platform-rest-server@17.10.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/11/GHSA-jmmc-wjpc-pg34/GHSA-jmmc-wjpc-pg34.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-943
+references:
+  - url: https://github.com/xwiki/xwiki-platform
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/commit/4d6a2cd9cd049d0c31823ce47bff0a95667967e3
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/commit/62b034daceead8e292244d6c9e651c0ee8b1354c
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/commit/ae540bc3def0d4a30210eb9bead4e559984b4462
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/commit/b63d383f2e2a41826c21a76d678b9b0e1ab0ce52
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/releases/tag/xwiki-platform-16.10.18
+    reference_type:
+    reference_id:
+  - url: https://github.com/xwiki/xwiki-platform/security/advisories/GHSA-jmmc-wjpc-pg34
+    reference_type:
+    reference_id:
+  - url: https://jira.xwiki.org/browse/XWIKI-24061
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61689
+    reference_type:
+    reference_id: CVE-2026-61689
+  - url: https://github.com/xwiki/xwiki-platform/releases/tag/xwiki-platform-17.10.5
+    reference_type: other
+    reference_id: xwiki-platform-17.10.5
+  - url: https://github.com/xwiki/xwiki-platform/releases/tag/xwiki-platform-18.2.0
+    reference_type: other
+    reference_id: xwiki-platform-18.2.0
+exploits: []
+status: Published
+date_published: '2026-11-19 20:44:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'
