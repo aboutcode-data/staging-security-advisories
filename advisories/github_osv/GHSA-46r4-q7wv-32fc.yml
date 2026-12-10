@@ -1,0 +1,131 @@
+advisory_id: GHSA-46r4-q7wv-32fc
+datasource_id: github_osv/GHSA-46r4-q7wv-32fc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-46r4-q7wv-32fc/GHSA-46r4-q7wv-32fc.json
+aliases:
+  - CVE-2026-113727
+summary: |
+  OpenChoreo: Authorization bypass on WorkflowRun update allows cross-project takeover of workflow runs
+  ## Summary
+
+  The OpenChoreo API server authorized `PUT .../workflowruns/{runName}` against ownership metadata taken from the request body, while the object it actually mutated was selected by the URL path. Nothing forced the two to agree.
+
+  A `WorkflowRun`'s membership in a project and component is carried entirely by its `openchoreo.dev/project` and `openchoreo.dev/component` labels. Because the `workflowrun:update` check read those labels from the submitted object rather than the stored one, a caller holding `workflowrun:update` on one component could name a run belonging to a different project or component in the URL, supply labels for the component they legitimately control, pass the check, and have the unrelated run rewritten with their own ownership labels.
+
+  The namespace is taken from the URL and feeds both the authorization check and the Kubernetes read, so it cannot diverge. This is cross-project and cross-component escalation inside a single namespace, not a cross-tenant issue.
+
+  ## Impact
+
+  Rewriting the ownership labels transfers authority over the run. Every other WorkflowRun check (view, logs, events, status, delete, list) derives its scope from the stored labels, so once the write lands the policy engine legitimately grants the attacker access to an object they never had rights to. They can then:
+
+  - Read the victim's build logs. These stream raw pod logs from the workflow plane and routinely carry source paths, registry destinations, and credentials a build step echoed by accident.
+  - Read the run's Kubernetes events.
+  - Delete the run.
+
+  So the primary impact is confidentiality and availability, not only integrity. On the integrity side, `spec.workflow.parameters` can be overwritten on a pending run, and manipulating the two ownership labels can either wedge the run in a permanent `ComponentValidationFailed` condition or downgrade it to a standalone run that skips component validation.
+
+  Exploitation requires an authenticated caller with an `AuthzRoleBinding` or `ClusterAuthzRoleBinding` granting `workflowrun:update` at project or component scope in the victim's namespace, plus knowledge of the target run's name. An anonymous caller cannot reach this.
+
+  ## Patches
+
+  The authorization check now loads the stored WorkflowRun and derives every ownership attribute from it instead of from the request body. Separately, the `openchoreo.dev/project` and `openchoreo.dev/component` labels are now immutable on update, so an authorized caller cannot hand their own run to another project either.
+
+  | Line | Affected | Fixed in |
+  |---|---|---|
+  | 1.0.x | 1.0.0 through 1.0.5 | 1.0.6 |
+  | 1.1.x | 1.1.0 through 1.1.6 | 1.1.7 |
+  | 1.2.x | 1.2.0 through 1.2.4 | 1.2.5 |
+
+  Upgrade to the patched release on your line. No configuration change is needed after upgrading.
+
+  ## Workarounds
+
+  If you cannot upgrade immediately, restrict who holds `workflowrun:update`.
+
+  Audit your `AuthzRole` and `ClusterAuthzRole` definitions for that action and remove it from any role granted to principals you would not trust with write access to every workflow run in the namespace. Among the roles shipped with OpenChoreo, only the system role `workload-publisher` lists `workflowrun:update` explicitly, and `admin` holds it through its `*` wildcard. Custom roles in your own values file may also include it, so check those.
+
+  Treat any credential bound to `workload-publisher` as privileged. CI systems are the usual holder, and a leaked CI token is enough to run this.
+impacted_packages:
+  - purl: pkg:github/openchoreo/openchoreo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: 477031c6fece0666f144942fb02c0b579dacc0bb
+        patch_text:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: d5ed0ef62d9c9af7b05a72aed2bcbc0ac9d45426
+        patch_text:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: 91e1e868eb8e0e67274109018d00a767b22eda14
+        patch_text:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: 0e311468bb704b0dce7753b89c9d0204009285ca
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-46r4-q7wv-32fc/GHSA-46r4-q7wv-32fc.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-639
+references:
+  - url: https://github.com/openchoreo/openchoreo
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/commit/0e311468bb704b0dce7753b89c9d0204009285ca
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/commit/477031c6fece0666f144942fb02c0b579dacc0bb
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/commit/91e1e868eb8e0e67274109018d00a767b22eda14
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/commit/d5ed0ef62d9c9af7b05a72aed2bcbc0ac9d45426
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/pull/4596
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/pull/4618
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/pull/4626
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/pull/4627
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/releases/tag/v1.0.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/releases/tag/v1.1.7
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/releases/tag/v1.2.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/security/advisories/GHSA-46r4-q7wv-32fc
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-113727
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-21 16:29:53+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.7'
+  risk_score: '3.4'

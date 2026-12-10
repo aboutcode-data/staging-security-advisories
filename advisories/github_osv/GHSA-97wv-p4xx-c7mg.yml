@@ -1,0 +1,217 @@
+advisory_id: GHSA-97wv-p4xx-c7mg
+datasource_id: github_osv/GHSA-97wv-p4xx-c7mg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-97wv-p4xx-c7mg/GHSA-97wv-p4xx-c7mg.json
+aliases:
+  - CVE-2026-113664
+summary: |
+  ApostropheCMS import-export tar guard misses './..' because it is a literal '../' substring test
+  ### Summary
+
+  The tar-extraction guard added to `@apostrophecms/import-export` for GHSA-mwxc-m426-3f78 is a literal substring test for `../`, and `./..` does not contain that substring. An entry named `./..` therefore passes the guard, `path.join` normalizes it to the parent of the export directory, and the resulting `fs.WriteStream` opens a directory and emits `EISDIR` with no `error` listener attached, which terminates the Node process.
+
+  Confirmed on default-branch HEAD `1bd5d0a7a6fe880836fa75adad6964f1c577d640`, package version `3.6.2`.
+
+  ### Details
+
+  `packages/import-export/lib/formats/gzip.js`, in the tar-stream `entry` handler inside `extract(filepath, exportPath)`:
+
+  ```js
+  const name = header.name.replace(/\\/g, '/');
+  if (name.includes('../')) {
+    // skipped
+  }
+  ...
+  stream.pipe(fs.WriteStream(path.join(exportPath, name)));
+  ```
+
+  Two separate problems sit in those four lines. The guard tests the raw entry name for a substring instead of resolving the joined path and requiring containment, and the write stream has no `error` handler, so any stream error becomes an unhandled `'error'` event.
+
+  Reaching it needs an account that can import, nothing more. `packages/import-export/modules/@apostrophecms/import-export-page/index.js` exposes `post.importExportImport`, which calls into `lib/methods/import.js`; that handler requires `req.user` and then calls `format.input(exportPath)`, which for a `.gz` upload is `gzip.js` calling `extract()` on the uploaded archive.
+
+  ### PoC
+
+  This is not an end-to-end exploit. What follows is each of the three primitives the crash depends on, executed individually, plus a source-level trace of the route. The chain from `post.importExportImport` to `extract()` was read, not observed.
+
+  The guard misses the payload:
+
+  ```bash
+  node -e "console.log('./..'.includes('../')); console.log('..'.includes('../')); console.log('a/./..'.includes('../'));"
+  ```
+
+  ```text
+  false
+  false
+  false
+  ```
+
+  `path.join` then resolves it out of the export directory:
+
+  ```bash
+  node -e "const path=require('path'); const exportPath='/tmp/exportRoot'; console.log(path.join(exportPath,'./..'));"
+  ```
+
+  ```text
+  /tmp
+  ```
+
+  And a write stream opened on a directory, with no `error` listener, kills the process rather than failing the request:
+
+  ```bash
+  node -e "const fs=require('fs'); const s=fs.createWriteStream('/tmp'); s.write('x'); s.end(); setTimeout(()=>console.log('still alive'),500);"
+  ```
+
+  ```text
+  events.js:291
+        throw er; // Unhandled 'error' event
+        ^
+
+  Error: EISDIR: illegal operation on a directory, open '/tmp'
+  Emitted 'error' event on WriteStream instance at:
+      at internal/fs/streams.js:361:12
+      at FSReqCallback.oncomplete (fs.js:156:23) {
+    errno: -21,
+    code: 'EISDIR',
+    syscall: 'open',
+    path: '/tmp'
+  }
+  ```
+
+  The `events.js:291` frame shows that transcript came off the Node 14 line my audit box had. The unhandled-`error`-event behavior is not version specific, but the exact message on your supported Node versions is worth a re-run.
+
+  Source-side confirmation without running anything:
+
+  ```bash
+  grep -n "includes('../')" packages/import-export/lib/formats/gzip.js
+  grep -n "WriteStream" packages/import-export/lib/formats/gzip.js
+  ```
+
+  ### Impact
+
+  An authenticated user who can reach the import UI uploads one crafted archive and takes down the Node process handling it. Every worker that picks up such an archive dies the same way.
+
+  ### Suggested fix
+
+  Resolve the target and require containment, and attach an error handler:
+
+  ```js
+  const base = path.resolve(exportPath);
+  const target = path.resolve(path.join(exportPath, name));
+
+  if (target !== base && !target.startsWith(base + path.sep)) {
+    stream.on('end', next);
+    stream.resume();
+    return;
+  }
+
+  if (header.type === 'directory') {
+    fsp.mkdir(target).then(next).catch(reject);
+  } else {
+    const out = fs.WriteStream(target);
+    out.on('error', reject);
+    stream.pipe(out);
+    stream.on('end', next);
+  }
+  ```
+
+  The error handler earns its place independently. Any tar entry that lands on an existing directory name has the same effect whether or not traversal is involved.
+
+  ### Why this is not GHSA-mwxc-m426-3f78
+
+  The `name.includes('../')` check is the mitigation shipped for GHSA-mwxc-m426-3f78 / CVE-2026-32731. It stops names carrying the literal `../` sequence. It does not canonicalize the joined path, so `./..` and a bare `..` still get through, and it did not touch the missing `error` listener. This report is about what the substring test leaves behind.
+
+
+  AI assistance was used for the code audit and drafting. The exact guard and `WriteStream` lines in `packages/import-export/lib/formats/gzip.js` at the stated HEAD were manually verified, the import route from the page module through `lib/methods/import.js` into the entry handler were manually traced, and the three Node one-liners were manually ran and copied verbatim.
+impacted_packages:
+  - purl: pkg:npm/%40apostrophecms/import-export
+    affected_versions: vers:npm/<3.7.0
+    fixed_versions: vers:npm/3.7.0
+    affected_packages:
+      - pkg:npm/%40apostrophecms/import-export@1.0.0
+      - pkg:npm/%40apostrophecms/import-export@1.0.1
+      - pkg:npm/%40apostrophecms/import-export@1.0.2
+      - pkg:npm/%40apostrophecms/import-export@1.1.0
+      - pkg:npm/%40apostrophecms/import-export@1.2.0
+      - pkg:npm/%40apostrophecms/import-export@1.2.1
+      - pkg:npm/%40apostrophecms/import-export@1.3.0
+      - pkg:npm/%40apostrophecms/import-export@1.4.0
+      - pkg:npm/%40apostrophecms/import-export@1.4.1
+      - pkg:npm/%40apostrophecms/import-export@2.0.0
+      - pkg:npm/%40apostrophecms/import-export@2.1.0
+      - pkg:npm/%40apostrophecms/import-export@2.1.1
+      - pkg:npm/%40apostrophecms/import-export@2.2.0
+      - pkg:npm/%40apostrophecms/import-export@2.3.0
+      - pkg:npm/%40apostrophecms/import-export@2.4.0
+      - pkg:npm/%40apostrophecms/import-export@2.4.1
+      - pkg:npm/%40apostrophecms/import-export@2.4.2
+      - pkg:npm/%40apostrophecms/import-export@2.5.0
+      - pkg:npm/%40apostrophecms/import-export@2.6.0
+      - pkg:npm/%40apostrophecms/import-export@3.0.0
+      - pkg:npm/%40apostrophecms/import-export@3.1.0
+      - pkg:npm/%40apostrophecms/import-export@3.2.0
+      - pkg:npm/%40apostrophecms/import-export@3.2.1
+      - pkg:npm/%40apostrophecms/import-export@3.3.0
+      - pkg:npm/%40apostrophecms/import-export@3.3.1
+      - pkg:npm/%40apostrophecms/import-export@3.4.0
+      - pkg:npm/%40apostrophecms/import-export@3.5.0
+      - pkg:npm/%40apostrophecms/import-export@3.5.1
+      - pkg:npm/%40apostrophecms/import-export@3.5.2
+      - pkg:npm/%40apostrophecms/import-export@3.5.3
+      - pkg:npm/%40apostrophecms/import-export@3.6.0
+      - pkg:npm/%40apostrophecms/import-export@3.6.1-alpha.1
+      - pkg:npm/%40apostrophecms/import-export@3.6.1
+      - pkg:npm/%40apostrophecms/import-export@3.6.2
+    fixed_packages:
+      - pkg:npm/%40apostrophecms/import-export@3.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/apostrophecms/apostrophe
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/apostrophecms/apostrophe
+        commit: f84fd41cbf6c22eb8d0008fc9c25df1f7130b350
+        patch_text:
+      - vcs_url: https://github.com/apostrophecms/apostrophe
+        commit: 9500b8b0e1d630d5e07fbb5fd2c25ed0943845ce
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-97wv-p4xx-c7mg/GHSA-97wv-p4xx-c7mg.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/apostrophecms/apostrophe
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/commit/9500b8b0e1d630d5e07fbb5fd2c25ed0943845ce
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/commit/f84fd41cbf6c22eb8d0008fc9c25df1f7130b350
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/releases/tag/@apostrophecms/import-export@3.7.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/security/advisories/GHSA-97wv-p4xx-c7mg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-20 18:23:42+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

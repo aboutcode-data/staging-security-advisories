@@ -1,0 +1,218 @@
+advisory_id: GHSA-r7fv-28h4-cvq7
+datasource_id: github_osv/GHSA-r7fv-28h4-cvq7
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r7fv-28h4-cvq7/GHSA-r7fv-28h4-cvq7.json
+aliases:
+  - CVE-2026-111759
+summary: |
+  markdown-it: Quadratic complexity in smartquotes with unmatched closing quotes
+  ### Impact
+
+  When `typographer: true` is enabled, specially crafted Markdown can cause quadratic processing time in the smartquotes rule, potentially leading to denial of service in applications processing untrusted input.
+
+  Many opening double quotes followed by unmatched closing single quotes cause repeated scans of the entire opener stack. The same issue occurs with the quote types reversed.
+
+  The default configuration (`typographer: false`) is not affected, but this option is enabled with high probability.
+
+  ### Reproduction
+
+  ```js
+  import MarkdownIt from 'markdown-it'
+  import { performance } from 'node:perf_hooks'
+
+  const md = new MarkdownIt({ typographer: true })
+
+  for (const k of [2000, 4000, 8000, 16000, 32000]) {
+    const input = '"a '.repeat(k) + "b' ".repeat(k)
+    const start = performance.now()
+    md.render(input)
+    console.log(input.length, (performance.now() - start).toFixed(1), 'ms')
+  }
+  ```
+
+  Result:
+
+  |input size|time|
+  |-|-|
+  |12000|18ms|
+  |24000|47ms|
+  |48000|115ms|
+  |96000|428ms|
+  |192000|1586ms|
+
+  ### Patches
+
+  Fixed in **15.0.2** and **14.3.2**.
+
+  ### Workarounds
+
+  Disable typography with `typographer: false`, or disable only the smartquotes rule:
+
+  ```js
+  md.disable('smartquotes')
+  ```
+impacted_packages:
+  - purl: pkg:npm/markdown-it
+    affected_versions: vers:npm/>=15.0.0|<15.0.2
+    fixed_versions: vers:npm/15.0.2
+    affected_packages:
+      - pkg:npm/markdown-it@15.0.0
+      - pkg:npm/markdown-it@15.0.1
+    fixed_packages:
+      - pkg:npm/markdown-it@15.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/markdown-it
+    affected_versions: vers:npm/<14.3.2
+    fixed_versions: vers:npm/14.3.2
+    affected_packages:
+      - pkg:npm/markdown-it@2.0.0
+      - pkg:npm/markdown-it@2.1.0
+      - pkg:npm/markdown-it@2.1.1
+      - pkg:npm/markdown-it@2.1.2
+      - pkg:npm/markdown-it@2.1.3
+      - pkg:npm/markdown-it@2.2.0
+      - pkg:npm/markdown-it@2.2.1
+      - pkg:npm/markdown-it@3.0.0
+      - pkg:npm/markdown-it@3.0.1
+      - pkg:npm/markdown-it@3.0.2
+      - pkg:npm/markdown-it@3.0.3
+      - pkg:npm/markdown-it@3.0.4
+      - pkg:npm/markdown-it@3.0.5
+      - pkg:npm/markdown-it@3.0.6
+      - pkg:npm/markdown-it@3.0.7
+      - pkg:npm/markdown-it@3.1.0
+      - pkg:npm/markdown-it@4.0.0
+      - pkg:npm/markdown-it@4.0.1
+      - pkg:npm/markdown-it@4.0.2
+      - pkg:npm/markdown-it@4.0.3
+      - pkg:npm/markdown-it@4.1.0
+      - pkg:npm/markdown-it@4.1.1
+      - pkg:npm/markdown-it@4.1.2
+      - pkg:npm/markdown-it@4.2.0
+      - pkg:npm/markdown-it@4.2.1
+      - pkg:npm/markdown-it@4.2.2
+      - pkg:npm/markdown-it@4.3.0
+      - pkg:npm/markdown-it@4.3.1
+      - pkg:npm/markdown-it@4.4.0
+      - pkg:npm/markdown-it@5.0.0
+      - pkg:npm/markdown-it@5.0.1
+      - pkg:npm/markdown-it@5.0.2
+      - pkg:npm/markdown-it@5.0.3
+      - pkg:npm/markdown-it@5.1.0
+      - pkg:npm/markdown-it@6.0.0
+      - pkg:npm/markdown-it@6.0.1
+      - pkg:npm/markdown-it@6.0.2
+      - pkg:npm/markdown-it@6.0.3
+      - pkg:npm/markdown-it@6.0.4
+      - pkg:npm/markdown-it@6.0.5
+      - pkg:npm/markdown-it@6.1.0
+      - pkg:npm/markdown-it@6.1.1
+      - pkg:npm/markdown-it@7.0.0
+      - pkg:npm/markdown-it@7.0.1
+      - pkg:npm/markdown-it@8.0.0
+      - pkg:npm/markdown-it@8.0.1
+      - pkg:npm/markdown-it@8.1.0
+      - pkg:npm/markdown-it@8.2.0
+      - pkg:npm/markdown-it@8.2.1
+      - pkg:npm/markdown-it@8.2.2
+      - pkg:npm/markdown-it@8.3.0
+      - pkg:npm/markdown-it@8.3.1
+      - pkg:npm/markdown-it@8.3.2
+      - pkg:npm/markdown-it@8.4.0
+      - pkg:npm/markdown-it@8.4.1
+      - pkg:npm/markdown-it@8.4.2
+      - pkg:npm/markdown-it@9.0.0
+      - pkg:npm/markdown-it@9.0.1
+      - pkg:npm/markdown-it@9.1.0
+      - pkg:npm/markdown-it@10.0.0
+      - pkg:npm/markdown-it@11.0.0
+      - pkg:npm/markdown-it@11.0.1
+      - pkg:npm/markdown-it@12.0.0
+      - pkg:npm/markdown-it@12.0.1
+      - pkg:npm/markdown-it@12.0.2
+      - pkg:npm/markdown-it@12.0.3
+      - pkg:npm/markdown-it@12.0.4
+      - pkg:npm/markdown-it@12.0.5
+      - pkg:npm/markdown-it@12.0.6
+      - pkg:npm/markdown-it@12.1.0
+      - pkg:npm/markdown-it@12.2.0
+      - pkg:npm/markdown-it@12.3.0
+      - pkg:npm/markdown-it@12.3.1
+      - pkg:npm/markdown-it@12.3.2
+      - pkg:npm/markdown-it@13.0.0
+      - pkg:npm/markdown-it@13.0.1
+      - pkg:npm/markdown-it@13.0.2
+      - pkg:npm/markdown-it@14.0.0
+      - pkg:npm/markdown-it@14.1.0
+      - pkg:npm/markdown-it@14.1.1
+      - pkg:npm/markdown-it@14.2.0
+      - pkg:npm/markdown-it@14.3.0
+      - pkg:npm/markdown-it@14.3.1
+    fixed_packages:
+      - pkg:npm/markdown-it@14.3.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/markdown-it/markdown-it
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: daf5a3c32303e5d9de01b12eeb725fb5990b8162
+        patch_text:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: cf27366035edf9196667110c47d9d67b030a4152
+        patch_text:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: 1b379c1b6d0522421bd1a51b77337c79af2c8670
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-r7fv-28h4-cvq7/GHSA-r7fv-28h4-cvq7.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+  - CWE-400
+references:
+  - url: https://github.com/markdown-it/markdown-it
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/commit/1b379c1b6d0522421bd1a51b77337c79af2c8670
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/commit/cf27366035edf9196667110c47d9d67b030a4152
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/commit/daf5a3c32303e5d9de01b12eeb725fb5990b8162
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/releases/tag/14.3.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/releases/tag/15.0.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/security/advisories/GHSA-r7fv-28h4-cvq7
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-111759
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-20 14:34:50+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

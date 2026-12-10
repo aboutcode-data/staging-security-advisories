@@ -1,0 +1,135 @@
+advisory_id: GHSA-vfpm-58rq-9qcg
+datasource_id: github_osv/GHSA-vfpm-58rq-9qcg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vfpm-58rq-9qcg/GHSA-vfpm-58rq-9qcg.json
+aliases:
+  - CVE-2026-112947
+summary: |
+  Vite: First 4 bytes of files outside of `server.fs` setting is exposed by `?vite-wasm-instance`
+  ### Summary
+
+  The first 4 bytes of files outside of `server.fs` setting can be returned to the browser by a request containing `?vite-wasm-instance`.
+
+  ### Impact
+
+   Only apps that match one of the following conditions are affected:
+
+  - explicitly expose the Vite dev server to the network using `--host` or the [`server.host`](https://vite.dev/config/server-options#server-host) option
+  - there's a file that has a sensitive information in **the first 4 bytes**
+  - uses Node.js or Deno to run Vite (if Bun is used, it is not affected)
+
+  ### Details
+  Requests containing the `?vite-wasm-instance` query are handled by the internal Wasm plugin's `load` hook. The hook removes the query and reads the resulting path directly from disk, but the `server.fs` checks were not applied.
+
+  After reading the file, Vite attempts to parse it as WebAssembly. When that parse fails, Node and deno throws an error that contains the first 4 bytes of the file.
+
+  ### PoC
+
+  Create a denied file and start an affected Vite dev server:
+
+  ```bash
+  echo 'SECRET_KEY=abc123\n' > .env
+  npm run dev
+  curl 'http://localhost:5173/.env?vite-wasm-instance'
+  ```
+
+  This will show
+  ```
+  Failed to parse WASM file "<root>/.env": WebAssembly.compile(): expected magic word 00 61 73 6d, found 53 45 43 52 @+0
+  ```
+impacted_packages:
+  - purl: pkg:npm/vite
+    affected_versions: vers:npm/>=8.3.0|<=8.3.2
+    fixed_versions: vers:npm/8.3.3
+    affected_packages:
+      - pkg:npm/vite@8.3.0
+      - pkg:npm/vite@8.3.1
+      - pkg:npm/vite@8.3.2
+    fixed_packages:
+      - pkg:npm/vite@8.3.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/vite
+    affected_versions: vers:npm/>=8.2.0|<=8.2.3
+    fixed_versions: vers:npm/8.2.4
+    affected_packages:
+      - pkg:npm/vite@8.2.0
+      - pkg:npm/vite@8.2.1
+      - pkg:npm/vite@8.2.2
+      - pkg:npm/vite@8.2.3
+    fixed_packages:
+      - pkg:npm/vite@8.2.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/vite-plus
+    affected_versions: vers:npm/>=0.2.8|<=1.0.0
+    fixed_versions: vers:npm/1.1.0
+    affected_packages:
+      - pkg:npm/vite-plus@0.2.8
+      - pkg:npm/vite-plus@0.2.9
+      - pkg:npm/vite-plus@0.3.0
+      - pkg:npm/vite-plus@0.3.1
+      - pkg:npm/vite-plus@0.3.2
+      - pkg:npm/vite-plus@0.3.3
+      - pkg:npm/vite-plus@1.0.0-rc.0
+      - pkg:npm/vite-plus@1.0.0-rc.1
+      - pkg:npm/vite-plus@1.0.0
+    fixed_packages:
+      - pkg:npm/vite-plus@1.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/vitejs/vite
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/vitejs/vite
+        commit: b6c6d2fb3f853aab4092dc25f0d6816a96c23dff
+        patch_text:
+      - vcs_url: https://github.com/vitejs/vite
+        commit: ba8b7ab43b4afa5d0292ab4b6e3a7b5033cc9c73
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vfpm-58rq-9qcg/GHSA-vfpm-58rq-9qcg.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-200
+  - CWE-209
+references:
+  - url: https://github.com/vitejs/vite
+    reference_type:
+    reference_id:
+  - url: https://github.com/vitejs/vite/commit/b6c6d2fb3f853aab4092dc25f0d6816a96c23dff
+    reference_type:
+    reference_id:
+  - url: https://github.com/vitejs/vite/commit/ba8b7ab43b4afa5d0292ab4b6e3a7b5033cc9c73
+    reference_type:
+    reference_id:
+  - url: https://github.com/vitejs/vite/pull/23655
+    reference_type:
+    reference_id:
+  - url: https://github.com/vitejs/vite/security/advisories/GHSA-vfpm-58rq-9qcg
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-112947
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-21 16:47:15+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'

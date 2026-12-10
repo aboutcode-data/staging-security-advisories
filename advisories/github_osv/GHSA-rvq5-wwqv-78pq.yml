@@ -1,0 +1,193 @@
+advisory_id: GHSA-rvq5-wwqv-78pq
+datasource_id: github_osv/GHSA-rvq5-wwqv-78pq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rvq5-wwqv-78pq/GHSA-rvq5-wwqv-78pq.json
+aliases:
+  - CVE-2026-111771
+summary: |
+  MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service
+  ### Summary
+  In affected versions, the SDK's server-side bearer authentication had no way to check that a token was issued for your server (its audience). Where one authorization server issues tokens for several services, a valid token for another service was also accepted by your MCP server.
+
+  ### Am I affected?
+  Yes, if your HTTP server uses `requireBearerAuth()` or `verifyBearerToken()`, its authorization server also issues tokens for other services, and your `verifyAccessToken()` does not check the token's audience (`aud`) itself.
+
+  Affected versions:
+
+  - `@modelcontextprotocol/sdk` 1.6.0 through 1.31.0
+  - `@modelcontextprotocol/server` 2.0.0 through 2.2.0
+  - `@modelcontextprotocol/express` 2.0.0 through 2.0.1
+  - `@modelcontextprotocol/server-legacy` 2.0.0 through 2.3.0
+
+  ### Fix
+  Upgrade to:
+
+  - 1.x: `@modelcontextprotocol/sdk` 1.32.0 or later
+  - 2.x: `@modelcontextprotocol/server` 2.3.0 or later, together with `@modelcontextprotocol/express` 2.0.2 or later if you use it
+  - `@modelcontextprotocol/server-legacy` 2.3.1 or later
+
+  **Upgrading alone changes nothing.** The patched versions add an `expectedResource` setting that is off by default. To turn the check on, make both of these changes together:
+
+  1. Pass the audience your authorization server puts in tokens for your server: `requireBearerAuth({ verifier, expectedResource: new URL('https://mcp.example.com/mcp') })`.
+  2. Return the token's audience from `verifyAccessToken()` as `AuthInfo.resource`, also a `URL`.
+
+  A token for another service then gets `401`. With only the first change, every request gets `401`.
+
+  If you cannot upgrade yet, reject any token whose `aud` does not include your server inside `verifyAccessToken()`. That closes the issue on every version.
+impacted_packages:
+  - purl: pkg:npm/%40modelcontextprotocol/sdk
+    affected_versions: vers:npm/>=1.6.0|<1.32.0
+    fixed_versions: vers:npm/1.32.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.6.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.6.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.7.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.8.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.9.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.10.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.4
+      - pkg:npm/%40modelcontextprotocol/sdk@1.11.5
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.12.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.13.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.14.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.15.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.16.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.4
+      - pkg:npm/%40modelcontextprotocol/sdk@1.17.5
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.18.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.19.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.20.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.21.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.22.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0-beta.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.23.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.24.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.2
+      - pkg:npm/%40modelcontextprotocol/sdk@1.25.3
+      - pkg:npm/%40modelcontextprotocol/sdk@1.26.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.27.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.28.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.29.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.0
+      - pkg:npm/%40modelcontextprotocol/sdk@1.30.1
+      - pkg:npm/%40modelcontextprotocol/sdk@1.31.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/sdk@1.32.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/server
+    affected_versions: vers:npm/>=2.0.0|<2.3.0
+    fixed_versions: vers:npm/2.3.0
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/server@2.0.0
+      - pkg:npm/%40modelcontextprotocol/server@2.1.0
+      - pkg:npm/%40modelcontextprotocol/server@2.2.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/server@2.3.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/express
+    affected_versions: vers:npm/>=2.0.0|<2.0.2
+    fixed_versions: vers:npm/2.0.2
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/express@2.0.0
+      - pkg:npm/%40modelcontextprotocol/express@2.0.1
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/express@2.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40modelcontextprotocol/server-legacy
+    affected_versions: vers:npm/>=2.0.0|<2.3.1
+    fixed_versions: vers:npm/2.3.1
+    affected_packages:
+      - pkg:npm/%40modelcontextprotocol/server-legacy@2.0.0
+      - pkg:npm/%40modelcontextprotocol/server-legacy@2.1.0
+      - pkg:npm/%40modelcontextprotocol/server-legacy@2.2.0
+      - pkg:npm/%40modelcontextprotocol/server-legacy@2.3.0
+    fixed_packages:
+      - pkg:npm/%40modelcontextprotocol/server-legacy@2.3.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/modelcontextprotocol/typescript-sdk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: 5a0724d14cf34a27a3b070224d2996cdd611df9f
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: 40f8f4e229d963cd7fd2890bda2aeebe7005299a
+        patch_text:
+      - vcs_url: https://github.com/modelcontextprotocol/typescript-sdk
+        commit: 5a1867390b91b8836f49af76c45427279f513325
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-rvq5-wwqv-78pq/GHSA-rvq5-wwqv-78pq.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+references:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/40f8f4e229d963cd7fd2890bda2aeebe7005299a
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/5a0724d14cf34a27a3b070224d2996cdd611df9f
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/commit/5a1867390b91b8836f49af76c45427279f513325
+    reference_type:
+    reference_id:
+  - url: https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-20 19:43:36+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

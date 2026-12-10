@@ -1,0 +1,159 @@
+advisory_id: GHSA-jqw5-w6h3-44g6
+datasource_id: github_osv/GHSA-jqw5-w6h3-44g6
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-jqw5-w6h3-44g6/GHSA-jqw5-w6h3-44g6.json
+aliases:
+  - CVE-2026-113662
+summary: |
+  ApostropheCMS import-export: NoSQL injection via update-key value lets a crafted import match and overwrite an unidentified document
+  ## Summary
+
+  `@apostrophecms/import-export`'s update-by-key feature lets an imported
+  document carry a `<field>:key` property (for example `slug:key`) whose
+  value is used to find an existing document to update instead of inserting
+  a new one. `getUpdateKey()`/`insertOrUpdateDocWithKey()`
+  (`lib/methods/import.js`) use that value directly as a MongoDB query value
+  with no laundering:
+
+  ```js
+  const matchingDraftPromise = manager.findForEditing(
+    req.clone({ mode: 'draft' }),
+    {
+      aposMode: 'draft',
+      [updateField]: doc[updateKey]
+    }).toObject();
+  ```
+
+  Archive documents are parsed with EJSON (see `lib/formats/gzip.js`), which
+  revives objects such as `{ $ne: null }` as live values, the same untrusted
+  data source and revival mechanism already fixed once in this module for
+  `findSingletonAposDocId`/`findParkedAposDocId` in GHSA-79qf-vqgc-7xx3. That
+  fix did not touch `insertOrUpdateDocWithKey`, so the identical class of bug
+  survives here: a crafted `"slug:key": { "$ne": null }` entry in an
+  archive's `aposDocs.json` makes the import match (and then update) an
+  existing document the archive's author never actually identified, instead
+  of failing to find a match.
+
+  ## Impact
+
+  Reaching this requires only an authenticated session with import access to
+  the target type (the built-in contributor role holds this, matching the
+  precondition of GHSA-79qf-vqgc-7xx3), and no admin interaction. Because the
+  match uses a MongoDB operator instead of an exact value, it is not limited
+  to a document the importer already knows the identifying field of: any
+  existing document the importer has generic edit rights on and that
+  satisfies the operator (which `{ $ne: null }` trivially does for any doc
+  with a non-null value in that field) is a candidate, and Apostrophe's
+  `findForEditing` permission filter, not the update-key logic, is the only
+  thing narrowing which document actually gets matched and overwritten.
+
+  Live-verified: a contributor-role request importing a document containing
+  `"slug:key": { "$ne": null }` had its content applied to an existing,
+  unrelated draft article, overwriting its title, while the importer never
+  specified that article's real slug.
+
+  ## Affected versions
+
+  Confirmed on `main` branch HEAD as of 2026-09-04,
+  `packages/import-export/lib/methods/import.js`.
+
+  ## Suggested fix
+
+  Launder `doc[updateKey]` to a plain string (mirroring the fix already
+  applied to `type`/`aposLocale`/`parkedId` in GHSA-79qf-vqgc-7xx3) before
+  using it as a query value, and fall back to the insert path when it is not
+  a usable string.
+impacted_packages:
+  - purl: pkg:npm/%40apostrophecms/import-export
+    affected_versions: vers:npm/<3.7.0
+    fixed_versions: vers:npm/3.7.0
+    affected_packages:
+      - pkg:npm/%40apostrophecms/import-export@1.0.0
+      - pkg:npm/%40apostrophecms/import-export@1.0.1
+      - pkg:npm/%40apostrophecms/import-export@1.0.2
+      - pkg:npm/%40apostrophecms/import-export@1.1.0
+      - pkg:npm/%40apostrophecms/import-export@1.2.0
+      - pkg:npm/%40apostrophecms/import-export@1.2.1
+      - pkg:npm/%40apostrophecms/import-export@1.3.0
+      - pkg:npm/%40apostrophecms/import-export@1.4.0
+      - pkg:npm/%40apostrophecms/import-export@1.4.1
+      - pkg:npm/%40apostrophecms/import-export@2.0.0
+      - pkg:npm/%40apostrophecms/import-export@2.1.0
+      - pkg:npm/%40apostrophecms/import-export@2.1.1
+      - pkg:npm/%40apostrophecms/import-export@2.2.0
+      - pkg:npm/%40apostrophecms/import-export@2.3.0
+      - pkg:npm/%40apostrophecms/import-export@2.4.0
+      - pkg:npm/%40apostrophecms/import-export@2.4.1
+      - pkg:npm/%40apostrophecms/import-export@2.4.2
+      - pkg:npm/%40apostrophecms/import-export@2.5.0
+      - pkg:npm/%40apostrophecms/import-export@2.6.0
+      - pkg:npm/%40apostrophecms/import-export@3.0.0
+      - pkg:npm/%40apostrophecms/import-export@3.1.0
+      - pkg:npm/%40apostrophecms/import-export@3.2.0
+      - pkg:npm/%40apostrophecms/import-export@3.2.1
+      - pkg:npm/%40apostrophecms/import-export@3.3.0
+      - pkg:npm/%40apostrophecms/import-export@3.3.1
+      - pkg:npm/%40apostrophecms/import-export@3.4.0
+      - pkg:npm/%40apostrophecms/import-export@3.5.0
+      - pkg:npm/%40apostrophecms/import-export@3.5.1
+      - pkg:npm/%40apostrophecms/import-export@3.5.2
+      - pkg:npm/%40apostrophecms/import-export@3.5.3
+      - pkg:npm/%40apostrophecms/import-export@3.6.0
+      - pkg:npm/%40apostrophecms/import-export@3.6.1-alpha.1
+      - pkg:npm/%40apostrophecms/import-export@3.6.1
+      - pkg:npm/%40apostrophecms/import-export@3.6.2
+    fixed_packages:
+      - pkg:npm/%40apostrophecms/import-export@3.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/apostrophecms/apostrophe
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/apostrophecms/apostrophe
+        commit: f84fd41cbf6c22eb8d0008fc9c25df1f7130b350
+        patch_text:
+      - vcs_url: https://github.com/apostrophecms/apostrophe
+        commit: 9500b8b0e1d630d5e07fbb5fd2c25ed0943845ce
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.4'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-jqw5-w6h3-44g6/GHSA-jqw5-w6h3-44g6.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-284
+  - CWE-943
+references:
+  - url: https://github.com/apostrophecms/apostrophe
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/commit/9500b8b0e1d630d5e07fbb5fd2c25ed0943845ce
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/commit/f84fd41cbf6c22eb8d0008fc9c25df1f7130b350
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/releases/tag/@apostrophecms/import-export@3.7.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/apostrophecms/apostrophe/security/advisories/GHSA-jqw5-w6h3-44g6
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-20 18:19:19+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.9'
+  risk_score: '2.5'
