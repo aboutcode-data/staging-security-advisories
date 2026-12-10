@@ -1,0 +1,125 @@
+advisory_id: gems/katello/GHSA-mmq3-mv36-wfm7
+datasource_id: ruby_advisory_db/gems/katello/GHSA-mmq3-mv36-wfm7
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/katello/GHSA-mmq3-mv36-wfm7.yml
+aliases:
+  - CVE-2026-56097
+  - GHSA-mmq3-mv36-wfm7
+summary: |
+  SQL injection in Registry Proxy via labels
+  A flaw was found in rubygem-katello. An SQL injection vulnerability
+  exists in the Red Hat Satellite Katello Registry Proxy. The
+  application fails to sanitize input parameters used in database
+  queries within the RegistryProxiesController. The methods
+  check_blob_push_org_label and get_matching_products_from_org take
+  user-supplied labels directly from the request path and interpolate
+  them into raw SQL fragments. This flaw is accessible to a user
+  with only the create_personal_access_tokens permission, even if the
+  user access is restricted, with no Organization or Location assigned.
+
+  ## Impact
+
+  Global Data Exfiltration: Low privileged users can bypass all logical
+  data separation and multi-tenancy restrictions to dump the entire
+  PostgreSQL database, including sensitive tables such as users and settings.
+
+  Vertical Privilege Escalation: By exfiltrating the users table,
+  password hashes for administrative accounts (e.g., admin) can be
+  recovered and cracked offline. No cleartext credentials were found,
+  other sensitive credentials such as PATs and session_id are also hashed.
+
+  The Ruby pg driver used by ActiveRecord does not support stacked queries.
+  This prevents the execution of direct DML/DDL statements (e.g., UPDATE,
+  INSERT, DROP) through this specific injection vector. Therefore,
+  the injection context is limited to SELECT statement fragments.
+impacted_packages:
+  - purl: pkg:gem/katello
+    affected_versions: vers:gem/>=4.13.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/katello@4.13.0
+      - pkg:gem/katello@4.13.1
+      - pkg:gem/katello@4.14.0.rc1
+      - pkg:gem/katello@4.14.0.rc1.1
+      - pkg:gem/katello@4.14.0.rc2
+      - pkg:gem/katello@4.14.0.rc3
+      - pkg:gem/katello@4.14.0
+      - pkg:gem/katello@4.14.1
+      - pkg:gem/katello@4.14.2
+      - pkg:gem/katello@4.14.3
+      - pkg:gem/katello@4.15.0.rc1
+      - pkg:gem/katello@4.15.0.rc2
+      - pkg:gem/katello@4.15.0
+      - pkg:gem/katello@4.15.1
+      - pkg:gem/katello@4.16.0.rc1
+      - pkg:gem/katello@4.16.0.rc2
+      - pkg:gem/katello@4.16.0
+      - pkg:gem/katello@4.16.1
+      - pkg:gem/katello@4.16.2
+      - pkg:gem/katello@4.16.3
+      - pkg:gem/katello@4.17.0.rc1
+      - pkg:gem/katello@4.17.0.rc2
+      - pkg:gem/katello@4.17.0
+      - pkg:gem/katello@4.17.1
+      - pkg:gem/katello@4.17.2
+      - pkg:gem/katello@4.18.0.rc1
+      - pkg:gem/katello@4.18.0.rc2
+      - pkg:gem/katello@4.18.0
+      - pkg:gem/katello@4.18.1
+      - pkg:gem/katello@4.19.0.rc1
+      - pkg:gem/katello@4.19.0.rc2
+      - pkg:gem/katello@4.19.0.1
+      - pkg:gem/katello@4.19.1
+      - pkg:gem/katello@4.19.2
+      - pkg:gem/katello@4.20.0.rc1
+      - pkg:gem/katello@4.20.0.rc2
+      - pkg:gem/katello@4.20.0
+      - pkg:gem/katello@4.20.1
+      - pkg:gem/katello@4.21.0.rc1
+      - pkg:gem/katello@4.21.0
+      - pkg:gem/katello@4.21.1
+      - pkg:gem/katello@4.21.1.1
+      - pkg:gem/katello@4.21.2
+      - pkg:gem/katello@5.0.0.rc1
+      - pkg:gem/katello@5.0.0.rc2
+      - pkg:gem/katello@5.0.0
+      - pkg:gem/katello@5.0.1
+      - pkg:gem/katello@5.1.0.rc1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/katello
+    affected_versions:
+    fixed_versions: vers:gem/>=4.21.2|<4.22
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/katello@4.21.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/katello
+    affected_versions:
+    fixed_versions: vers:gem/>=5.0.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/katello@5.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-mmq3-mv36-wfm7
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-07 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

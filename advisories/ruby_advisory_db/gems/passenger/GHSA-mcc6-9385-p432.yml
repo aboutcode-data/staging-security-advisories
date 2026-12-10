@@ -1,0 +1,65 @@
+advisory_id: gems/passenger/GHSA-mcc6-9385-p432
+datasource_id: ruby_advisory_db/gems/passenger/GHSA-mcc6-9385-p432
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/passenger/GHSA-mcc6-9385-p432.yml
+aliases:
+  - GHSA-mcc6-9385-p432
+summary: |
+  Passenger instance directory race can allow local privilege escalation
+  ### Summary
+
+  Time-of-check Time-of-use (TOCTOU) Race Condition and Improper Link Resolution
+  Before File Access and UNIX Symbolic Link (Symlink) Following in passenger.
+  Potentially leading to arbitrary file writes, permission modification, or
+  ownership change, which in turn makes a local privilege escalation very
+  likely.
+
+  ### Details
+
+  This is the same root-cause pattern fixed in CVE-2018-12029, which patched one
+  call site (then in the Nginx integration module) by switching to fchown() on
+  an open descriptor.
+
+  This is reachable when passenger_instance_registry_dir (or
+  PassengerInstanceRegistryDir / --instance-registry-dir /
+  instance_registry_dir, depending on integration) is configured to a location
+  where another local user has write access to the relevant parent directory —
+  the same precondition under which CVE-2018-12029 was accepted. The documented
+  defaults (the system temp directory, which is sticky-bit protected, or
+  /var/run/passenger-instreg on package installs) are not exposed to this issue.
+impacted_packages:
+  - purl: pkg:gem/passenger
+    affected_versions:
+    fixed_versions: vers:gem/>=7.0.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/passenger@7.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/passenger
+    affected_versions:
+    fixed_versions: vers:gem/>=6.2.2|<7.0.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/passenger@6.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/phusion/passenger/security/advisories/GHSA-mcc6-9385-p432
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
