@@ -1,0 +1,341 @@
+advisory_id: GHSA-4r6h-5v86-94p3
+datasource_id: github_osv/GHSA-4r6h-5v86-94p3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4r6h-5v86-94p3/GHSA-4r6h-5v86-94p3.json
+aliases:
+  - CVE-2026-69222
+summary: |
+  LiquidJS: Uncontrolled Resource Consumption in `join` filter allows template authors to bypass `memoryLimit` and crash the process
+  ### Summary
+
+  The `join` filter (`src/filters/array.ts:8-13`) charges `memoryLimit` by array element **count**, not by the string length it produces, letting a template bypass a configured `memoryLimit` and allocate strings far past budget — bounded only by V8/process limits, not by `memoryLimit`.
+
+  ### Details
+
+  ```js
+  // src/filters/array.ts:8-13
+  export const join = argumentsToValue(function (this: FilterImpl, v: any[], arg: string) {
+    const array = toArray(v)
+    const sep = isNil(arg) ? ' ' : stringify(arg)
+    const complexity = array.length * (1 + sep.length)   // element COUNT, not element sizes
+    this.context.memoryLimit.use(complexity)
+    return array.join(sep)                                // allocates sum(element lengths) + separators
+  })
+  ```
+
+  `concat` (`array.ts:72`) is the enabler: it charges by element count too, but only copies references (cheap for both limiter and heap), so an array's element count can be doubled repeatedly at near-zero real cost. `join` is where the bug lives — it's the call that actually materializes all referenced content into one string, and its own charge (`array.length`) doesn't reflect that.
+
+  Same undercounting class as already-fixed `replace` (GHSA-mmg9-6m6j-jqqx), `replace_first` (GHSA-6q5m-63h6-5x4v), `date`/strftime (GHSA-hh27-hf48-9f5q) — `join` wasn't covered. Sibling `array_to_sentence_string` (`src/filters/string.ts:210`) has the identical defect.
+
+  ### PoC
+
+  Live-reproduced against `liquidjs@10.27.1`, Node v24.3.0.
+
+  ```javascript
+  const { Liquid } = require('liquidjs');
+  const engine = new Liquid({ memoryLimit: 1e7 }); // 10M-unit DoS defense
+
+  const E = 5000, DOUBLINGS = 13;
+  const chunk = 'a'.repeat(E);
+  let tpl = `{%- assign s = "${chunk}" -%}{%- assign a = s | split: "NOSUCHSEP" -%}`;
+  for (let i = 0; i < DOUBLINGS; i++) tpl += `{%- assign a = a | concat: a -%}`; // 1 -> 8192 elements
+  tpl += `{%- assign out = a | join: "" -%}{{ out | size }}`;
+
+  const len = Number(engine.renderSync(engine.parse(tpl))); // succeeds — should be blocked
+  console.log('output length:', len);  // output length: 40960000
+  ```
+
+  Verified by binary-search on `memoryLimit`: render is **blocked at 29573**, **succeeds at 29574** — confirming total charge across `split`+13×`concat`+`join` is exactly 29,574 units (split 5000, concat 16382, join 8192). Output length: **40,960,000** — **1385x** the total charged, >4x the configured 10,000,000-unit limit. Scaling `DOUBLINGS` grows output exponentially for linear charge growth, driving toward gigabytes and a `RangeError: Invalid string length` / V8 OOM crash.
+
+  ### Impact
+
+  Any app rendering attacker-influenced templates with `memoryLimit` set (LiquidJS docs list it as covering "array concat/join/strftime") can have that control bypassed by one short template, forcing allocation well past budget up to a process crash. `split`/`concat` are correctly charged; the gap is `join`'s own accounting of its own output. (LiquidJS's security-model docs call these limits "cooperative safeguards, not strict isolation" — doesn't change that `join`'s charge is wrong relative to what it allocates.)
+impacted_packages:
+  - purl: pkg:npm/liquidjs
+    affected_versions: vers:npm/<=10.27.1
+    fixed_versions: vers:npm/10.27.2
+    affected_packages:
+      - pkg:npm/liquidjs@1.9.1
+      - pkg:npm/liquidjs@1.9.2
+      - pkg:npm/liquidjs@1.9.3
+      - pkg:npm/liquidjs@1.9.4
+      - pkg:npm/liquidjs@1.9.5
+      - pkg:npm/liquidjs@1.9.6
+      - pkg:npm/liquidjs@1.9.7
+      - pkg:npm/liquidjs@2.0.0
+      - pkg:npm/liquidjs@2.0.1
+      - pkg:npm/liquidjs@2.0.2
+      - pkg:npm/liquidjs@2.0.3
+      - pkg:npm/liquidjs@2.1.0
+      - pkg:npm/liquidjs@2.1.1
+      - pkg:npm/liquidjs@2.1.2
+      - pkg:npm/liquidjs@2.1.3
+      - pkg:npm/liquidjs@2.1.4
+      - pkg:npm/liquidjs@2.2.0
+      - pkg:npm/liquidjs@2.2.1
+      - pkg:npm/liquidjs@3.0.0
+      - pkg:npm/liquidjs@3.1.0
+      - pkg:npm/liquidjs@3.1.1
+      - pkg:npm/liquidjs@3.1.2
+      - pkg:npm/liquidjs@3.1.3
+      - pkg:npm/liquidjs@4.0.0
+      - pkg:npm/liquidjs@5.0.0
+      - pkg:npm/liquidjs@5.0.1
+      - pkg:npm/liquidjs@5.0.2
+      - pkg:npm/liquidjs@5.1.0
+      - pkg:npm/liquidjs@5.1.1
+      - pkg:npm/liquidjs@5.2.0
+      - pkg:npm/liquidjs@5.3.0-0
+      - pkg:npm/liquidjs@6.0.0
+      - pkg:npm/liquidjs@6.0.1
+      - pkg:npm/liquidjs@6.1.0
+      - pkg:npm/liquidjs@6.1.1
+      - pkg:npm/liquidjs@6.2.0
+      - pkg:npm/liquidjs@6.2.1
+      - pkg:npm/liquidjs@6.3.0
+      - pkg:npm/liquidjs@6.4.0
+      - pkg:npm/liquidjs@6.4.1
+      - pkg:npm/liquidjs@6.4.2
+      - pkg:npm/liquidjs@6.4.3
+      - pkg:npm/liquidjs@7.0.0
+      - pkg:npm/liquidjs@7.0.1
+      - pkg:npm/liquidjs@7.0.2
+      - pkg:npm/liquidjs@7.1.0
+      - pkg:npm/liquidjs@7.2.0
+      - pkg:npm/liquidjs@7.2.1
+      - pkg:npm/liquidjs@7.2.2
+      - pkg:npm/liquidjs@7.3.0
+      - pkg:npm/liquidjs@7.3.1
+      - pkg:npm/liquidjs@7.4.0
+      - pkg:npm/liquidjs@7.5.0
+      - pkg:npm/liquidjs@7.5.1
+      - pkg:npm/liquidjs@8.0.0
+      - pkg:npm/liquidjs@8.0.1
+      - pkg:npm/liquidjs@8.0.2
+      - pkg:npm/liquidjs@8.0.3
+      - pkg:npm/liquidjs@8.1.0
+      - pkg:npm/liquidjs@8.2.0
+      - pkg:npm/liquidjs@8.2.1
+      - pkg:npm/liquidjs@8.2.2
+      - pkg:npm/liquidjs@8.2.3
+      - pkg:npm/liquidjs@8.2.4
+      - pkg:npm/liquidjs@8.3.0
+      - pkg:npm/liquidjs@8.4.0
+      - pkg:npm/liquidjs@8.4.1
+      - pkg:npm/liquidjs@8.5.0
+      - pkg:npm/liquidjs@8.5.1
+      - pkg:npm/liquidjs@8.5.2
+      - pkg:npm/liquidjs@8.5.3
+      - pkg:npm/liquidjs@9.0.0
+      - pkg:npm/liquidjs@9.0.1
+      - pkg:npm/liquidjs@9.1.0
+      - pkg:npm/liquidjs@9.1.1
+      - pkg:npm/liquidjs@9.2.0
+      - pkg:npm/liquidjs@9.3.0
+      - pkg:npm/liquidjs@9.3.1
+      - pkg:npm/liquidjs@9.4.0
+      - pkg:npm/liquidjs@9.4.1
+      - pkg:npm/liquidjs@9.4.2
+      - pkg:npm/liquidjs@9.5.0
+      - pkg:npm/liquidjs@9.6.0
+      - pkg:npm/liquidjs@9.6.1
+      - pkg:npm/liquidjs@9.6.2
+      - pkg:npm/liquidjs@9.7.0
+      - pkg:npm/liquidjs@9.7.1
+      - pkg:npm/liquidjs@9.7.2
+      - pkg:npm/liquidjs@9.8.0
+      - pkg:npm/liquidjs@9.9.0
+      - pkg:npm/liquidjs@9.10.0
+      - pkg:npm/liquidjs@9.11.0
+      - pkg:npm/liquidjs@9.11.1
+      - pkg:npm/liquidjs@9.11.2
+      - pkg:npm/liquidjs@9.11.3
+      - pkg:npm/liquidjs@9.11.4
+      - pkg:npm/liquidjs@9.11.5
+      - pkg:npm/liquidjs@9.11.6
+      - pkg:npm/liquidjs@9.11.7
+      - pkg:npm/liquidjs@9.11.8
+      - pkg:npm/liquidjs@9.11.9
+      - pkg:npm/liquidjs@9.11.10
+      - pkg:npm/liquidjs@9.11.11
+      - pkg:npm/liquidjs@9.12.0
+      - pkg:npm/liquidjs@9.13.0
+      - pkg:npm/liquidjs@9.14.0
+      - pkg:npm/liquidjs@9.14.1
+      - pkg:npm/liquidjs@9.15.0
+      - pkg:npm/liquidjs@9.15.1
+      - pkg:npm/liquidjs@9.16.0
+      - pkg:npm/liquidjs@9.16.1
+      - pkg:npm/liquidjs@9.17.0
+      - pkg:npm/liquidjs@9.18.0
+      - pkg:npm/liquidjs@9.19.0
+      - pkg:npm/liquidjs@9.20.0
+      - pkg:npm/liquidjs@9.20.1
+      - pkg:npm/liquidjs@9.21.0
+      - pkg:npm/liquidjs@9.22.0
+      - pkg:npm/liquidjs@9.22.1
+      - pkg:npm/liquidjs@9.23.0
+      - pkg:npm/liquidjs@9.23.1
+      - pkg:npm/liquidjs@9.23.2
+      - pkg:npm/liquidjs@9.23.3
+      - pkg:npm/liquidjs@9.23.4
+      - pkg:npm/liquidjs@9.24.0
+      - pkg:npm/liquidjs@9.24.1
+      - pkg:npm/liquidjs@9.24.2
+      - pkg:npm/liquidjs@9.25.0
+      - pkg:npm/liquidjs@9.25.1
+      - pkg:npm/liquidjs@9.26.0
+      - pkg:npm/liquidjs@9.27.0
+      - pkg:npm/liquidjs@9.27.1
+      - pkg:npm/liquidjs@9.28.0
+      - pkg:npm/liquidjs@9.28.1
+      - pkg:npm/liquidjs@9.28.2
+      - pkg:npm/liquidjs@9.28.3
+      - pkg:npm/liquidjs@9.28.4
+      - pkg:npm/liquidjs@9.28.5
+      - pkg:npm/liquidjs@9.28.6
+      - pkg:npm/liquidjs@9.29.0
+      - pkg:npm/liquidjs@9.30.0
+      - pkg:npm/liquidjs@9.31.0
+      - pkg:npm/liquidjs@9.32.0
+      - pkg:npm/liquidjs@9.32.1
+      - pkg:npm/liquidjs@9.33.0
+      - pkg:npm/liquidjs@9.33.1
+      - pkg:npm/liquidjs@9.34.0
+      - pkg:npm/liquidjs@9.34.1
+      - pkg:npm/liquidjs@9.35.0
+      - pkg:npm/liquidjs@9.35.1
+      - pkg:npm/liquidjs@9.35.2
+      - pkg:npm/liquidjs@9.36.0
+      - pkg:npm/liquidjs@9.36.1
+      - pkg:npm/liquidjs@9.36.2
+      - pkg:npm/liquidjs@9.37.0
+      - pkg:npm/liquidjs@9.38.0
+      - pkg:npm/liquidjs@9.39.0
+      - pkg:npm/liquidjs@9.39.1
+      - pkg:npm/liquidjs@9.39.2
+      - pkg:npm/liquidjs@9.40.0
+      - pkg:npm/liquidjs@9.41.0
+      - pkg:npm/liquidjs@9.42.0
+      - pkg:npm/liquidjs@9.42.1
+      - pkg:npm/liquidjs@9.43.0
+      - pkg:npm/liquidjs@10.0.0
+      - pkg:npm/liquidjs@10.1.0
+      - pkg:npm/liquidjs@10.2.0
+      - pkg:npm/liquidjs@10.3.0
+      - pkg:npm/liquidjs@10.3.1
+      - pkg:npm/liquidjs@10.3.2
+      - pkg:npm/liquidjs@10.3.3
+      - pkg:npm/liquidjs@10.4.0
+      - pkg:npm/liquidjs@10.5.0
+      - pkg:npm/liquidjs@10.6.0
+      - pkg:npm/liquidjs@10.6.1
+      - pkg:npm/liquidjs@10.6.2
+      - pkg:npm/liquidjs@10.7.0
+      - pkg:npm/liquidjs@10.7.1
+      - pkg:npm/liquidjs@10.8.0
+      - pkg:npm/liquidjs@10.8.1
+      - pkg:npm/liquidjs@10.8.2
+      - pkg:npm/liquidjs@10.8.3
+      - pkg:npm/liquidjs@10.8.4
+      - pkg:npm/liquidjs@10.9.0
+      - pkg:npm/liquidjs@10.9.1
+      - pkg:npm/liquidjs@10.9.2
+      - pkg:npm/liquidjs@10.9.3
+      - pkg:npm/liquidjs@10.9.4
+      - pkg:npm/liquidjs@10.10.0
+      - pkg:npm/liquidjs@10.10.1
+      - pkg:npm/liquidjs@10.10.2
+      - pkg:npm/liquidjs@10.11.0
+      - pkg:npm/liquidjs@10.11.1
+      - pkg:npm/liquidjs@10.12.0
+      - pkg:npm/liquidjs@10.13.0
+      - pkg:npm/liquidjs@10.13.1
+      - pkg:npm/liquidjs@10.14.0
+      - pkg:npm/liquidjs@10.15.0
+      - pkg:npm/liquidjs@10.16.0
+      - pkg:npm/liquidjs@10.16.1
+      - pkg:npm/liquidjs@10.16.2
+      - pkg:npm/liquidjs@10.16.3
+      - pkg:npm/liquidjs@10.16.4
+      - pkg:npm/liquidjs@10.16.5
+      - pkg:npm/liquidjs@10.16.6
+      - pkg:npm/liquidjs@10.16.7
+      - pkg:npm/liquidjs@10.17.0
+      - pkg:npm/liquidjs@10.18.0
+      - pkg:npm/liquidjs@10.19.0
+      - pkg:npm/liquidjs@10.19.1
+      - pkg:npm/liquidjs@10.20.0
+      - pkg:npm/liquidjs@10.20.1
+      - pkg:npm/liquidjs@10.20.2
+      - pkg:npm/liquidjs@10.20.3
+      - pkg:npm/liquidjs@10.21.0
+      - pkg:npm/liquidjs@10.21.1
+      - pkg:npm/liquidjs@10.22.0
+      - pkg:npm/liquidjs@10.23.0
+      - pkg:npm/liquidjs@10.24.0
+      - pkg:npm/liquidjs@10.25.0
+      - pkg:npm/liquidjs@10.25.1
+      - pkg:npm/liquidjs@10.25.2
+      - pkg:npm/liquidjs@10.25.3
+      - pkg:npm/liquidjs@10.25.4
+      - pkg:npm/liquidjs@10.25.5
+      - pkg:npm/liquidjs@10.25.6
+      - pkg:npm/liquidjs@10.25.7
+      - pkg:npm/liquidjs@10.26.0
+      - pkg:npm/liquidjs@10.27.0
+      - pkg:npm/liquidjs@10.27.1
+    fixed_packages:
+      - pkg:npm/liquidjs@10.27.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/harttle/liquidjs
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/harttle/liquidjs
+        commit: 7ab49f999ac045ec1e87f3a7a9fd68dd9e8602b3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-4r6h-5v86-94p3/GHSA-4r6h-5v86-94p3.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/harttle/liquidjs
+    reference_type:
+    reference_id:
+  - url: https://github.com/harttle/liquidjs/commit/7ab49f999ac045ec1e87f3a7a9fd68dd9e8602b3
+    reference_type:
+    reference_id:
+  - url: https://github.com/harttle/liquidjs/pull/925
+    reference_type:
+    reference_id:
+  - url: https://github.com/harttle/liquidjs/releases/tag/v10.27.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/harttle/liquidjs/security/advisories/GHSA-4r6h-5v86-94p3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-69222
+    reference_type:
+    reference_id: CVE-2026-69222
+exploits: []
+status: Published
+date_published: '2026-09-08 18:10:35+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

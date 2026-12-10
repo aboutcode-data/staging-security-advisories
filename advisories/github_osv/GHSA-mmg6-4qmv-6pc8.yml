@@ -1,0 +1,81 @@
+advisory_id: GHSA-mmg6-4qmv-6pc8
+datasource_id: github_osv/GHSA-mmg6-4qmv-6pc8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-mmg6-4qmv-6pc8/GHSA-mmg6-4qmv-6pc8.json
+aliases:
+  - CVE-2026-71493
+summary: |
+  Infracost: Arbitrary file read via config-template readFile symlink traversal
+  ### Impact
+
+  Path traversal via link following in the Infracost config-template parser. The `readFile`, `pathExists`, `isDir`, and `matchPaths` template functions confined repo-supplied paths with a lexical `filepath.Rel` check plus a leaf-only `os.Lstat`:
+
+  ```
+  {{ readFile "evil/file" }}
+  ```
+
+  With an intermediate directory symlink committed in the repo (`evil -> /`), the path is lexically clean and the leaf is a regular file, so both checks pass, but `os.ReadFile` follows the symlink and reads outside the checkout. The contents are rendered into the generated config and surfaced via the Infracost dashboard and PR comment, so anyone who can open a pull request can read files off the runner.
+
+  Affects `infracost` up to and including `v0.10.44`. Successful exploitation reads any file the CLI process can reach on the runner. Impact depends on what the run exposes: under `on: pull_request` (the configuration in Infracost's documentation) fork pull requests run without secrets and with a read-only token, so exposure is limited. If Infracost runs under `pull_request_target`, or is triggered by a same-repository pull request, the read reaches the repository's secrets, enabling secret theft. The patch confines all four functions regardless of trigger.
+
+  ### Patches
+
+  Fixed in `v0.10.45` ([#3586](https://github.com/infracost/infracost/pull/3586)) by routing all four functions through `security.IsPathAllowed`, which resolves symlinks anywhere in the path before a segment-aware containment check. The same fix landed in [config#14](https://github.com/infracost/config/pull/14) and [parser#144](https://github.com/infracost/parser/pull/144).
+    - Installed via the official script, a package manager, or the `latest` Docker tag: upgrade to `v0.10.45` (or later) to receive the fix.
+    - Pinned to a specific version or image digest: bump to `v0.10.45`.
+
+  ### Workarounds
+
+  No full fix without upgrading. To limit exposure: run Infracost under `on: pull_request` rather than `pull_request_target`, and keep fork pull requests from receiving secrets (the defaults).
+impacted_packages:
+  - purl: pkg:github/infracost/infracost
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/infracost/infracost
+        commit: 4d39331afc0e27752d16d9d91c34583e5e8487fb
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:A/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-mmg6-4qmv-6pc8/GHSA-mmg6-4qmv-6pc8.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-59
+references:
+  - url: https://github.com/infracost/infracost
+    reference_type:
+    reference_id:
+  - url: https://github.com/infracost/infracost/commit/4d39331afc0e27752d16d9d91c34583e5e8487fb
+    reference_type:
+    reference_id:
+  - url: https://github.com/infracost/infracost/pull/3586
+    reference_type:
+    reference_id:
+  - url: https://github.com/infracost/infracost/security/advisories/GHSA-mmg6-4qmv-6pc8
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-71493
+    reference_type:
+    reference_id: CVE-2026-71493
+  - url: https://github.com/infracost/infracost/releases/tag/v0.10.45
+    reference_type: other
+    reference_id: v0.10.45
+exploits: []
+status: Published
+date_published: '2026-09-08 18:14:00+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

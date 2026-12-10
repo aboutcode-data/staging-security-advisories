@@ -1,0 +1,86 @@
+advisory_id: npm/nuxt/GHSA-7c4v-fwgw-9rf7
+datasource_id: gitlab/npm/nuxt/GHSA-7c4v-fwgw-9rf7
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nuxt/GHSA-7c4v-fwgw-9rf7.yml
+aliases:
+  - CVE-2026-72744
+  - GHSA-7c4v-fwgw-9rf7
+summary: |
+  Nuxt dev server discloses project root and workspace UUID via the Chrome DevTools workspace endpoint
+  When a Nuxt dev server is bound to a network-reachable interface (for example `nuxt dev --host` for on-device testing), the default-enabled Chrome DevTools workspace endpoint `GET /.well-known/appspecific/com.chrome.devtools.json` returns the absolute project root (`workspace.root`, i.e. `rootDir`) and a persistent per-project workspace UUID.
+
+  `GHSA-rq7w-g337-39qq` added a gate (`isLocalDevRequest`) intended to restrict this endpoint to local requests, but that gate is header-based: it trusts request metadata rather than the connected peer address. A request with no `Sec-Fetch-Site`, `Origin`, and `Referer` headers (normal for a non-browser client such as `curl`) is treated as local, and the `Host` allow-list is compared against the attacker-supplied `Host` header. As a result, any unauthenticated host that can reach the dev server on the LAN can retrieve the project's absolute filesystem path and workspace UUID, for example with `curl -H 'Host: localhost' http://<dev-host-lan-ip>:3000/.well-known/appspecific/com.chrome.devtools.json`.
+
+  This is information disclosure only: there is no file read, file write, or code execution reachable from the endpoint. It requires the dev server to be reachable beyond loopback and `experimental.chromeDevtoolsProjectSettings` to be enabled (it defaults to `true`). Production builds are unaffected, because the endpoint is registered only as a development handler.
+impacted_packages:
+  - purl: pkg:github/nuxt/nuxt
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: 00f71bb6517abff67257c8ea1fcdc777b938b68d
+        patch_text:
+      - vcs_url: https://github.com/nuxt/nuxt
+        commit: e30c611ea03240f341fe784ab1711aa6424da2fa
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt
+    affected_versions: vers:npm/>=3.21.7|<3.21.10|>=4.4.7|<4.5.1
+    fixed_versions: vers:npm/3.21.10|4.5.1
+    affected_packages:
+      - pkg:npm/nuxt@3.21.7
+      - pkg:npm/nuxt@3.21.8
+      - pkg:npm/nuxt@3.21.9
+      - pkg:npm/nuxt@4.4.7
+      - pkg:npm/nuxt@4.4.8
+      - pkg:npm/nuxt@4.5.0
+    fixed_packages:
+      - pkg:npm/nuxt@3.21.10
+      - pkg:npm/nuxt@4.5.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nuxt/GHSA-7c4v-fwgw-9rf7.yml
+weaknesses:
+  - CWE-200
+  - CWE-937
+  - CWE-1035
+references:
+  - url: https://github.com/nuxt/nuxt/commit/00f71bb6517abff67257c8ea1fcdc777b938b68d
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt/nuxt/commit/e30c611ea03240f341fe784ab1711aa6424da2fa
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-72744
+    reference_type:
+    reference_id: CVE-2026-72744
+  - url: https://github.com/advisories/GHSA-7c4v-fwgw-9rf7
+    reference_type:
+    reference_id: GHSA-7c4v-fwgw-9rf7
+  - url: https://github.com/nuxt/nuxt/security/advisories/GHSA-7c4v-fwgw-9rf7
+    reference_type: advisory
+    reference_id: GHSA-7c4v-fwgw-9rf7
+  - url: https://www.vulncheck.com/advisories/nuxt-before-information-disclosure-via-chrome-devtools
+    reference_type: advisory
+    reference_id: nuxt-before-information-disclosure-via-chrome-devtools
+  - url: https://github.com/nuxt/nuxt/releases/tag/v3.21.10
+    reference_type: other
+    reference_id: v3.21.10
+  - url: https://github.com/nuxt/nuxt/releases/tag/v4.5.1
+    reference_type: other
+    reference_id: v4.5.1
+exploits: []
+status: Published
+date_published: '2026-08-07 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

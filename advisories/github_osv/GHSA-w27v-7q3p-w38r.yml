@@ -1,0 +1,205 @@
+advisory_id: GHSA-w27v-7q3p-w38r
+datasource_id: github_osv/GHSA-w27v-7q3p-w38r
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w27v-7q3p-w38r/GHSA-w27v-7q3p-w38r.json
+aliases:
+  - CVE-2026-84370
+summary: |
+  SVGO: removeScripts allows executable links through namespace and control-character bypasses
+  ## Summary
+
+  SVGO's opt-in `removeScripts` plugin failed to remove some executable links. Namespace-prefixed SVG anchors and URL schemes containing ASCII tabs or newlines could bypass its checks. Applications that used this plugin as their only protection for untrusted SVG input could expose users to cross-site scripting (XSS).
+
+  SVGO is an optimizer rather than a comprehensive sanitization library, but `removeScripts` is maintained for consumers that already rely on it to remove common script execution paths.
+
+  ## Details
+
+  Two related bypasses were present:
+
+  1. The plugin inspected unprefixed SVG `<a>` elements but did not recognize namespace-prefixed SVG anchors such as `<svg:a>` when the prefix was bound to the SVG namespace. Their executable `href` or namespaced `*:href` values remained intact.
+  2. The URL check did not account for ASCII tab, line-feed, or carriage-return characters embedded in a scheme. Browsers remove these characters before parsing the scheme, so values such as `java&#9;script:` could remain executable after bypassing the plugin's `javascript:` check.
+
+  Anchors in unrelated custom namespaces are not executable SVG anchors and remain untouched.
+
+  ## Impact
+
+  If an application optimized attacker-controlled SVGs with `removeScripts` and then served the result in an active browser context, a victim could follow a link that executes script in the SVG's origin. Depending on the embedding and origin configuration, this could expose cookies or local storage, modify content, or perform actions as the victim.
+
+  The plugin is opt-in, so consumers that do not enable it are not relying on the affected behavior. Typical local optimization of trusted SVG files is not affected.
+
+  ## Patches
+
+  Upgrade to one of the following releases for the maintained release line in use:
+
+  | Release line | Patched version | Plugin |
+  | --- | --- | --- |
+  | v2 | 2.8.4 | `removeScriptElement` |
+  | v3 | 3.3.5 | `removeScriptElement` |
+  | v4 | 4.1.0 | `removeScripts` |
+
+  The fix makes SVG anchor handling namespace-aware and strips ASCII tabs, line feeds, and carriage returns before checking executable URL schemes.
+
+  SVGO v1 is no longer maintained. Users of v1 should upgrade to a supported release line.
+
+  ## Workarounds
+
+  For hostile input, use a dedicated SVG sanitization tool before passing the SVG to SVGO. Applications can also reject links from untrusted SVG input and avoid serving user-controlled SVGs in an active same-origin context.
+
+  ## References
+
+  - v4 fix: https://github.com/svg/svgo/pull/2268
+  - related executable URL hardening: https://github.com/svg/svgo/pull/2263
+  - v3 backport: https://github.com/svg/svgo/pull/2269
+  - v2 backport: https://github.com/svg/svgo/pull/2272
+  - v4.1.0 release: https://github.com/svg/svgo/releases/tag/v4.1.0
+  - v3.3.5 release: https://github.com/svg/svgo/releases/tag/v3.3.5
+  - v2.8.4 release: https://github.com/svg/svgo/releases/tag/v2.8.4
+impacted_packages:
+  - purl: pkg:npm/svgo
+    affected_versions: vers:npm/>=1.0.0|<2.8.4
+    fixed_versions: vers:npm/2.8.4
+    affected_packages:
+      - pkg:npm/svgo@1.0.0
+      - pkg:npm/svgo@1.0.1
+      - pkg:npm/svgo@1.0.2
+      - pkg:npm/svgo@1.0.3
+      - pkg:npm/svgo@1.0.4
+      - pkg:npm/svgo@1.0.5
+      - pkg:npm/svgo@1.1.0
+      - pkg:npm/svgo@1.1.1
+      - pkg:npm/svgo@1.2.0
+      - pkg:npm/svgo@1.2.1
+      - pkg:npm/svgo@1.2.2
+      - pkg:npm/svgo@1.3.0
+      - pkg:npm/svgo@1.3.1
+      - pkg:npm/svgo@1.3.2
+      - pkg:npm/svgo@2.0.0
+      - pkg:npm/svgo@2.0.1
+      - pkg:npm/svgo@2.0.2
+      - pkg:npm/svgo@2.0.3
+      - pkg:npm/svgo@2.1.0
+      - pkg:npm/svgo@2.2.0
+      - pkg:npm/svgo@2.2.1
+      - pkg:npm/svgo@2.2.2
+      - pkg:npm/svgo@2.3.0
+      - pkg:npm/svgo@2.3.1
+      - pkg:npm/svgo@2.4.0
+      - pkg:npm/svgo@2.5.0
+      - pkg:npm/svgo@2.6.0
+      - pkg:npm/svgo@2.6.1
+      - pkg:npm/svgo@2.7.0
+      - pkg:npm/svgo@2.8.0
+      - pkg:npm/svgo@2.8.1
+      - pkg:npm/svgo@2.8.2
+      - pkg:npm/svgo@2.8.3
+    fixed_packages:
+      - pkg:npm/svgo@2.8.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/svgo
+    affected_versions: vers:npm/>=3.0.0|<3.3.5
+    fixed_versions: vers:npm/3.3.5
+    affected_packages:
+      - pkg:npm/svgo@3.0.0
+      - pkg:npm/svgo@3.0.1
+      - pkg:npm/svgo@3.0.2
+      - pkg:npm/svgo@3.0.3
+      - pkg:npm/svgo@3.0.4
+      - pkg:npm/svgo@3.0.5
+      - pkg:npm/svgo@3.1.0
+      - pkg:npm/svgo@3.2.0
+      - pkg:npm/svgo@3.3.0
+      - pkg:npm/svgo@3.3.1
+      - pkg:npm/svgo@3.3.2
+      - pkg:npm/svgo@3.3.3
+      - pkg:npm/svgo@3.3.4
+    fixed_packages:
+      - pkg:npm/svgo@3.3.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/svgo
+    affected_versions: vers:npm/>=4.0.0|<4.1.0
+    fixed_versions: vers:npm/4.1.0
+    affected_packages:
+      - pkg:npm/svgo@4.0.0
+      - pkg:npm/svgo@4.0.1
+      - pkg:npm/svgo@4.0.2
+    fixed_packages:
+      - pkg:npm/svgo@4.1.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/svg/svgo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/svg/svgo
+        commit: 0557385564a5c6c11d76cd934a6cff94451e532c
+        patch_text:
+      - vcs_url: https://github.com/svg/svgo
+        commit: 994a9f00d79ddec68ce19a1ce9eb8ca08d747e4f
+        patch_text:
+      - vcs_url: https://github.com/svg/svgo
+        commit: 3db3ef33e409a0bc0fdaf255e46c908b00e93bc2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-w27v-7q3p-w38r/GHSA-w27v-7q3p-w38r.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-184
+  - CWE-79
+references:
+  - url: https://github.com/svg/svgo
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/commit/0557385564a5c6c11d76cd934a6cff94451e532c
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/commit/3db3ef33e409a0bc0fdaf255e46c908b00e93bc2
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/commit/994a9f00d79ddec68ce19a1ce9eb8ca08d747e4f
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/pull/2268
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/pull/2269
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/pull/2272
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/releases/tag/v2.8.4
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/releases/tag/v3.3.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/releases/tag/v4.1.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/svg/svgo/security/advisories/GHSA-w27v-7q3p-w38r
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-84370
+    reference_type:
+    reference_id: CVE-2026-84370
+exploits: []
+status: Published
+date_published: '2026-09-08 21:20:28+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

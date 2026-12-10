@@ -1,0 +1,126 @@
+advisory_id: packagist/league/commonmark/GHSA-jfm3-95jq-q3rf
+datasource_id: gitlab/packagist/league/commonmark/GHSA-jfm3-95jq-q3rf
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-jfm3-95jq-q3rf.yml
+aliases:
+  - GHSA-jfm3-95jq-q3rf
+summary: |
+  league/commonmark:  Denial of service via duplicate footnote definitions
+  The Footnote extension records one backref per footnote *reference* and then appends the **entire** backref list for **every** footnote *definition* block in the document, without ever de-duplicating or removing repeated definitions of the same label (`GatherFootnotesListener`, populated by `NumberFootnotesListener`). A document that references a single label N times and also supplies N duplicate `[^a]:` definitions of that label therefore produces **N × N** `FootnoteBackref` nodes, so output size, parse time, and peak memory are all **O(N²)**.
+
+  Reaching the vulnerable path requires `FootnoteExtension` to be registered on the `Environment`. This is opt-in, but is a commonly enabled GFM-style feature; no other non-default configuration is required. An unauthenticated attacker can expand a **~10 KB** request into a **~62 MB** HTML response, **~3 s** of CPU, and **~440 MB** of peak memory — enough to OOM-kill a default 128 MB PHP worker and deny service. Availability impact only; no confidentiality or integrity effect. **The Footnote extension was introduced in 1.5.0 (May 2020) with this backref logic present from the first commit, so all releases from 1.5.0 onward (including every 2.x through 2.8.x) are affected.**
+impacted_packages:
+  - purl: pkg:composer/league/commonmark
+    affected_versions: vers:composer/>=1.5.0|<2.9.0
+    fixed_versions: vers:composer/2.9.0
+    affected_packages:
+      - pkg:composer/league/commonmark@1.5.0
+      - pkg:composer/league/commonmark@1.5.1
+      - pkg:composer/league/commonmark@1.5.2
+      - pkg:composer/league/commonmark@1.5.3
+      - pkg:composer/league/commonmark@1.5.4
+      - pkg:composer/league/commonmark@1.5.5
+      - pkg:composer/league/commonmark@1.5.6
+      - pkg:composer/league/commonmark@1.5.7
+      - pkg:composer/league/commonmark@1.5.8
+      - pkg:composer/league/commonmark@1.6.0
+      - pkg:composer/league/commonmark@1.6.1
+      - pkg:composer/league/commonmark@1.6.2
+      - pkg:composer/league/commonmark@1.6.3
+      - pkg:composer/league/commonmark@1.6.4
+      - pkg:composer/league/commonmark@1.6.5
+      - pkg:composer/league/commonmark@1.6.6
+      - pkg:composer/league/commonmark@1.6.7
+      - pkg:composer/league/commonmark@2.0.0-beta1
+      - pkg:composer/league/commonmark@2.0.0-beta2
+      - pkg:composer/league/commonmark@2.0.0-beta3
+      - pkg:composer/league/commonmark@2.0.0-rc1
+      - pkg:composer/league/commonmark@2.0.0-rc2
+      - pkg:composer/league/commonmark@2.0.0
+      - pkg:composer/league/commonmark@2.0.1
+      - pkg:composer/league/commonmark@2.0.2
+      - pkg:composer/league/commonmark@2.0.3
+      - pkg:composer/league/commonmark@2.0.4
+      - pkg:composer/league/commonmark@2.1.0
+      - pkg:composer/league/commonmark@2.1.1
+      - pkg:composer/league/commonmark@2.1.2
+      - pkg:composer/league/commonmark@2.1.3
+      - pkg:composer/league/commonmark@2.2.0
+      - pkg:composer/league/commonmark@2.2.1
+      - pkg:composer/league/commonmark@2.2.2
+      - pkg:composer/league/commonmark@2.2.3
+      - pkg:composer/league/commonmark@2.2.4
+      - pkg:composer/league/commonmark@2.2.5
+      - pkg:composer/league/commonmark@2.3.0
+      - pkg:composer/league/commonmark@2.3.1
+      - pkg:composer/league/commonmark@2.3.2
+      - pkg:composer/league/commonmark@2.3.3
+      - pkg:composer/league/commonmark@2.3.4
+      - pkg:composer/league/commonmark@2.3.5
+      - pkg:composer/league/commonmark@2.3.6
+      - pkg:composer/league/commonmark@2.3.7
+      - pkg:composer/league/commonmark@2.3.8
+      - pkg:composer/league/commonmark@2.3.9
+      - pkg:composer/league/commonmark@2.4.0
+      - pkg:composer/league/commonmark@2.4.1
+      - pkg:composer/league/commonmark@2.4.2
+      - pkg:composer/league/commonmark@2.4.3
+      - pkg:composer/league/commonmark@2.4.4
+      - pkg:composer/league/commonmark@2.5.0
+      - pkg:composer/league/commonmark@2.5.1
+      - pkg:composer/league/commonmark@2.5.2
+      - pkg:composer/league/commonmark@2.5.3
+      - pkg:composer/league/commonmark@2.6.0
+      - pkg:composer/league/commonmark@2.6.1
+      - pkg:composer/league/commonmark@2.6.2
+      - pkg:composer/league/commonmark@2.7.0
+      - pkg:composer/league/commonmark@2.7.1
+      - pkg:composer/league/commonmark@2.8.0
+      - pkg:composer/league/commonmark@2.8.1
+      - pkg:composer/league/commonmark@2.8.2
+      - pkg:composer/league/commonmark@2.8.3
+    fixed_packages:
+      - pkg:composer/league/commonmark@2.9.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/thephpleague/commonmark
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/thephpleague/commonmark
+        commit: 66028124a17ba193da7b11cc3dfda92df21bfbf4
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-jfm3-95jq-q3rf.yml
+weaknesses:
+  - CWE-1035
+  - CWE-937
+  - CWE-407
+references:
+  - url: https://github.com/thephpleague/commonmark/commit/66028124a17ba193da7b11cc3dfda92df21bfbf4
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/releases/tag/2.9.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/security/advisories/GHSA-jfm3-95jq-q3rf
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-jfm3-95jq-q3rf
+    reference_type:
+    reference_id: GHSA-jfm3-95jq-q3rf
+exploits: []
+status: Published
+date_published: '2026-08-06 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

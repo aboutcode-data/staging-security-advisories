@@ -1,0 +1,205 @@
+advisory_id: GHSA-c7r6-vx3h-w5g2
+datasource_id: github_osv/GHSA-c7r6-vx3h-w5g2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c7r6-vx3h-w5g2/GHSA-c7r6-vx3h-w5g2.json
+aliases:
+  - CVE-2026-84374
+summary: |
+  Laravel Excel writes exports outside the configured filesystem disk when given a caller-controlled path
+  ### Summary
+
+  `Excel::store()` resolved the destination path against the process working
+  directory rather than the configured filesystem disk. When that path resolved to
+  an existing file, the export was written straight to it with `fopen()`,
+  bypassing the disk entirely. An application that passes a user-controlled value
+  as the export path could therefore be made to overwrite an arbitrary existing
+  file that the PHP process can write to, with content the user controls.
+
+  ### Details
+
+  `Maatwebsite\Excel\Files\Disk::copy()` contained two paths:
+
+  ```php
+  if (realpath($destination)) {
+      $tempStream = fopen($destination, 'rb+');
+      $success    = stream_copy_to_stream($readStream, $tempStream) !== false;
+  } else {
+      $success = $this->put($destination, $readStream);
+  }
+  ```
+
+  `$destination` is the `$filePath` argument given to `Excel::store()`,
+  `$export->store()` or `->storeExcel()`. `realpath()` resolves it against the
+  **current working directory** — `public/` for a typical web request — not
+  against the disk root. On a hit, the write went directly to the filesystem and
+  never reached Flysystem, which would otherwise have rejected `../` traversal and
+  confined absolute paths to the disk root. The disk argument was effectively
+  ignored for those paths, including for remote disks such as S3.
+
+  Two consequences follow:
+
+  * the destination could be any existing file the PHP process can write, in or
+    out of the disk root;
+  * the stream was opened `'rb+'`, which does not truncate, so a shorter export
+    left trailing bytes of the previous file behind.
+
+  Because the file must already exist, the primitive is an **overwrite** rather
+  than an arbitrary file creation. Overwriting a PHP file that is reachable by the
+  web server (for example a front controller or a cached view) turns
+  attacker-controlled row content into code execution, since CSV and HTML writers
+  emit cell values verbatim. Passing an explicit writer type to `store()` bypasses
+  the extension-based type detection that would otherwise reject a `.php` target.
+
+  Exploitation requires the **application** to pass an unsanitized, user-controlled
+  value as the export path. Applications that pass a fixed or server-derived path
+  are not affected.
+
+  ### Impact
+
+  Arbitrary overwrite of existing files writable by the PHP process, with
+  partially attacker-controlled content, leading to remote code execution where
+  the overwritten file is executed by the web server.
+
+  ### Patches
+
+  Fixed in **3.1.70**. `Disk::copy()` now always writes through the configured
+  filesystem disk, so Flysystem enforces the disk root for every export.
+
+  Note the behaviour change: passing an absolute path to `store()` previously
+  wrote to that path once the file existed. Paths now always resolve relative to
+  the disk root. Applications that relied on that should configure a disk rooted
+  at the target location.
+
+  ### Workarounds
+
+  For anyone unable to upgrade, validate the path before passing it to `store()` —
+  reject absolute paths and any `..` segment, or derive the filename server-side
+  and never build it from request input:
+
+  ```php
+  $name = basename($request->input('filename'));   // strips any directory part
+  Excel::store($export, 'exports/' . $name, 'local');
+  ```
+
+  ### Credit
+
+  Reported responsibly by @seck19 via the contact address in `SECURITY.md`.
+impacted_packages:
+  - purl: pkg:composer/maatwebsite/excel
+    affected_versions: vers:composer/>=3.1.8|<3.1.70
+    fixed_versions: vers:composer/3.1.70
+    affected_packages:
+      - pkg:composer/maatwebsite/excel@3.1.8
+      - pkg:composer/maatwebsite/excel@3.1.9
+      - pkg:composer/maatwebsite/excel@3.1.10
+      - pkg:composer/maatwebsite/excel@3.1.11
+      - pkg:composer/maatwebsite/excel@3.1.12
+      - pkg:composer/maatwebsite/excel@3.1.13
+      - pkg:composer/maatwebsite/excel@3.1.14
+      - pkg:composer/maatwebsite/excel@3.1.15
+      - pkg:composer/maatwebsite/excel@3.1.16
+      - pkg:composer/maatwebsite/excel@3.1.17
+      - pkg:composer/maatwebsite/excel@3.1.18
+      - pkg:composer/maatwebsite/excel@3.1.19
+      - pkg:composer/maatwebsite/excel@3.1.20
+      - pkg:composer/maatwebsite/excel@3.1.21
+      - pkg:composer/maatwebsite/excel@3.1.22
+      - pkg:composer/maatwebsite/excel@3.1.23
+      - pkg:composer/maatwebsite/excel@3.1.24
+      - pkg:composer/maatwebsite/excel@3.1.25
+      - pkg:composer/maatwebsite/excel@3.1.26
+      - pkg:composer/maatwebsite/excel@3.1.27
+      - pkg:composer/maatwebsite/excel@3.1.28
+      - pkg:composer/maatwebsite/excel@3.1.29
+      - pkg:composer/maatwebsite/excel@3.1.30
+      - pkg:composer/maatwebsite/excel@3.1.31
+      - pkg:composer/maatwebsite/excel@3.1.32
+      - pkg:composer/maatwebsite/excel@3.1.33
+      - pkg:composer/maatwebsite/excel@3.1.34
+      - pkg:composer/maatwebsite/excel@3.1.35
+      - pkg:composer/maatwebsite/excel@3.1.36
+      - pkg:composer/maatwebsite/excel@3.1.37
+      - pkg:composer/maatwebsite/excel@3.1.38
+      - pkg:composer/maatwebsite/excel@3.1.39
+      - pkg:composer/maatwebsite/excel@3.1.40
+      - pkg:composer/maatwebsite/excel@3.1.41
+      - pkg:composer/maatwebsite/excel@3.1.42
+      - pkg:composer/maatwebsite/excel@3.1.43
+      - pkg:composer/maatwebsite/excel@3.1.44
+      - pkg:composer/maatwebsite/excel@3.1.45
+      - pkg:composer/maatwebsite/excel@3.1.46
+      - pkg:composer/maatwebsite/excel@3.1.47
+      - pkg:composer/maatwebsite/excel@3.1.48
+      - pkg:composer/maatwebsite/excel@3.1.49
+      - pkg:composer/maatwebsite/excel@3.1.50
+      - pkg:composer/maatwebsite/excel@3.1.51
+      - pkg:composer/maatwebsite/excel@3.1.52
+      - pkg:composer/maatwebsite/excel@3.1.53
+      - pkg:composer/maatwebsite/excel@3.1.54
+      - pkg:composer/maatwebsite/excel@3.1.55
+      - pkg:composer/maatwebsite/excel@3.1.56
+      - pkg:composer/maatwebsite/excel@3.1.57
+      - pkg:composer/maatwebsite/excel@3.1.58
+      - pkg:composer/maatwebsite/excel@3.1.59
+      - pkg:composer/maatwebsite/excel@3.1.60
+      - pkg:composer/maatwebsite/excel@3.1.61
+      - pkg:composer/maatwebsite/excel@3.1.62
+      - pkg:composer/maatwebsite/excel@3.1.63
+      - pkg:composer/maatwebsite/excel@3.1.64
+      - pkg:composer/maatwebsite/excel@3.1.65
+      - pkg:composer/maatwebsite/excel@3.1.66
+      - pkg:composer/maatwebsite/excel@3.1.67
+      - pkg:composer/maatwebsite/excel@3.1.68
+      - pkg:composer/maatwebsite/excel@3.1.69
+    fixed_packages:
+      - pkg:composer/maatwebsite/excel@3.1.70
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/spartnernl/laravel-excel
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/spartnernl/laravel-excel
+        commit: b5cafdfcf7ec63924e83303763be8fcae340f70b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-c7r6-vx3h-w5g2/GHSA-c7r6-vx3h-w5g2.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-73
+references:
+  - url: https://github.com/SpartnerNL/Laravel-Excel
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpartnerNL/Laravel-Excel/commit/b5cafdfcf7ec63924e83303763be8fcae340f70b
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpartnerNL/Laravel-Excel/releases/tag/3.1.70
+    reference_type:
+    reference_id:
+  - url: https://github.com/SpartnerNL/Laravel-Excel/security/advisories/GHSA-c7r6-vx3h-w5g2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-84374
+    reference_type:
+    reference_id: CVE-2026-84374
+exploits: []
+status: Published
+date_published: '2026-09-08 20:40:47+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

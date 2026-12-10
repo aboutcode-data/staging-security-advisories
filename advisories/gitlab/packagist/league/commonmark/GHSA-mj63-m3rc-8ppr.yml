@@ -1,0 +1,104 @@
+advisory_id: packagist/league/commonmark/GHSA-mj63-m3rc-8ppr
+datasource_id: gitlab/packagist/league/commonmark/GHSA-mj63-m3rc-8ppr
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-mj63-m3rc-8ppr.yml
+aliases:
+  - GHSA-mj63-m3rc-8ppr
+summary: |
+  league/commonmark: Denial of service via deeply nested XML output
+  `XmlRenderer` pretty-prints XML by emitting depth-proportional indentation whitespace for **every** opening and closing tag. For a tree of depth n, the indentation alone sums to **O(n²)** bytes of output (and corresponding memory), reachable through `MarkdownToXmlConverter` — e.g. `str_repeat('> ', $depth) . "x\n"`, a single line of nested blockquotes — or through a direct `XmlRenderer::renderDocument()` call on an attacker-influenced AST.
+
+  This affects applications that convert untrusted Markdown to XML, which is an **opt-in** output path. The parser's `max_nesting_level` bounds the depth of *parser-created* trees, but its default is high enough to reach damaging sizes, can be raised by the host application, and does not constrain custom or programmatically built ASTs handed straight to the renderer. The result is a memory / output-size amplification rather than a hard crash, which is why this issue is rated **Medium** rather than High. No confidentiality or integrity impact. XML rendering was introduced in 2.0.0 (first shipped in 2.0.0-beta1, June 2021) and has emitted depth-proportional indentation ever since, so all 2.x releases are affected (verified against 2.8.x, clean upstream `1902f60f`). 1.x has no XML renderer and is not affected.
+impacted_packages:
+  - purl: pkg:composer/league/commonmark
+    affected_versions: vers:composer/>=2.0.0|<2.9.0
+    fixed_versions: vers:composer/2.9.0
+    affected_packages:
+      - pkg:composer/league/commonmark@2.0.0
+      - pkg:composer/league/commonmark@2.0.1
+      - pkg:composer/league/commonmark@2.0.2
+      - pkg:composer/league/commonmark@2.0.3
+      - pkg:composer/league/commonmark@2.0.4
+      - pkg:composer/league/commonmark@2.1.0
+      - pkg:composer/league/commonmark@2.1.1
+      - pkg:composer/league/commonmark@2.1.2
+      - pkg:composer/league/commonmark@2.1.3
+      - pkg:composer/league/commonmark@2.2.0
+      - pkg:composer/league/commonmark@2.2.1
+      - pkg:composer/league/commonmark@2.2.2
+      - pkg:composer/league/commonmark@2.2.3
+      - pkg:composer/league/commonmark@2.2.4
+      - pkg:composer/league/commonmark@2.2.5
+      - pkg:composer/league/commonmark@2.3.0
+      - pkg:composer/league/commonmark@2.3.1
+      - pkg:composer/league/commonmark@2.3.2
+      - pkg:composer/league/commonmark@2.3.3
+      - pkg:composer/league/commonmark@2.3.4
+      - pkg:composer/league/commonmark@2.3.5
+      - pkg:composer/league/commonmark@2.3.6
+      - pkg:composer/league/commonmark@2.3.7
+      - pkg:composer/league/commonmark@2.3.8
+      - pkg:composer/league/commonmark@2.3.9
+      - pkg:composer/league/commonmark@2.4.0
+      - pkg:composer/league/commonmark@2.4.1
+      - pkg:composer/league/commonmark@2.4.2
+      - pkg:composer/league/commonmark@2.4.3
+      - pkg:composer/league/commonmark@2.4.4
+      - pkg:composer/league/commonmark@2.5.0
+      - pkg:composer/league/commonmark@2.5.1
+      - pkg:composer/league/commonmark@2.5.2
+      - pkg:composer/league/commonmark@2.5.3
+      - pkg:composer/league/commonmark@2.6.0
+      - pkg:composer/league/commonmark@2.6.1
+      - pkg:composer/league/commonmark@2.6.2
+      - pkg:composer/league/commonmark@2.7.0
+      - pkg:composer/league/commonmark@2.7.1
+      - pkg:composer/league/commonmark@2.8.0
+      - pkg:composer/league/commonmark@2.8.1
+      - pkg:composer/league/commonmark@2.8.2
+      - pkg:composer/league/commonmark@2.8.3
+    fixed_packages:
+      - pkg:composer/league/commonmark@2.9.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/thephpleague/commonmark
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/thephpleague/commonmark
+        commit: b5ac8c3947ca81844e85a09c7e0a5b4148bde2e1
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/packagist/league/commonmark/GHSA-mj63-m3rc-8ppr.yml
+weaknesses:
+  - CWE-405
+  - CWE-1035
+  - CWE-937
+references:
+  - url: https://github.com/thephpleague/commonmark/commit/b5ac8c3947ca81844e85a09c7e0a5b4148bde2e1
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/releases/tag/2.9.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/thephpleague/commonmark/security/advisories/GHSA-mj63-m3rc-8ppr
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-mj63-m3rc-8ppr
+    reference_type:
+    reference_id: GHSA-mj63-m3rc-8ppr
+exploits: []
+status: Published
+date_published: '2026-08-06 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,108 @@
+advisory_id: GHSA-jxfw-x594-9x9m
+datasource_id: github_osv/GHSA-jxfw-x594-9x9m
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jxfw-x594-9x9m/GHSA-jxfw-x594-9x9m.json
+aliases:
+  - CVE-2026-15603
+summary: |
+  morgan vulnerable to Log Forging via unescaped Unicode line separators
+  ### Impact
+
+  Morgan writes attacker-controlled request data to the access log through its tokens. The 1.11.0 fix neutralizes C0 control characters, DEL, and backslash, but it does not escape the Unicode line separators `U+0085` (NEL), `U+2028` (LINE SEPARATOR), or `U+2029` (PARAGRAPH SEPARATOR). These code points are reachable through several tokens, including the request URL (`:url`), request headers such as `:user-agent` and `:referrer`, arbitrary `:req[header]` values, and the Basic auth username (`:remote-user`). NEL is valid `obs-text` in HTTP header values, so an attacker can place it in an ordinary request header.
+
+  When such a value is logged, the raw code points survive into the emitted access-log record, and downstream ECMAScript-aware or Unicode-aware log processing splits the single physical record into multiple logical records. This allows an attacker to forge log entries. The built-in `combined`, `common`, `default`, and `short` formats are affected, as well as any custom format. This is an incomplete fix of CVE-2026-5078.
+
+  ### Patches
+
+  Users should upgrade to version 1.12.0.
+
+  ### Workarounds
+
+  None. The affected values include the request URL and request headers, which are core to access logging, so there is no practical format-based mitigation. Upgrade to 1.12.0.
+impacted_packages:
+  - purl: pkg:npm/morgan
+    affected_versions: vers:npm/<1.12.0
+    fixed_versions: vers:npm/1.12.0
+    affected_packages:
+      - pkg:npm/morgan@1.0.0
+      - pkg:npm/morgan@1.0.1
+      - pkg:npm/morgan@1.1.0
+      - pkg:npm/morgan@1.1.1
+      - pkg:npm/morgan@1.2.0
+      - pkg:npm/morgan@1.2.1
+      - pkg:npm/morgan@1.2.2
+      - pkg:npm/morgan@1.2.3
+      - pkg:npm/morgan@1.3.0
+      - pkg:npm/morgan@1.3.1
+      - pkg:npm/morgan@1.3.2
+      - pkg:npm/morgan@1.4.0
+      - pkg:npm/morgan@1.4.1
+      - pkg:npm/morgan@1.5.0
+      - pkg:npm/morgan@1.5.1
+      - pkg:npm/morgan@1.5.2
+      - pkg:npm/morgan@1.5.3
+      - pkg:npm/morgan@1.6.0
+      - pkg:npm/morgan@1.6.1
+      - pkg:npm/morgan@1.7.0
+      - pkg:npm/morgan@1.8.0
+      - pkg:npm/morgan@1.8.1
+      - pkg:npm/morgan@1.8.2
+      - pkg:npm/morgan@1.9.0
+      - pkg:npm/morgan@1.9.1
+      - pkg:npm/morgan@1.10.0
+      - pkg:npm/morgan@1.10.1
+      - pkg:npm/morgan@1.11.0
+    fixed_packages:
+      - pkg:npm/morgan@1.12.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/expressjs/morgan
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/expressjs/morgan
+        commit: fbf93833186920cc39bb19b247e4a86b61bef4fe
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jxfw-x594-9x9m/GHSA-jxfw-x594-9x9m.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-117
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/expressjs/morgan
+    reference_type:
+    reference_id:
+  - url: https://github.com/expressjs/morgan/commit/fbf93833186920cc39bb19b247e4a86b61bef4fe
+    reference_type:
+    reference_id:
+  - url: https://github.com/expressjs/morgan/releases/tag/1.12.0
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-15603
+    reference_type:
+    reference_id: CVE-2026-15603
+  - url: https://github.com/expressjs/morgan/security/advisories/GHSA-jxfw-x594-9x9m
+    reference_type: other
+    reference_id: GHSA-jxfw-x594-9x9m
+exploits: []
+status: Published
+date_published: '2026-09-08 21:28:26+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

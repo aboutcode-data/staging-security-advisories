@@ -1,0 +1,140 @@
+advisory_id: GHSA-2wm5-q62r-hmrv
+datasource_id: github_osv/GHSA-2wm5-q62r-hmrv
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-2wm5-q62r-hmrv/GHSA-2wm5-q62r-hmrv.json
+aliases:
+  - CVE-2026-85062
+summary: |
+  Colord: Slow rejection of oversized malformed color strings
+  ### Impact
+
+  `colord`'s CSS color string matchers described a number as `([+-]?\d*\.?\d+)`. In that form `\d*` and `\d+` can match the same digits, so a run of *n* digits can be divided between them in O(n²) ways, and rejecting an input retries every division. Parsing is synchronous and uninterruptible, so a long malformed color string blocks the thread:
+
+  | input | time to reject |
+  | --- | --- |
+  | 16 KB | 224 ms |
+  | 64 KB | 4.4 s |
+  | 128 KB | 18.5 s |
+
+  Reachable through `colord()` and `getFormat()`, and through any method that accepts a color string — including `isEqual()`, `mix()` and `contrast()`. The affected matchers are `parseRgbaString` and `parseHslaString` (built in) and `parseHwbaString`, `parseLchaString`, `parseCmykaString` (plugins).
+
+  Growth is polynomial, not exponential — multi-kilobyte payloads are required for a noticeable stall.
+
+  ### Who is affected
+
+  Applications that pass attacker-controlled strings of unbounded length to `colord()` — for example a server validating a color taken from a request body, JSON field, or uploaded stylesheet. `colord` applies no length limit before matching.
+
+  Typical client-side use with short input is not meaningfully affected.
+
+  ### Patches
+
+  Fixed in **2.9.4**. The number is now written as `([+-]?(?:\d*\.\d+|\d+))`, which accepts exactly the same syntax but leaves only one way to match it, making rejection linear — 1 MB of input is rejected in ~5 ms.
+
+  ### Workarounds
+
+  Reject or truncate color strings longer than a sane limit (e.g. 100 characters) before passing them to `colord`.
+impacted_packages:
+  - purl: pkg:npm/colord
+    affected_versions: vers:npm/<2.9.4
+    fixed_versions: vers:npm/2.9.4
+    affected_packages:
+      - pkg:npm/colord@0.0.0
+      - pkg:npm/colord@0.1.0
+      - pkg:npm/colord@0.3.0
+      - pkg:npm/colord@0.4.0
+      - pkg:npm/colord@0.5.0
+      - pkg:npm/colord@0.5.1
+      - pkg:npm/colord@0.5.2
+      - pkg:npm/colord@0.5.3
+      - pkg:npm/colord@0.5.4
+      - pkg:npm/colord@0.6.0
+      - pkg:npm/colord@0.6.1
+      - pkg:npm/colord@0.6.2
+      - pkg:npm/colord@0.7.0
+      - pkg:npm/colord@0.8.0
+      - pkg:npm/colord@0.9.0
+      - pkg:npm/colord@0.9.1
+      - pkg:npm/colord@0.9.2
+      - pkg:npm/colord@0.9.3
+      - pkg:npm/colord@0.10.0
+      - pkg:npm/colord@0.10.1
+      - pkg:npm/colord@0.10.2
+      - pkg:npm/colord@1.0.0
+      - pkg:npm/colord@1.1.0
+      - pkg:npm/colord@1.1.1
+      - pkg:npm/colord@1.2.0
+      - pkg:npm/colord@1.2.1
+      - pkg:npm/colord@1.3.0
+      - pkg:npm/colord@1.3.1
+      - pkg:npm/colord@1.4.0
+      - pkg:npm/colord@1.4.1
+      - pkg:npm/colord@1.5.0
+      - pkg:npm/colord@1.6.0
+      - pkg:npm/colord@1.7.0
+      - pkg:npm/colord@1.7.1
+      - pkg:npm/colord@1.7.2
+      - pkg:npm/colord@2.0.0
+      - pkg:npm/colord@2.0.1
+      - pkg:npm/colord@2.1.0
+      - pkg:npm/colord@2.2.0
+      - pkg:npm/colord@2.3.0
+      - pkg:npm/colord@2.4.0
+      - pkg:npm/colord@2.5.0
+      - pkg:npm/colord@2.6.0
+      - pkg:npm/colord@2.7.0
+      - pkg:npm/colord@2.8.0
+      - pkg:npm/colord@2.9.0
+      - pkg:npm/colord@2.9.1
+      - pkg:npm/colord@2.9.2
+      - pkg:npm/colord@2.9.3
+    fixed_packages:
+      - pkg:npm/colord@2.9.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/omgovich/colord
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/omgovich/colord
+        commit: 87018089515ed66a85b1a95c3c7c3fd69a25bac2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-2wm5-q62r-hmrv/GHSA-2wm5-q62r-hmrv.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+references:
+  - url: https://github.com/omgovich/colord
+    reference_type:
+    reference_id:
+  - url: https://github.com/omgovich/colord/commit/87018089515ed66a85b1a95c3c7c3fd69a25bac2
+    reference_type:
+    reference_id:
+  - url: https://github.com/omgovich/colord/pull/141
+    reference_type:
+    reference_id:
+  - url: https://github.com/omgovich/colord/security/advisories/GHSA-2wm5-q62r-hmrv
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-85062
+    reference_type:
+    reference_id: CVE-2026-85062
+exploits: []
+status: Published
+date_published: '2026-09-08 20:51:57+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'
