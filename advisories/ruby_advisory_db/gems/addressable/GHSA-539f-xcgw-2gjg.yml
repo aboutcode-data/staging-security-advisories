@@ -1,0 +1,112 @@
+advisory_id: gems/addressable/GHSA-539f-xcgw-2gjg
+datasource_id: ruby_advisory_db/gems/addressable/GHSA-539f-xcgw-2gjg
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/addressable/GHSA-539f-xcgw-2gjg.yml
+aliases:
+  - GHSA-539f-xcgw-2gjg
+summary: |
+  Addressable display_uri can show misleading hosts containing bidi and invisible characters
+  Addressable::IDNA.to_unicode decodes Punycode labels (labels beginning
+  with xn--) that contain characters which change how text is displayed
+  without being visible themselves. These include bidirectional controls
+  such as U+202E RIGHT-TO-LEFT OVERRIDE and U+2066–U+2069, zero-width
+  characters, and other invisible format characters.
+  Addressable::URI#display_uri uses to_unicode, so it can display a
+  host whose characters appear reordered or which looks identical to
+  a different host. For example, the host of http://xn--abcmoc-dm0c.com/
+  is displayed as abc, U+202E, moc.com, and the override makes
+  everything after abc render right to left.
+
+  Parsing, host, normalized_host and any connection made from the URI
+  are not affected. Only the displayed form is. Applications that
+  show display_uri to users (link previews, chat and email clients,
+  admin interfaces) can be used to make a malicious domain look
+  like a trusted one.
+
+  In the pure-Ruby IDNA implementation, all such characters are
+  decoded, including those that IDNA's nameprep profile prohibits.
+  In the native IDNA implementation, used when libidn and the idn-ruby
+  gem are installed, libidn rejects most of them, but not characters
+  added to Unicode after version 3.2, such as U+061C and U+2066–U+2069.
+
+  ## Credits
+
+  Reported by @andrewstellman.
+impacted_packages:
+  - purl: pkg:gem/addressable
+    affected_versions: vers:gem/>=2.0.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/addressable@2.0.0
+      - pkg:gem/addressable@2.0.1
+      - pkg:gem/addressable@2.0.2
+      - pkg:gem/addressable@2.1.0
+      - pkg:gem/addressable@2.1.1
+      - pkg:gem/addressable@2.1.2
+      - pkg:gem/addressable@2.2.0
+      - pkg:gem/addressable@2.2.1
+      - pkg:gem/addressable@2.2.2
+      - pkg:gem/addressable@2.2.3
+      - pkg:gem/addressable@2.2.4
+      - pkg:gem/addressable@2.2.5
+      - pkg:gem/addressable@2.2.6
+      - pkg:gem/addressable@2.2.7
+      - pkg:gem/addressable@2.2.8
+      - pkg:gem/addressable@2.3.2
+      - pkg:gem/addressable@2.3.3
+      - pkg:gem/addressable@2.3.4
+      - pkg:gem/addressable@2.3.5
+      - pkg:gem/addressable@2.3.6
+      - pkg:gem/addressable@2.3.7
+      - pkg:gem/addressable@2.3.8
+      - pkg:gem/addressable@2.4.0
+      - pkg:gem/addressable@2.5.0
+      - pkg:gem/addressable@2.5.1
+      - pkg:gem/addressable@2.5.2
+      - pkg:gem/addressable@2.6.0
+      - pkg:gem/addressable@2.7.0
+      - pkg:gem/addressable@2.8.0
+      - pkg:gem/addressable@2.8.1
+      - pkg:gem/addressable@2.8.2
+      - pkg:gem/addressable@2.8.3
+      - pkg:gem/addressable@2.8.4
+      - pkg:gem/addressable@2.8.5
+      - pkg:gem/addressable@2.8.6
+      - pkg:gem/addressable@2.8.7
+      - pkg:gem/addressable@2.8.8
+      - pkg:gem/addressable@2.8.9
+      - pkg:gem/addressable@2.8.10
+      - pkg:gem/addressable@2.9.0
+      - pkg:gem/addressable@2.9.1
+      - pkg:gem/addressable@2.9.2
+      - pkg:gem/addressable@2.10.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/addressable
+    affected_versions:
+    fixed_versions: vers:gem/>=2.9.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/addressable@2.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.1'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sporkmonger/addressable/security/advisories/GHSA-539f-xcgw-2gjg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

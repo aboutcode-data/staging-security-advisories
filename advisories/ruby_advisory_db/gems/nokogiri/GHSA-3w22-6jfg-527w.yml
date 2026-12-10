@@ -1,0 +1,68 @@
+advisory_id: gems/nokogiri/GHSA-3w22-6jfg-527w
+datasource_id: ruby_advisory_db/gems/nokogiri/GHSA-3w22-6jfg-527w
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/nokogiri/GHSA-3w22-6jfg-527w.yml
+aliases:
+  - GHSA-3w22-6jfg-527w
+summary: |
+  Use-After-Free in Nokogiri when replacing an attribute value
+  ### Summary
+
+  Nokogiri's CRuby native extension could leave a Ruby wrapper pointing to freed
+  memory when replacing the value of an existing XML attribute via
+  `Nokogiri::XML::Node#[]=` or `Nokogiri::XML::Node#lang=`. If Ruby code had
+  already accessed the attribute's child nodes, replacing the value could free
+  those native child nodes while their wrappers remained reachable. Using one of
+  those child nodes afterwards could cause an invalid read and a possible
+  segfault.
+
+  This is the same class of issue as
+  [GHSA-phwj-rprq-35pp](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-phwj-rprq-35pp),
+  which was fixed for `Attr#value=` in Nokogiri 1.19.4.
+
+  Nokogiri 1.19.5 preserves all already-wrapped attribute child nodes before
+  replacing the attribute value.
+
+  JRuby is not affected.
+
+  ### Severity
+
+  The Nokogiri maintainers have evaluated this as low severity. Reaching it
+  requires an unusual API-usage pattern that does not arise during normal use.
+  The application must directly access an attribute's child nodes and then
+  replace that same attribute's value via `Node#[]=` or `Node#lang=`. Nokogiri
+  1.19.5 makes this pattern safe with no change to the public API.
+
+  ### Mitigation
+
+  Upgrade to Nokogiri 1.19.5 or later.
+
+  As a workaround, avoid accessing attribute child nodes directly via
+  `Attr#children` or similar before replacing the same attribute's value.
+
+  ### Credit
+
+  This issue was responsibly reported by zx (@manus-pi).
+impacted_packages:
+  - purl: pkg:gem/nokogiri
+    affected_versions:
+    fixed_versions: vers:gem/>=1.19.5
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/nokogiri@1.19.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-3w22-6jfg-527w
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-02 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

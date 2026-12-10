@@ -1,0 +1,147 @@
+advisory_id: GHSA-9jgg-88mc-972h
+datasource_id: react_fix_commits/GHSA-9jgg-88mc-972h
+datasource_url: https://github.com/facebook/react
+aliases: []
+summary: |
+  de5defec67565f1913a6a0ee469057f6e78a164c:[DevTools] Upgrade webpack-dev-server to 5 (#38209)
+
+  ## Summary
+
+  webpack-dev-server@4.15 is affected by GHSA-9jgg-88mc-972h,
+  GHSA-4v9v-hfq4-rm2v, GHSA-79cf-xcqc-c78w, GHSA-mx8g-39q3-5c79,
+  GHSA-f5vj-f2hx-8m93 and GHSA-m28w-2pqf-7qgj. It also pins vulnerable
+  express 4.21, webpack-dev-middleware 5, http-proxy-middleware 2.0.6,
+  path-to-regexp, qs, body-parser, cookie and others. 5.2.7 has no known
+  advisories and still supports Node 20. 6.x requires Node >= 22.15.
+
+  Only react-devtools-shell runs a dev server. The extensions and inline
+  packages listed webpack-dev-server but never used it, so it's removed
+  there. Both shell server configs pass the v5 options schema unchanged.
+
+  sockjs (used by webpack-dev-server) depends on uuid@^8. uuid < 11.1.1 is
+  affected by GHSA-w5hq-g745-h8pq, which only matters for v3/v5/v6 with a
+  buffer argument; sockjs only calls v4(). A root resolution moves it to
+  uuid@11, which keeps the CommonJS build and the v4 API.
+
+  Supersedes Dependabot #37111 (closed).
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  Constructed `WebpackDevServer` with both of the shell's option objects
+  from `webpack-server.js` against v5. That runs its options-schema
+  validation without listening, and both pass unchanged. I also ran the
+  shell server locally (below).
+
+  ### Screenshots
+
+  I started the shell's `webpack-server.js` on webpack-dev-server 5.2.7,
+  with `open` turned off so it doesn't open a browser tab. Both dev
+  servers come up and compile:
+
+  ```text
+  <i> [webpack-dev-server] Project is running at:
+  <i> [webpack-dev-server] Loopback: http://localhost:8181/, http://[::1]:8181/
+  <i> [webpack-dev-server] Content not from webpack is served from 'packages/react-devtools-shell/public' directory
+  <i> [webpack-dev-server] Project is running at:
+  <i> [webpack-dev-server] Loopback: http://localhost:8080/, http://[::1]:8080/
+  <i> [webpack-dev-server] Content not from webpack is served from 'packages/react-devtools-shell' directory
+  webpack 5.82.1 compiled successfully in 4698 ms
+  webpack 5.82.1 compiled successfully in 5063 ms
+  ```
+
+  The shell page served by them, with DevTools connected:
+
+  <img width="900" alt="08-wds-shell"
+  src="https://github.com/user-attachments/assets/77745236-90af-4dc4-b3c4-a003b1f734ec"
+  />
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both).
+  5404c7e735e29c8dff5bed45edd6d04231c26d59:[DevTools] Upgrade webpack-dev-server to 5
+
+  webpack-dev-server@4.15 is affected by GHSA-9jgg-88mc-972h,
+  GHSA-4v9v-hfq4-rm2v, GHSA-79cf-xcqc-c78w, GHSA-mx8g-39q3-5c79,
+  GHSA-f5vj-f2hx-8m93 and GHSA-m28w-2pqf-7qgj. It also pins vulnerable express 4.21,
+  webpack-dev-middleware 5, http-proxy-middleware 2.0.6, path-to-regexp, qs,
+  body-parser, cookie and others. 5.2.7 has no known advisories and still
+  supports Node 20. 6.x requires Node >= 22.15.
+
+  Only react-devtools-shell runs a dev server. The extensions and inline
+  packages listed webpack-dev-server but never used it, so it's removed there.
+  Both shell server configs pass the v5 options schema unchanged.
+
+  sockjs (used by webpack-dev-server) depends on uuid@^8. uuid < 11.1.1 is
+  affected by GHSA-w5hq-g745-h8pq, which only matters for v3/v5/v6 with a
+  buffer argument; sockjs only calls v4(). A root resolution moves it to
+  uuid@11, which keeps the CommonJS build and the v4 API.
+impacted_packages:
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 5404c7e735e29c8dff5bed45edd6d04231c26d59
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: de5defec67565f1913a6a0ee469057f6e78a164c
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 5404c7e735e29c8dff5bed45edd6d04231c26d59
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: de5defec67565f1913a6a0ee469057f6e78a164c
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/facebook/react/tree/5404c7e735e29c8dff5bed45edd6d04231c26d59
+    reference_type: commit
+    reference_id: 5404c7e735e29c8dff5bed45edd6d04231c26d59
+  - url: https://github.com/facebook/react/tree/de5defec67565f1913a6a0ee469057f6e78a164c
+    reference_type: commit
+    reference_id: de5defec67565f1913a6a0ee469057f6e78a164c
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

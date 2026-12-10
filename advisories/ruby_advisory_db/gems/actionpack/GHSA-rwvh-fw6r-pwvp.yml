@@ -1,0 +1,63 @@
+advisory_id: gems/actionpack/GHSA-rwvh-fw6r-pwvp
+datasource_id: ruby_advisory_db/gems/actionpack/GHSA-rwvh-fw6r-pwvp
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/actionpack/GHSA-rwvh-fw6r-pwvp.yml
+aliases:
+  - GHSA-rwvh-fw6r-pwvp
+summary: |
+  Possible DoS vulnerability in Action Controller Live streaming
+  ### Impact
+
+  `ActionController::Live::Buffer#close` pushes its end-of-stream marker onto
+  the response's bounded queue while it holds the buffer's monitor. When the
+  client has stopped reading and the queue is full, the push blocks, and
+  `Buffer#abort`, which runs when the client disconnects or a write times out,
+  waits indefinitely for the same monitor. Each such response could permanently
+  hold a web server thread and its `ActionController::Live` thread, possibly
+  resulting in a DoS vulnerability through thread exhaustion.
+
+  Applications that stream responses with `ActionController::Live`, including
+  `send_stream`, are affected. Applications that serve large files through
+  Active Storage proxy mode are exposed to unauthenticated clients.
+
+  ### Releases
+
+  The fixed releases are available at the normal locations.
+
+  Patches for those who cannot upgrade at once:
+  - 8.1:
+    https://github.com/rails/rails/commit/ccbfc09690fef05fdd2a9969c917a71b92cc98fc.patch
+  - 8.0:
+    https://github.com/rails/rails/commit/27ad18ed5900dee28ba20e9c6fc718ff751fa215.patch
+
+  ### Credit
+
+  This issue was found by the Anthropic OSS Scanner (ANT-2026-LDFW5N2T).
+impacted_packages:
+  - purl: pkg:gem/actionpack
+    affected_versions:
+    fixed_versions: vers:gem/>=8.1.4.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/actionpack@8.1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/rails/rails/security/advisories/GHSA-rwvh-fw6r-pwvp
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-04 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,59 @@
+advisory_id: gems/crass/GHSA-pq4g-8rxf-4g29
+datasource_id: ruby_advisory_db/gems/crass/GHSA-pq4g-8rxf-4g29
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/crass/GHSA-pq4g-8rxf-4g29.yml
+aliases:
+  - CVE-2026-116695
+  - GHSA-pq4g-8rxf-4g29
+summary: |
+  Incorrect tokenization of bad URLs enables CSS sanitizer bypass
+  ## Summary
+
+  Crass's tokenizer didn't terminate a bad URL token at a ) that followed
+  an escaped backslash (\\). As a result, Crass consumed more input as
+  part of the bad URL than a spec-compliant browser does. CSS sanitizers
+  that parse untrusted CSS with Crass and re-emit it could be tricked
+  into passing through declarations, style rules, or at-rules (including
+  @import) that the sanitizer would otherwise have removed, but that
+  a browser would then parse and apply.
+
+  ## Impact
+
+  Crass by itself only mis-tokenizes input. The security impact is on
+  CSS sanitizers that use Crass to make allow/deny decisions and then
+  re-serialize the CSS. Exploitation requires a sanitizer that doesn't
+  reject bad URL tokens wherever they occur. Confirmed examples:
+
+  - Sanitize (all versions through 7.0.0): Sanitize::CSS.properties,
+    style attributes, Sanitize::CSS.stylesheet, and <style> elements.
+  - Loofah (Loofah::HTML5::Scrub.scrub_css, used for style attributes),
+    and therefore rails-html-sanitizer (sanitize_css, and sanitize when
+    style is a permitted attribute).
+impacted_packages:
+  - purl: pkg:gem/crass
+    affected_versions:
+    fixed_versions: vers:gem/>=1.0.8
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/crass@1.0.8
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/rgrove/crass/security/advisories/GHSA-pq4g-8rxf-4g29
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-21 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

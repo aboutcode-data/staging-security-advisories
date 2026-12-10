@@ -1,0 +1,61 @@
+advisory_id: gems/fluentd/GHSA-x455-r5cg-h9p9
+datasource_id: ruby_advisory_db/gems/fluentd/GHSA-x455-r5cg-h9p9
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/fluentd/GHSA-x455-r5cg-h9p9.yml
+aliases:
+  - GHSA-x455-r5cg-h9p9
+summary: |
+  Incomplete Fix for CVE-2026-44160 - DoS via Unbounded Decompression in Buffer Chunk Streaming
+  Fluentd supports buffer compression (e.g., <compress gzip> or
+  <compress zstd>) to reduce the on-disk footprint of buffered data.
+  It was discovered that the previous mitigation for decompression
+  bombs (CVE-2026-44160) is incomplete.
+
+  While the decompression_size_limit introduced in the previous fix
+  is properly enforced for string-based data reads, the streaming
+  IO decompression path (specifically Buffer::Chunk#open and #write_to)
+  bypasses this limit entirely. If buffer compression is enabled, an
+  attacker can send highly compressible payloads. These payloads
+  bypass buffer chunk limits because they are evaluated based on
+  their tiny compressed size. However, when the chunk is flushed to
+  an output IO (such as a file, socket, or standard output) or
+  triggers the automatic error-backup path (backup_chunk), it
+  expands to an unbounded size without any limitation.
+
+  ## Impact
+
+  This vulnerability allows for an unauthenticated remote Denial of
+  Service (DoS).
+  By injecting highly repetitive, highly compressible data into a
+  Fluentd instance with buffer compression enabled, an attacker can
+  cause massive data amplification during the buffer flush phase.
+  This results in severe memory exhaustion (OOM) or total disk space
+  depletion, crashing the Fluentd worker and disrupting log routing.
+impacted_packages:
+  - purl: pkg:gem/fluentd
+    affected_versions:
+    fixed_versions: vers:gem/>=1.19.4
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/fluentd@1.19.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '2.9'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/fluent/fluentd/security/advisories/GHSA-x455-r5cg-h9p9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-28 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

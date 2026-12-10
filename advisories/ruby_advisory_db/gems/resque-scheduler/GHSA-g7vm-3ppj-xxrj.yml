@@ -1,0 +1,62 @@
+advisory_id: gems/resque-scheduler/GHSA-g7vm-3ppj-xxrj
+datasource_id: ruby_advisory_db/gems/resque-scheduler/GHSA-g7vm-3ppj-xxrj
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/resque-scheduler/GHSA-g7vm-3ppj-xxrj.yml
+aliases:
+  - GHSA-g7vm-3ppj-xxrj
+summary: |
+  Stored XSS in resque-scheduler requeue page through schedule names and parameters
+  ### Summary
+
+  The page shown when queueing a parameterized schedule rendered the
+  schedule name and its `parameters` keys, descriptions and defaults
+  without escaping, both as text and inside HTML attributes. An
+  application that builds dynamic schedules from user input lets that
+  input run as script in an operator's browser.
+
+  Fixed in: https://github.com/resque/resque-scheduler/pull/831
+
+  ### Details
+
+  Clicking "Queue now" on `/schedule` for a schedule that defines
+  `parameters` posts to `/schedule/requeue`. That renders a form built
+  from the schedule's name and parameter definitions. The schedule list
+  on `/schedule` itself was already escaped, so the payload only runs
+  once the operator clicks through.
+
+  ### Impact
+
+  Script runs in the operator's browser with their resque-web session.
+  It can do anything the operator can do there: read job arguments,
+  delete queues, clear delayed and failed jobs, and queue scheduled jobs
+  with chosen parameters. When resque-web is mounted inside a Rails app,
+  it runs on the app's origin, so it has the operator's session there as
+  well.
+impacted_packages:
+  - purl: pkg:gem/resque-scheduler
+    affected_versions:
+    fixed_versions: vers:gem/>=5.0.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/resque-scheduler@5.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '2.0'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/resque/resque-scheduler/security/advisories/GHSA-g7vm-3ppj-xxrj
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-11 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

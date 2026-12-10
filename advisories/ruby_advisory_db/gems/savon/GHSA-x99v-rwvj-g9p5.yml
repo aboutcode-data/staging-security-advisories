@@ -1,0 +1,48 @@
+advisory_id: gems/savon/GHSA-x99v-rwvj-g9p5
+datasource_id: ruby_advisory_db/gems/savon/GHSA-x99v-rwvj-g9p5
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/savon/GHSA-x99v-rwvj-g9p5.yml
+aliases:
+  - GHSA-x99v-rwvj-g9p5
+summary: |
+  WSDL operation named client overwrites Savon::Model internal client accessor, causing unbounded recursion and SystemStackError
+  ## SUMMARY
+
+  Savon::Model#all_operations generates a class-level method for every
+  operation named in the WSDL. A WSDL operation named client normalizes
+  to the Ruby method name :client, which overwrites Savon::Model's own
+  internal client accessor, and since the generated method body itself
+  calls client.call ..., the method now calls itself forever and the
+  Ruby process dies with an unhandled SystemStackError.
+
+  ## Impact
+
+  An application that builds a Savon::Model from a WSDL it does not
+  fully control, calls all_operations, and later touches model.client
+  crashes with an unhandled SystemStackError. SystemStackError is not
+  a StandardError, so ordinary rescue blocks do not catch it and the
+  failure usually takes the worker process down. Availability only;
+  no confidentiality or integrity effect.
+impacted_packages:
+  - purl: pkg:gem/savon
+    affected_versions:
+    fixed_versions: vers:gem/>=2.17.5
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/savon@2.17.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/savonrb/savon/security/advisories/GHSA-x99v-rwvj-g9p5
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-09 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,57 @@
+advisory_id: gems/sqlite3/GHSA-4fqr-96q8-xrfx
+datasource_id: ruby_advisory_db/gems/sqlite3/GHSA-4fqr-96q8-xrfx
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/sqlite3/GHSA-4fqr-96q8-xrfx.yml
+aliases:
+  - GHSA-4fqr-96q8-xrfx
+summary: |
+  Possible SQL query truncation when a string is 4 GiB or larger
+  sqlite3-ruby cast Ruby string lengths (long) to int before passing
+  them to SQLite. On 64-bit platforms, a string of 4 GiB (2^32 bytes)
+  or larger had its length wrap, so SQLite saw only the first length
+  mod 2^32 bytes. An attacker who controls the length of a SQL string
+  could truncate the query, for example dropping a trailing WHERE
+  clause. The affected paths are:
+
+  * the SQL passed to Database#prepare, #execute, and related methods
+  * String and Blob values passed to Statement#bind_param and related methods
+  * String and Blob values returned from SQL functions and aggregates
+    defined in Ruby (Database#create_function, #create_aggregate, and
+    related methods)
+
+  ## AFTER PATCH
+
+  sqlite3 v2.10.2 raises RangeError when any of these strings is
+  longer than INT_MAX bytes.
+
+  ## Credit
+
+  This issue was responsibly reported by Luke Jahnke from elttam.
+impacted_packages:
+  - purl: pkg:gem/sqlite3
+    affected_versions:
+    fixed_versions: vers:gem/>=2.10.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/sqlite3@2.10.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.8'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sparklemotion/sqlite3-ruby/security/advisories/GHSA-4fqr-96q8-xrfx
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-26 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

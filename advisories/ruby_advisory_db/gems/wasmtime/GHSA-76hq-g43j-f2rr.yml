@@ -1,0 +1,92 @@
+advisory_id: gems/wasmtime/GHSA-76hq-g43j-f2rr
+datasource_id: ruby_advisory_db/gems/wasmtime/GHSA-76hq-g43j-f2rr
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/wasmtime/GHSA-76hq-g43j-f2rr.yml
+aliases:
+  - GHSA-76hq-g43j-f2rr
+summary: |
+  Data race in WASI when calling functions with `gvl: false`
+  ### Impact
+
+  `Extern#to_func(gvl: false)` releases Ruby's Global VM Lock (GVL) for
+  the whole duration of a WebAssembly call. Two WASI host paths that run
+  during such a call access Ruby objects without re-acquiring the GVL:
+
+  - Writes to stdout/stderr captured with `WasiConfig#set_stdout_buffer`
+    or `WasiConfig#set_stderr_buffer`, which append to the Ruby `String`
+    buffer;
+  - The block given to `WasiConfig#socket_addr_check`, which is called to
+    allow or deny socket operations.
+
+  A guest can trigger these paths, for example by writing to stdout. If
+  another Ruby thread runs while the call is in progress, the
+  unsynchronized access to the Ruby heap is undefined behavior. In
+  practice it has been observed to corrupt the buffer's contents and to
+  crash the host process with a segmentation fault.
+
+  Only embeddings that call exports with the opt-in `gvl: false` option
+  *and* use an output buffer or `socket_addr_check` are affected. Calls
+  that keep the GVL (the default) are not affected, and neither are WASI
+  outputs sent to a file or inherited from the host.
+
+  ### Patches
+
+  Versions 49.0.3 and 48.0.2 fix this by re-acquiring the GVL before
+  touching Ruby objects.
+
+  ### Workarounds
+
+  Don't use `gvl: false` when the store's WASI configuration uses
+  `set_stdout_buffer`, `set_stderr_buffer` or `socket_addr_check`.
+  Instead, call those functions with the GVL held (the default), or send
+  WASI output to a file.
+impacted_packages:
+  - purl: pkg:gem/wasmtime
+    affected_versions: vers:gem/>=46.0.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/wasmtime@46.0.0
+      - pkg:gem/wasmtime@47.0.3
+      - pkg:gem/wasmtime@48.0.1
+      - pkg:gem/wasmtime@48.0.2
+      - pkg:gem/wasmtime@49.0.2
+      - pkg:gem/wasmtime@49.0.3
+      - pkg:gem/wasmtime@50.0.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/wasmtime
+    affected_versions:
+    fixed_versions: vers:gem/>=49.0.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/wasmtime@49.0.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/wasmtime
+    affected_versions:
+    fixed_versions: vers:gem/>=48.0.2|<48.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/wasmtime@48.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/bytecodealliance/wasmtime-rb/security/advisories/GHSA-76hq-g43j-f2rr
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-27 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

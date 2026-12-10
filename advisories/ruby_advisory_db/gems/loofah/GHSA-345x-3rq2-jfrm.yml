@@ -1,0 +1,66 @@
+advisory_id: gems/loofah/GHSA-345x-3rq2-jfrm
+datasource_id: ruby_advisory_db/gems/loofah/GHSA-345x-3rq2-jfrm
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/loofah/GHSA-345x-3rq2-jfrm.yml
+aliases:
+  - GHSA-345x-3rq2-jfrm
+summary: |
+  SVG `<textPath>` and `<mpath>` bypass local-reference restriction in Loofah
+  ## Summary
+
+  Loofah restricts `href` and `xlink:href` on certain SVG elements to
+  same-document references. Two elements escaped the restriction:
+
+  - `<textPath>`: `SVG_ALLOW_LOCAL_HREF` listed it in lowercase as `textpath`,
+    but the HTML5 parser names the element `textPath` inside `<svg>`, so the
+    check never matched on the HTML5 path.
+  - `<mpath>`: absent from `SVG_ALLOW_LOCAL_HREF`, so its references were never
+    restricted on either path.
+
+  `rails-html-sanitizer` reuses this safelist in its `PermitScrubber`, so it is
+  affected too.
+
+  ## Impact
+
+  An external `href` or `xlink:href` on `<textPath>` or `<mpath>` survives
+  sanitization. Firefox fetches the URL when rendering the content, which leaks
+  the viewer's IP address, user agent, and referrer, and can reach hosts
+  routable only from the viewer's network. Chrome and WebKit do not fetch
+  external references on these elements. The impact is a network request to an
+  attacker-chosen URL, not script execution.
+
+  Applications that sanitize user-supplied SVG, directly or inside HTML, with
+  Loofah's default allowlist or with `rails-html-sanitizer` with SVG elements
+  permitted are affected.
+
+  ## Mitigation
+
+  Upgrade to Loofah >= 2.25.3.
+impacted_packages:
+  - purl: pkg:gem/loofah
+    affected_versions:
+    fixed_versions: vers:gem/>=2.25.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/loofah@2.25.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/flavorjones/loofah/security/advisories/GHSA-345x-3rq2-jfrm
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-02 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

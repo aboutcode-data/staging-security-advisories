@@ -1,0 +1,63 @@
+advisory_id: gems/fluentd/GHSA-g69w-f42r-xp35
+datasource_id: ruby_advisory_db/gems/fluentd/GHSA-g69w-f42r-xp35
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/fluentd/GHSA-g69w-f42r-xp35.yml
+aliases:
+  - GHSA-g69w-f42r-xp35
+summary: |
+  Out-of-Memory DoS via Object Allocation Amplification in `in_http` ndjson parsing
+  Fluentd's in_http plugin allows receiving logs via HTTP requests.
+  It was discovered that the parsing logic for ndjson (Newline
+  Delimited JSON) parameters is vulnerable to an object allocation
+  amplification attack, which can lead to a Denial of Service (DoS)
+  due to memory exhaustion (OOM).
+
+  When processing ndjson payloads, the plugin eagerly splits the
+  entire decompressed payload into an array of strings in memory.
+  An attacker can craft a highly compressed HTTP request containing
+  millions of extremely short lines. While the raw decompressed byte
+  size successfully passes the configured decompression_size_limit,
+  the overhead of allocating millions of individual Ruby string
+  objects causes the actual memory consumption to drastically exceed
+  the intended limits. This massive object-count amplification
+  rapidly exhausts system memory, causing the Fluentd worker
+  process to be killed by the operating system.
+
+  ## Impact
+
+  This vulnerability allows for an unauthenticated remote Denial of
+  Service (DoS).
+  By sending crafted, highly compressible payloads to the in_http
+  endpoint, an attacker can continuously crash the Fluentd worker
+  processes. Although the Fluentd supervisor automatically restarts
+  crashed workers, repeated malicious requests can sustain the
+  outage, resulting in dropped logs and severe backpressure to
+  upstream systems.
+impacted_packages:
+  - purl: pkg:gem/fluentd
+    affected_versions:
+    fixed_versions: vers:gem/>=1.19.4
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/fluentd@1.19.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/fluent/fluentd/security/advisories/GHSA-g69w-f42r-xp35
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-28 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

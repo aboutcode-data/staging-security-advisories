@@ -1,0 +1,63 @@
+advisory_id: gems/nokogiri/GHSA-v995-44v6-5fqm
+datasource_id: ruby_advisory_db/gems/nokogiri/GHSA-v995-44v6-5fqm
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/nokogiri/GHSA-v995-44v6-5fqm.yml
+aliases:
+  - GHSA-v995-44v6-5fqm
+summary: |
+  Possible SSRF on JRuby when resolving external DTDs or entities with `NONET` set
+  ### Summary
+
+  On JRuby, the `NONET` parse option did not block an external DTD or entity
+  whose system identifier used a short-form IPv4 host, such as `http://127.1/`
+  or `http://169.254.43518/`, or was an absolute path such as `/x.dtd` in a
+  document parsed from a network URL. An application that parses untrusted XML
+  with `DTDLOAD`, `DTDVALID` or `NOENT` could be made to send network requests,
+  potentially enabling SSRF.
+
+  Nokogiri 1.19.5 applies the `XML::Schema` check from
+  [GHSA-8678-w3jw-xfc2](https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-8678-w3jw-xfc2):
+  with `NONET` set, only local resources are loaded.
+
+  Only JRuby is affected. Default parse options are not affected.
+
+  ### Severity
+
+  The Nokogiri maintainers have evaluated this as low severity (CVSS 3.7).
+
+  ### Mitigation
+
+  Upgrade to Nokogiri 1.19.5 or later, or do not enable `DTDLOAD`, `DTDVALID` or
+  `NOENT` for untrusted input.
+
+  ### Credit
+
+  This issue was responsibly reported by @arpitjain099.
+impacted_packages:
+  - purl: pkg:gem/nokogiri
+    affected_versions:
+    fixed_versions: vers:gem/>=1.19.5
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/nokogiri@1.19.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sparklemotion/nokogiri/security/advisories/GHSA-v995-44v6-5fqm
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-02 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

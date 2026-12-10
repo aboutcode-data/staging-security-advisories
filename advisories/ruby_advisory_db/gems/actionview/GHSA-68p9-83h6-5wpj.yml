@@ -1,0 +1,65 @@
+advisory_id: gems/actionview/GHSA-68p9-83h6-5wpj
+datasource_id: ruby_advisory_db/gems/actionview/GHSA-68p9-83h6-5wpj
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/actionview/GHSA-68p9-83h6-5wpj.yml
+aliases:
+  - GHSA-68p9-83h6-5wpj
+summary: |
+  Possible XSS vulnerability in Action View tag helpers
+  ### Impact
+
+  The fix for
+  [CVE-2026-33168](https://github.com/rails/rails/security/advisories/GHSA-v55j-83pf-r9cq)
+  skips blank HTML attribute names in Action View tag helpers, but it tests the
+  name before converting it to a string. A Symbol name made only of whitespace,
+  such as `:" "`, is not blank, because `Symbol#blank?` is `Symbol#empty?`, so
+  it reaches the attribute escaping, which emits an attribute with no name and
+  produces malformed HTML. The asset tag helpers, such as `image_tag`,
+  `video_tag` and `audio_tag`, symbolize their options, so a whitespace String
+  name passed to them takes the same path. A carefully crafted attribute value
+  could then be misinterpreted by the browser as a separate attribute name,
+  possibly leading to XSS. Applications that allow users to specify custom HTML
+  attribute names are affected.
+
+  ### Releases
+
+  The fixed releases are available at the normal locations.
+
+  Patches for those who cannot upgrade at once:
+  - 8.1:
+    https://github.com/rails/rails/commit/9190210606ffe52f92fdc75637f8ff69404f22c8.patch
+  - 8.0:
+    https://github.com/rails/rails/commit/f47452533e1f28d847c63181b9d5f8b7243ef9a4.patch
+
+  ### Credit
+
+  This issue was responsibly reported by HackerOne researcher
+  [thepo1es](https://hackerone.com/thepo1es).
+impacted_packages:
+  - purl: pkg:gem/actionview
+    affected_versions:
+    fixed_versions: vers:gem/>=8.1.4.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/actionview@8.1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/rails/rails/security/advisories/GHSA-68p9-83h6-5wpj
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-04 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

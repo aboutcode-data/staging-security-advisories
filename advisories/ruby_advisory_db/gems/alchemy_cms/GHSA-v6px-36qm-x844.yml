@@ -1,0 +1,422 @@
+advisory_id: gems/alchemy_cms/GHSA-v6px-36qm-x844
+datasource_id: ruby_advisory_db/gems/alchemy_cms/GHSA-v6px-36qm-x844
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/alchemy_cms/GHSA-v6px-36qm-x844.yml
+aliases:
+  - GHSA-v6px-36qm-x844
+summary: |
+  Client-Side Code Execution via CSV Formula Injection in Resource Exports
+  Alchemy's admin resource CSV exports
+  (app/views/alchemy/admin/resources/index.csv.erb) write every exported
+  attribute value into the file without neutralizing spreadsheet formula
+  characters (<%== csv %>). A single template backs the CSV export of every
+  Alchemy resource, so the vector is not limited to tag names: any
+  attribute a lower-privileged user can edit is exported verbatim,
+  including attributes of custom resources that host applications
+  register with Alchemy.
+
+  Tag names are the most accessible instance. Author- and Editor-level
+  users freely set tags on elements, pictures and attachments, and
+  Gutentag stores them verbatim. When an Administrator downloads a
+  resource export, every cell beginning with =, +, -, @, TAB (0x09),
+  CR (0x0D), LF (0x0A) or the full-width variants ＝, ＋, －, ＠
+  becomes a live formula the moment the file is opened in Excel,
+  LibreOffice, or any compatible engine.
+
+  ## Impact
+
+  A low-privileged content editor achieves formula execution in the
+  spreadsheet application of privileged users — outside the CMS, but
+  reached entirely through it.
+
+  Scored tier (no consent required). Plain formulas evaluate silently
+  on open. Formulas of the WEBSERVICE and HYPERLINK class can exfiltrate
+  workbook contents — administrator-exported CMS data — to an
+  attacker-controlled host with no dialog.
+
+  Conditional escalation (not reflected in the score). DDE payloads
+  such as =CMD|'/C calc.exe'!A0 (comma-free, since tag lists split on
+  commas) can launch operating-system commands, but only where the
+  victim accepts the linking prompt and DDE has not been disabled by
+  policy. Modern Office restricts DDE by default, so this tier is
+  deliberately excluded from the CVSS score.
+
+  Server-side impact: none. The application only stores and streams
+  bytes; the serving path performs no evaluation.
+
+  Blast radius. Every staff member who exports and opens resource data.
+  Exports regenerate on demand, so a payload persists until the
+  offending record is corrected.
+impacted_packages:
+  - purl: pkg:gem/alchemy_cms
+    affected_versions: vers:gem/>=2.6.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/alchemy_cms@2.6.0
+      - pkg:gem/alchemy_cms@2.6.1
+      - pkg:gem/alchemy_cms@2.6.2
+      - pkg:gem/alchemy_cms@2.6.2.1
+      - pkg:gem/alchemy_cms@2.6.3
+      - pkg:gem/alchemy_cms@2.7.0
+      - pkg:gem/alchemy_cms@2.7.1
+      - pkg:gem/alchemy_cms@2.7.2
+      - pkg:gem/alchemy_cms@2.7.3
+      - pkg:gem/alchemy_cms@2.7.4
+      - pkg:gem/alchemy_cms@2.7.5
+      - pkg:gem/alchemy_cms@2.8.1
+      - pkg:gem/alchemy_cms@2.8.2
+      - pkg:gem/alchemy_cms@2.8.3
+      - pkg:gem/alchemy_cms@2.9.0
+      - pkg:gem/alchemy_cms@2.9.1
+      - pkg:gem/alchemy_cms@3.0.0.rc5
+      - pkg:gem/alchemy_cms@3.0.0.rc6
+      - pkg:gem/alchemy_cms@3.0.0.rc7
+      - pkg:gem/alchemy_cms@3.0.0.rc8
+      - pkg:gem/alchemy_cms@3.0.0
+      - pkg:gem/alchemy_cms@3.0.1
+      - pkg:gem/alchemy_cms@3.0.2
+      - pkg:gem/alchemy_cms@3.0.3
+      - pkg:gem/alchemy_cms@3.0.4
+      - pkg:gem/alchemy_cms@3.1.0.beta1
+      - pkg:gem/alchemy_cms@3.1.0.beta2
+      - pkg:gem/alchemy_cms@3.1.0.beta3
+      - pkg:gem/alchemy_cms@3.1.0.beta4
+      - pkg:gem/alchemy_cms@3.1.0.beta5
+      - pkg:gem/alchemy_cms@3.1.0.beta6
+      - pkg:gem/alchemy_cms@3.1.0.rc1
+      - pkg:gem/alchemy_cms@3.1.0.rc2
+      - pkg:gem/alchemy_cms@3.1.0.rc3
+      - pkg:gem/alchemy_cms@3.1.0
+      - pkg:gem/alchemy_cms@3.1.1
+      - pkg:gem/alchemy_cms@3.1.3
+      - pkg:gem/alchemy_cms@3.2.0.beta
+      - pkg:gem/alchemy_cms@3.2.0.rc1
+      - pkg:gem/alchemy_cms@3.2.0
+      - pkg:gem/alchemy_cms@3.2.1
+      - pkg:gem/alchemy_cms@3.3.0.rc1
+      - pkg:gem/alchemy_cms@3.3.0.rc2
+      - pkg:gem/alchemy_cms@3.3.0
+      - pkg:gem/alchemy_cms@3.3.1
+      - pkg:gem/alchemy_cms@3.3.2
+      - pkg:gem/alchemy_cms@3.3.3
+      - pkg:gem/alchemy_cms@3.4.0.rc1
+      - pkg:gem/alchemy_cms@3.4.0
+      - pkg:gem/alchemy_cms@3.4.1
+      - pkg:gem/alchemy_cms@3.4.2
+      - pkg:gem/alchemy_cms@3.5.0.rc1
+      - pkg:gem/alchemy_cms@3.5.0.rc2
+      - pkg:gem/alchemy_cms@3.5.0
+      - pkg:gem/alchemy_cms@3.6.0
+      - pkg:gem/alchemy_cms@3.6.1
+      - pkg:gem/alchemy_cms@3.6.2
+      - pkg:gem/alchemy_cms@3.6.3
+      - pkg:gem/alchemy_cms@3.6.4
+      - pkg:gem/alchemy_cms@3.6.5
+      - pkg:gem/alchemy_cms@3.6.6
+      - pkg:gem/alchemy_cms@3.6.7
+      - pkg:gem/alchemy_cms@4.0.0.beta
+      - pkg:gem/alchemy_cms@4.0.0.rc1
+      - pkg:gem/alchemy_cms@4.0.0.rc2
+      - pkg:gem/alchemy_cms@4.0.0
+      - pkg:gem/alchemy_cms@4.0.1
+      - pkg:gem/alchemy_cms@4.0.2
+      - pkg:gem/alchemy_cms@4.0.3
+      - pkg:gem/alchemy_cms@4.0.4
+      - pkg:gem/alchemy_cms@4.0.5
+      - pkg:gem/alchemy_cms@4.0.6
+      - pkg:gem/alchemy_cms@4.1.0.beta
+      - pkg:gem/alchemy_cms@4.1.0.rc1
+      - pkg:gem/alchemy_cms@4.1.0
+      - pkg:gem/alchemy_cms@4.1.1
+      - pkg:gem/alchemy_cms@4.1.2
+      - pkg:gem/alchemy_cms@4.2.0.rc1
+      - pkg:gem/alchemy_cms@4.2.0
+      - pkg:gem/alchemy_cms@4.2.1
+      - pkg:gem/alchemy_cms@4.2.2
+      - pkg:gem/alchemy_cms@4.2.3
+      - pkg:gem/alchemy_cms@4.2.4
+      - pkg:gem/alchemy_cms@4.3.0
+      - pkg:gem/alchemy_cms@4.3.1
+      - pkg:gem/alchemy_cms@4.3.2
+      - pkg:gem/alchemy_cms@4.4.0
+      - pkg:gem/alchemy_cms@4.4.1
+      - pkg:gem/alchemy_cms@4.4.2
+      - pkg:gem/alchemy_cms@4.4.3
+      - pkg:gem/alchemy_cms@4.4.4
+      - pkg:gem/alchemy_cms@4.4.5
+      - pkg:gem/alchemy_cms@4.5.0
+      - pkg:gem/alchemy_cms@4.5.1
+      - pkg:gem/alchemy_cms@4.6.0
+      - pkg:gem/alchemy_cms@4.6.1
+      - pkg:gem/alchemy_cms@4.6.2
+      - pkg:gem/alchemy_cms@4.6.3
+      - pkg:gem/alchemy_cms@4.6.4
+      - pkg:gem/alchemy_cms@4.6.5
+      - pkg:gem/alchemy_cms@4.6.6
+      - pkg:gem/alchemy_cms@4.6.7
+      - pkg:gem/alchemy_cms@5.0.0.beta1
+      - pkg:gem/alchemy_cms@5.0.0.beta2
+      - pkg:gem/alchemy_cms@5.0.0.rc1
+      - pkg:gem/alchemy_cms@5.0.0.rc2
+      - pkg:gem/alchemy_cms@5.0.0
+      - pkg:gem/alchemy_cms@5.0.1
+      - pkg:gem/alchemy_cms@5.0.2
+      - pkg:gem/alchemy_cms@5.0.3
+      - pkg:gem/alchemy_cms@5.0.4
+      - pkg:gem/alchemy_cms@5.0.5
+      - pkg:gem/alchemy_cms@5.0.6
+      - pkg:gem/alchemy_cms@5.0.7
+      - pkg:gem/alchemy_cms@5.0.8
+      - pkg:gem/alchemy_cms@5.0.9
+      - pkg:gem/alchemy_cms@5.0.10
+      - pkg:gem/alchemy_cms@5.1.0.beta1
+      - pkg:gem/alchemy_cms@5.1.0.beta2
+      - pkg:gem/alchemy_cms@5.1.0.rc1
+      - pkg:gem/alchemy_cms@5.1.0
+      - pkg:gem/alchemy_cms@5.1.1
+      - pkg:gem/alchemy_cms@5.1.2
+      - pkg:gem/alchemy_cms@5.1.3
+      - pkg:gem/alchemy_cms@5.1.4
+      - pkg:gem/alchemy_cms@5.1.5
+      - pkg:gem/alchemy_cms@5.1.6
+      - pkg:gem/alchemy_cms@5.1.7
+      - pkg:gem/alchemy_cms@5.1.8
+      - pkg:gem/alchemy_cms@5.1.9
+      - pkg:gem/alchemy_cms@5.1.10
+      - pkg:gem/alchemy_cms@5.2.0.b1
+      - pkg:gem/alchemy_cms@5.2.0.rc1
+      - pkg:gem/alchemy_cms@5.2.0
+      - pkg:gem/alchemy_cms@5.2.1
+      - pkg:gem/alchemy_cms@5.2.2
+      - pkg:gem/alchemy_cms@5.2.3
+      - pkg:gem/alchemy_cms@5.2.4
+      - pkg:gem/alchemy_cms@5.2.5
+      - pkg:gem/alchemy_cms@5.2.6
+      - pkg:gem/alchemy_cms@5.2.7
+      - pkg:gem/alchemy_cms@5.3.0
+      - pkg:gem/alchemy_cms@5.3.1
+      - pkg:gem/alchemy_cms@5.3.2
+      - pkg:gem/alchemy_cms@5.3.3
+      - pkg:gem/alchemy_cms@5.3.4
+      - pkg:gem/alchemy_cms@5.3.5
+      - pkg:gem/alchemy_cms@5.3.6
+      - pkg:gem/alchemy_cms@5.3.7
+      - pkg:gem/alchemy_cms@5.3.8
+      - pkg:gem/alchemy_cms@6.0.0.b1
+      - pkg:gem/alchemy_cms@6.0.0.b2
+      - pkg:gem/alchemy_cms@6.0.0.b3
+      - pkg:gem/alchemy_cms@6.0.0.pre.b4
+      - pkg:gem/alchemy_cms@6.0.0.pre.b5
+      - pkg:gem/alchemy_cms@6.0.0.pre.b6
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc1
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc2
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc3
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc4
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc5
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc6
+      - pkg:gem/alchemy_cms@6.0.0.pre.rc7
+      - pkg:gem/alchemy_cms@6.0.0
+      - pkg:gem/alchemy_cms@6.0.1
+      - pkg:gem/alchemy_cms@6.0.2
+      - pkg:gem/alchemy_cms@6.0.3
+      - pkg:gem/alchemy_cms@6.0.4
+      - pkg:gem/alchemy_cms@6.0.5
+      - pkg:gem/alchemy_cms@6.0.6
+      - pkg:gem/alchemy_cms@6.0.7
+      - pkg:gem/alchemy_cms@6.0.8
+      - pkg:gem/alchemy_cms@6.0.9
+      - pkg:gem/alchemy_cms@6.0.10
+      - pkg:gem/alchemy_cms@6.0.11
+      - pkg:gem/alchemy_cms@6.0.12
+      - pkg:gem/alchemy_cms@6.0.13
+      - pkg:gem/alchemy_cms@6.0.14
+      - pkg:gem/alchemy_cms@6.1.0
+      - pkg:gem/alchemy_cms@6.1.1
+      - pkg:gem/alchemy_cms@6.1.2
+      - pkg:gem/alchemy_cms@6.1.3
+      - pkg:gem/alchemy_cms@6.1.4
+      - pkg:gem/alchemy_cms@6.1.5
+      - pkg:gem/alchemy_cms@6.1.6
+      - pkg:gem/alchemy_cms@6.1.7
+      - pkg:gem/alchemy_cms@6.1.8
+      - pkg:gem/alchemy_cms@6.1.9
+      - pkg:gem/alchemy_cms@6.1.10
+      - pkg:gem/alchemy_cms@7.0.0.pre.a
+      - pkg:gem/alchemy_cms@7.0.0.pre.b
+      - pkg:gem/alchemy_cms@7.0.0.pre.c
+      - pkg:gem/alchemy_cms@7.0.0.pre.rc1
+      - pkg:gem/alchemy_cms@7.0.0
+      - pkg:gem/alchemy_cms@7.0.1
+      - pkg:gem/alchemy_cms@7.0.2
+      - pkg:gem/alchemy_cms@7.0.3
+      - pkg:gem/alchemy_cms@7.0.4
+      - pkg:gem/alchemy_cms@7.0.5
+      - pkg:gem/alchemy_cms@7.0.6
+      - pkg:gem/alchemy_cms@7.0.7
+      - pkg:gem/alchemy_cms@7.0.8
+      - pkg:gem/alchemy_cms@7.0.9
+      - pkg:gem/alchemy_cms@7.0.10
+      - pkg:gem/alchemy_cms@7.0.11
+      - pkg:gem/alchemy_cms@7.0.12
+      - pkg:gem/alchemy_cms@7.0.13
+      - pkg:gem/alchemy_cms@7.0.14
+      - pkg:gem/alchemy_cms@7.0.15
+      - pkg:gem/alchemy_cms@7.0.16
+      - pkg:gem/alchemy_cms@7.1.0.pre.b1
+      - pkg:gem/alchemy_cms@7.1.0.pre.b2
+      - pkg:gem/alchemy_cms@7.1.0.pre.rc1
+      - pkg:gem/alchemy_cms@7.1.0
+      - pkg:gem/alchemy_cms@7.1.1
+      - pkg:gem/alchemy_cms@7.1.2
+      - pkg:gem/alchemy_cms@7.1.3
+      - pkg:gem/alchemy_cms@7.1.4
+      - pkg:gem/alchemy_cms@7.1.5
+      - pkg:gem/alchemy_cms@7.1.6
+      - pkg:gem/alchemy_cms@7.1.7
+      - pkg:gem/alchemy_cms@7.1.8
+      - pkg:gem/alchemy_cms@7.1.9
+      - pkg:gem/alchemy_cms@7.1.10
+      - pkg:gem/alchemy_cms@7.1.11
+      - pkg:gem/alchemy_cms@7.1.12
+      - pkg:gem/alchemy_cms@7.1.13
+      - pkg:gem/alchemy_cms@7.2.0.b
+      - pkg:gem/alchemy_cms@7.2.0.rc1
+      - pkg:gem/alchemy_cms@7.2.0.rc2
+      - pkg:gem/alchemy_cms@7.2.0
+      - pkg:gem/alchemy_cms@7.2.1
+      - pkg:gem/alchemy_cms@7.2.2
+      - pkg:gem/alchemy_cms@7.2.3
+      - pkg:gem/alchemy_cms@7.2.4
+      - pkg:gem/alchemy_cms@7.2.5
+      - pkg:gem/alchemy_cms@7.2.6
+      - pkg:gem/alchemy_cms@7.2.7
+      - pkg:gem/alchemy_cms@7.2.8
+      - pkg:gem/alchemy_cms@7.2.9
+      - pkg:gem/alchemy_cms@7.3.0
+      - pkg:gem/alchemy_cms@7.3.1
+      - pkg:gem/alchemy_cms@7.3.2
+      - pkg:gem/alchemy_cms@7.3.3
+      - pkg:gem/alchemy_cms@7.3.4
+      - pkg:gem/alchemy_cms@7.3.5
+      - pkg:gem/alchemy_cms@7.3.6
+      - pkg:gem/alchemy_cms@7.3.7
+      - pkg:gem/alchemy_cms@7.3.8
+      - pkg:gem/alchemy_cms@7.4.0
+      - pkg:gem/alchemy_cms@7.4.1
+      - pkg:gem/alchemy_cms@7.4.2
+      - pkg:gem/alchemy_cms@7.4.3
+      - pkg:gem/alchemy_cms@7.4.4
+      - pkg:gem/alchemy_cms@7.4.5
+      - pkg:gem/alchemy_cms@7.4.6
+      - pkg:gem/alchemy_cms@7.4.7
+      - pkg:gem/alchemy_cms@7.4.8
+      - pkg:gem/alchemy_cms@7.4.9
+      - pkg:gem/alchemy_cms@7.4.10
+      - pkg:gem/alchemy_cms@7.4.11
+      - pkg:gem/alchemy_cms@7.4.12
+      - pkg:gem/alchemy_cms@7.4.13
+      - pkg:gem/alchemy_cms@7.4.14
+      - pkg:gem/alchemy_cms@7.4.15
+      - pkg:gem/alchemy_cms@7.4.16
+      - pkg:gem/alchemy_cms@8.0.0.a
+      - pkg:gem/alchemy_cms@8.0.0.b
+      - pkg:gem/alchemy_cms@8.0.0.c
+      - pkg:gem/alchemy_cms@8.0.0
+      - pkg:gem/alchemy_cms@8.0.1
+      - pkg:gem/alchemy_cms@8.0.2
+      - pkg:gem/alchemy_cms@8.0.3
+      - pkg:gem/alchemy_cms@8.0.4
+      - pkg:gem/alchemy_cms@8.0.5
+      - pkg:gem/alchemy_cms@8.0.6
+      - pkg:gem/alchemy_cms@8.0.7
+      - pkg:gem/alchemy_cms@8.0.8
+      - pkg:gem/alchemy_cms@8.0.9
+      - pkg:gem/alchemy_cms@8.0.10
+      - pkg:gem/alchemy_cms@8.0.11
+      - pkg:gem/alchemy_cms@8.0.12
+      - pkg:gem/alchemy_cms@8.0.13
+      - pkg:gem/alchemy_cms@8.0.14
+      - pkg:gem/alchemy_cms@8.0.15
+      - pkg:gem/alchemy_cms@8.0.16
+      - pkg:gem/alchemy_cms@8.0.17
+      - pkg:gem/alchemy_cms@8.1.0
+      - pkg:gem/alchemy_cms@8.1.1
+      - pkg:gem/alchemy_cms@8.1.2
+      - pkg:gem/alchemy_cms@8.1.3
+      - pkg:gem/alchemy_cms@8.1.4
+      - pkg:gem/alchemy_cms@8.1.5
+      - pkg:gem/alchemy_cms@8.1.6
+      - pkg:gem/alchemy_cms@8.1.7
+      - pkg:gem/alchemy_cms@8.1.8
+      - pkg:gem/alchemy_cms@8.1.9
+      - pkg:gem/alchemy_cms@8.1.10
+      - pkg:gem/alchemy_cms@8.1.11
+      - pkg:gem/alchemy_cms@8.1.12
+      - pkg:gem/alchemy_cms@8.1.13
+      - pkg:gem/alchemy_cms@8.1.14
+      - pkg:gem/alchemy_cms@8.1.15
+      - pkg:gem/alchemy_cms@8.1.16
+      - pkg:gem/alchemy_cms@8.1.17
+      - pkg:gem/alchemy_cms@8.2.0
+      - pkg:gem/alchemy_cms@8.2.1
+      - pkg:gem/alchemy_cms@8.2.2
+      - pkg:gem/alchemy_cms@8.2.3
+      - pkg:gem/alchemy_cms@8.2.4
+      - pkg:gem/alchemy_cms@8.2.5
+      - pkg:gem/alchemy_cms@8.2.6
+      - pkg:gem/alchemy_cms@8.2.7
+      - pkg:gem/alchemy_cms@8.2.8
+      - pkg:gem/alchemy_cms@8.2.9
+      - pkg:gem/alchemy_cms@8.2.10
+      - pkg:gem/alchemy_cms@8.2.11
+      - pkg:gem/alchemy_cms@8.3.0
+      - pkg:gem/alchemy_cms@8.3.1
+      - pkg:gem/alchemy_cms@8.3.2
+      - pkg:gem/alchemy_cms@8.3.3
+      - pkg:gem/alchemy_cms@8.3.4
+      - pkg:gem/alchemy_cms@8.3.5
+      - pkg:gem/alchemy_cms@8.3.6
+      - pkg:gem/alchemy_cms@8.3.7
+      - pkg:gem/alchemy_cms@8.3.8
+      - pkg:gem/alchemy_cms@8.3.9
+      - pkg:gem/alchemy_cms@8.3.10
+      - pkg:gem/alchemy_cms@8.3.11
+      - pkg:gem/alchemy_cms@8.3.12
+      - pkg:gem/alchemy_cms@8.4.0
+      - pkg:gem/alchemy_cms@8.4.1
+      - pkg:gem/alchemy_cms@8.4.2
+      - pkg:gem/alchemy_cms@8.4.3
+      - pkg:gem/alchemy_cms@8.4.4
+      - pkg:gem/alchemy_cms@8.4.5
+      - pkg:gem/alchemy_cms@8.4.6
+      - pkg:gem/alchemy_cms@8.4.7
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/alchemy_cms
+    affected_versions:
+    fixed_versions: vers:gem/>=8.3.9
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/alchemy_cms@8.3.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.6'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/AlchemyCMS/alchemy_cms/security/advisories/GHSA-v6px-36qm-x844
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-04 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

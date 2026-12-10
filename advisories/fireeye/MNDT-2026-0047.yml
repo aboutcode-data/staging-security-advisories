@@ -1,0 +1,88 @@
+advisory_id: MNDT-2026-0047
+datasource_id: fireeye/MNDT-2026-0047
+datasource_url: https://github.com/mandiant/Vulnerability-Disclosures/blob/master/2026/MNDT-2026-0047.md
+aliases:
+  - CVE-2026-102764
+summary: BeyondTrust Remote Support (versions 26.2.3 and prior) contains an improper origin
+  validation and unrestricted file upload vulnerability within its internal WebSocket messaging
+  and `LocalFileTransfer` components (`app_chooser.py`, `CustomerGatewaySessionCreator.php`,
+  and `thin-scc`). This vulnerability allows an unauthenticated remote attacker to initiate
+  a customer gateway session and perform arbitrary file write operations on the appliance, leading
+  to remote code execution (RCE).
+impacted_packages: []
+severities: []
+weaknesses:
+  - CWE-22
+  - CWE-434
+  - CWE-290
+references:
+  - url: https://cloud.google.com/blog/topics/threat-intelligence/armory-castle-exploits-beyondtrust
+    reference_type:
+    reference_id:
+  - url: https://www.beyondtrust.com/blog/entry/bt26-05
+    reference_type:
+    reference_id:
+  - url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-102764
+    reference_type:
+    reference_id:
+  - url: https://www.cve.org/CVERecord?id=CVE-2026-102764
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102764
+    reference_type:
+    reference_id: CVE-2026-102764
+exploits:
+  - description: |
+      An anonymous attacker can forge the MRS local router alias and invoke the
+                appliance-side thin worker's native file-transfer service. This module
+                uploads a PHP payload into the site's public directory and requests its
+                extensionless URL. PHP and Unix command payloads execute as the site user.
+                Tested on Remote Support 24.1.2; other affected releases and fixed builds
+                have not been established. Public issue-menu sessions and thin chat are required.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      SideEffects:
+        - artifacts-on-disk
+        - ioc-in-logs
+      Reliability:
+        - repeatable-session
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-10-15'
+    exploit_type:
+    platform: PHP,Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/linux/http/beyondtrust_rs_mrs_file_upload.rb
+    record_id: /modules/exploits/linux/http/beyondtrust_rs_mrs_file_upload.rb
+  - description: BeyondTrust Remote Support contains an authentication bypass by spoofing vulnerability
+      that could allow a remote attacker to perform file operations on the appliance.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-10-19'
+    notes: 'https://www.beyondtrust.com/trust-center/security-advisories/bt26-05 ; ; BOD 26-04:
+      https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2026-102764'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2026-102764
+status: Published
+date_published:
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,137 @@
+advisory_id: GHSA-rj75-hqrm-r3gf
+datasource_id: react_fix_commits/GHSA-rj75-hqrm-r3gf
+datasource_url: https://github.com/facebook/react
+aliases: []
+summary: |
+  6e650b32a066588ebdc1c9a2ea13a3e9d2ead68b:[DevTools] Upgrade css-loader to 7 and style-loader to 4 (#38208)
+
+  ## Summary
+
+  css-loader@1 pulls in postcss@6 and loader-utils@1, and css-loader@6
+  (fusebox) pulls in postcss-selector-parser@6. Between them they carry
+  advisories such as GHSA-7fh5-64p2-3v2j, GHSA-6g55-p6wh-862q,
+  GHSA-r28c-9q8g-f849, GHSA-76p7-773f-r4q5 and GHSA-rj75-hqrm-r3gf.
+  style-loader@0.23 only works with the old css-loader, so it moves to 4
+  together.
+
+  css-loader 7 defaults to named exports for CSS modules. Each config sets
+  `namedExport: false` and `exportLocalsConvention: 'as-is'`, so the
+  existing `import styles from './Foo.css'` imports and the
+  `[local]___[hash:base64:5]` class names stay the same.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  Built react-devtools-core, -inline, -fusebox and the Chrome extension.
+  CSS module class names keep the `[local]___[hash:base64:5]` shape (e.g.
+  `ContextMenu___pVySJ`, `Button___MOeHy`), and the default `styles`
+  import still resolves.
+
+  ### Screenshots
+
+  CSS-module styles render as before with css-loader 7 / style-loader 4 in
+  all three builds.
+
+  Standalone app:
+
+  <img width="600" alt="07-css-loader-standalone-components"
+  src="https://github.com/user-attachments/assets/62fcf900-4d80-4099-b0d1-76ccf17e3c90"
+  />
+
+  Chrome extension (unpacked build loaded into Chrome, Components panel):
+
+  <img width="800" alt="07-css-loader-extension-components"
+  src="https://github.com/user-attachments/assets/cb5108c9-18f7-4487-bd6f-4a4251153d3b"
+  />
+
+  Shell (`react-devtools-shell` with the inline build):
+
+  <img width="900" alt="07-css-loader-shell"
+  src="https://github.com/user-attachments/assets/723776d6-d11d-41d1-867c-601ff2fff617"
+  />
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both).
+  b9ce27da373a152d9eba37f96ca90b32a5a8262a:[DevTools] Upgrade css-loader to 7 and style-loader to 4
+
+  css-loader@1 pulls in postcss@6 and loader-utils@1, and css-loader@6 (fusebox)
+  pulls in postcss-selector-parser@6. Between them they carry advisories such as
+  GHSA-7fh5-64p2-3v2j, GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849,
+  GHSA-76p7-773f-r4q5 and GHSA-rj75-hqrm-r3gf. style-loader@0.23 only works with
+  the old css-loader, so it moves to 4 together.
+
+  css-loader 7 defaults to named exports for CSS modules. Each config sets
+  `namedExport: false` and `exportLocalsConvention: 'as-is'`, so the existing
+  `import styles from './Foo.css'` imports and the `[local]___[hash:base64:5]`
+  class names stay the same.
+impacted_packages:
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: b9ce27da373a152d9eba37f96ca90b32a5a8262a
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 6e650b32a066588ebdc1c9a2ea13a3e9d2ead68b
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: b9ce27da373a152d9eba37f96ca90b32a5a8262a
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 6e650b32a066588ebdc1c9a2ea13a3e9d2ead68b
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/facebook/react/tree/6e650b32a066588ebdc1c9a2ea13a3e9d2ead68b
+    reference_type: commit
+    reference_id: 6e650b32a066588ebdc1c9a2ea13a3e9d2ead68b
+  - url: https://github.com/facebook/react/tree/b9ce27da373a152d9eba37f96ca90b32a5a8262a
+    reference_type: commit
+    reference_id: b9ce27da373a152d9eba37f96ca90b32a5a8262a
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

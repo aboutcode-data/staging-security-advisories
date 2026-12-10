@@ -1,0 +1,73 @@
+advisory_id: gems/actionpack/GHSA-2586-8ghr-69fj
+datasource_id: ruby_advisory_db/gems/actionpack/GHSA-2586-8ghr-69fj
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/actionpack/GHSA-2586-8ghr-69fj.yml
+aliases:
+  - GHSA-2586-8ghr-69fj
+summary: |
+  Possible restoration of destroyed sessions in Action Dispatch CacheStore
+  ### Impact
+
+  `ActionDispatch::Session::CacheStore` writes a session back to the cache at
+  the end of each request that loaded it, without checking that the session's
+  cache entry still exists. When a concurrent request destroys the session,
+  through `reset_session` on logout or by deleting its cache entry on the
+  server, a request that loaded the session earlier and finishes later restores
+  it under its original session ID. Logout and server-side revocation could
+  therefore fail to end a session, and an attacker who holds a stolen session
+  cookie could keep that session valid across the victim's logout.
+
+  Applications that use `config.session_store :cache_store` are affected, with
+  any cache backend. `ActionDispatch::Session::CookieStore` is not affected, nor
+  is `ActionDispatch::Session::MemCacheStore` with Dalli 4.0.0 or later, whose
+  session store does not write back a session that was deleted.
+
+  ### Details
+
+  The fixed releases record which session a request loaded and skip the write
+  when that session's cache entry no longer exists. Changes that such a request
+  makes to the destroyed session are discarded, and Rack logs a warning that the
+  session could not be saved. Each request that writes back a session it loaded
+  makes one additional cache read.
+
+  ### Releases
+
+  The fixed releases are available at the normal locations.
+
+  Patches for those who cannot upgrade at once:
+  - 8.1:
+    https://github.com/rails/rails/commit/d479192cf88a8b30a335a8bc25188a2d8e0f8d9f.patch
+  - 8.0:
+    https://github.com/rails/rails/commit/5bb5ec66ed8faaf590ffe1222d7a5eb6e9d050f5.patch
+
+  ### Credit
+
+  Found by the team during internal code review.
+impacted_packages:
+  - purl: pkg:gem/actionpack
+    affected_versions:
+    fixed_versions: vers:gem/>=8.1.4.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/actionpack@8.1.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.2'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/rails/rails/security/advisories/GHSA-2586-8ghr-69fj
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-04 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

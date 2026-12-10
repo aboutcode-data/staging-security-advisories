@@ -1,0 +1,65 @@
+advisory_id: gems/rodauth/GHSA-hh2f-xw94-5p79
+datasource_id: ruby_advisory_db/gems/rodauth/GHSA-hh2f-xw94-5p79
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/rodauth/GHSA-hh2f-xw94-5p79.yml
+aliases:
+  - CVE-2026-82468
+  - GHSA-hh2f-xw94-5p79
+summary: |
+  CSRF bypass using content-type parameter
+  ## Impact
+
+  If you are not using the json feature (the default) or you are using
+  the json_request_content_type_regexp configuration method with an
+  appropriate anchor (e.g. \A), or use are using the jwt feature with
+  default use_jwt? setting, there is no impact.
+
+  If you are using the json feature, are not setting a
+  json_request_content_type_regexp to use an appropriate anchor, and
+  are not using the jwt feature (or are using it but using also use_jwt?
+  to allow non-JWT JSON requests), then Rodauth could be vulnerable
+  to requests that bypass CSRF protection and CORS preflighting.
+
+  To be vulnerable to this affecting an authenticated session, this
+  requires that the session cookie does not enforce SameSite restrictions.
+  With the recommended sessions implementation (Roda session plugin)
+  and most modern session implementations, SameSite=Lax is used by
+  default, so the attacker-controlled site must be same-site-cross-origin,
+  significantly limiting the attack radius. However, this vulnerability
+  can be used from other locations to force a user login into an
+  attacker-controlled account (if the already_logged_in configuration
+  method is set to halt or redirect, this can only be done for
+  unauthenticated sessions).
+impacted_packages:
+  - purl: pkg:gem/rodauth
+    affected_versions:
+    fixed_versions: vers:gem/>=2.47.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/rodauth@2.47.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.7'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+  - score: '4.9'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/jeremyevans/rodauth/security/advisories/GHSA-hh2f-xw94-5p79
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-08-24 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

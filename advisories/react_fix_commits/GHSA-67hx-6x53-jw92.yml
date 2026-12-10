@@ -1,0 +1,152 @@
+advisory_id: GHSA-67hx-6x53-jw92
+datasource_id: react_fix_commits/GHSA-67hx-6x53-jw92
+datasource_url: https://github.com/facebook/react
+aliases: []
+summary: |
+  a4168abb87a11be2c961c18464e1b4d1a2b4d081:[DevTools] Refresh vulnerable transitive dependencies in yarn.lock (#38222)
+
+  ## Summary
+
+  Re-resolves, within their existing semver ranges, the lockfile entries
+  still on vulnerable versions in the DevTools dependency tree. Among
+  them: @babel/traverse 7.8.3/7.11.0 (GHSA-67hx-6x53-jw92), loader-utils
+  1.2.3/2.0.0, json5 1.0.1/2.1.3, proxy-addr, websocket-driver, braces,
+  picomatch, micromatch, minimatch, brace-expansion, ajv, browserslist,
+  semver 5/7, lodash, async, bl, node-forge, ini, ua-parser-js,
+  follow-redirects and @babel/plugin-transform-modules-systemjs.
+
+  The shared @babel/core@^7.11.1 entry (7.24.5, with @babel/helpers
+  7.24.5) stays as-is. React's own tooling resolves through it, and moving
+  it to 7.29 changes Babel's output, which breaks the
+  ReactFreshBabelPlugin and transform-error-messages snapshots. @babel/*
+  packages are held to releases no newer than the ones main already uses,
+  so React's compiled output is unchanged.
+
+  Supersedes Dependabot #36796 (closed) for the DevTools side; React's own
+  `@babel/core` entry is deliberately left alone.
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  On a clean `node_modules`, `yarn test` has the same result as main: only
+  the 2 suites that also fail on main locally
+  (`ReactDOMServerPartialHydration` [GATED] LegacyHidden and
+  `ReactFlightDOMEdge` large sync components). `@babel/generator` and
+  `@babel/core` resolve to the same versions as main.
+
+  ### Screenshots
+
+  Taken at the top of the stack (#38224). From this PR up, the root
+  `yarn.lock` and the DevTools packages don't change, so this is what this
+  PR ships.
+
+  Standalone app, Components and Profiler:
+
+  <img width="600" alt="23-top-standalone-components"
+  src="https://github.com/user-attachments/assets/f624a9c3-7f79-42f7-86d5-49a9dee48787"
+  />
+
+  <img width="600" alt="23-top-standalone-profiler"
+  src="https://github.com/user-attachments/assets/dbdc6c1d-4f51-4291-985a-27274c17f8bf"
+  />
+
+  Chrome extension:
+
+  <img width="800" alt="23-top-extension-components"
+  src="https://github.com/user-attachments/assets/57f4c102-7d74-4aa0-b990-f8c717b1cae7"
+  />
+
+  Shell:
+
+  <img width="900" alt="23-top-shell"
+  src="https://github.com/user-attachments/assets/bacf4340-99fe-481b-a02f-acb0aca83008"
+  />
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both).
+  9e4dabad8a87d13ffa29bc6af735a8caf6cd62fb:[DevTools] Refresh vulnerable transitive dependencies in yarn.lock
+
+  Re-resolves, within their existing semver ranges, the lockfile entries still
+  on vulnerable versions in the DevTools dependency tree. Among them:
+  @babel/traverse 7.8.3/7.11.0 (GHSA-67hx-6x53-jw92), loader-utils 1.2.3/2.0.0,
+  json5 1.0.1/2.1.3, proxy-addr, websocket-driver, braces, picomatch,
+  micromatch, minimatch, brace-expansion, ajv, browserslist, semver 5/7, lodash,
+  async, bl, node-forge, ini, ua-parser-js, follow-redirects and
+  @babel/plugin-transform-modules-systemjs.
+
+  The shared @babel/core@^7.11.1 entry (7.24.5, with @babel/helpers 7.24.5)
+  stays as-is. React's own tooling resolves through it, and moving it to 7.29
+  changes Babel's output, which breaks the ReactFreshBabelPlugin and
+  transform-error-messages snapshots. @babel/* packages are held to releases
+  no newer than the ones main already uses, so React's compiled output is
+  unchanged.
+impacted_packages:
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 9e4dabad8a87d13ffa29bc6af735a8caf6cd62fb
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: a4168abb87a11be2c961c18464e1b4d1a2b4d081
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 9e4dabad8a87d13ffa29bc6af735a8caf6cd62fb
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: a4168abb87a11be2c961c18464e1b4d1a2b4d081
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/facebook/react/tree/9e4dabad8a87d13ffa29bc6af735a8caf6cd62fb
+    reference_type: commit
+    reference_id: 9e4dabad8a87d13ffa29bc6af735a8caf6cd62fb
+  - url: https://github.com/facebook/react/tree/a4168abb87a11be2c961c18464e1b4d1a2b4d081
+    reference_type: commit
+    reference_id: a4168abb87a11be2c961c18464e1b4d1a2b4d081
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

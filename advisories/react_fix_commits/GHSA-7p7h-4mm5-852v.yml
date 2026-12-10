@@ -1,0 +1,111 @@
+advisory_id: GHSA-7p7h-4mm5-852v
+datasource_id: react_fix_commits/GHSA-7p7h-4mm5-852v
+datasource_url: https://github.com/facebook/react
+aliases: []
+summary: |
+  ae719c2a70127cc2df549ae4fd15923588cfdafd:[DevTools] Remove the improve-images script from react-devtools-extensions (#38213)
+
+  ## Summary
+
+  `yarn improve-images` (#21968) was a one-off script for optimizing the
+  extension's icons, and nothing calls it. Its imagemin gifsicle/jpegtran/
+  optipng plugins download binaries through bin-build/bin-wrapper, which
+  pull in decompress, got 7/8, semver-regex, trim-newlines and svgo 1.
+  These have critical and high advisories, and several have no patched
+  release (e.g. GHSA-mp2f-45pm-3cg9, GHSA-hrh2-vp3x-79xf,
+  GHSA-44c6-4v22-4mhx, GHSA-7p7h-4mm5-852v, GHSA-2p49-hgcm-8545).
+
+  This removes the script and its 7 devDependencies: imagemin, the 4
+  plugins, filesize and parse-filepath.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  Nothing references `improveImages.mjs`, `improve-images` or imagemin.
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both), and a manual launch of the standalone Electron
+  app.
+  d689bbd191048c5a1d63346dc4a10512bd6028f4:[DevTools] Remove the improve-images script from react-devtools-extensions
+
+  `yarn improve-images` (#21968) was a one-off script for optimizing the
+  extension's icons, and nothing calls it. Its imagemin gifsicle/jpegtran/
+  optipng plugins download binaries through bin-build/bin-wrapper, which pull
+  in decompress, got 7/8, semver-regex, trim-newlines and svgo 1. These have
+  critical and high advisories, and several have no patched release
+  (e.g. GHSA-mp2f-45pm-3cg9, GHSA-hrh2-vp3x-79xf, GHSA-44c6-4v22-4mhx,
+  GHSA-7p7h-4mm5-852v, GHSA-2p49-hgcm-8545).
+
+  This removes the script and its 7 devDependencies: imagemin, the 4 plugins,
+  filesize and parse-filepath.
+impacted_packages:
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: ae719c2a70127cc2df549ae4fd15923588cfdafd
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: d689bbd191048c5a1d63346dc4a10512bd6028f4
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: ae719c2a70127cc2df549ae4fd15923588cfdafd
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: d689bbd191048c5a1d63346dc4a10512bd6028f4
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/facebook/react/tree/ae719c2a70127cc2df549ae4fd15923588cfdafd
+    reference_type: commit
+    reference_id: ae719c2a70127cc2df549ae4fd15923588cfdafd
+  - url: https://github.com/facebook/react/tree/d689bbd191048c5a1d63346dc4a10512bd6028f4
+    reference_type: commit
+    reference_id: d689bbd191048c5a1d63346dc4a10512bd6028f4
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

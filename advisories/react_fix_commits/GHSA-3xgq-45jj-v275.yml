@@ -1,0 +1,525 @@
+advisory_id: GHSA-3xgq-45jj-v275
+datasource_id: react_fix_commits/GHSA-3xgq-45jj-v275
+datasource_url: https://github.com/facebook/react
+aliases: []
+summary: |
+  aa28e6d15ab08e9838b3921ce2fc97a690c2047a:[DevTools] Upgrade release script dependencies in scripts/devtools (#38223)
+
+  ## Summary
+
+  The DevTools release scripts have their own lockfile with 6 vulnerable
+  packages:
+  - child-process-promise -> cross-spawn@4 (GHSA-3xgq-45jj-v275). Replaced
+  with util.promisify(child_process.exec), which resolves/rejects with the
+  same stdout/stderr shape.
+  - semver 5.7.1 (GHSA-c2qf-rxjj-qqgw): floor ^5.7.2.
+  - inquirer 8.1 -> external-editor -> tmp@0.0.33 (GHSA-52f5-9888-hmc6,
+  GHSA-ph9p-34f9-6g65). inquirer 8.2.7 uses @inquirer/external-editor and
+  no longer depends on tmp.
+  - ansi-regex 3.0.0 / 5.0.0 (GHSA-93q8-gq69-wqmw) and lodash 4.17.21
+  (GHSA-r5fr-rjxr-66jc and others): re-resolved within range.
+
+  The lockfile now has no known advisories and installs on Node 20 and 24.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  `yarn install --frozen-lockfile` in scripts/devtools on Node 20.19.0,
+  `node --check` on every script, and on Node 24.22.1: `inquirer`,
+  `progress-estimator` and `semver` load, and the promisified `exec`
+  resolves with `stdout`.
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both), and a manual launch of the standalone Electron
+  app.
+  746bd05125be31bfc75b515739a25eae4b6563d4:[DevTools] Upgrade cross-env to 7 in core, inline and shell (#38216)
+
+  ## Summary
+
+  cross-env@3 pins cross-spawn@^5, which is affected by
+  GHSA-3xgq-45jj-v275 and has no patched 5.x release. fusebox and cdt-mcp
+  already use cross-env 7; the `cross-env NODE_ENV=... webpack ...`
+  scripts work the same.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  `yarn build:backend` in react-devtools-core runs with cross-env 7.
+  `cross-env NODE_ENV=production node -p process.env.NODE_ENV` prints
+  `production`.
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both), and a manual launch of the standalone Electron
+  app.
+  3a23a6b7b5b389103d36cf10e689f42680fec98f:[DevTools] Replace child-process-promise with util.promisify in react-devtools-extensions (#38212)
+
+  ## Summary
+
+  child-process-promise@2.2.1 (last published 2017) pins cross-spawn@^4,
+  which is affected by GHSA-3xgq-45jj-v275 and has no patched release.
+  `util.promisify(child_process.exec)` covers both callers:
+  firefox/test.js and ignoreList-test.js. It resolves with `{stdout,
+  stderr}` and rejects with an error that carries `stdout`/`stderr`, the
+  same as before.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  `ignoreList-test` (which runs `yarn build:chrome:local` and `yarn
+  build:chrome` through the new `exec`) passes.
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both), and a manual launch of the standalone Electron
+  app.
+  c47be703cd597fa7fcfe0156b3906632194046cf:[DevTools] Upgrade cross-spawn to 7 in react-devtools (#38205)
+
+  ## Summary
+
+  cross-spawn < 6.0.6 / 7.0.5 is affected by GHSA-3xgq-45jj-v275 (ReDoS).
+  react-devtools declared ^5.0.1, which has no patched release. The CLI
+  only calls spawn.sync(), whose API is unchanged in 7.
+
+  Also re-resolves the other vulnerable cross-spawn 6.x/7.x lockfile
+  entries (e.g. via internal-ip -> default-gateway -> execa) to 6.0.6 /
+  7.0.6.
+
+
+  Part of a stack of DevTools dependency security upgrades. Each PR
+  changes one dependency and its own lockfile entries.
+
+  ## How did you test this change?
+
+  `require('cross-spawn').sync` loads on Node 20.19.0 and 24.22.1.
+
+  ### Screenshots
+
+  `bin.js` starts Electron through cross-spawn 7.0.6. The app launches and
+  connects to the demo page:
+
+  <img width="600" alt="04-cross-spawn-components"
+  src="https://github.com/user-attachments/assets/3ab350f4-ad10-469b-98f0-30c302ea5e16"
+  />
+
+  Checks run on the whole stack:
+  - Every branch: `yarn install --frozen-lockfile` is consistent with the
+  lockfile, and every package in the root lockfile accepts both Node
+  versions CI uses: 20.19.0 and 24.22.1. yarn v1 enforces `engines`, and
+  the Fizz/Flight jobs still install on Node 20. Newly resolved versions
+  are at least 3 days old.
+  - Every branch, in a checkout with no `node_modules` above it: every
+  bare `import`/`require` in the DevTools packages and `scripts/devtools`
+  still resolves. (A `.claude/worktrees` checkout would silently fall back
+  to the main checkout's `node_modules`.)
+  - Top of the stack, in that isolated checkout:
+  - A fresh `yarn install --frozen-lockfile` passes on Node 20.19.0 and
+  24.22.1.
+    - `yarn flow dom-browser` reports no errors.
+  - `yarn test`, `yarn test --release-channel=www-modern` and `yarn test
+  --build --project=devtools` (Node 24.22.1) show only failures that also
+  happen on main in the same checkout:
+  - `ReactDOMFizzServer` html escaping and
+  `ReactDOMServerPartialHydration` [GATED] LegacyHidden trip the
+  escapeHtml loop guard when the checkout path is long.
+      - `ReactFlightDOMEdge` "large sync components" times out.
+      - `inspectedElement` "nested renderers (createRoot)" fails.
+    - All 5 DevTools package builds pass.
+  - Not run locally: the inline/shell Playwright e2e and cdt-mcp e2e
+  suites (CI runs both).
+  85e5a637bc97fbe872a137776bc43b7639511609:[DevTools] Upgrade release script dependencies in scripts/devtools
+
+  The DevTools release scripts have their own lockfile with 6 vulnerable
+  packages:
+  - child-process-promise -> cross-spawn@4 (GHSA-3xgq-45jj-v275). Replaced with
+    util.promisify(child_process.exec), which resolves/rejects with the same
+    stdout/stderr shape.
+  - semver 5.7.1 (GHSA-c2qf-rxjj-qqgw): floor ^5.7.2.
+  - inquirer 8.1 -> external-editor -> tmp@0.0.33 (GHSA-52f5-9888-hmc6,
+    GHSA-ph9p-34f9-6g65). inquirer 8.2.7 uses @inquirer/external-editor and no
+    longer depends on tmp.
+  - ansi-regex 3.0.0 / 5.0.0 (GHSA-93q8-gq69-wqmw) and lodash 4.17.21
+    (GHSA-r5fr-rjxr-66jc and others): re-resolved within range.
+
+  The lockfile now has no known advisories and installs on Node 20 and 24.
+  8a888dcd4f2a35bad2eb24de3a4906e54cffb311:[DevTools] Upgrade cross-env to 7 in core, inline and shell
+
+  cross-env@3 pins cross-spawn@^5, which is affected by GHSA-3xgq-45jj-v275 and
+  has no patched 5.x release. fusebox and cdt-mcp already use cross-env 7; the
+  `cross-env NODE_ENV=... webpack ...` scripts work the same.
+  175f806a51e6b76d7414d47d34f525e81176c65c:[DevTools] Replace child-process-promise with util.promisify in react-devtools-extensions
+
+  child-process-promise@2.2.1 (last published 2017) pins cross-spawn@^4, which
+  is affected by GHSA-3xgq-45jj-v275 and has no patched release.
+  `util.promisify(child_process.exec)` covers both callers: firefox/test.js
+  and ignoreList-test.js. It resolves with `{stdout, stderr}` and rejects with
+  an error that carries `stdout`/`stderr`, the same as before.
+  b8b14d4465331940c1be991a9b56d0d2e255d2b0:[DevTools] Upgrade cross-spawn to 7 in react-devtools
+
+  cross-spawn < 6.0.6 / 7.0.5 is affected by GHSA-3xgq-45jj-v275 (ReDoS).
+  react-devtools declared ^5.0.1, which has no patched release. The CLI only
+  calls spawn.sync(), whose API is unchanged in 7.
+
+  Also re-resolves the other vulnerable cross-spawn 6.x/7.x lockfile entries
+  (e.g. via internal-ip -> default-gateway -> execa) to 6.0.6 / 7.0.6.
+impacted_packages:
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:github/facebook/react
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/facebook/react
+        commit: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 175f806a51e6b76d7414d47d34f525e81176c65c
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 85e5a637bc97fbe872a137776bc43b7639511609
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: 746bd05125be31bfc75b515739a25eae4b6563d4
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: c47be703cd597fa7fcfe0156b3906632194046cf
+        patch_text:
+      - vcs_url: https://github.com/facebook/react
+        commit: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+        patch_text:
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/facebook/react/tree/175f806a51e6b76d7414d47d34f525e81176c65c
+    reference_type: commit
+    reference_id: 175f806a51e6b76d7414d47d34f525e81176c65c
+  - url: https://github.com/facebook/react/tree/3a23a6b7b5b389103d36cf10e689f42680fec98f
+    reference_type: commit
+    reference_id: 3a23a6b7b5b389103d36cf10e689f42680fec98f
+  - url: https://github.com/facebook/react/tree/746bd05125be31bfc75b515739a25eae4b6563d4
+    reference_type: commit
+    reference_id: 746bd05125be31bfc75b515739a25eae4b6563d4
+  - url: https://github.com/facebook/react/tree/85e5a637bc97fbe872a137776bc43b7639511609
+    reference_type: commit
+    reference_id: 85e5a637bc97fbe872a137776bc43b7639511609
+  - url: https://github.com/facebook/react/tree/8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+    reference_type: commit
+    reference_id: 8a888dcd4f2a35bad2eb24de3a4906e54cffb311
+  - url: https://github.com/facebook/react/tree/aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+    reference_type: commit
+    reference_id: aa28e6d15ab08e9838b3921ce2fc97a690c2047a
+  - url: https://github.com/facebook/react/tree/b8b14d4465331940c1be991a9b56d0d2e255d2b0
+    reference_type: commit
+    reference_id: b8b14d4465331940c1be991a9b56d0d2e255d2b0
+  - url: https://github.com/facebook/react/tree/c47be703cd597fa7fcfe0156b3906632194046cf
+    reference_type: commit
+    reference_id: c47be703cd597fa7fcfe0156b3906632194046cf
+exploits: []
+status: Published
+date_published:
+computed_metrics:
+  precedence: '0'
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

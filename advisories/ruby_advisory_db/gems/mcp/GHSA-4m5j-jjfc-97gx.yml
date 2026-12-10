@@ -1,0 +1,98 @@
+advisory_id: gems/mcp/GHSA-4m5j-jjfc-97gx
+datasource_id: ruby_advisory_db/gems/mcp/GHSA-4m5j-jjfc-97gx
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/mcp/GHSA-4m5j-jjfc-97gx.yml
+aliases:
+  - GHSA-4m5j-jjfc-97gx
+summary: |
+  OAuth discovery security check allows SSRF to private hosts over HTTPS
+  ## SUMMARY
+
+  The OAuth client validates the server-controlled resource_metadata
+  URL before fetching it, but the check only requires HTTPS. It does
+  not block private, link-local, or cloud-metadata addresses.
+  A server can return 401 WWW-Authenticate: Bearer
+  resource_metadata="https://169.254.169.254/..." or an internal HTTPS
+  URL, and the client issues a GET to it during discovery. This is a
+  server-side request forgery against internal HTTPS services and
+  cloud metadata endpoints from the client's network position.
+
+  The check also reads only the dotted-decimal spelling of an address,
+  so the same destinations stay reachable through the numeric forms
+  the resolver accepts.
+
+  ## Impact
+
+  Server-side request forgery (CWE-918), limited to HTTPS targets. A
+  server the client connects to can make the client send GET requests
+  to internal HTTPS services and cloud metadata endpoints it can route
+  to but the attacker cannot. The request fires automatically during
+  OAuth discovery, before the user approves anything. The response
+  is schema-validated, so this is closer to a blind SSRF than a direct
+  read of the target's body, but it still allows reaching internal
+  HTTPS services, probing reachability, and triggering GET-based side
+  effects. HTTP to non-loopback hosts is already blocked, so the gap
+  is specifically HTTPS to private and metadata addresses.
+
+  A suggested fix is to extend the check so it also rejects URLs whose
+  host resolves to loopback, link-local, private, or cloud-metadata
+  ranges, and ideally require the URL to share an origin with the MCP
+  server. The scheme check alone does not prevent SSRF.
+impacted_packages:
+  - purl: pkg:gem/mcp
+    affected_versions: vers:gem/>=0.17.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/mcp@0.17.0
+      - pkg:gem/mcp@0.18.0
+      - pkg:gem/mcp@0.19.0
+      - pkg:gem/mcp@0.20.0
+      - pkg:gem/mcp@0.21.0
+      - pkg:gem/mcp@0.22.0
+      - pkg:gem/mcp@0.23.0
+      - pkg:gem/mcp@0.24.0
+      - pkg:gem/mcp@0.25.0
+      - pkg:gem/mcp@1.0.0
+      - pkg:gem/mcp@1.1.0
+      - pkg:gem/mcp@1.2.0
+      - pkg:gem/mcp@1.3.0
+      - pkg:gem/mcp@1.4.0
+      - pkg:gem/mcp@1.5.0
+      - pkg:gem/mcp@1.5.1
+      - pkg:gem/mcp@1.6.0
+      - pkg:gem/mcp@1.6.1
+      - pkg:gem/mcp@1.7.0
+      - pkg:gem/mcp@1.8.0
+      - pkg:gem/mcp@1.8.1
+      - pkg:gem/mcp@1.8.2
+      - pkg:gem/mcp@1.9.0
+      - pkg:gem/mcp@1.10.0
+      - pkg:gem/mcp@1.11.0
+      - pkg:gem/mcp@1.12.0
+      - pkg:gem/mcp@1.13.0
+      - pkg:gem/mcp@1.13.1
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/mcp
+    affected_versions:
+    fixed_versions: vers:gem/>=1.2.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/mcp@1.2.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://github.com/modelcontextprotocol/ruby-sdk/security/advisories/GHSA-4m5j-jjfc-97gx
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-08-14 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
