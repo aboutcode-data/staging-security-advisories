@@ -1,0 +1,140 @@
+advisory_id: docling-slim/PYSEC-2026-4210
+datasource_id: pypa/docling-slim/PYSEC-2026-4210
+datasource_url: https://github.com/pypa/advisory-database/blob/main/vulns/docling-slim/PYSEC-2026-4210.yaml
+aliases:
+  - CVE-2026-105745
+  - GHSA-9jxx-vjrv-h2rq
+  - PYSEC-2026-4210
+summary: |
+  Docling imports plugin entry points before the allow_external_plugins check
+  ### Summary
+
+  `allow_external_plugins=False` (the default, and the CLI default) is meant to restrict docling to its own model plugins. However, docling's plugin factories call pluggy's `load_setuptools_entrypoints()`, which imports every module registered under docling's plugin entry-point group. Only afterwards does docling filter out modules outside the `docling.` namespace. Import-time code in any installed third-party plugin therefore runs even though external plugins are disabled.
+
+  ### Details
+
+  In `docling/models/factories/base_factory.py`, `load_from_plugins()` loads all entry points first and applies the `allow_external_plugins` check only to the already-imported modules. The CLI creates these factories when it starts, so running `docling` imports every registered plugin module. A log message says the plugin "will not be loaded", although its module has already been imported.
+
+  ### Affected configurations
+
+  Environments in which a package registering a docling plugin entry point is installed, for example an unvetted or compromised dependency, and which rely on `allow_external_plugins=False` to keep that code from running.
+
+  ### Impact
+
+  Execution of a third-party plugin module's import-time code in the docling process, contrary to the documented behaviour of `allow_external_plugins=False`.
+
+  ### Patches
+
+  Fixed in docling 2.131.0 by [#4413](https://github.com/docling-project/docling/pull/4413). Plugin entry points are now filtered by module name before they are loaded, so with `allow_external_plugins=False` third-party plugin modules are no longer imported.
+
+  ### Workarounds
+
+  Upgrade to 2.131.0. For older versions:
+
+  Only install trusted packages in environments that run docling. Check which packages register docling plugin entry points with `importlib.metadata.entry_points()`.
+impacted_packages:
+  - purl: pkg:pypi/docling-slim
+    affected_versions: vers:pypi/2.92.0|2.93.0|2.94.0|2.95.0|2.96.0|2.96.1|2.97.0|2.98.0|2.99.0|2.100.0|2.101.0|2.102.0|2.102.1|2.102.2|2.103.0|2.104.0|2.105.0|2.106.0|2.107.0|2.108.0|2.109.0|2.110.0|2.111.0|2.112.0|2.113.0|2.114.0|2.115.0|2.116.0|2.117.0|2.118.0|2.118.1|2.119.0|2.120.1|2.120.2|2.120.3|2.121.0|2.122.0|2.123.0|2.123.1|2.124.0|2.125.0|2.126.0|2.127.0|2.128.0|2.129.0|2.130.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling-slim@2.92.0
+      - pkg:pypi/docling-slim@2.93.0
+      - pkg:pypi/docling-slim@2.94.0
+      - pkg:pypi/docling-slim@2.95.0
+      - pkg:pypi/docling-slim@2.96.0
+      - pkg:pypi/docling-slim@2.96.1
+      - pkg:pypi/docling-slim@2.97.0
+      - pkg:pypi/docling-slim@2.98.0
+      - pkg:pypi/docling-slim@2.99.0
+      - pkg:pypi/docling-slim@2.100.0
+      - pkg:pypi/docling-slim@2.101.0
+      - pkg:pypi/docling-slim@2.102.0
+      - pkg:pypi/docling-slim@2.102.1
+      - pkg:pypi/docling-slim@2.102.2
+      - pkg:pypi/docling-slim@2.103.0
+      - pkg:pypi/docling-slim@2.104.0
+      - pkg:pypi/docling-slim@2.105.0
+      - pkg:pypi/docling-slim@2.106.0
+      - pkg:pypi/docling-slim@2.107.0
+      - pkg:pypi/docling-slim@2.108.0
+      - pkg:pypi/docling-slim@2.109.0
+      - pkg:pypi/docling-slim@2.110.0
+      - pkg:pypi/docling-slim@2.111.0
+      - pkg:pypi/docling-slim@2.112.0
+      - pkg:pypi/docling-slim@2.113.0
+      - pkg:pypi/docling-slim@2.114.0
+      - pkg:pypi/docling-slim@2.115.0
+      - pkg:pypi/docling-slim@2.116.0
+      - pkg:pypi/docling-slim@2.117.0
+      - pkg:pypi/docling-slim@2.118.0
+      - pkg:pypi/docling-slim@2.118.1
+      - pkg:pypi/docling-slim@2.119.0
+      - pkg:pypi/docling-slim@2.120.1
+      - pkg:pypi/docling-slim@2.120.2
+      - pkg:pypi/docling-slim@2.120.3
+      - pkg:pypi/docling-slim@2.121.0
+      - pkg:pypi/docling-slim@2.122.0
+      - pkg:pypi/docling-slim@2.123.0
+      - pkg:pypi/docling-slim@2.123.1
+      - pkg:pypi/docling-slim@2.124.0
+      - pkg:pypi/docling-slim@2.125.0
+      - pkg:pypi/docling-slim@2.126.0
+      - pkg:pypi/docling-slim@2.127.0
+      - pkg:pypi/docling-slim@2.128.0
+      - pkg:pypi/docling-slim@2.129.0
+      - pkg:pypi/docling-slim@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling-slim@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/docling-project/docling
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/docling-project/docling
+        commit: 0f443b3786e98688a2da3b7c8f56fe5e46af876c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/pypa/advisory-database/blob/main/vulns/docling-slim/PYSEC-2026-4210.yaml
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-9jxx-vjrv-h2rq
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/commit/0f443b3786e98688a2da3b7c8f56fe5e46af876c
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/pull/4413
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/releases/tag/v2.131.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/security/advisories/GHSA-9jxx-vjrv-h2rq
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/docling-slim
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-105745
+    reference_type:
+    reference_id: CVE-2026-105745
+  - url: https://github.com/docling-project/docling
+    reference_type: other
+    reference_id: docling
+exploits: []
+status: Published
+date_published: '2026-10-15 10:22:49.066877+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.0'
+  risk_score: '3.0'

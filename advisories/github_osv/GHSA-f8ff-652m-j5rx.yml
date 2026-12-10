@@ -1,0 +1,144 @@
+advisory_id: GHSA-f8ff-652m-j5rx
+datasource_id: github_osv/GHSA-f8ff-652m-j5rx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f8ff-652m-j5rx/GHSA-f8ff-652m-j5rx.json
+aliases:
+  - CVE-2026-62858
+summary: |
+  YOURLS: Unauthenticated File Inclusion
+  ## Summary
+
+  YOURLS versions ≤1.10.4 contain an unauthenticated path traversal vulnerability that allows attackers to include and execute arbitrary PHP files on the server without any credentials.
+
+  ## Details
+
+  The vulnerability exists because YOURLS uses **URL sanitization functions** (`yourls_sanitize_url()`, `yourls_esc_url()`) to filter request paths, but these functions are designed to clean URLs, not filesystem paths. They preserve `/` and `.` characters, allowing `../` sequences to pass through unfiltered.
+
+  The unsanitized keyword is then directly concatenated into a filesystem path and passed to `file_exists()` and later `include()` operations, enabling path traversal attacks.
+
+  **Data Flow:**
+  ```
+  HTTP Request URI (with ../)
+      ↓
+  yourls_get_request() (no sanitization)
+      ↓
+  yourls_sanitize_url() (preserves / and .)
+      ↓
+  yourls_esc_url() (permits / and . via regex)
+      ↓
+  Keyword extraction (preserves ../)
+      ↓
+  file_exists(YOURLS_PAGEDIR . "/$keyword.php")  ← Sink
+      ↓
+  include(YOURLS_PAGEDIR . "/$keyword.php")      ← Code Execution
+  ```
+
+  ## Proof of Concept (POC)
+
+  In the concept validation, we assume that the attacker has uploaded a `test.php` file to the web root directory, but it cannot be accessed directly. (Of course, it could also be any path, such as `/tmp/test.php`)
+
+  ### Setup
+  Place a test file in web root:
+
+  `./test.php`:
+  ```php
+  <?php
+  phpinfo();
+  ?>
+  ```
+  <img width="502" height="126" alt="image" src="https://github.com/user-attachments/assets/14f33f90-625b-4c65-8abf-244af2385f68" />
+
+
+  ### Attack Request
+  ```http
+  GET /../../test HTTP/1.1
+  Host: target.com
+  Connection: close
+  ```
+
+  ### Response (Apache Environment)
+
+  <img width="1704" height="614" alt="image" src="https://github.com/user-attachments/assets/8750a3c0-a96c-4896-a087-d7b5cfeccd30" />
+
+
+  ## Impact
+  1. Remote execution of uploaded PHP files – An attacker uploads a malicious PHP file to an arbitrary location on the server (e.g., via another vulnerability or file upload feature), obtains its absolute path but cannot access it directly. The attacker then leverages this vulnerability to include and execute the PHP file, gaining code execution privileges.
+
+  2. Indirect triggering of PHP code injection – If a PHP code injection point exists on the system (e.g., log injection, session injection) but the injected file cannot be accessed directly due to configuration restrictions, the attacker can use this vulnerability to include and execute the injected code, achieving remote command execution or further compromise.
+impacted_packages:
+  - purl: pkg:composer/yourls/yourls
+    affected_versions: vers:composer/<=1.10.4
+    fixed_versions: vers:composer/1.10.5
+    affected_packages:
+      - pkg:composer/yourls/yourls@1.7.1
+      - pkg:composer/yourls/yourls@1.7.2
+      - pkg:composer/yourls/yourls@1.7.3
+      - pkg:composer/yourls/yourls@1.7.4
+      - pkg:composer/yourls/yourls@1.7.5
+      - pkg:composer/yourls/yourls@1.7.6
+      - pkg:composer/yourls/yourls@1.7.9
+      - pkg:composer/yourls/yourls@1.8.0
+      - pkg:composer/yourls/yourls@1.8.1
+      - pkg:composer/yourls/yourls@1.8.2
+      - pkg:composer/yourls/yourls@1.9.0
+      - pkg:composer/yourls/yourls@1.9.1
+      - pkg:composer/yourls/yourls@1.9.2
+      - pkg:composer/yourls/yourls@1.10.0
+      - pkg:composer/yourls/yourls@1.10.1
+      - pkg:composer/yourls/yourls@1.10.2
+      - pkg:composer/yourls/yourls@1.10.3
+      - pkg:composer/yourls/yourls@1.10.4
+    fixed_packages:
+      - pkg:composer/yourls/yourls@1.10.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/yourls/yourls
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/yourls/yourls
+        commit: 4e85972160a96e03a419a442d5bd8f21f2f02ddb
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-f8ff-652m-j5rx/GHSA-f8ff-652m-j5rx.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-98
+references:
+  - url: https://github.com/YOURLS/YOURLS
+    reference_type:
+    reference_id:
+  - url: https://github.com/YOURLS/YOURLS/commit/4e85972160a96e03a419a442d5bd8f21f2f02ddb
+    reference_type:
+    reference_id:
+  - url: https://github.com/YOURLS/YOURLS/pull/4142
+    reference_type:
+    reference_id:
+  - url: https://github.com/YOURLS/YOURLS/releases/tag/1.10.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/YOURLS/YOURLS/security/advisories/GHSA-f8ff-652m-j5rx
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-62858
+    reference_type:
+    reference_id: CVE-2026-62858
+exploits: []
+status: Published
+date_published: '2026-10-15 20:13:02+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

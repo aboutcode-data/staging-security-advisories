@@ -1,0 +1,209 @@
+advisory_id: GHSA-vqff-r82h-9crc
+datasource_id: github_osv/GHSA-vqff-r82h-9crc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vqff-r82h-9crc/GHSA-vqff-r82h-9crc.json
+aliases:
+  - CVE-2026-76894
+summary: |
+  ckan-mcp-server: DataStore Table UI resource does not validate postMessage origin (in) and posts to targetOrigin "*" (out)
+  ## Summary
+
+  The MCP Apps UI resource (an interactive DataStore table rendered in the host's webview/iframe) communicates with its parent via `postMessage`. Its inbound `message` listener performs no `event.origin` validation, and its outbound messages are sent with target origin `'*'`. Any window/frame able to reach the document can inject data into the table and interfere with the MCP UI handshake, and the UI's own JSON-RPC messages are broadcast without an origin restriction.
+
+  ## Affected code
+
+  `src/resources/datastore-table-ui.ts` (inline HTML):
+
+  ```js
+  window.addEventListener('message', function (event) {
+    var msg = event.data;                    // no check of event.origin
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id !== undefined && _pending[msg.id]) { ... resolve/reject pending MCP request ... }
+    ...
+    if (data && (data.fields || data.records)) initTable(data);   // renders attacker-supplied data
+  });
+
+  // outbound:
+  window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params || {} }, '*');
+  mcpNot: window.parent.postMessage({ jsonrpc:'2.0', method:method, params:params||{} }, '*');
+  ```
+
+  There is no allowlist of accepted origins for inbound messages and no fixed target origin for outbound messages.
+
+  ## Impact
+
+  - **Content spoofing.** A frame that can `postMessage` to the UI can supply
+    arbitrary `fields`/`records`, causing the table to render fabricated rows and
+    links (e.g. a phishing `__link_url`) that appear to come from the queried
+    portal. (Values are HTML-escaped, so this is display spoofing, not script
+    injection — no XSS.)
+  - **Handshake/UX interference.** Because inbound messages matching a pending `id`
+    resolve/reject the UI's MCP requests, an attacker frame can spoof responses to
+    the `ui/initialize` handshake or otherwise disrupt the panel.
+  - **Outbound leakage.** Posting to `'*'` means the UI's JSON-RPC messages are
+    delivered to whatever the parent origin is; if the resource is ever embedded by
+    a context other than the trusted host, those messages leak to it.
+
+  Exploitability depends on the host embedding model (in a correct MCP Apps host the
+  parent is the trusted host, which limits who can message the frame), so this is a
+  hardening / defense-in-depth issue rather than a directly remotely-triggerable
+  one — hence Low.
+
+  ## Proof of concept
+
+  - `poc/verify-no-origin-check.mjs` — static confirmation that the listener has no
+    origin check and outbound uses `'*'`:
+
+    ```
+    [x] validates event.origin             : NO
+    [x] outgoing postMessage targetOrigin  : '*' (any)
+    RESULT: VULNERABLE
+    ```
+
+  - `poc/parent-spoof-poc.html` — a page that embeds the UI and injects fabricated
+    rows cross-origin with no handshake; the UI renders them.
+
+  ## Remediation
+
+  - Validate `event.origin` against the expected host origin on every inbound
+    message; drop messages from other origins.
+  - Send outbound `postMessage` with an explicit target origin (the host origin
+    established at initialize time) instead of `'*'`.
+  - Optionally, bind to a nonce/channel established during `ui/initialize` so only
+    the negotiated host can drive the panel.
+impacted_packages:
+  - purl: pkg:npm/%40aborruso/ckan-mcp-server
+    affected_versions: vers:npm/<0.4.112
+    fixed_versions: vers:npm/0.4.112
+    affected_packages:
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.3.1
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.3.2
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.0
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.1
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.2
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.3
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.4
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.5
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.6
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.7
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.8
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.9
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.10
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.11
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.13
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.14
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.15
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.16
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.17
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.18
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.19
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.20
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.21
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.22
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.23
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.24
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.25
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.26
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.27
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.28
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.29
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.30
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.31
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.32
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.33
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.35
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.36
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.37
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.38
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.39
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.40
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.41
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.42
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.43
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.44
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.45
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.46
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.48
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.49
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.50
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.51
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.52
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.53
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.54
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.55
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.56
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.57
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.58
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.59
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.60
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.62
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.63
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.64
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.65
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.66
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.67
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.68
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.69
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.72
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.73
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.76
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.77
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.78
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.79
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.80
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.81
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.82
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.83
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.84
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.85
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.86
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.87
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.88
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.89
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.90
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.91
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.92
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.93
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.94
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.95
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.96
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.97
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.98
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.99
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.105
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.106
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.107
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.108
+    fixed_packages:
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.112
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '3.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-vqff-r82h-9crc/GHSA-vqff-r82h-9crc.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-940
+  - CWE-345
+references:
+  - url: https://github.com/ondata/ckan-mcp-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/ondata/ckan-mcp-server/security/advisories/GHSA-vqff-r82h-9crc
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-16 19:23:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.8'
+  risk_score: '1.4'

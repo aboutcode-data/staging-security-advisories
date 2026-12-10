@@ -1,0 +1,159 @@
+advisory_id: PYSEC-2026-4213
+datasource_id: pysec/PYSEC-2026-4213
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+aliases:
+  - CVE-2026-105748
+  - GHSA-p944-4xh2-x776
+  - PYSEC-2026-4208
+summary: |
+  Docling: Crafted DoclingDocument JSON embeds local image files into converted output
+  ### Summary
+
+  docling accepts serialized `DoclingDocument` JSON as an input format (`InputFormat.JSON_DOCLING`, enabled by default). A crafted JSON file can set a picture's image `uri` to a local file path. When the converted document is exported with embedded images (`ImageRefMode.EMBEDDED`, the CLI default for Markdown and HTML), the referenced file is read and embedded as base64 in the output.
+
+  ### Details
+
+  `docling/backend/json/docling_json_backend.py` validates the JSON into a `DoclingDocument` without checking image references. The file is then read by docling-core:
+
+  - `DoclingDocument._with_embedded_pictures` opens `file://` and plain-path URIs with PIL.
+  - `ImageRef.pil_image` checks `allow_image_file_uri` for `file://` URIs but not for plain `Path` values. docling's picture enrichment models load images through this property.
+
+  Only files that PIL can decode as an image are disclosed. Other files, such as text files or keys, fail to decode and are not embedded. The different error behaviour does reveal whether a path exists.
+
+  ### Impact
+
+  Disclosure of image files readable by the converting process (for example other users' uploads or page images in a shared service), and disclosure of whether a local path exists.
+
+  ### Proof of concept
+
+  ```python
+  from pathlib import Path
+  from docling_core.types.doc import DoclingDocument, ImageRef
+  from docling_core.types.doc.base import Size
+
+  doc = DoclingDocument(name="poc")
+  doc.add_picture(image=ImageRef(mimetype="image/png", dpi=72, size=Size(width=1, height=1),
+                                 uri=Path("/srv/uploads/other-user/scan.png")))
+  doc.save_as_json("poc.json")
+  ```
+
+  `docling poc.json --to md` embeds the referenced PNG as base64 in `poc.md`.
+
+  ### Patches
+
+  Fixed in docling 2.131.0 by [#4417](https://github.com/docling-project/docling/pull/4417). The Docling JSON backend now drops image references that point at local files (paths, `file:` URIs and any scheme other than `data:` and `http(s)`) and logs a warning. Callers that need to load local images from JSON they trust can opt in with `DoclingJSONFormatOption(backend_options=DeclarativeBackendOptions(enable_local_fetch=True))`; the CLI has no such option.
+
+  Code that loads untrusted JSON directly with docling-core (`DoclingDocument.load_from_json`) and exports it with embedded images is not covered by this fix; that part is tracked in docling-core.
+
+  ### Workarounds
+
+  Upgrade to 2.131.0. For older versions:
+
+  - Remove `InputFormat.JSON_DOCLING` from `allowed_formats` when converting untrusted input.
+  - Export with `ImageRefMode.PLACEHOLDER` or `ImageRefMode.REFERENCED` instead of `EMBEDDED`.
+impacted_packages:
+  - purl: pkg:pypi/docling-slim
+    affected_versions: vers:pypi/2.92.0|2.93.0|2.94.0|2.95.0|2.96.0|2.96.1|2.97.0|2.98.0|2.99.0|2.100.0|2.101.0|2.102.0|2.102.1|2.102.2|2.103.0|2.104.0|2.105.0|2.106.0|2.107.0|2.108.0|2.109.0|2.110.0|2.111.0|2.112.0|2.113.0|2.114.0|2.115.0|2.116.0|2.117.0|2.118.0|2.118.1|2.119.0|2.120.1|2.120.2|2.120.3|2.121.0|2.122.0|2.123.0|2.123.1|2.124.0|2.125.0|2.126.0|2.127.0|2.128.0|2.129.0|2.130.0
+    fixed_versions: vers:pypi/2.131.0
+    affected_packages:
+      - pkg:pypi/docling-slim@2.92.0
+      - pkg:pypi/docling-slim@2.93.0
+      - pkg:pypi/docling-slim@2.94.0
+      - pkg:pypi/docling-slim@2.95.0
+      - pkg:pypi/docling-slim@2.96.0
+      - pkg:pypi/docling-slim@2.96.1
+      - pkg:pypi/docling-slim@2.97.0
+      - pkg:pypi/docling-slim@2.98.0
+      - pkg:pypi/docling-slim@2.99.0
+      - pkg:pypi/docling-slim@2.100.0
+      - pkg:pypi/docling-slim@2.101.0
+      - pkg:pypi/docling-slim@2.102.0
+      - pkg:pypi/docling-slim@2.102.1
+      - pkg:pypi/docling-slim@2.102.2
+      - pkg:pypi/docling-slim@2.103.0
+      - pkg:pypi/docling-slim@2.104.0
+      - pkg:pypi/docling-slim@2.105.0
+      - pkg:pypi/docling-slim@2.106.0
+      - pkg:pypi/docling-slim@2.107.0
+      - pkg:pypi/docling-slim@2.108.0
+      - pkg:pypi/docling-slim@2.109.0
+      - pkg:pypi/docling-slim@2.110.0
+      - pkg:pypi/docling-slim@2.111.0
+      - pkg:pypi/docling-slim@2.112.0
+      - pkg:pypi/docling-slim@2.113.0
+      - pkg:pypi/docling-slim@2.114.0
+      - pkg:pypi/docling-slim@2.115.0
+      - pkg:pypi/docling-slim@2.116.0
+      - pkg:pypi/docling-slim@2.117.0
+      - pkg:pypi/docling-slim@2.118.0
+      - pkg:pypi/docling-slim@2.118.1
+      - pkg:pypi/docling-slim@2.119.0
+      - pkg:pypi/docling-slim@2.120.1
+      - pkg:pypi/docling-slim@2.120.2
+      - pkg:pypi/docling-slim@2.120.3
+      - pkg:pypi/docling-slim@2.121.0
+      - pkg:pypi/docling-slim@2.122.0
+      - pkg:pypi/docling-slim@2.123.0
+      - pkg:pypi/docling-slim@2.123.1
+      - pkg:pypi/docling-slim@2.124.0
+      - pkg:pypi/docling-slim@2.125.0
+      - pkg:pypi/docling-slim@2.126.0
+      - pkg:pypi/docling-slim@2.127.0
+      - pkg:pypi/docling-slim@2.128.0
+      - pkg:pypi/docling-slim@2.129.0
+      - pkg:pypi/docling-slim@2.130.0
+    fixed_packages:
+      - pkg:pypi/docling-slim@2.131.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/docling-project/docling
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/docling-project/docling
+        commit: d4bb776884aba9aa3132f54773f420853cf7afe4
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '4.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-p944-4xh2-x776
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/commit/d4bb776884aba9aa3132f54773f420853cf7afe4
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/pull/4417
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/releases/tag/v2.131.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/docling-project/docling/security/advisories/GHSA-p944-4xh2-x776
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/docling-slim
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-105748
+    reference_type:
+    reference_id: CVE-2026-105748
+  - url: https://github.com/docling-project/docling
+    reference_type: other
+    reference_id: docling
+exploits: []
+status: Published
+date_published: '2026-10-15 10:22:49.274424+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '2.1'
+  risk_score: '1.1'

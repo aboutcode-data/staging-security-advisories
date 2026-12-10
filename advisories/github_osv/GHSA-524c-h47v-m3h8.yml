@@ -1,0 +1,294 @@
+advisory_id: GHSA-524c-h47v-m3h8
+datasource_id: github_osv/GHSA-524c-h47v-m3h8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-524c-h47v-m3h8/GHSA-524c-h47v-m3h8.json
+aliases:
+  - CVE-2026-104150
+summary: |
+  AdonisJS HTTP Server: Uncontrolled Resource Consumption and Inefficient Regular Expression Complexity
+  ### Description
+
+  A Regular Expression Denial of Service vulnerability in the built-in AdonisJS slug route matcher may allow a remote attacker to block the Node.js event loop using a specially crafted URL.
+
+  This affects applications using `router.matchers.slug()` on a route parameter reachable by an attacker.
+
+  ### Details
+
+  The regular expression used by `router.matchers.slug()` contains adjacent greedy quantifiers with overlapping character classes:
+
+  ```regex
+  /^[^\s-_](?!.*?[-_]{2,})([a-z0-9-\\]{1,})[^\s]*[^-_\s]$/
+  ```
+
+  When the matcher receives a long string ending with a character rejected by the final assertion, the regular expression engine must evaluate many possible ways of dividing the input between the overlapping quantifiers before determining that it does not match.
+
+  This results in quadratic execution time. Testing measured an approximate complexity of `O(n^1.98)`.
+
+  Route matchers are evaluated against attacker-controlled URL segments during routing. Therefore, an unauthenticated attacker can trigger the vulnerable expression by sending a request to a route configured as follows:
+
+  ```ts
+  router
+    .get('/posts/:slug', handler)
+    .where('slug', router.matchers.slug())
+  ```
+
+  Routing occurs before route and group middleware. As a result, authentication or rate-limiting middleware attached to the affected route may not prevent exploitation.
+
+  The vulnerability is limited to routes that explicitly use the built-in slug matcher.
+
+  ### Impact
+
+  Exploitation requires an application to expose a route using `router.matchers.slug()` with an attacker-controlled parameter.
+
+  A specially crafted request can cause excessive CPU consumption and block the Node.js event loop. While the expression is being evaluated, the process cannot serve other requests, including requests to unrelated routes or health-check endpoints.
+
+  Only a small number of requests may be required to consume the capacity of a worker. Reverse-proxy request-line limits reduce the maximum processing time of an individual request but do not fully mitigate the vulnerability.
+
+  ### Patches
+
+  Fixes targeting v6 and v7 have been published below.
+
+  Users should upgrade to a version that includes the following fix:
+
+  - https://github.com/adonisjs/http-server/releases/tag/v9.1.1
+  - https://github.com/adonisjs/http-server/releases/tag/v8.2.2
+impacted_packages:
+  - purl: pkg:npm/%40adonisjs/http-server
+    affected_versions: vers:npm/>=9.0.0|<9.1.1
+    fixed_versions: vers:npm/9.1.1
+    affected_packages:
+      - pkg:npm/%40adonisjs/http-server@9.0.0
+      - pkg:npm/%40adonisjs/http-server@9.0.1
+      - pkg:npm/%40adonisjs/http-server@9.0.2
+      - pkg:npm/%40adonisjs/http-server@9.1.0
+    fixed_packages:
+      - pkg:npm/%40adonisjs/http-server@9.1.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40adonisjs/http-server
+    affected_versions: vers:npm/<=8.2.1
+    fixed_versions: vers:npm/8.2.2
+    affected_packages:
+      - pkg:npm/%40adonisjs/http-server@1.2.4
+      - pkg:npm/%40adonisjs/http-server@1.2.5
+      - pkg:npm/%40adonisjs/http-server@1.2.6
+      - pkg:npm/%40adonisjs/http-server@1.2.7
+      - pkg:npm/%40adonisjs/http-server@1.2.8
+      - pkg:npm/%40adonisjs/http-server@1.2.9
+      - pkg:npm/%40adonisjs/http-server@1.2.10
+      - pkg:npm/%40adonisjs/http-server@1.2.11
+      - pkg:npm/%40adonisjs/http-server@1.3.0
+      - pkg:npm/%40adonisjs/http-server@1.3.1
+      - pkg:npm/%40adonisjs/http-server@1.4.0
+      - pkg:npm/%40adonisjs/http-server@1.5.0
+      - pkg:npm/%40adonisjs/http-server@1.5.1
+      - pkg:npm/%40adonisjs/http-server@1.5.2
+      - pkg:npm/%40adonisjs/http-server@1.5.3
+      - pkg:npm/%40adonisjs/http-server@1.5.4
+      - pkg:npm/%40adonisjs/http-server@1.6.0
+      - pkg:npm/%40adonisjs/http-server@1.6.1
+      - pkg:npm/%40adonisjs/http-server@1.6.2
+      - pkg:npm/%40adonisjs/http-server@1.6.3
+      - pkg:npm/%40adonisjs/http-server@1.6.4
+      - pkg:npm/%40adonisjs/http-server@1.6.5
+      - pkg:npm/%40adonisjs/http-server@1.6.6
+      - pkg:npm/%40adonisjs/http-server@1.7.0
+      - pkg:npm/%40adonisjs/http-server@1.7.1
+      - pkg:npm/%40adonisjs/http-server@1.7.2
+      - pkg:npm/%40adonisjs/http-server@1.7.3
+      - pkg:npm/%40adonisjs/http-server@1.7.4
+      - pkg:npm/%40adonisjs/http-server@1.8.0
+      - pkg:npm/%40adonisjs/http-server@1.8.1
+      - pkg:npm/%40adonisjs/http-server@1.8.2
+      - pkg:npm/%40adonisjs/http-server@2.0.0
+      - pkg:npm/%40adonisjs/http-server@2.0.1
+      - pkg:npm/%40adonisjs/http-server@2.0.2
+      - pkg:npm/%40adonisjs/http-server@2.0.3
+      - pkg:npm/%40adonisjs/http-server@2.1.0
+      - pkg:npm/%40adonisjs/http-server@2.1.1
+      - pkg:npm/%40adonisjs/http-server@2.1.2
+      - pkg:npm/%40adonisjs/http-server@3.0.0
+      - pkg:npm/%40adonisjs/http-server@3.0.1
+      - pkg:npm/%40adonisjs/http-server@3.0.2
+      - pkg:npm/%40adonisjs/http-server@3.0.3
+      - pkg:npm/%40adonisjs/http-server@4.0.0
+      - pkg:npm/%40adonisjs/http-server@4.0.1
+      - pkg:npm/%40adonisjs/http-server@4.0.2
+      - pkg:npm/%40adonisjs/http-server@4.0.3
+      - pkg:npm/%40adonisjs/http-server@4.0.4
+      - pkg:npm/%40adonisjs/http-server@4.0.5
+      - pkg:npm/%40adonisjs/http-server@4.0.6
+      - pkg:npm/%40adonisjs/http-server@4.0.7
+      - pkg:npm/%40adonisjs/http-server@4.0.8
+      - pkg:npm/%40adonisjs/http-server@4.0.9
+      - pkg:npm/%40adonisjs/http-server@5.0.0
+      - pkg:npm/%40adonisjs/http-server@5.0.1
+      - pkg:npm/%40adonisjs/http-server@5.1.0
+      - pkg:npm/%40adonisjs/http-server@5.1.1
+      - pkg:npm/%40adonisjs/http-server@5.1.2
+      - pkg:npm/%40adonisjs/http-server@5.2.0
+      - pkg:npm/%40adonisjs/http-server@5.2.1
+      - pkg:npm/%40adonisjs/http-server@5.3.0
+      - pkg:npm/%40adonisjs/http-server@5.3.1
+      - pkg:npm/%40adonisjs/http-server@5.3.2
+      - pkg:npm/%40adonisjs/http-server@5.4.0
+      - pkg:npm/%40adonisjs/http-server@5.4.1
+      - pkg:npm/%40adonisjs/http-server@5.5.0
+      - pkg:npm/%40adonisjs/http-server@5.5.1
+      - pkg:npm/%40adonisjs/http-server@5.5.2
+      - pkg:npm/%40adonisjs/http-server@5.5.3
+      - pkg:npm/%40adonisjs/http-server@5.5.4
+      - pkg:npm/%40adonisjs/http-server@5.5.5
+      - pkg:npm/%40adonisjs/http-server@5.5.6
+      - pkg:npm/%40adonisjs/http-server@5.5.7
+      - pkg:npm/%40adonisjs/http-server@5.6.0
+      - pkg:npm/%40adonisjs/http-server@5.6.1
+      - pkg:npm/%40adonisjs/http-server@5.7.0
+      - pkg:npm/%40adonisjs/http-server@5.7.1
+      - pkg:npm/%40adonisjs/http-server@5.7.2
+      - pkg:npm/%40adonisjs/http-server@5.7.3
+      - pkg:npm/%40adonisjs/http-server@5.7.4
+      - pkg:npm/%40adonisjs/http-server@5.8.0
+      - pkg:npm/%40adonisjs/http-server@5.9.0
+      - pkg:npm/%40adonisjs/http-server@5.10.0
+      - pkg:npm/%40adonisjs/http-server@5.10.1
+      - pkg:npm/%40adonisjs/http-server@5.11.0
+      - pkg:npm/%40adonisjs/http-server@5.12.0
+      - pkg:npm/%40adonisjs/http-server@6.0.0-0
+      - pkg:npm/%40adonisjs/http-server@6.0.1-0
+      - pkg:npm/%40adonisjs/http-server@6.0.2-0
+      - pkg:npm/%40adonisjs/http-server@6.1.0-0
+      - pkg:npm/%40adonisjs/http-server@6.2.0-0
+      - pkg:npm/%40adonisjs/http-server@6.3.0-0
+      - pkg:npm/%40adonisjs/http-server@6.4.0-0
+      - pkg:npm/%40adonisjs/http-server@6.4.1-0
+      - pkg:npm/%40adonisjs/http-server@6.4.2-0
+      - pkg:npm/%40adonisjs/http-server@6.4.3-0
+      - pkg:npm/%40adonisjs/http-server@6.5.0-0
+      - pkg:npm/%40adonisjs/http-server@6.6.0-0
+      - pkg:npm/%40adonisjs/http-server@6.6.1-0
+      - pkg:npm/%40adonisjs/http-server@6.6.2-0
+      - pkg:npm/%40adonisjs/http-server@6.6.3-0
+      - pkg:npm/%40adonisjs/http-server@6.7.0-0
+      - pkg:npm/%40adonisjs/http-server@6.7.1-0
+      - pkg:npm/%40adonisjs/http-server@6.8.0-0
+      - pkg:npm/%40adonisjs/http-server@6.8.1-0
+      - pkg:npm/%40adonisjs/http-server@6.8.2-0
+      - pkg:npm/%40adonisjs/http-server@6.8.2-1
+      - pkg:npm/%40adonisjs/http-server@6.8.2-2
+      - pkg:npm/%40adonisjs/http-server@6.8.2-3
+      - pkg:npm/%40adonisjs/http-server@6.8.2-4
+      - pkg:npm/%40adonisjs/http-server@6.8.2-5
+      - pkg:npm/%40adonisjs/http-server@6.8.2-6
+      - pkg:npm/%40adonisjs/http-server@6.8.2-7
+      - pkg:npm/%40adonisjs/http-server@6.8.2-8
+      - pkg:npm/%40adonisjs/http-server@6.8.2-9
+      - pkg:npm/%40adonisjs/http-server@6.8.2-10
+      - pkg:npm/%40adonisjs/http-server@6.8.2-11
+      - pkg:npm/%40adonisjs/http-server@6.8.2-12
+      - pkg:npm/%40adonisjs/http-server@6.8.2-13
+      - pkg:npm/%40adonisjs/http-server@6.8.2-14
+      - pkg:npm/%40adonisjs/http-server@7.0.0-0
+      - pkg:npm/%40adonisjs/http-server@7.0.0-1
+      - pkg:npm/%40adonisjs/http-server@7.0.0-2
+      - pkg:npm/%40adonisjs/http-server@7.0.0-3
+      - pkg:npm/%40adonisjs/http-server@7.0.0-4
+      - pkg:npm/%40adonisjs/http-server@7.0.0
+      - pkg:npm/%40adonisjs/http-server@7.0.1
+      - pkg:npm/%40adonisjs/http-server@7.0.2
+      - pkg:npm/%40adonisjs/http-server@7.0.3
+      - pkg:npm/%40adonisjs/http-server@7.1.0
+      - pkg:npm/%40adonisjs/http-server@7.2.0
+      - pkg:npm/%40adonisjs/http-server@7.2.1
+      - pkg:npm/%40adonisjs/http-server@7.2.2
+      - pkg:npm/%40adonisjs/http-server@7.2.3
+      - pkg:npm/%40adonisjs/http-server@7.2.4
+      - pkg:npm/%40adonisjs/http-server@7.2.5
+      - pkg:npm/%40adonisjs/http-server@7.3.0
+      - pkg:npm/%40adonisjs/http-server@7.4.0
+      - pkg:npm/%40adonisjs/http-server@7.5.0
+      - pkg:npm/%40adonisjs/http-server@7.6.0
+      - pkg:npm/%40adonisjs/http-server@7.6.1
+      - pkg:npm/%40adonisjs/http-server@7.7.0
+      - pkg:npm/%40adonisjs/http-server@7.8.0
+      - pkg:npm/%40adonisjs/http-server@7.8.1
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.0
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.1
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.2
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.3
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.4
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.5
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.6
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.7
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.8
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.9
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.10
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.11
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.12
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.13
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.14
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.15
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.16
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.17
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.18
+      - pkg:npm/%40adonisjs/http-server@8.0.0-next.19
+      - pkg:npm/%40adonisjs/http-server@8.0.0
+      - pkg:npm/%40adonisjs/http-server@8.1.0
+      - pkg:npm/%40adonisjs/http-server@8.1.1
+      - pkg:npm/%40adonisjs/http-server@8.1.2
+      - pkg:npm/%40adonisjs/http-server@8.1.3
+      - pkg:npm/%40adonisjs/http-server@8.2.0
+      - pkg:npm/%40adonisjs/http-server@8.2.1
+    fixed_packages:
+      - pkg:npm/%40adonisjs/http-server@8.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/adonisjs/http-server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/adonisjs/http-server
+        commit: d8c749aa9f66d5d214bad1cad727264aef4be727
+        patch_text:
+      - vcs_url: https://github.com/adonisjs/http-server
+        commit: 86af38ca861528f673dcac6a4806197de038d1f7
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1333
+  - CWE-400
+references:
+  - url: https://github.com/adonisjs/http-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/adonisjs/http-server/commit/86af38ca861528f673dcac6a4806197de038d1f7
+    reference_type:
+    reference_id:
+  - url: https://github.com/adonisjs/http-server/commit/d8c749aa9f66d5d214bad1cad727264aef4be727
+    reference_type:
+    reference_id:
+  - url: https://github.com/adonisjs/http-server/releases/tag/v8.2.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/adonisjs/http-server/releases/tag/v9.1.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/adonisjs/http-server/security/advisories/GHSA-524c-h47v-m3h8
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-15 20:09:52+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

@@ -1,0 +1,132 @@
+advisory_id: PYSEC-2026-4233
+datasource_id: pysec/PYSEC-2026-4233
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+aliases:
+  - CVE-2026-8505
+  - GHSA-cf6m-vc3m-7cgm
+summary: |
+  Langflow: Unauthenticated Flow Execution via Webhook Authentication Bypass
+  ### Summary
+  A vulnerability in Langflow's webhook authentication logic allows unauthenticated users to trigger the execution of any flow. The system incorrectly bypasses API key validation when the `WEBHOOK_AUTH_ENABLE` configuration is set to `False`. This allows a remote attacker who knows a flow's UUID to execute it as if they were the owner, potentially leading to Remote Code Execution (RCE) or Denial of Service (DoS).
+
+  ### Details
+  The `WEBHOOK_AUTH_ENABLE` setting was introduced in v1.7.0 (#9139) with a default of `False`. The root cause is in the webhook authentication path, `AuthService.get_webhook_user` (`src/backend/base/langflow/services/auth/service.py`; the thin wrapper in `src/backend/base/langflow/services/auth/utils.py` just delegates to it):
+
+  ```python
+  async def get_webhook_user(self, flow_id: str, request: Request) -> UserRead:
+      settings_service = self.settings
+      ...
+      # VULNERABILITY: If this setting is False (default in <= 1.9.0), it returns
+      # the flow owner WITHOUT checking the API Key in the request.
+      if not settings_service.auth_settings.WEBHOOK_AUTH_ENABLE:
+          try:
+              flow_owner = await get_user_by_flow_id_or_endpoint_name(flow_id)
+              return flow_owner
+  ```
+
+  By default (v1.7.0 through v1.9.0), Langflow treats `WEBHOOK_AUTH_ENABLE` as `False`, meaning all webhook endpoints are public. This relies exclusively on the secrecy of the `flow_id` (UUID), which is an insecure practice (Security by Obscurity).
+
+  A related report, GHSA-6g4m-v5q2-475v, demonstrated a concrete RCE chain through this same bypass using the `PythonCodeStructuredTool` component (`exec()` on flow-authored Python code). That report is a duplicate of this root cause and has been closed in favor of this advisory; credit for that PoC has been added here.
+
+  ### PoC
+  1. Identify a valid `flow_id` for a flow that performs a sensitive action (e.g., sending an email, writing to a database, or executing a Python script).
+  2. Execute a POST request to the webhook endpoint without any `Authorization` header or API Key:
+  ```bash
+  curl -X POST "http://<server-ip>:7860/api/v1/webhook/<flow_id>" \
+       -H "Content-Type: application/json" \
+       -d '{"input": "payload"}'
+  ```
+  3. Verify that the flow execution is triggered and the action is performed on the server.
+
+  ### Impact
+  This is a **High-severity Authentication Bypass**.
+  - **Remote Code Execution (RCE)**: Flows often contain components that execute arbitrary Python code. An attacker can leverage this to gain full control over the server.
+  - **Denial of Service (DoS)**: Attackers can exhaust system resources by triggering heavy flows concurrently.
+  - **Data Integrity**: Unauthorized execution of flows can lead to unintended modification of databases or external systems connected via the flow.
+
+  ### Affected versions
+  `>= 1.7.0, <= 1.9.0` (the range in which `WEBHOOK_AUTH_ENABLE` existed and defaulted to `False`).
+
+  ### Fix
+  Fixed in **v1.9.1** by [PR #12845](https://github.com/langflow-ai/langflow/pull/12845) — `fix(security): default WEBHOOK_AUTH_ENABLE to True`. The setting's default changed from `False` to `True`, so webhook endpoints now require API key authentication and ownership validation by default, unless an operator explicitly opts out via `LANGFLOW_WEBHOOK_AUTH_ENABLE=false`.
+impacted_packages:
+  - purl: pkg:pypi/langflow
+    affected_versions: vers:pypi/1.7.0|1.7.1|1.7.2|1.7.3|1.8.0rc0|1.8.0rc1|1.8.0rc2|1.8.0rc3|1.8.0rc4|1.8.0rc5|1.8.0rc6|1.8.0|1.8.1|1.8.2|1.8.3rc0|1.8.3|1.8.4|1.9.0
+    fixed_versions: vers:pypi/1.9.1
+    affected_packages:
+      - pkg:pypi/langflow@1.7.0
+      - pkg:pypi/langflow@1.7.1
+      - pkg:pypi/langflow@1.7.2
+      - pkg:pypi/langflow@1.7.3
+      - pkg:pypi/langflow@1.8.0rc0
+      - pkg:pypi/langflow@1.8.0rc1
+      - pkg:pypi/langflow@1.8.0rc2
+      - pkg:pypi/langflow@1.8.0rc3
+      - pkg:pypi/langflow@1.8.0rc4
+      - pkg:pypi/langflow@1.8.0rc5
+      - pkg:pypi/langflow@1.8.0rc6
+      - pkg:pypi/langflow@1.8.0
+      - pkg:pypi/langflow@1.8.1
+      - pkg:pypi/langflow@1.8.2
+      - pkg:pypi/langflow@1.8.3rc0
+      - pkg:pypi/langflow@1.8.3
+      - pkg:pypi/langflow@1.8.4
+      - pkg:pypi/langflow@1.9.0
+    fixed_packages:
+      - pkg:pypi/langflow@1.9.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/langflow-ai/langflow
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/langflow-ai/langflow
+        commit: cb6f7508dda83ead9c3e4417e96e4b5bd9a260c3
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+weaknesses: []
+references:
+  - url: https://github.com/advisories/GHSA-cf6m-vc3m-7cgm
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/commit/cb6f7508dda83ead9c3e4417e96e4b5bd9a260c3
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/pull/12845
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/releases/tag/v1.9.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/langflow-ai/langflow/security/advisories/GHSA-cf6m-vc3m-7cgm
+    reference_type:
+    reference_id:
+  - url: https://pypi.org/project/langflow
+    reference_type:
+    reference_id:
+  - url: https://www.ibm.com/support/pages/node/7278921
+    reference_type: advisory
+    reference_id: 7278921
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-8505
+    reference_type:
+    reference_id: CVE-2026-8505
+exploits: []
+status: Published
+date_published: '2026-10-15 10:22:44.220122+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.9'
+  risk_score: '2.5'

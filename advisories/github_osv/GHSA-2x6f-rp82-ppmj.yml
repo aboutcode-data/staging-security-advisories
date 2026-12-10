@@ -1,0 +1,138 @@
+advisory_id: GHSA-2x6f-rp82-ppmj
+datasource_id: github_osv/GHSA-2x6f-rp82-ppmj
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2x6f-rp82-ppmj/GHSA-2x6f-rp82-ppmj.json
+aliases:
+  - CVE-2026-102527
+summary: "Nuxt OG Image cache poisoning through derivable cache keys on unsigned dynamic image\
+  \ routes\n**Vendor:** Nuxt\n**Product:** Nuxt OG Image\n**Version:** 6.2.5\n**Description:**\
+  \ Due to the specifics of caching and key generation in the Open Graph image cache created\
+  \ by the module, an unauthenticated attacker can modify the content of the image (for example,\
+  \ the `title` parameter) that is delivered to the user. \n**Impact:** Content Spoofing\n**Vulnerable\
+  \ component:** route `/_og/d/*.png`\n**Exploitation conditions:** Access to the application\n\
+  **Mitigation:** Upgrade to 6.7.2 and set a sufficiently secure `secret` in config `ogImage`\n\
+  **Researcher:** Dmitry Vanin (Positive Technologies)\n\n## Research\nDuring [the previous\
+  \ vulnerability research](https://github.com/nuxt-modules/og-image/security/advisories/GHSA-6c86-prf5-hj4h),\
+  \ it was discovered that version 6.2.5 changed the mechanism for generating cache indexes;\
+  \ it now takes into account the parameters passed during image generation.\n\nHowever, the\
+  \ image is still generated from data transmitted to the attacker.\n\n_Listing 1. New code\
+  \ for generating indexes in cache_\n```\nexport function resolvePathCacheKey(e: H3Event, path:\
+  \ string, resolvedOptions?: Record<string, any>) {\n  const siteConfig = getSiteConfig(e,\
+  \ {\n    resolveRefs: true,\n  })\n  const basePath = withoutTrailingSlash(withoutLeadingSlash(normalizeKey(path)))\n\
+  \  const hashParts: any[] = [\n    basePath,\n    import.meta.prerender ? '' : siteConfig.url,\n\
+  \  ]\n  // Hash resolved options (not raw query string) so unknown/extra query params\n  //\
+  \ cannot produce unique cache keys and bypass the cache.\n  if (resolvedOptions)\n    hashParts.push(hash(resolvedOptions))\n\
+  \  return [\n    (!basePath || basePath === '/') ? 'index' : basePath,\n    hash(hashParts),\n\
+  \  ].join(':')\n}\n```\nIn this case, `basePath` is obtained from the `_path` parameter, `resolvedOptions`\
+  \ are the normalized settings of the component, for example:\n\n_Listing 2. An example of\
+  \ `resolvedOptions`_\n```\n{\"emojis\":\"noto\",\"extension\":\"png\",\"width\":1200,\"height\"\
+  :600,\"cacheMaxAgeSeconds\":259200,\"component\":\"OgImageDefaultImageTakumi\"}\n```\nFrom\
+  \ the analysis of `resolvedOptions`, it was concluded that, in general, all parameters are\
+  \ known either from the direct link to the OG Image or from the server response.\n\n## Vulnerability\
+  \ reproduction\n\n1. Find the route to OG Image.\n_Figure 1. Demonstration of finding the\
+  \ route to OG Image_\n<img width=\"974\" height=\"361\" alt=\"image\" src=\"https://github.com/user-attachments/assets/d3ee6b54-d545-4a3b-8cbf-f82df99ed4d0\"\
+  \ />\n\n2. Retrieve parameters from the server’s response, especially `cacheMaxAgeSeconds`\
+  \ (`cache-control` header, `s-maxage` key), the other parameters are known from the meta tags\
+  \ as well as from the `c_<component name>` parameter.\n_Figure 2. Obtaining parameters_\n\
+  <img width=\"974\" height=\"245\" alt=\"image\" src=\"https://github.com/user-attachments/assets/84a4cd8b-9281-47ef-b524-0047a0f6077a\"\
+  \ />\n\n3. Generate a cache key using a script.\n_Listing 3. Srcipt_\n```\nimport {hash} from\
+  \ \"ohash\";\n\nvar url = \"https://contoso.com\"\n\nvar obj = JSON.parse(`{\"emojis\":\"\
+  noto\",\"extension\":\"png\",\"width\":1200,\"height\":600,\"cacheMaxAgeSeconds\":259200,\"\
+  component\":\"OgImageBlogPostTakumi\"}`)\n\nvar basePath = '/'\n\nvar hashParts = [\n    basePath,\n\
+  \    url\n  ]\n  \nif (obj)\n\thashParts.push(hash(obj))\n\nconsole.log([\n    (!basePath\
+  \ || basePath === '/') ? 'index' : basePath,\n    hash(hashParts),\n  ].join(':'))\n```\n\
+  4. Repeat the steps as in [the vulnerability 1](https://github.com/nuxt-modules/og-image/security/advisories/GHSA-6c86-prf5-hj4h),\
+  \ but transmit the obtained `cacheKey` in addition.  \n5. Thus, the same result as in [the\
+  \ vulnerability 1](https://github.com/nuxt-modules/og-image/security/advisories/GHSA-6c86-prf5-hj4h)\
+  \ was obtained.\n_Figure 4. Server response_\n<img width=\"974\" height=\"729\" alt=\"image\"\
+  \ src=\"https://github.com/user-attachments/assets/5895c0e8-e497-410d-bef9-f6f2f9649261\"\
+  \ />\n\n## Credits\nResearcher: Dmitry Vanin (Positive Technologies)"
+impacted_packages:
+  - purl: pkg:github/nuxt-modules/og-image
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nuxt-modules/og-image
+        commit: e6c5b53ce7f434ab8cbc91298dccfb2b515c56a5
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/nuxt-og-image
+    affected_versions: vers:npm/>=6.2.5|<6.7.0
+    fixed_versions: vers:npm/6.7.0
+    affected_packages:
+      - pkg:npm/nuxt-og-image@6.2.5
+      - pkg:npm/nuxt-og-image@6.2.6
+      - pkg:npm/nuxt-og-image@6.3.0
+      - pkg:npm/nuxt-og-image@6.3.1
+      - pkg:npm/nuxt-og-image@6.3.2
+      - pkg:npm/nuxt-og-image@6.3.3
+      - pkg:npm/nuxt-og-image@6.3.4
+      - pkg:npm/nuxt-og-image@6.3.5
+      - pkg:npm/nuxt-og-image@6.3.6
+      - pkg:npm/nuxt-og-image@6.3.7
+      - pkg:npm/nuxt-og-image@6.3.8
+      - pkg:npm/nuxt-og-image@6.3.9
+      - pkg:npm/nuxt-og-image@6.3.10
+      - pkg:npm/nuxt-og-image@6.4.0
+      - pkg:npm/nuxt-og-image@6.4.1
+      - pkg:npm/nuxt-og-image@6.4.2
+      - pkg:npm/nuxt-og-image@6.4.3
+      - pkg:npm/nuxt-og-image@6.4.4
+      - pkg:npm/nuxt-og-image@6.4.5
+      - pkg:npm/nuxt-og-image@6.4.6
+      - pkg:npm/nuxt-og-image@6.4.7
+      - pkg:npm/nuxt-og-image@6.4.8
+      - pkg:npm/nuxt-og-image@6.4.9
+      - pkg:npm/nuxt-og-image@6.4.10
+      - pkg:npm/nuxt-og-image@6.4.11
+      - pkg:npm/nuxt-og-image@6.5.0
+      - pkg:npm/nuxt-og-image@6.5.1
+      - pkg:npm/nuxt-og-image@6.5.2
+      - pkg:npm/nuxt-og-image@6.5.3
+      - pkg:npm/nuxt-og-image@6.6.0
+    fixed_packages:
+      - pkg:npm/nuxt-og-image@6.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2x6f-rp82-ppmj/GHSA-2x6f-rp82-ppmj.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-349
+references:
+  - url: https://github.com/nuxt-modules/og-image
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt-modules/og-image/commit/e6c5b53ce7f434ab8cbc91298dccfb2b515c56a5
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt-modules/og-image/pull/638
+    reference_type:
+    reference_id:
+  - url: https://github.com/nuxt-modules/og-image/security/advisories/GHSA-2x6f-rp82-ppmj
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102527
+    reference_type:
+    reference_id: CVE-2026-102527
+  - url: https://github.com/nuxt-modules/og-image/releases/tag/v6.7.0
+    reference_type: other
+    reference_id: v6.7.0
+exploits: []
+status: Published
+date_published: '2026-10-15 20:15:27+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'
