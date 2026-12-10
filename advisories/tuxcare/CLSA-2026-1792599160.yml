@@ -1,0 +1,93 @@
+advisory_id: CLSA-2026-1792599160
+datasource_id: tuxcare/CLSA-2026-1792599160
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-102555
+  - CVE-2026-102556
+  - CVE-2026-102557
+  - CVE-2026-102558
+  - CVE-2026-102559
+  - CVE-2026-102560
+summary: |
+  libsoup: Fix of 6 CVEs
+  - CVE-2026-102555: decode base64 data: URI content with g_base64_decode_step()
+    over the real buffer length in soup_request_data_send(), so a percent-encoded
+    NUL no longer truncates the payload, leaks the decode buffer and raises a
+    GLib-CRITICAL
+  - CVE-2026-102556: emit the WebSocket ::pong signal with a GBytes, as the signal
+    and the public header have always declared, instead of a GByteArray, removing
+    the type confusion a crafted Pong frame could turn into heap corruption in any
+    handler that honours the documented API
+  - CVE-2026-102557: cap a reassembled WebSocket message at what a GByteArray can
+    hold before each fragment is appended in process_contents(), so a run of
+    fragments can no longer truncate the guint size passed to
+    g_byte_array_sized_new()/g_byte_array_append() while the full length is used
+  - CVE-2026-102558: reject an incoming frame whose declared payload exceeds what
+    the receive buffer can represent as soon as the header is parsed, so the
+    incoming GByteArray can no longer grow until g_byte_array_set_size() wraps and
+    the read writes past the allocation
+  - CVE-2026-102559: reject an outgoing payload above MAX_OUTGOING_PAYLOAD_SIZE in
+    send_message(), both before and after extensions have processed it, so a
+    masked client frame can no longer be built in a truncated GByteArray while
+    xor_with_mask() writes the full payload length past the allocation
+  - CVE-2026-102560: refuse an outgoing permessage-deflate payload whose
+    deflateBound() exceeds G_MAXUINT and bound every incremental buffer growth, so
+    a truncated bound can no longer let zlib write past the allocated GByteArray
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/libsoup?distro=almalinux-9.2
+    affected_versions: vers:rpm/<2.72.0-10.el9_2.3.tuxcare.els13
+    fixed_versions: vers:rpm/2.72.0-10.el9_2.3.tuxcare.els13
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/libsoup@2.72.0-10.el9_2.3.tuxcare.els13?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/libsoup-devel?distro=almalinux-9.2
+    affected_versions: vers:rpm/<2.72.0-10.el9_2.3.tuxcare.els13
+    fixed_versions: vers:rpm/2.72.0-10.el9_2.3.tuxcare.els13
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/libsoup-devel@2.72.0-10.el9_2.3.tuxcare.els13?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/libsoup-doc?distro=almalinux-9.2
+    affected_versions: vers:rpm/<2.72.0-10.el9_2.3.tuxcare.els13
+    fixed_versions: vers:rpm/2.72.0-10.el9_2.3.tuxcare.els13
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/libsoup-doc@2.72.0-10.el9_2.3.tuxcare.els13?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/almalinux9.2esu/CLSA-2026-1792599160.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102555
+    reference_type:
+    reference_id: CVE-2026-102555
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102556
+    reference_type:
+    reference_id: CVE-2026-102556
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102557
+    reference_type:
+    reference_id: CVE-2026-102557
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102558
+    reference_type:
+    reference_id: CVE-2026-102558
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102559
+    reference_type:
+    reference_id: CVE-2026-102559
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102560
+    reference_type:
+    reference_id: CVE-2026-102560
+exploits: []
+status: Published
+date_published: '2026-10-21 16:12:56+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

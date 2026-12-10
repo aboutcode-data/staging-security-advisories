@@ -1,0 +1,165 @@
+advisory_id: CLSA-2026-1792515944
+datasource_id: tuxcare/CLSA-2026-1792515944
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-14673
+  - CVE-2026-19385
+summary: |
+  Fix CVE(s): CVE-2026-14673, CVE-2026-19385
+  * SECURITY UPDATE: Out-of-bounds read in pg_dump on long protrftypes.
+       dumpFunc() parsed pg_proc.protrftypes into a fixed FUNC_MAX_ARGS
+       array that is not zero-terminated when the server reports exactly
+       FUNC_MAX_ARGS entries, so the TRANSFORM loop read past the buffer;
+       a function with more entries made pg_dump abort.  Any role that can
+       create functions in a language with a transform could thus break or
+       corrupt dumps.
+       - debian/patches/CVE-2026-19385.patch: make parseOidArray() allocate
+         the array itself (exact count, or input-sized and zero-terminated),
+         add parseIntArray() for pg_index.indkey, and use them in
+         getAggregates(), getFuncs(), getIndexes() and dumpFunc(); add a
+         function with a transform to the object_address regression test
+         (upstream 57aa21f691; 8.0 servers keep a zero-terminated indkey).
+       - CVE-2026-19385
+     * SECURITY UPDATE: Code execution as table owner via amcheck.
+       bt_index_check() and bt_index_parent_check() switch to the table
+       owner but keep the caller's search_path, so a grantee could make a
+       SQL-language btree operator class comparison function resolve an
+       unqualified name to a function of their own, run as the owner.
+       - debian/patches/CVE-2026-14673.patch: set search_path to
+         "pg_catalog, pg_temp" inside the amcheck sandbox, with an
+         operator class regression test (upstream 39d792040c).
+       - CVE-2026-14673
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libecpg-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-dev@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg6?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg6@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpgtypes3?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpgtypes3@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq-dev@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libpq5?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libpq5@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-client-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-client-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-doc-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-doc-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plperl-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plperl-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-plpython3-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-plpython3-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-pltcl-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-pltcl-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/postgresql-server-dev-10?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/postgresql-server-dev-10@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libecpg-compat3?distro=ubuntu-18.04
+    affected_versions: vers:deb/<10.23-0ubuntu0.18.04.2+tuxcare.els8
+    fixed_versions: vers:deb/10.23-0ubuntu0.18.04.2+tuxcare.els8
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libecpg-compat3@10.23-0ubuntu0.18.04.2%2Btuxcare.els8?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu18.04els/CLSA-2026-1792515944.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-14673
+    reference_type:
+    reference_id: CVE-2026-14673
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-19385
+    reference_type:
+    reference_id: CVE-2026-19385
+exploits: []
+status: Published
+date_published: '2026-10-20 17:05:45+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

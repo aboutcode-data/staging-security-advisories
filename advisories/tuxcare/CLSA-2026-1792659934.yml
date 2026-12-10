@@ -1,0 +1,61 @@
+advisory_id: CLSA-2026-1792659934
+datasource_id: tuxcare/CLSA-2026-1792659934
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-53783
+summary: |
+  rsync: Fix of CVE-2026-53783
+  - CVE-2026-53783: fix a TOCTOU escape from rrsync's restricted directory by
+    replacing the lexical-only Perl support/rrsync with upstream's Python one,
+    which pins each validated path component through /proc/self/fd, fails closed
+    on path anomalies, pins the receiver option directories a peer can pivot
+    (--backup-dir, --partial-dir, alt-dest) and denies --copy-unsafe-links,
+    device/special creation, a peer-selected --debug, remote --files-from in
+    write-only mode and the no-overwrite auxiliary paths inside a restricted dir
+  - NOTE: the replacement needs the new --drop-D option, backported from upstream
+    b607369f; it makes a receiver refuse to create devices and special files
+    without changing the file-list encoding the way --no-D does. support/ keeps
+    shipping as non-executable documentation, so no installed program changes
+    behaviour unless an operator has wired rrsync as an SSH forced command.
+    rrsync is now Python rather than Perl
+  - NOTE: one receiver-side spelling differs from upstream deliberately: a
+    destination that already exists and is not a directory is pinned by its
+    parent rather than by itself, because rsync replaces such a destination by
+    unlinking its name, which the self-pin spelling cannot support -- without
+    this, pushing a file onto an existing file through rrsync failed. Path
+    components above the destination stay pinned either way
+impacted_packages:
+  - purl: pkg:rpm/tuxcare/rsync?distro=almalinux-9.2
+    affected_versions: vers:rpm/<3.2.3-19.el9_2.tuxcare.els22
+    fixed_versions: vers:rpm/3.2.3-19.el9_2.tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync@3.2.3-19.el9_2.tuxcare.els22?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:rpm/tuxcare/rsync-daemon?distro=almalinux-9.2
+    affected_versions: vers:rpm/<3.2.3-19.el9_2.tuxcare.els22
+    fixed_versions: vers:rpm/3.2.3-19.el9_2.tuxcare.els22
+    affected_packages: []
+    fixed_packages:
+      - pkg:rpm/tuxcare/rsync-daemon@3.2.3-19.el9_2.tuxcare.els22?distro=almalinux-9.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/almalinux9.2esu/CLSA-2026-1792659934.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-53783
+    reference_type:
+    reference_id: CVE-2026-53783
+exploits: []
+status: Published
+date_published: '2026-10-22 09:05:45+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

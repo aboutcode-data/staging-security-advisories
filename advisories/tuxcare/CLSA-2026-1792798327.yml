@@ -1,0 +1,140 @@
+advisory_id: CLSA-2026-1792798327
+datasource_id: tuxcare/CLSA-2026-1792798327
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-110264
+  - CVE-2026-93577
+  - CVE-2026-97229
+summary: |
+  Fix CVE(s): Fix of 3 CVEs
+  * SECURITY UPDATE: integer overflow when compiling crafted regexps
+       - debian/patches/CVE-2026-110264.patch: reject overflowed range-repeat
+         and null-check IDs in huge regexps
+       - CVE-2026-110264
+     * SECURITY UPDATE: integer overflow when compiling crafted regexps
+       - debian/patches/CVE-2026-93577-CVE-2026-97229.patch: avoid overflow in
+         the quantifier expansion size check and reject a compiled program too
+         big for its offset type
+       - CVE-2026-93577
+       - CVE-2026-97229
+     * Fix build-time test failures:
+       - debian/patches/fix-timezone-tests-and-update-expired-certs.patch:
+         replace the expired test certificates and follow the installed
+         tzdata in the Asia/Singapore checks
+       - debian/patches/fix-eaddrinuse-race-in-port0-tests.patch: avoid
+         EADDRINUSE races in tests that listen on a random port
+       - debian/tests/excludes: skip the DTrace probe tests and two
+         permission tests, which fail when the test suite runs as root
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libruby2.5?distro=debian-10
+    affected_versions: vers:deb/<2.5.5-3+deb10u6+tuxcare.els1
+    fixed_versions: vers:deb/2.5.5-3+deb10u6+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libruby2.5@2.5.5-3%2Bdeb10u6%2Btuxcare.els1?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/ruby2.5?distro=debian-10
+    affected_versions: vers:deb/<2.5.5-3+deb10u6+tuxcare.els1
+    fixed_versions: vers:deb/2.5.5-3+deb10u6+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/ruby2.5@2.5.5-3%2Bdeb10u6%2Btuxcare.els1?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/ruby2.5-dev?distro=debian-10
+    affected_versions: vers:deb/<2.5.5-3+deb10u6+tuxcare.els1
+    fixed_versions: vers:deb/2.5.5-3+deb10u6+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/ruby2.5-dev@2.5.5-3%2Bdeb10u6%2Btuxcare.els1?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/ruby2.5-doc?distro=debian-10
+    affected_versions: vers:deb/<2.5.5-3+deb10u6+tuxcare.els1
+    fixed_versions: vers:deb/2.5.5-3+deb10u6+tuxcare.els1
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/ruby2.5-doc@2.5.5-3%2Bdeb10u6%2Btuxcare.els1?distro=debian-10
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/debian10els/CLSA-2026-1792798327.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-110264
+    reference_type:
+    reference_id: CVE-2026-110264
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-93577
+    reference_type:
+    reference_id: CVE-2026-93577
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-97229
+    reference_type:
+    reference_id: CVE-2026-97229
+exploits:
+  - description: |
+      This module exploits an integer overflow in the Ruby regular expression compiler through
+                GitLab's CI lint API. An attacker with credentials for a user who can push to a public
+                project plants a crafted CI configuration and repository path. An unauthenticated CI
+                lint request then compiles the expression and executes a command as the GitLab git account.
+
+                The module selects the native pcode and libruby layout for affected official GitLab CE
+                and EE Docker images on Linux amd64. Each attempt allocates slightly more than 2 GiB and crashes a
+                Puma worker after execution. GitLab 19.2 before 19.2.8, 19.3 before 19.3.5, and 19.4
+                before 19.4.2 are affected.
+
+                The official 19.3.4 package already contains the Ruby overflow fix and is not supported.
+                Rebuilt packages and source installations may require different native layouts.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-service-restarts
+      SideEffects:
+        - ioc-in-logs
+        - artifacts-on-disk
+      Reliability:
+        - repeatable-session
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-10-12'
+    exploit_type:
+    platform: Linux
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/multi/http/gitlab_cicd_regexp_rce_cve_2026_97229.rb
+    record_id: /modules/exploits/multi/http/gitlab_cicd_regexp_rce_cve_2026_97229.rb
+  - description: GitLab Community Edition and Enterprise Edition contain a integer overflow
+      or wraparound vulnerability that could allow an unauthenticated user to execute arbitrary
+      code on the GitLab server via a specially crafted regular expression in a CI/CD configuration,
+      due to insufficient regular expression validation.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-11-01'
+    notes: 'Other products can potentially be affected by the same underlying Ruby/Onigmo Integer
+      Overflow issue in CI/CD Regular Expression Compiler. For more information please see:
+      https://www.ruby-lang.org/en/news/2026/10/23/regexp-fixes-for-gitlab-cves ; https://docs.gitlab.com/releases/patches/patch-release-gitlab-19-4-2-released/
+      ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2026-97229'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2026-97229
+status: Published
+date_published: '2026-10-23 23:32:08+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
