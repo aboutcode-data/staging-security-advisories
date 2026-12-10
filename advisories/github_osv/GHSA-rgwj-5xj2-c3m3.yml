@@ -1,0 +1,420 @@
+advisory_id: GHSA-rgwj-5xj2-c3m3
+datasource_id: github_osv/GHSA-rgwj-5xj2-c3m3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/08/GHSA-rgwj-5xj2-c3m3/GHSA-rgwj-5xj2-c3m3.json
+aliases: []
+summary: |
+  MySQL2: Unbounded zlib inflate in compressed MySQL protocol handler allows decompression-bomb DoS
+  ## Vulnerability Details
+
+  **File**: `lib/compressed_protocol.js`
+  **Line**: 43 (`zlib.inflate(body, (err, data) => { ... })` inside `handleCompressedPacket`)
+
+  ### Root Cause
+  When a connection is created with `compress: true` (and the server advertises `CLIENT_COMPRESS`), every incoming packet is unwrapped by `handleCompressedPacket()` in `lib/compressed_protocol.js`, which calls:
+
+  ```js
+  zlib.inflate(body, (err, data) => { ... });
+  ```
+
+  No options object (in particular, no `maxOutputLength`) is passed. Node's zlib convenience methods default `maxOutputLength` to `buffer.kMaxLength`, which on this platform is `Number.MAX_SAFE_INTEGER` — i.e. effectively unbounded until the process runs out of memory. The 3-byte "length of payload before compression" field in the compressed-packet header is read (`packet.readInt24()`) but is only used to branch on `!== 0`; it is never used to cap or validate the actual inflate output size, and the real decompressed size is determined purely by the attacker-supplied deflate stream.
+
+  Because DEFLATE can reach compression ratios over 1000:1 for crafted repetitive input, an attacker who controls (or MITMs, on a non-TLS connection) the MySQL server endpoint can send a single small compressed packet that expands to gigabytes in the client's memory — a classic decompression-bomb / "zip bomb" applied to MySQL's client-compression protocol.
+
+  ### Attack Scenario
+  1. Application connects with `mysql2`/`mysql2/promise` using `compress: true` (a documented option for reducing bandwidth, commonly used for cloud/WAN DB connections).
+  2. The connection target is attacker-controlled or attacker-compromised, or an attacker MITMs a non-TLS connection.
+  3. Right after authentication succeeds, the malicious endpoint sends one crafted compressed packet whose deflate stream is small on the wire (hundreds of KB) but decompresses to several GB.
+  4. `zlib.inflate()` starts allocating memory for the full decompressed output with no ceiling.
+  5. The Node.js process's RSS grows uncontrolled until OOM-kill or crash — no query needs to be issued by the client; the malicious packet alone is enough.
+
+  ### Impact
+  Denial of Service of the client application (process crash / OOM) — not the database itself. No authentication bypass or data exposure. Requires `compress: true` plus a malicious/compromised server or MITM position.
+
+  ### Vulnerable Code
+  ```js
+  function handleCompressedPacket(packet) {
+    const connection = this;
+    const deflatedLength = packet.readInt24();
+    const body = packet.readBuffer();
+
+    if (deflatedLength !== 0) {
+      connection.inflateQueue.push((task) => {
+        zlib.inflate(body, (err, data) => {
+          if (err) {
+            connection._handleNetworkError(err);
+            return;
+          }
+          connection._bumpCompressedSequenceId(packet.numPackets);
+          connection._inflatedPacketsParser.execute(data);
+          task.done();
+        });
+      });
+    } else {
+      ...
+    }
+  }
+  ```
+
+  ### Recommended Fix
+  ```js
+  const MAX_INFLATED_PACKET_SIZE = 1 * 1024 * 1024 * 1024; // e.g. 1 GiB, ideally configurable
+
+  zlib.inflate(body, { maxOutputLength: MAX_INFLATED_PACKET_SIZE }, (err, data) => {
+    if (err) {
+      connection._handleNetworkError(err);
+      return;
+    }
+    ...
+  });
+  ```
+  `maxOutputLength` makes `zlib.inflate` abort with `ERR_BUFFER_TOO_LARGE` as soon as the decompressed size would exceed the cap, routing into the exact same (already-existing) `err` → `connection._handleNetworkError(err)` path, so no new error-handling logic is required.
+
+  ### Verification
+  Dynamically confirmed on v3.23.0 (HEAD) using a minimal rogue "MySQL server" built on node-mysql2's own server-mode helpers (`mysql.createServer`, `Packets.Handshake`, `connection.writeOk()`). The rogue server completes a real handshake advertising `CLIENT_COMPRESS`, then writes one raw compressed frame (509,604 bytes on the wire — a zlib deflate of 500 MB of zero bytes, ratio 1028.8:1) directly to the socket. A normal `mysql.createConnection({ ..., compress: true })` victim client — which never issues any query — had its RSS grow from 74.3 MB to 1115.0 MB after receiving that single packet, before erroring out with `PROTOCOL_UNEXPECTED_PACKET` once the client tried to parse the inflated zero-filled buffer as MySQL packets. The memory allocation happens unconditionally before any content validation.
+impacted_packages:
+  - purl: pkg:npm/mysql2
+    affected_versions: vers:npm/<=3.23.0
+    fixed_versions: vers:npm/3.23.1
+    affected_packages:
+      - pkg:npm/mysql2@0.0.1
+      - pkg:npm/mysql2@0.0.2
+      - pkg:npm/mysql2@0.0.3
+      - pkg:npm/mysql2@0.1.0
+      - pkg:npm/mysql2@0.1.1
+      - pkg:npm/mysql2@0.1.2
+      - pkg:npm/mysql2@0.2.0
+      - pkg:npm/mysql2@0.2.1
+      - pkg:npm/mysql2@0.2.2
+      - pkg:npm/mysql2@0.2.3
+      - pkg:npm/mysql2@0.2.4
+      - pkg:npm/mysql2@0.3.0
+      - pkg:npm/mysql2@0.4.0
+      - pkg:npm/mysql2@0.5.0
+      - pkg:npm/mysql2@0.6.0
+      - pkg:npm/mysql2@0.7.0
+      - pkg:npm/mysql2@0.8.0
+      - pkg:npm/mysql2@0.8.1
+      - pkg:npm/mysql2@0.8.2
+      - pkg:npm/mysql2@0.8.3
+      - pkg:npm/mysql2@0.8.4
+      - pkg:npm/mysql2@0.8.5
+      - pkg:npm/mysql2@0.8.6
+      - pkg:npm/mysql2@0.8.7
+      - pkg:npm/mysql2@0.8.8
+      - pkg:npm/mysql2@0.8.9
+      - pkg:npm/mysql2@0.8.10
+      - pkg:npm/mysql2@0.8.11
+      - pkg:npm/mysql2@0.8.12
+      - pkg:npm/mysql2@0.8.13
+      - pkg:npm/mysql2@0.8.14
+      - pkg:npm/mysql2@0.8.15
+      - pkg:npm/mysql2@0.8.16
+      - pkg:npm/mysql2@0.8.17
+      - pkg:npm/mysql2@0.8.18
+      - pkg:npm/mysql2@0.8.19
+      - pkg:npm/mysql2@0.8.20
+      - pkg:npm/mysql2@0.8.21
+      - pkg:npm/mysql2@0.9.1
+      - pkg:npm/mysql2@0.9.2
+      - pkg:npm/mysql2@0.10.1
+      - pkg:npm/mysql2@0.10.2
+      - pkg:npm/mysql2@0.10.3
+      - pkg:npm/mysql2@0.10.4
+      - pkg:npm/mysql2@0.10.5
+      - pkg:npm/mysql2@0.10.6
+      - pkg:npm/mysql2@0.10.7
+      - pkg:npm/mysql2@0.11.0
+      - pkg:npm/mysql2@0.11.1
+      - pkg:npm/mysql2@0.11.2
+      - pkg:npm/mysql2@0.11.3
+      - pkg:npm/mysql2@0.11.4
+      - pkg:npm/mysql2@0.11.5
+      - pkg:npm/mysql2@0.11.6
+      - pkg:npm/mysql2@0.11.7
+      - pkg:npm/mysql2@0.11.8
+      - pkg:npm/mysql2@0.12.0
+      - pkg:npm/mysql2@0.12.1
+      - pkg:npm/mysql2@0.12.2
+      - pkg:npm/mysql2@0.12.3
+      - pkg:npm/mysql2@0.12.4
+      - pkg:npm/mysql2@0.12.5
+      - pkg:npm/mysql2@0.13.0
+      - pkg:npm/mysql2@0.14.0
+      - pkg:npm/mysql2@0.14.1
+      - pkg:npm/mysql2@0.15.0
+      - pkg:npm/mysql2@0.15.1
+      - pkg:npm/mysql2@0.15.2
+      - pkg:npm/mysql2@0.15.3
+      - pkg:npm/mysql2@0.15.4
+      - pkg:npm/mysql2@0.15.5
+      - pkg:npm/mysql2@0.15.6
+      - pkg:npm/mysql2@0.15.7
+      - pkg:npm/mysql2@0.15.8
+      - pkg:npm/mysql2@1.0.0-rc.1
+      - pkg:npm/mysql2@1.0.0-rc.2
+      - pkg:npm/mysql2@1.0.0-rc.3
+      - pkg:npm/mysql2@1.0.0-rc.4
+      - pkg:npm/mysql2@1.0.0-rc.5
+      - pkg:npm/mysql2@1.0.0-rc.6
+      - pkg:npm/mysql2@1.0.0-rc.7
+      - pkg:npm/mysql2@1.0.0-rc.8
+      - pkg:npm/mysql2@1.0.0-rc.9
+      - pkg:npm/mysql2@1.0.0-rc.10
+      - pkg:npm/mysql2@1.0.0-rc.11
+      - pkg:npm/mysql2@1.0.0-rc.12
+      - pkg:npm/mysql2@1.0.0-rc.13
+      - pkg:npm/mysql2@1.0.0
+      - pkg:npm/mysql2@1.1.0
+      - pkg:npm/mysql2@1.1.1
+      - pkg:npm/mysql2@1.1.2
+      - pkg:npm/mysql2@1.2.0
+      - pkg:npm/mysql2@1.3.0
+      - pkg:npm/mysql2@1.3.1
+      - pkg:npm/mysql2@1.3.2
+      - pkg:npm/mysql2@1.3.3
+      - pkg:npm/mysql2@1.3.4
+      - pkg:npm/mysql2@1.3.5
+      - pkg:npm/mysql2@1.3.6
+      - pkg:npm/mysql2@1.4.0
+      - pkg:npm/mysql2@1.4.1
+      - pkg:npm/mysql2@1.4.2
+      - pkg:npm/mysql2@1.5.0
+      - pkg:npm/mysql2@1.5.1
+      - pkg:npm/mysql2@1.5.2
+      - pkg:npm/mysql2@1.5.3
+      - pkg:npm/mysql2@1.6.0
+      - pkg:npm/mysql2@1.6.1
+      - pkg:npm/mysql2@1.6.2
+      - pkg:npm/mysql2@1.6.3
+      - pkg:npm/mysql2@1.6.4
+      - pkg:npm/mysql2@1.6.5
+      - pkg:npm/mysql2@1.6.6
+      - pkg:npm/mysql2@1.7.0
+      - pkg:npm/mysql2@2.0.0-alpha1
+      - pkg:npm/mysql2@2.0.0
+      - pkg:npm/mysql2@2.0.1
+      - pkg:npm/mysql2@2.0.2
+      - pkg:npm/mysql2@2.1.0
+      - pkg:npm/mysql2@2.2.0
+      - pkg:npm/mysql2@2.2.1
+      - pkg:npm/mysql2@2.2.2
+      - pkg:npm/mysql2@2.2.3
+      - pkg:npm/mysql2@2.2.4
+      - pkg:npm/mysql2@2.2.5
+      - pkg:npm/mysql2@2.3.0
+      - pkg:npm/mysql2@2.3.1
+      - pkg:npm/mysql2@2.3.2
+      - pkg:npm/mysql2@2.3.3-rc.0
+      - pkg:npm/mysql2@2.3.3
+      - pkg:npm/mysql2@3.0.0-rc.1
+      - pkg:npm/mysql2@3.0.0
+      - pkg:npm/mysql2@3.0.1
+      - pkg:npm/mysql2@3.1.0
+      - pkg:npm/mysql2@3.1.1
+      - pkg:npm/mysql2@3.1.2
+      - pkg:npm/mysql2@3.2.0
+      - pkg:npm/mysql2@3.2.1
+      - pkg:npm/mysql2@3.2.2
+      - pkg:npm/mysql2@3.2.3
+      - pkg:npm/mysql2@3.2.4
+      - pkg:npm/mysql2@3.3.0
+      - pkg:npm/mysql2@3.3.1
+      - pkg:npm/mysql2@3.3.2
+      - pkg:npm/mysql2@3.3.3
+      - pkg:npm/mysql2@3.3.4
+      - pkg:npm/mysql2@3.3.5
+      - pkg:npm/mysql2@3.4.0
+      - pkg:npm/mysql2@3.4.1
+      - pkg:npm/mysql2@3.4.2
+      - pkg:npm/mysql2@3.4.3
+      - pkg:npm/mysql2@3.4.4
+      - pkg:npm/mysql2@3.4.5
+      - pkg:npm/mysql2@3.5.0
+      - pkg:npm/mysql2@3.5.1
+      - pkg:npm/mysql2@3.5.2
+      - pkg:npm/mysql2@3.6.0
+      - pkg:npm/mysql2@3.6.1
+      - pkg:npm/mysql2@3.6.2
+      - pkg:npm/mysql2@3.6.3
+      - pkg:npm/mysql2@3.6.4
+      - pkg:npm/mysql2@3.6.5
+      - pkg:npm/mysql2@3.7.0
+      - pkg:npm/mysql2@3.7.1
+      - pkg:npm/mysql2@3.8.0
+      - pkg:npm/mysql2@3.9.0
+      - pkg:npm/mysql2@3.9.1
+      - pkg:npm/mysql2@3.9.2
+      - pkg:npm/mysql2@3.9.3
+      - pkg:npm/mysql2@3.9.4
+      - pkg:npm/mysql2@3.9.5
+      - pkg:npm/mysql2@3.9.6
+      - pkg:npm/mysql2@3.9.7
+      - pkg:npm/mysql2@3.9.8
+      - pkg:npm/mysql2@3.9.9
+      - pkg:npm/mysql2@3.10.0
+      - pkg:npm/mysql2@3.10.1
+      - pkg:npm/mysql2@3.10.2
+      - pkg:npm/mysql2@3.10.3
+      - pkg:npm/mysql2@3.11.0
+      - pkg:npm/mysql2@3.11.1
+      - pkg:npm/mysql2@3.11.2
+      - pkg:npm/mysql2@3.11.3-canary.81be01b1
+      - pkg:npm/mysql2@3.11.3
+      - pkg:npm/mysql2@3.11.4-canary.401db79b
+      - pkg:npm/mysql2@3.11.4
+      - pkg:npm/mysql2@3.11.5-canary.bded4980
+      - pkg:npm/mysql2@3.11.5-canary.cdc9415c
+      - pkg:npm/mysql2@3.11.5-canary.d5a76e6c
+      - pkg:npm/mysql2@3.11.5
+      - pkg:npm/mysql2@3.11.6-canary.9a386018
+      - pkg:npm/mysql2@3.12.0
+      - pkg:npm/mysql2@3.12.1-canary.51da6534
+      - pkg:npm/mysql2@3.12.1-canary.603c2463
+      - pkg:npm/mysql2@3.12.1-canary.a79253d1
+      - pkg:npm/mysql2@3.12.1-canary.be22202e
+      - pkg:npm/mysql2@3.12.1-canary.e70160b7
+      - pkg:npm/mysql2@3.12.1-canary.fe3a11c4
+      - pkg:npm/mysql2@3.13.0
+      - pkg:npm/mysql2@3.13.1-canary.2d5050d5
+      - pkg:npm/mysql2@3.14.0
+      - pkg:npm/mysql2@3.14.1-canary.0617813d
+      - pkg:npm/mysql2@3.14.1-canary.9d097f8d
+      - pkg:npm/mysql2@3.14.1
+      - pkg:npm/mysql2@3.14.2-canary.1ee48cce
+      - pkg:npm/mysql2@3.14.2
+      - pkg:npm/mysql2@3.14.3-canary.ce2ad75a
+      - pkg:npm/mysql2@3.14.3
+      - pkg:npm/mysql2@3.14.4-canary.64ea4cdd
+      - pkg:npm/mysql2@3.14.4-canary.9642a1e5
+      - pkg:npm/mysql2@3.14.4-canary.cc34a833
+      - pkg:npm/mysql2@3.14.4
+      - pkg:npm/mysql2@3.14.5-canary.c091f1ba
+      - pkg:npm/mysql2@3.14.5
+      - pkg:npm/mysql2@3.14.6-canary.e72247f7
+      - pkg:npm/mysql2@3.15.0
+      - pkg:npm/mysql2@3.15.1-canary.288d757b
+      - pkg:npm/mysql2@3.15.1-canary.53a9bc24
+      - pkg:npm/mysql2@3.15.1
+      - pkg:npm/mysql2@3.15.2-canary.fb9eae11
+      - pkg:npm/mysql2@3.15.2
+      - pkg:npm/mysql2@3.15.3-canary.6000eb2f
+      - pkg:npm/mysql2@3.15.3
+      - pkg:npm/mysql2@3.15.4-canary.a3944878
+      - pkg:npm/mysql2@3.16.0
+      - pkg:npm/mysql2@3.16.1-canary.3e00cd75
+      - pkg:npm/mysql2@3.16.1
+      - pkg:npm/mysql2@3.16.2-canary.089a628c
+      - pkg:npm/mysql2@3.16.2-canary.2927949d
+      - pkg:npm/mysql2@3.16.2
+      - pkg:npm/mysql2@3.16.3-canary.46c3f603
+      - pkg:npm/mysql2@3.16.3
+      - pkg:npm/mysql2@3.17.0
+      - pkg:npm/mysql2@3.17.1
+      - pkg:npm/mysql2@3.17.2
+      - pkg:npm/mysql2@3.17.3
+      - pkg:npm/mysql2@3.17.4
+      - pkg:npm/mysql2@3.17.5-canary.0e06e02e
+      - pkg:npm/mysql2@3.17.5-canary.5f8ac971
+      - pkg:npm/mysql2@3.17.5-canary.8aa20522
+      - pkg:npm/mysql2@3.17.5-canary.c4efc90a
+      - pkg:npm/mysql2@3.17.5
+      - pkg:npm/mysql2@3.17.6-canary.1e612dc6
+      - pkg:npm/mysql2@3.18.0
+      - pkg:npm/mysql2@3.18.1-canary.3f4bbca3
+      - pkg:npm/mysql2@3.18.1
+      - pkg:npm/mysql2@3.18.2-canary.2ad5f0b2
+      - pkg:npm/mysql2@3.18.2-canary.3f94950d
+      - pkg:npm/mysql2@3.18.2-canary.b274e725
+      - pkg:npm/mysql2@3.18.2-canary.bde9aec8
+      - pkg:npm/mysql2@3.18.2
+      - pkg:npm/mysql2@3.18.3-canary.099beeae
+      - pkg:npm/mysql2@3.18.3-canary.b57c671c
+      - pkg:npm/mysql2@3.19.0
+      - pkg:npm/mysql2@3.19.1-canary.18692157
+      - pkg:npm/mysql2@3.19.1-canary.3123b4e6
+      - pkg:npm/mysql2@3.19.1-canary.7c2ae002
+      - pkg:npm/mysql2@3.19.1-canary.91c5229d
+      - pkg:npm/mysql2@3.19.1
+      - pkg:npm/mysql2@3.19.2-canary.5ac5563c
+      - pkg:npm/mysql2@3.19.2-canary.7e57db62
+      - pkg:npm/mysql2@3.19.2-canary.90a06776
+      - pkg:npm/mysql2@3.19.2-canary.97855a60
+      - pkg:npm/mysql2@3.19.2-canary.c06afc25
+      - pkg:npm/mysql2@3.19.2-canary.f4ce16ab
+      - pkg:npm/mysql2@3.20.0
+      - pkg:npm/mysql2@3.20.1-canary.2bdc12a4
+      - pkg:npm/mysql2@3.20.1-canary.9fafd6f7
+      - pkg:npm/mysql2@3.20.1-canary.d732f780
+      - pkg:npm/mysql2@3.21.0
+      - pkg:npm/mysql2@3.21.1-canary.295264b2
+      - pkg:npm/mysql2@3.21.1-canary.e1930b80
+      - pkg:npm/mysql2@3.21.1
+      - pkg:npm/mysql2@3.21.2-canary.49a64cca
+      - pkg:npm/mysql2@3.21.2-canary.884bec56
+      - pkg:npm/mysql2@3.21.2-canary.ab131de5
+      - pkg:npm/mysql2@3.22.0
+      - pkg:npm/mysql2@3.22.1-canary.5b6206c8
+      - pkg:npm/mysql2@3.22.1-canary.cb5adccb
+      - pkg:npm/mysql2@3.22.1
+      - pkg:npm/mysql2@3.22.2-canary.c79a3f32
+      - pkg:npm/mysql2@3.22.2
+      - pkg:npm/mysql2@3.22.3-canary.e72f923d
+      - pkg:npm/mysql2@3.22.3
+      - pkg:npm/mysql2@3.22.4
+      - pkg:npm/mysql2@3.22.5-canary.2af33a1
+      - pkg:npm/mysql2@3.22.5
+      - pkg:npm/mysql2@3.22.6-canary.1b927a9
+      - pkg:npm/mysql2@3.22.6
+      - pkg:npm/mysql2@3.22.7-canary.5034e57
+      - pkg:npm/mysql2@3.22.7-canary.6b933f6
+      - pkg:npm/mysql2@3.22.7-canary.a26ff14
+      - pkg:npm/mysql2@3.23.0
+    fixed_packages:
+      - pkg:npm/mysql2@3.23.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/sidorares/node-mysql2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sidorares/node-mysql2
+        commit: 7c48343c95ecc80d30d6ebfa67875947b7d848d2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.9'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/08/GHSA-rgwj-5xj2-c3m3/GHSA-rgwj-5xj2-c3m3.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-409
+references:
+  - url: https://github.com/sidorares/node-mysql2
+    reference_type:
+    reference_id:
+  - url: https://github.com/sidorares/node-mysql2/commit/7c48343c95ecc80d30d6ebfa67875947b7d848d2
+    reference_type:
+    reference_id:
+  - url: https://github.com/sidorares/node-mysql2/releases/tag/v3.23.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/sidorares/node-mysql2/security/advisories/GHSA-rgwj-5xj2-c3m3
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-08-31 22:36:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.3'
+  risk_score: '2.6'

@@ -3,27 +3,87 @@ datasource_id: gitlab/pypi/fief-server/GMS-2023-1901
 datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/fief-server/GMS-2023-1901.yml
 aliases:
   - GHSA-hj8m-9fhf-v7jp
-  - GMS-2023-1901
-summary: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')
-  in fief-server.
+summary: |
+  fief-server Server-Side Template Injection vulnerability
+  # Server-Side Template Injection
+
+  ## Overview of the Vulnerability
+
+  Server-Side Template Injection (SSTI) is a vulnerability within application templating engines where user input is improperly handled and is embedded into the template, possibly leading code being executed.
+
+  An attacker can use SSTI to execute code on the underlying system by manipulating values within the embedded template. When code is executed within the underlying system, it can allow an attacker to run permissioned commands under the exploited process, or exploit Cross-Site Scripting (XSS) to run code within the user's browser.
+
+  ## Business Impact
+
+  SSTI can lead to reputational damage for the business due to a loss in confidence and trust by users. If an attacker successfully executes code within the underlying system, it can result in data theft and indirect financial losses.
+
+  ## Steps to Reproduce
+
+  1. [Sign up](https://fief.fief.dev/register) and login to your account
+  1. Use a browser to navigate to: email-templates {{[URL](https://test.fief.dev/admin/customization/email-templates/)}}
+  1. put your payload in Edit Base template `{{ cycler.__init__.__globals__.os.popen('id').read() }}` and you will se it will execute.
+
+  Payload:
+  `{{ cycler.__init__.__globals__.os.popen('id').read() }}`
+
+  ## Proof of Concept (PoC)
+
+  The screenshot(s) below demonstrates the SSTI:
+
+  ![SSTI](https://user-images.githubusercontent.com/42150485/248214990-854c2272-4f34-4c49-9759-d49ce8ce3d12.png)
 impacted_packages:
-  - purl: pkg:github/fief-dev/fief
-    affected_versions:
-    fixed_versions:
-    fixed_in_commits:
-      - vcs_url: https://github.com/fief-dev/fief
-        commit: 91e56625b641fa419e2985772266774bae18382b
-    introduced_in_commits: []
   - purl: pkg:pypi/fief-server
     affected_versions: vers:pypi/>=0.19.0|<0.25.3
     fixed_versions: vers:pypi/0.25.3
+    affected_packages:
+      - pkg:pypi/fief-server@0.19.0
+      - pkg:pypi/fief-server@0.19.1
+      - pkg:pypi/fief-server@0.19.2
+      - pkg:pypi/fief-server@0.20.0
+      - pkg:pypi/fief-server@0.20.1
+      - pkg:pypi/fief-server@0.21.0
+      - pkg:pypi/fief-server@0.22.0
+      - pkg:pypi/fief-server@0.22.1
+      - pkg:pypi/fief-server@0.22.2
+      - pkg:pypi/fief-server@0.23.0
+      - pkg:pypi/fief-server@0.23.1
+      - pkg:pypi/fief-server@0.23.2
+      - pkg:pypi/fief-server@0.24.0
+      - pkg:pypi/fief-server@0.24.1
+      - pkg:pypi/fief-server@0.24.2
+      - pkg:pypi/fief-server@0.24.3
+      - pkg:pypi/fief-server@0.24.4
+      - pkg:pypi/fief-server@0.24.5
+      - pkg:pypi/fief-server@0.24.6
+      - pkg:pypi/fief-server@0.24.7
+      - pkg:pypi/fief-server@0.24.8
+      - pkg:pypi/fief-server@0.24.9
+      - pkg:pypi/fief-server@0.25.0
+      - pkg:pypi/fief-server@0.25.1
+      - pkg:pypi/fief-server@0.25.2
+    fixed_packages:
+      - pkg:pypi/fief-server@0.25.3
     fixed_in_commits: []
     introduced_in_commits: []
-severities: []
+  - purl: pkg:github/fief-dev/fief
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fief-dev/fief
+        commit: 91e56625b641fa419e2985772266774bae18382b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3
+    scoring_elements: CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/pypi/fief-server/GMS-2023-1901.yml
 weaknesses:
-  - CWE-1035
   - CWE-937
-  - CWE-79
+  - CWE-1035
 references:
   - url: https://github.com/fief-dev/fief/commit/91e56625b641fa419e2985772266774bae18382b
     reference_type:
@@ -37,3 +97,12 @@ references:
   - url: https://github.com/fief-dev/fief/security/advisories/GHSA-hj8m-9fhf-v7jp
     reference_type:
     reference_id: GHSA-hj8m-9fhf-v7jp
+exploits: []
+status: Published
+date_published: '2023-06-23 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

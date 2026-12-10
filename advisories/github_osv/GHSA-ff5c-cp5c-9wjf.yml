@@ -1,0 +1,92 @@
+advisory_id: GHSA-ff5c-cp5c-9wjf
+datasource_id: github_osv/GHSA-ff5c-cp5c-9wjf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ff5c-cp5c-9wjf/GHSA-ff5c-cp5c-9wjf.json
+aliases:
+  - CVE-2026-12876
+summary: |
+  NLTK: Uncontrolled resource consumption in RecursiveDescentParser via ambiguous or left-recursive grammars
+  `nltk.parse.RecursiveDescentParser` (and `SteppingRecursiveDescentParser`) enumerate parses top-down with no bound on the number of recursive steps. A small, crafted context-free grammar makes a short input consume unbounded CPU (and/or exhaust the Python recursion stack), pinning a process indefinitely — a denial of service.
+
+  ## Proof of concept
+
+  Both of the following hang on a 24-token input (killed after 8s; growth is super-linear in input length), on NLTK develop:
+
+  ```python
+  from nltk import CFG
+  from nltk.parse import RecursiveDescentParser
+
+  # (a) left recursion -> unbounded recursion
+  g = CFG.fromstring("S -> S S | 'a'")
+  list(RecursiveDescentParser(g).parse(["a"] * 24))   # hangs
+
+  # (b) ambiguous grammar -> exponential number of parses
+  g = CFG.fromstring("S -> 'a' S | 'a' S S | 'a'")
+  list(RecursiveDescentParser(g).parse(["a"] * 24))   # hangs
+  ```
+
+  ## Impact
+
+  An application that runs `RecursiveDescentParser` on a grammar (or an input) drawn from an untrusted source can be driven into an unbounded CPU / stack-exhaustion loop by a tiny payload. No confidentiality or integrity impact; single-process availability only.
+
+  ## Sibling
+
+  The RegexpTokenizer ReDoS reported alongside this (CVE-2026-12875) is a different class (caller-supplied regex) and is addressed under GHSA-w3v8-gmh9-3wv7.
+impacted_packages:
+  - purl: pkg:pypi/nltk
+    affected_versions: vers:pypi/<=3.10.2
+    fixed_versions: vers:pypi/3.10.3
+    affected_packages:
+      - pkg:pypi/nltk@3.10.2
+    fixed_packages:
+      - pkg:pypi/nltk@3.10.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nltk/nltk
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nltk/nltk
+        commit: 43aaca1b9024138421c97f970bf13ee19ac8129d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-ff5c-cp5c-9wjf/GHSA-ff5c-cp5c-9wjf.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-674
+  - CWE-407
+references:
+  - url: https://github.com/nltk/nltk
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/commit/43aaca1b9024138421c97f970bf13ee19ac8129d
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/pull/3649
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/releases/tag/v3.10.3
+    reference_type:
+    reference_id:
+  - url: https://github.com/nltk/nltk/security/advisories/GHSA-ff5c-cp5c-9wjf
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-02 14:33:38+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.2'
+  risk_score: '3.1'

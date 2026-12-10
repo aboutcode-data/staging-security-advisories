@@ -1,0 +1,96 @@
+advisory_id: GHSA-jcvh-xf52-2cwm
+datasource_id: github_osv/GHSA-jcvh-xf52-2cwm
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jcvh-xf52-2cwm/GHSA-jcvh-xf52-2cwm.json
+aliases:
+  - CVE-2026-73232
+summary: |
+  ffuf denial of service (OOM) via HTTP response decompression bomb
+  ### Summary
+
+    A malicious or attacker-controlled target server can crash ffuf with an out-of-memory condition by returning a compressed HTTP response that decompresses to a very large body (a decompression
+    bomb). This works against default usage with no special flags.
+
+    ### Details
+
+    The response body size guard in `pkg/runner/simple.go` only checks the server-supplied `Content-Length` header, which reflects the *compressed* size and is absent for chunked responses or when Go's
+    `net/http` transport transparently decompresses the body. After that check, `io.ReadAll` reads the entire *decompressed* stream into memory with no upper bound, so a small compressed body that
+    expands to gigabytes causes unbounded allocation and the process is terminated by the OS OOM killer.
+
+    The guard is bypassed in three independent ways:
+
+    1. **gzip (default configuration):** the transport requests gzip on its own and transparently decompresses the response, stripping `Content-Encoding` and `Content-Length`, so the size check is
+    skipped and the already-decoded body is read unbounded.
+    2. **brotli/deflate (or gzip with headers preserved):** `Content-Length` reflects the small compressed size and passes the check; the body is then manually decompressed into an unbounded
+    `io.ReadAll`.
+    3. **chunked transfer encoding:** no `Content-Length` header is present, so the numeric parse fails and the check is skipped entirely.
+
+    ### Impact
+
+    Denial of service against the operator running ffuf. A single hostile endpoint can OOM-kill ffuf on a default invocation such as `ffuf -u http://target/FUZZ -w wordlist.txt`, discarding all
+    in-memory scan results. Because the crash recurs on every attempt against that target, a server can effectively make itself immune to ffuf-based content discovery. There is no confidentiality or
+    integrity impact; only the availability of the scanning process is affected. CVSS 3.1 base score 7.5 (`AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H`), CWE-409 (Improper Handling of Highly Compressed Data).
+
+    ### Patches
+
+    Fixed in **ffuf 2.2.0** (https://github.com/ffuf/ffuf/releases/tag/v2.2.0) via https://github.com/ffuf/ffuf/pull/897. The response body read is now bounded with `io.LimitReader` to the existing 5
+    MB download cap regardless of `Content-Encoding`, chunked framing, or transport-level decompression; responses exceeding the cap are dropped rather than read into memory. Upgrade to 2.2.0 or later.
+
+    ### Workarounds
+
+    There is no configuration flag that fully mitigates this in affected versions. Until upgrading, limit ffuf usage against untrusted or attacker-influenced targets. Upgrading to 2.2.0 is the fix.
+
+    ### Credits
+
+    Reported by **João Tricta** (Hakai Offensive Security).
+impacted_packages:
+  - purl: pkg:github/ffuf/ffuf
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ffuf/ffuf
+        commit: fb0da86c60443b0dddbc9a86e91e3a6487dff79b
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-jcvh-xf52-2cwm/GHSA-jcvh-xf52-2cwm.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-409
+references:
+  - url: https://github.com/ffuf/ffuf
+    reference_type:
+    reference_id:
+  - url: https://github.com/ffuf/ffuf/pull/897
+    reference_type: other
+    reference_id: 897
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-73232
+    reference_type:
+    reference_id: CVE-2026-73232
+  - url: https://github.com/ffuf/ffuf/commit/fb0da86c60443b0dddbc9a86e91e3a6487dff79b
+    reference_type: other
+    reference_id: fb0da86c60443b0dddbc9a86e91e3a6487dff79b
+  - url: https://github.com/ffuf/ffuf/security/advisories/GHSA-jcvh-xf52-2cwm
+    reference_type: other
+    reference_id: GHSA-jcvh-xf52-2cwm
+  - url: https://github.com/ffuf/ffuf/releases/tag/v2.2.0
+    reference_type: other
+    reference_id: v2.2.0
+exploits: []
+status: Published
+date_published: '2026-09-03 18:02:09+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

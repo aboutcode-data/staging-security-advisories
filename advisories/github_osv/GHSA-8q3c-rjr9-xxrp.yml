@@ -1,0 +1,78 @@
+advisory_id: GHSA-8q3c-rjr9-xxrp
+datasource_id: github_osv/GHSA-8q3c-rjr9-xxrp
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8q3c-rjr9-xxrp/GHSA-8q3c-rjr9-xxrp.json
+aliases:
+  - CVE-2026-61625
+summary: |
+  VictoriaMetrics vmrestore: Path traversal via crafted backup part names escapes restore root
+  ### Summary
+  The VictoriaMetrics `vmrestore` utility does not validate backup part path components before writing restored files to the local filesystem. An attacker who can provide or modify a backup source can craft object names containing `..` path components that cause vmrestore to write files outside the intended `-storageDataPath` restore root, subject to the permissions of the `vmrestore` process.
+
+  ### Impact
+  An attacker who can supply or modify the backup source -- for example by writing malicious object names to a compromised or misconfigured storage bucket -- can cause arbitrary files to be created or overwritten on the host running `vmrestore`, within the limits of the process's filesystem permissions.
+
+  ### Patches
+  Versions 1.146.0, 1.136.12, 1.122.25
+
+  ### Resources
+    - https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.146.0
+    - https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.136.12
+    - https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.122.25
+
+  ### Note
+  VictoriaMetrics' security model assumes backup sources are trusted and access-controlled. This vulnerability requires an attacker to have write access to the backup storage (e.g. S3, GCS, or Azure Blob Storage bucket) used as the `-src` for `vmrestore`. Under a correctly secured deployment where backup storage access is properly restricted, unauthorized exploitation of this issue should not be possible. Users are advised to follow the principle of least privilege when granting access to backup storage buckets.
+impacted_packages:
+  - purl: pkg:github/victoriametrics/victoriametrics
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/victoriametrics/victoriametrics
+        commit: 710c920d6083327042a309e449fae4383617d817
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:N/I:H/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-8q3c-rjr9-xxrp/GHSA-8q3c-rjr9-xxrp.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+references:
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics
+    reference_type:
+    reference_id:
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics/commit/710c920d6083327042a309e449fae4383617d817
+    reference_type: other
+    reference_id: 710c920d6083327042a309e449fae4383617d817
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-61625
+    reference_type:
+    reference_id: CVE-2026-61625
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics/security/advisories/GHSA-8q3c-rjr9-xxrp
+    reference_type: other
+    reference_id: GHSA-8q3c-rjr9-xxrp
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.122.25
+    reference_type: other
+    reference_id: v1.122.25
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.136.12
+    reference_type: other
+    reference_id: v1.136.12
+  - url: https://github.com/VictoriaMetrics/VictoriaMetrics/releases/tag/v1.146.0
+    reference_type: other
+    reference_id: v1.146.0
+exploits: []
+status: Published
+date_published: '2026-09-03 17:49:29+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

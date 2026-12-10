@@ -1,0 +1,214 @@
+advisory_id: GHSA-6f9w-9hf2-5rg3
+datasource_id: github_osv/GHSA-6f9w-9hf2-5rg3
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6f9w-9hf2-5rg3/GHSA-6f9w-9hf2-5rg3.json
+aliases:
+  - CVE-2026-73844
+summary: |
+  CKAN MCP Server: Information disclosure via verbose error reflection
+  ## Summary
+
+  Error paths reflect raw upstream response bodies and internal exception messages back to the caller instead of a sanitized, generic message. When the server is pointed at (or redirected/SSRF'd to) a host that returns a non-CKAN response, or when an internal exception occurs, the caller receives verbatim upstream content and internal detail (hostnames, internal IPs, DB errors, stack fragments).
+
+  ## Affected code
+
+  `src/utils/http.ts` — the entire decoded upstream body is embedded in the thrown error, which `formatCkanError` returns to the tool result:
+
+  ```js
+  } else {
+    throw new CkanApiError(
+      `CKAN API returned success=false: ${JSON.stringify(decodedData)}`,   // full body reflected
+      undefined,
+      action
+    );
+  }
+  ```
+
+  `src/worker.ts` — the catch-all handler returns the raw `Error.message` in the JSON-RPC `data` field:
+
+  ```js
+  return new Response(JSON.stringify({
+    jsonrpc: '2.0',
+    error: { code: -32603, message: 'Internal error',
+             data: error instanceof Error ? error.message : String(error) },  // raw internal message
+    id: null
+  }), { status: 500, ... });
+  ```
+
+  ## Impact
+
+  - Reflects arbitrary upstream response content to the caller. Combined with the SSRF vectors (advisories #01/#06), an attacker can use this as the *read* channel: point the server at an internal endpoint and receive its body inside the `success=false` error string (turning otherwise-blind SSRF into a semi-blind/return-value SSRF for any host that reaches the guards).
+  - Leaks internal operational detail via exception messages: node error codes and target addresses (e.g. `ECONNREFUSED 169.254.169.254:80`), which confirm internal reachability and infrastructure, and any stack/path fragments an upstream includes.
+  - Aids reconnaissance and error-oracle attacks against the deployment.
+
+  Severity is Low on its own (the server holds no credentials of its own and sends no auth upstream), but it meaningfully amplifies the SSRF findings by providing a response-content channel.
+
+  ## Proof of concept
+
+  `poc/error-disclosure-poc.mjs` reproduces both paths and shows an upstream body
+  (containing a simulated DB error with an internal IP) and an internal
+  `ECONNREFUSED 169.254.169.254` message being reflected to the caller.
+
+  ## Remediation
+
+  - Return generic, action-scoped error messages to the caller; log the detailed
+    upstream body/exception server-side only.
+  - Do not embed `JSON.stringify(decodedData)` in caller-visible errors; cap and
+    redact any reflected content.
+  - In the Workers catch-all, omit `error.message` from the response `data` (or
+    replace with a correlation id) in production.
+impacted_packages:
+  - purl: pkg:npm/%40aborruso/ckan-mcp-server
+    affected_versions: vers:npm/<0.4.112
+    fixed_versions: vers:npm/0.4.112
+    affected_packages:
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.3.1
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.3.2
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.0
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.1
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.2
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.3
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.4
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.5
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.6
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.7
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.8
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.9
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.10
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.11
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.13
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.14
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.15
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.16
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.17
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.18
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.19
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.20
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.21
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.22
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.23
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.24
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.25
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.26
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.27
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.28
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.29
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.30
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.31
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.32
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.33
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.35
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.36
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.37
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.38
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.39
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.40
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.41
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.42
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.43
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.44
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.45
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.46
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.48
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.49
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.50
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.51
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.52
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.53
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.54
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.55
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.56
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.57
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.58
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.59
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.60
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.62
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.63
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.64
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.65
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.66
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.67
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.68
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.69
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.72
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.73
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.76
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.77
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.78
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.79
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.80
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.81
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.82
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.83
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.84
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.85
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.86
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.87
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.88
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.89
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.90
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.91
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.92
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.93
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.94
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.95
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.96
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.97
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.98
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.99
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.105
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.106
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.107
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.108
+    fixed_packages:
+      - pkg:npm/%40aborruso/ckan-mcp-server@0.4.112
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/ondata/ckan-mcp-server
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ondata/ckan-mcp-server
+        commit: 3b827af72b228d42aa7b0d7dac5347d16af3f4e5
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '3.7'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6f9w-9hf2-5rg3/GHSA-6f9w-9hf2-5rg3.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+  - CWE-210
+references:
+  - url: https://github.com/ondata/ckan-mcp-server
+    reference_type:
+    reference_id:
+  - url: https://github.com/ondata/ckan-mcp-server/commit/3b827af72b228d42aa7b0d7dac5347d16af3f4e5
+    reference_type:
+    reference_id:
+  - url: https://github.com/ondata/ckan-mcp-server/security/advisories/GHSA-6f9w-9hf2-5rg3
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-73844
+    reference_type:
+    reference_id: CVE-2026-73844
+  - url: https://github.com/ondata/ckan-mcp-server/releases/tag/v0.4.112
+    reference_type: other
+    reference_id: v0.4.112
+exploits: []
+status: Published
+date_published: '2026-09-03 14:49:10+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '3.3'
+  risk_score: '1.6'

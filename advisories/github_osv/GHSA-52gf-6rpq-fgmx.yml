@@ -1,0 +1,106 @@
+advisory_id: GHSA-52gf-6rpq-fgmx
+datasource_id: github_osv/GHSA-52gf-6rpq-fgmx
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-52gf-6rpq-fgmx/GHSA-52gf-6rpq-fgmx.json
+aliases:
+  - CVE-2026-73841
+summary: |
+  OpenChoreo: Cross-project command execution and wirelog view access via OpenChoreo openchoreo-api exec and wirelogs endpoints
+  ### Summary
+
+  The OpenChoreo API server (`openchoreo-api`) authorized requests to its exec and wirelogs endpoints against the project supplied by the caller in the request, rather than against the project that actually owns the target component. The target component was resolved by name only, and the authorization engine decided purely from the caller-supplied resource hierarchy — the component's real owning project was never checked. As a result, an authenticated user who holds a project-scoped exec or log-viewing grant on any single project could run commands in, and read the wirelogs of, components owned by other projects in the same namespace.
+
+  ### Impact
+
+  An authenticated tenant holding a project-scoped `component:exec` grant on just one project can execute arbitrary commands — including an interactive shell — inside the running pods of components owned by any other project in the same namespace. This exposes those workloads' environment variables and mounted Secrets (such as database credentials, API keys, and tokens), allows tampering with the workload, and enables further pivoting using the workload's own network position and credentials. The same flaw in the wirelogs endpoint lets a project-scoped `wirelogs:view` grant read any component's wirelogs in the namespace.
+
+  The blast radius is every component in the namespace, reachable from a single legitimate project grant. The boundary crossed is project-within-namespace: the request still pins the namespace, so the issue does not cross namespace boundaries. In effect this is a cross-project (cross-team) remote command-execution and data-access primitive available to any low-privileged tenant.
+
+  ### Patches
+
+  Fixed in **1.2.3** and **1.1.6**. The fix aligns the exec and wirelogs endpoints with the pattern already used by other first-class component operations: the target component is fetched first and authorization is evaluated against its real owning project (`comp.Spec.Owner.ProjectName`) instead of the caller-supplied `project` query parameter.
+
+  ### Workarounds
+
+  If you cannot upgrade immediately:
+
+  - Restrict `component:exec` and `wirelogs:view` grants to trusted operators only. Any holder of such a grant on any project can reach every component in the same namespace.
+  - Where stronger isolation is required, separate sensitive components into their own namespaces, since the flaw does not cross namespace boundaries.
+
+  ### Related advisories
+
+  - `GHSA-rh53-xvx2-j327` — the cluster-gateway internal proxy applies no caller authorization, so this API-layer authorization bypass reaches the data-plane Kubernetes API with no compensating control: https://github.com/openchoreo/openchoreo/security/advisories/GHSA-rh53-xvx2-j327
+  - `GHSA-c5f6-2rm9-2w8g` — reported together as part of the same review.
+impacted_packages:
+  - purl: pkg:github/openchoreo/openchoreo
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: 9d77b64f747eba89247c47ebfeffec591c4cd2d8
+        patch_text:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: c9390e4fcb9953f43b07cb48197576182301593d
+        patch_text:
+      - vcs_url: https://github.com/openchoreo/openchoreo
+        commit: 4d372eaf1f07525663dcca5257062f4b051b9820
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-52gf-6rpq-fgmx/GHSA-52gf-6rpq-fgmx.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-639
+references:
+  - url: https://github.com/openchoreo/openchoreo
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/security/advisories/GHSA-52gf-6rpq-fgmx
+    reference_type:
+    reference_id:
+  - url: https://github.com/openchoreo/openchoreo/pull/4251
+    reference_type: other
+    reference_id: 4251
+  - url: https://github.com/openchoreo/openchoreo/pull/4516
+    reference_type: other
+    reference_id: 4516
+  - url: https://github.com/openchoreo/openchoreo/pull/4538
+    reference_type: other
+    reference_id: 4538
+  - url: https://github.com/openchoreo/openchoreo/commit/4d372eaf1f07525663dcca5257062f4b051b9820
+    reference_type: other
+    reference_id: 4d372eaf1f07525663dcca5257062f4b051b9820
+  - url: https://github.com/openchoreo/openchoreo/commit/9d77b64f747eba89247c47ebfeffec591c4cd2d8
+    reference_type: other
+    reference_id: 9d77b64f747eba89247c47ebfeffec591c4cd2d8
+  - url: https://github.com/openchoreo/openchoreo/commit/c9390e4fcb9953f43b07cb48197576182301593d
+    reference_type: other
+    reference_id: c9390e4fcb9953f43b07cb48197576182301593d
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-73841
+    reference_type:
+    reference_id: CVE-2026-73841
+  - url: https://github.com/openchoreo/openchoreo/releases/tag/v1.1.6
+    reference_type: other
+    reference_id: v1.1.6
+  - url: https://github.com/openchoreo/openchoreo/releases/tag/v1.2.3
+    reference_type: other
+    reference_id: v1.2.3
+exploits: []
+status: Published
+date_published: '2026-09-02 23:44:51+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.9'
+  risk_score: '4.0'

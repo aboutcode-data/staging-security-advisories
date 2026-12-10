@@ -1,0 +1,221 @@
+advisory_id: GHSA-6hxq-p678-4hr2
+datasource_id: github_osv/GHSA-6hxq-p678-4hr2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6hxq-p678-4hr2/GHSA-6hxq-p678-4hr2.json
+aliases: []
+summary: |
+  SimpleWebAuthn: Registration verification does not sufficiently ensure that attestation certificates chain to a trust anchor
+  ## Summary
+  `validateCertificatePath()` does not verify that an attestation's certificate chain actually terminates at a configured trust anchor. When walking the chain it stops at the first self-signed certificate it finds (which could be user-supplied), and exits early.
+
+  This happens before the configured Apple/Google/etc trust anchor (which is concatenated to the end of the chain) is reached.
+
+  A user can therefore register a credential and have the server accept it as if it were backed by a genuine Apple / Android SafetyNet / Yubikey / etc.
+
+  ## Details
+  `packages/server/src/helpers/validateCertificatePath.ts`:
+
+  The configured trust anchor is appended to the end of the untrusted chain (line **83**):
+
+  ```ts
+  const x5cWithTrustAnchor = x5cCertsParsed.concat([anchor]);
+  ```
+
+  The walk then verifies each cert was signed by the next, but breaks on the first self-signed cert (lines **104–116**):
+
+  ```ts
+  if (issuer.subject === issuer.issuer) {
+    // Root cert detected, make sure it signed itself
+    const issuerSignedIssuer = await issuer.verify(
+      { publicKey: issuer.publicKey, signatureOnly: true },
+      WebCrypto,
+    );
+    if (!issuerSignedIssuer) {
+      throw new InvalidSubjectAndIssuer();
+    }
+    break;   // <-- exits before the appended trust anchor is ever checked if user supplied self-signed cert comes first
+  }
+  ```
+
+  The success condition is therefore "the certs form an internally-consistent chain ending in some self-signed cert" Rather than "the chain terminates at one of the configured trust anchors."
+
+  ## Exploit shape
+
+  ```
+  attacker sends:  x5c = [ forgedLeaf (signed by attacker root),
+                           attackerSelfSignedRoot ]
+
+  library builds:  [ forgedLeaf, attackerSelfSignedRoot, <configured Apple/Google/etc root> ]
+
+  walk:  forgedLeaf -> attackerSelfSignedRoot        (verifies, attacker controls both)
+         attackerSelfSignedRoot is self-signed        -> break
+         attackerSelfSignedRoot -> configured root    (NEVER CHECKED)
+  ```
+
+  `return true`. The configured anchor never gets checked.
+
+
+  As far as observed, all attestation enforcement uses validateCertificatePath when using MDS etc.
+impacted_packages:
+  - purl: pkg:github/masterkale/simplewebauthn
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/masterkale/simplewebauthn
+        commit: 8a53d70f42bcbb7c744ef1b90e6db35bc4b26d06
+        patch_text:
+      - vcs_url: https://github.com/masterkale/simplewebauthn
+        commit: dd0d73c716a528e6645efafbd43a972b64df71f9
+        patch_text:
+      - vcs_url: https://github.com/masterkale/simplewebauthn
+        commit: 67a41fed3dfd96cab1dcf414f6d1792a72e06e35
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:npm/%40simplewebauthn/server
+    affected_versions: vers:npm/<=13.3.1
+    fixed_versions: vers:npm/13.3.2
+    affected_packages:
+      - pkg:npm/%40simplewebauthn/server@0.2.4-alpha.0
+      - pkg:npm/%40simplewebauthn/server@0.3.0
+      - pkg:npm/%40simplewebauthn/server@0.4.0
+      - pkg:npm/%40simplewebauthn/server@0.4.1
+      - pkg:npm/%40simplewebauthn/server@0.4.2
+      - pkg:npm/%40simplewebauthn/server@0.5.0
+      - pkg:npm/%40simplewebauthn/server@0.5.1
+      - pkg:npm/%40simplewebauthn/server@0.6.0
+      - pkg:npm/%40simplewebauthn/server@0.6.1
+      - pkg:npm/%40simplewebauthn/server@0.7.0
+      - pkg:npm/%40simplewebauthn/server@0.7.1-alpha.0
+      - pkg:npm/%40simplewebauthn/server@0.7.1-alpha.1
+      - pkg:npm/%40simplewebauthn/server@0.7.1
+      - pkg:npm/%40simplewebauthn/server@0.7.2
+      - pkg:npm/%40simplewebauthn/server@0.7.3
+      - pkg:npm/%40simplewebauthn/server@0.7.4
+      - pkg:npm/%40simplewebauthn/server@0.8.0
+      - pkg:npm/%40simplewebauthn/server@0.8.1
+      - pkg:npm/%40simplewebauthn/server@0.8.2
+      - pkg:npm/%40simplewebauthn/server@0.9.0
+      - pkg:npm/%40simplewebauthn/server@0.9.1
+      - pkg:npm/%40simplewebauthn/server@0.10.0
+      - pkg:npm/%40simplewebauthn/server@0.10.1
+      - pkg:npm/%40simplewebauthn/server@0.10.2-alpha.0
+      - pkg:npm/%40simplewebauthn/server@0.10.2
+      - pkg:npm/%40simplewebauthn/server@0.10.3
+      - pkg:npm/%40simplewebauthn/server@0.10.4
+      - pkg:npm/%40simplewebauthn/server@0.10.5
+      - pkg:npm/%40simplewebauthn/server@0.10.6
+      - pkg:npm/%40simplewebauthn/server@1.0.0
+      - pkg:npm/%40simplewebauthn/server@2.0.0
+      - pkg:npm/%40simplewebauthn/server@2.1.0
+      - pkg:npm/%40simplewebauthn/server@2.2.0
+      - pkg:npm/%40simplewebauthn/server@2.2.1
+      - pkg:npm/%40simplewebauthn/server@3.0.0
+      - pkg:npm/%40simplewebauthn/server@4.0.0
+      - pkg:npm/%40simplewebauthn/server@4.1.0
+      - pkg:npm/%40simplewebauthn/server@4.2.0
+      - pkg:npm/%40simplewebauthn/server@4.3.0
+      - pkg:npm/%40simplewebauthn/server@4.4.0
+      - pkg:npm/%40simplewebauthn/server@5.0.0
+      - pkg:npm/%40simplewebauthn/server@5.1.0
+      - pkg:npm/%40simplewebauthn/server@5.2.0
+      - pkg:npm/%40simplewebauthn/server@5.2.1
+      - pkg:npm/%40simplewebauthn/server@5.3.0
+      - pkg:npm/%40simplewebauthn/server@5.4.0
+      - pkg:npm/%40simplewebauthn/server@5.4.1
+      - pkg:npm/%40simplewebauthn/server@5.4.2
+      - pkg:npm/%40simplewebauthn/server@5.4.3
+      - pkg:npm/%40simplewebauthn/server@5.4.4
+      - pkg:npm/%40simplewebauthn/server@5.4.5
+      - pkg:npm/%40simplewebauthn/server@6.0.0
+      - pkg:npm/%40simplewebauthn/server@6.1.0
+      - pkg:npm/%40simplewebauthn/server@6.2.0
+      - pkg:npm/%40simplewebauthn/server@6.2.1
+      - pkg:npm/%40simplewebauthn/server@6.2.2
+      - pkg:npm/%40simplewebauthn/server@6.3.0-alpha.0
+      - pkg:npm/%40simplewebauthn/server@6.3.0-alpha.1
+      - pkg:npm/%40simplewebauthn/server@7.0.0
+      - pkg:npm/%40simplewebauthn/server@7.0.1
+      - pkg:npm/%40simplewebauthn/server@7.2.0
+      - pkg:npm/%40simplewebauthn/server@7.3.0
+      - pkg:npm/%40simplewebauthn/server@7.3.1
+      - pkg:npm/%40simplewebauthn/server@7.4.0
+      - pkg:npm/%40simplewebauthn/server@8.0.0-alpha.0
+      - pkg:npm/%40simplewebauthn/server@8.0.0
+      - pkg:npm/%40simplewebauthn/server@8.0.1
+      - pkg:npm/%40simplewebauthn/server@8.1.0
+      - pkg:npm/%40simplewebauthn/server@8.1.1
+      - pkg:npm/%40simplewebauthn/server@8.2.0
+      - pkg:npm/%40simplewebauthn/server@8.3.2
+      - pkg:npm/%40simplewebauthn/server@8.3.3
+      - pkg:npm/%40simplewebauthn/server@8.3.4
+      - pkg:npm/%40simplewebauthn/server@8.3.5
+      - pkg:npm/%40simplewebauthn/server@8.3.6
+      - pkg:npm/%40simplewebauthn/server@8.3.7
+      - pkg:npm/%40simplewebauthn/server@9.0.0
+      - pkg:npm/%40simplewebauthn/server@9.0.1
+      - pkg:npm/%40simplewebauthn/server@9.0.2
+      - pkg:npm/%40simplewebauthn/server@9.0.3
+      - pkg:npm/%40simplewebauthn/server@10.0.0
+      - pkg:npm/%40simplewebauthn/server@10.0.1
+      - pkg:npm/%40simplewebauthn/server@11.0.0-alpha3
+      - pkg:npm/%40simplewebauthn/server@11.0.0
+      - pkg:npm/%40simplewebauthn/server@12.0.0
+      - pkg:npm/%40simplewebauthn/server@13.0.0-alpha1
+      - pkg:npm/%40simplewebauthn/server@13.0.0
+      - pkg:npm/%40simplewebauthn/server@13.1.0
+      - pkg:npm/%40simplewebauthn/server@13.1.1
+      - pkg:npm/%40simplewebauthn/server@13.1.2
+      - pkg:npm/%40simplewebauthn/server@13.2.0
+      - pkg:npm/%40simplewebauthn/server@13.2.1
+      - pkg:npm/%40simplewebauthn/server@13.2.2-publishtest5
+      - pkg:npm/%40simplewebauthn/server@13.2.2
+      - pkg:npm/%40simplewebauthn/server@13.2.3
+      - pkg:npm/%40simplewebauthn/server@13.3.0
+      - pkg:npm/%40simplewebauthn/server@13.3.1
+    fixed_packages:
+      - pkg:npm/%40simplewebauthn/server@13.3.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '2.0'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:A/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-6hxq-p678-4hr2/GHSA-6hxq-p678-4hr2.json
+  - score: LOW
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-295
+  - CWE-296
+references:
+  - url: https://github.com/MasterKale/SimpleWebAuthn
+    reference_type:
+    reference_id:
+  - url: https://github.com/MasterKale/SimpleWebAuthn/commit/67a41fed3dfd96cab1dcf414f6d1792a72e06e35
+    reference_type:
+    reference_id:
+  - url: https://github.com/MasterKale/SimpleWebAuthn/commit/8a53d70f42bcbb7c744ef1b90e6db35bc4b26d06
+    reference_type:
+    reference_id:
+  - url: https://github.com/MasterKale/SimpleWebAuthn/commit/dd0d73c716a528e6645efafbd43a972b64df71f9
+    reference_type:
+    reference_id:
+  - url: https://github.com/MasterKale/SimpleWebAuthn/releases/tag/v13.3.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/MasterKale/SimpleWebAuthn/security/advisories/GHSA-6hxq-p678-4hr2
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-09-04 17:33:20+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '1.8'
+  risk_score: '0.9'

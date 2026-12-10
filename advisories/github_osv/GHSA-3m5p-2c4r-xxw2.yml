@@ -1,0 +1,91 @@
+advisory_id: GHSA-3m5p-2c4r-xxw2
+datasource_id: github_osv/GHSA-3m5p-2c4r-xxw2
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-3m5p-2c4r-xxw2/GHSA-3m5p-2c4r-xxw2.json
+aliases:
+  - CVE-2026-16732
+summary: |
+  fastify vulnerable to X-Forwarded-* spoofing under trustProxy hop-count
+  ## Impact
+
+  The fix for [CVE-2026-3635](https://www.cve.org/CVERecord?id=CVE-2026-3635) ([GHSA-444r-cwp2-x5xf](https://github.com/fastify/fastify/security/advisories/GHSA-444r-cwp2-x5xf)) added a `proxyFn(socket.remoteAddress, 0)` guard on the `X-Forwarded-*` reads in `request.host`, `request.protocol`, `request.hostname`, `request.ip`, and `request.ips`. That guard closes the IP, CIDR, and custom-function forms of `trustProxy` correctly because those forms compile to predicates that inspect the connecting address. The hop-count form (`trustProxy: <number>`) compiles to a predicate that structurally ignores the address argument, so the guard reduces to `0 < tp`, always true for any `tp >= 1`.
+
+  Applications configured with `trustProxy: <number>` (documented as "behind N reverse proxies", `trustProxy: 1` being the canonical single-proxy setting) remain vulnerable. An attacker who can reach the Fastify origin directly, bypassing the front-facing proxy, can spoof the request fields exactly as in the unpatched version. Impact class matches the parent CVE-2026-3635: host injection in generated URLs, HTTPS-enforcement bypass, secure-cookie / CSRF-origin bypass, host-based routing and cache poisoning.
+
+  ## Patches
+
+  Patched in fastify 5.12.1. The numeric form of `trustProxy` is now disabled at runtime and removed from the TypeScript type union.
+
+  ## Workarounds
+
+  - Migrate to an IP / CIDR / custom-function `trustProxy` value that validates the connecting address. Custom functions must inspect the `address` argument, not only the hop index.
+  - Ensure the Fastify origin is only reachable through the trusted proxy chain (no direct network path).
+impacted_packages:
+  - purl: pkg:npm/fastify
+    affected_versions: vers:npm/>=5.8.3|<5.12.1
+    fixed_versions: vers:npm/5.12.1
+    affected_packages:
+      - pkg:npm/fastify@5.8.3
+      - pkg:npm/fastify@5.8.4
+      - pkg:npm/fastify@5.8.5
+      - pkg:npm/fastify@5.9.0
+      - pkg:npm/fastify@5.10.0
+      - pkg:npm/fastify@5.11.0
+      - pkg:npm/fastify@5.11.1
+      - pkg:npm/fastify@5.11.2
+      - pkg:npm/fastify@5.11.3
+      - pkg:npm/fastify@5.12.0
+    fixed_packages:
+      - pkg:npm/fastify@5.12.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fastify/fastify
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fastify/fastify
+        commit: 8acfea7eada05383a7357e3eb21c2628416df280
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:A/AC:H/PR:N/UI:N/S:C/C:H/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/09/GHSA-3m5p-2c4r-xxw2/GHSA-3m5p-2c4r-xxw2.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-348
+references:
+  - url: https://cna.openjsf.org/security-advisories.html
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/commit/8acfea7eada05383a7357e3eb21c2628416df280
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/releases/tag/v5.12.1
+    reference_type:
+    reference_id:
+  - url: https://github.com/fastify/fastify/security/advisories/GHSA-3m5p-2c4r-xxw2
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-16732
+    reference_type:
+    reference_id: CVE-2026-16732
+exploits: []
+status: Published
+date_published: '2026-09-02 15:14:06+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.5'
+  risk_score: '2.8'
