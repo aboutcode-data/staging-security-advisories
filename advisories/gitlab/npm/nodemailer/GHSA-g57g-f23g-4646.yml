@@ -1,0 +1,104 @@
+advisory_id: npm/nodemailer/GHSA-g57g-f23g-4646
+datasource_id: gitlab/npm/nodemailer/GHSA-g57g-f23g-4646
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-g57g-f23g-4646.yml
+aliases:
+  - GHSA-g57g-f23g-4646
+summary: |
+  Nodemailer: Quoted local-part can produce malformed envelope recipient through RFC 5322 comment parsing
+  Nodemailer's address parser can produce an unexpected recipient address when an RFC 5322 comment follows the domain of an address whose local-part is a quoted string.
+
+  For example:
+
+  ```text
+  "user"@example.com(x)evil.com
+  ```
+
+  is parsed as:
+
+  ```text
+  {
+  address: "user@example.com evil.com",
+  name: ""
+  }
+  ```
+
+  The resulting address therefore contains additional attacker-controlled domain text separated by a literal space.
+
+  The parsed `.address` value is subsequently propagated into the SMTP envelope:
+
+  ```text
+  src/addressparser/index.ts
+  ↓
+  recipient.address
+  ↓
+  src/mime-node/index.ts
+  ↓
+  envelope.to
+  ```
+
+  The envelope construction uses the parsed address without another strict address validation step.
+
+  This appears to be a variant of the RFC 5322 comment parsing issue addressed by GHSA-cc9r-2j5m-2m83, but it follows a different parser path when the local-part is quoted.
+impacted_packages:
+  - purl: pkg:npm/nodemailer
+    affected_versions: vers:npm/>=9.1.0|<10.0.9
+    fixed_versions: vers:npm/10.0.9
+    affected_packages:
+      - pkg:npm/nodemailer@9.1.0
+      - pkg:npm/nodemailer@9.1.1
+      - pkg:npm/nodemailer@10.0.0
+      - pkg:npm/nodemailer@10.0.1
+      - pkg:npm/nodemailer@10.0.2
+      - pkg:npm/nodemailer@10.0.3
+      - pkg:npm/nodemailer@10.0.4
+      - pkg:npm/nodemailer@10.0.5
+      - pkg:npm/nodemailer@10.0.6
+      - pkg:npm/nodemailer@10.0.7
+      - pkg:npm/nodemailer@10.0.8
+    fixed_packages:
+      - pkg:npm/nodemailer@10.0.9
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/nodemailer/nodemailer
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nodemailer/nodemailer
+        commit: 2f36eb1aa1dd33e312411dc9b888548e14db54ee
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/nodemailer/GHSA-g57g-f23g-4646.yml
+weaknesses:
+  - CWE-937
+  - CWE-1035
+  - CWE-20
+  - CWE-436
+references:
+  - url: https://github.com/nodemailer/nodemailer/commit/2f36eb1aa1dd33e312411dc9b888548e14db54ee
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/releases/tag/v10.0.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/nodemailer/nodemailer/security/advisories/GHSA-g57g-f23g-4646
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-g57g-f23g-4646
+    reference_type:
+    reference_id: GHSA-g57g-f23g-4646
+exploits: []
+status: Published
+date_published: '2026-09-29 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

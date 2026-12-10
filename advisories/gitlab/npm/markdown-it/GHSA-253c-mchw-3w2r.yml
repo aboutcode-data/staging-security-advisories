@@ -1,0 +1,157 @@
+advisory_id: npm/markdown-it/GHSA-253c-mchw-3w2r
+datasource_id: gitlab/npm/markdown-it/GHSA-253c-mchw-3w2r
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/markdown-it/GHSA-253c-mchw-3w2r.yml
+aliases:
+  - GHSA-253c-mchw-3w2r
+summary: |
+  markdown-it linkify: true has two quadratic paths, so a few hundred KB of markdown blocks the event loop for tens of seconds
+  Two independent quadratic paths in the `linkify: true` handling. Both are in markdown-it's own code rather than in linkify-it, which stays linear on both payloads.
+
+  `src/rules_core/linkify.ts` calls `arrayReplaceAt` once per linkified text token, and that rebuilds the whole `children` array each time. A paragraph of N soft-broken lines is one inline token with about 2N children, so you get N rebuilds over a 2N array. Schema-less emails are what reach it. A `http://` link gets consumed by the inline rule first and never arrives as a text token, so those stay linear.
+
+  `src/rules_inline/linkify.ts` runs `state.pending.match(SCHEME_RE)` at every `://` in the source. `state.pending` only gets truncated once a link is actually produced, so an unregistered scheme leaves it growing and every `://` rescans the lot.
+impacted_packages:
+  - purl: pkg:npm/markdown-it
+    affected_versions: vers:npm/<14.3.1|>=15.0.0|<15.0.1
+    fixed_versions: vers:npm/14.3.1|15.0.1
+    affected_packages:
+      - pkg:npm/markdown-it@2.0.0
+      - pkg:npm/markdown-it@2.1.0
+      - pkg:npm/markdown-it@2.1.1
+      - pkg:npm/markdown-it@2.1.2
+      - pkg:npm/markdown-it@2.1.3
+      - pkg:npm/markdown-it@2.2.0
+      - pkg:npm/markdown-it@2.2.1
+      - pkg:npm/markdown-it@3.0.0
+      - pkg:npm/markdown-it@3.0.1
+      - pkg:npm/markdown-it@3.0.2
+      - pkg:npm/markdown-it@3.0.3
+      - pkg:npm/markdown-it@3.0.4
+      - pkg:npm/markdown-it@3.0.5
+      - pkg:npm/markdown-it@3.0.6
+      - pkg:npm/markdown-it@3.0.7
+      - pkg:npm/markdown-it@3.1.0
+      - pkg:npm/markdown-it@4.0.0
+      - pkg:npm/markdown-it@4.0.1
+      - pkg:npm/markdown-it@4.0.2
+      - pkg:npm/markdown-it@4.0.3
+      - pkg:npm/markdown-it@4.1.0
+      - pkg:npm/markdown-it@4.1.1
+      - pkg:npm/markdown-it@4.1.2
+      - pkg:npm/markdown-it@4.2.0
+      - pkg:npm/markdown-it@4.2.1
+      - pkg:npm/markdown-it@4.2.2
+      - pkg:npm/markdown-it@4.3.0
+      - pkg:npm/markdown-it@4.3.1
+      - pkg:npm/markdown-it@4.4.0
+      - pkg:npm/markdown-it@5.0.0
+      - pkg:npm/markdown-it@5.0.1
+      - pkg:npm/markdown-it@5.0.2
+      - pkg:npm/markdown-it@5.0.3
+      - pkg:npm/markdown-it@5.1.0
+      - pkg:npm/markdown-it@6.0.0
+      - pkg:npm/markdown-it@6.0.1
+      - pkg:npm/markdown-it@6.0.2
+      - pkg:npm/markdown-it@6.0.3
+      - pkg:npm/markdown-it@6.0.4
+      - pkg:npm/markdown-it@6.0.5
+      - pkg:npm/markdown-it@6.1.0
+      - pkg:npm/markdown-it@6.1.1
+      - pkg:npm/markdown-it@7.0.0
+      - pkg:npm/markdown-it@7.0.1
+      - pkg:npm/markdown-it@8.0.0
+      - pkg:npm/markdown-it@8.0.1
+      - pkg:npm/markdown-it@8.1.0
+      - pkg:npm/markdown-it@8.2.0
+      - pkg:npm/markdown-it@8.2.1
+      - pkg:npm/markdown-it@8.2.2
+      - pkg:npm/markdown-it@8.3.0
+      - pkg:npm/markdown-it@8.3.1
+      - pkg:npm/markdown-it@8.3.2
+      - pkg:npm/markdown-it@8.4.0
+      - pkg:npm/markdown-it@8.4.1
+      - pkg:npm/markdown-it@8.4.2
+      - pkg:npm/markdown-it@9.0.0
+      - pkg:npm/markdown-it@9.0.1
+      - pkg:npm/markdown-it@9.1.0
+      - pkg:npm/markdown-it@10.0.0
+      - pkg:npm/markdown-it@11.0.0
+      - pkg:npm/markdown-it@11.0.1
+      - pkg:npm/markdown-it@12.0.0
+      - pkg:npm/markdown-it@12.0.1
+      - pkg:npm/markdown-it@12.0.2
+      - pkg:npm/markdown-it@12.0.3
+      - pkg:npm/markdown-it@12.0.4
+      - pkg:npm/markdown-it@12.0.5
+      - pkg:npm/markdown-it@12.0.6
+      - pkg:npm/markdown-it@12.1.0
+      - pkg:npm/markdown-it@12.2.0
+      - pkg:npm/markdown-it@12.3.0
+      - pkg:npm/markdown-it@12.3.1
+      - pkg:npm/markdown-it@12.3.2
+      - pkg:npm/markdown-it@13.0.0
+      - pkg:npm/markdown-it@13.0.1
+      - pkg:npm/markdown-it@13.0.2
+      - pkg:npm/markdown-it@14.0.0
+      - pkg:npm/markdown-it@14.1.0
+      - pkg:npm/markdown-it@14.1.1
+      - pkg:npm/markdown-it@14.2.0
+      - pkg:npm/markdown-it@14.3.0
+      - pkg:npm/markdown-it@15.0.0
+    fixed_packages:
+      - pkg:npm/markdown-it@14.3.1
+      - pkg:npm/markdown-it@15.0.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/markdown-it/markdown-it
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: aaadcfa6d817b3c5f89afb49d97c7b797a6dd4fd
+        patch_text:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: 09fa07118dda4c953f058848f53dae88395618ca
+        patch_text:
+      - vcs_url: https://github.com/markdown-it/markdown-it
+        commit: ad70f6b7cff64bee10e42a774147112480ca0d49
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/markdown-it/GHSA-253c-mchw-3w2r.yml
+weaknesses:
+  - CWE-1035
+  - CWE-407
+  - CWE-400
+  - CWE-937
+references:
+  - url: https://github.com/markdown-it/markdown-it/commit/09fa07118dda4c953f058848f53dae88395618ca
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/commit/aaadcfa6d817b3c5f89afb49d97c7b797a6dd4fd
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/commit/ad70f6b7cff64bee10e42a774147112480ca0d49
+    reference_type:
+    reference_id:
+  - url: https://github.com/markdown-it/markdown-it/security/advisories/GHSA-253c-mchw-3w2r
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-253c-mchw-3w2r
+    reference_type:
+    reference_id: GHSA-253c-mchw-3w2r
+exploits: []
+status: Published
+date_published: '2026-09-29 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

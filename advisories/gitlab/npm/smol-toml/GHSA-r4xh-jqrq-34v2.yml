@@ -1,0 +1,89 @@
+advisory_id: npm/smol-toml/GHSA-r4xh-jqrq-34v2
+datasource_id: gitlab/npm/smol-toml/GHSA-r4xh-jqrq-34v2
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/smol-toml/GHSA-r4xh-jqrq-34v2.yml
+aliases:
+  - GHSA-r4xh-jqrq-34v2
+summary: |
+  smol-toml: Quadratic-time parse() from parseKey rescanning to end of document on each key line
+  `parse()` has a quadratic-time path in `parseKey`, reachable on default options with ordinary valid input. For every key line and table-header line, `parseKey` (dist/struct.js, lines 58 and 86) finds the dotted-key separator with `ctx.s.indexOf('.', ctx.p)`, where `ctx.s` is the whole document. When a key has no `.` ahead of it, that search runs all the way to the end of the input, and the result is then clamped back to the line terminator `endPtr` - so everything scanned past the current line is wasted. `parseKey` runs once per line, so a document of N dot-free keys costs O(n^2).
+
+  The most ordinary TOML shape triggers it: a flat list of `key = value` lines, or a repeated `[[a]]` table. No dotted keys, no special options, valid input throughout.
+impacted_packages:
+  - purl: pkg:npm/smol-toml
+    affected_versions: vers:npm/<1.9.0
+    fixed_versions: vers:npm/1.9.0
+    affected_packages:
+      - pkg:npm/smol-toml@0.1.0
+      - pkg:npm/smol-toml@1.0.0
+      - pkg:npm/smol-toml@1.0.1
+      - pkg:npm/smol-toml@1.1.0
+      - pkg:npm/smol-toml@1.1.1
+      - pkg:npm/smol-toml@1.1.2
+      - pkg:npm/smol-toml@1.1.3
+      - pkg:npm/smol-toml@1.1.4
+      - pkg:npm/smol-toml@1.2.0
+      - pkg:npm/smol-toml@1.2.1
+      - pkg:npm/smol-toml@1.2.2
+      - pkg:npm/smol-toml@1.3.0
+      - pkg:npm/smol-toml@1.3.1
+      - pkg:npm/smol-toml@1.3.2
+      - pkg:npm/smol-toml@1.3.3
+      - pkg:npm/smol-toml@1.3.4
+      - pkg:npm/smol-toml@1.4.0
+      - pkg:npm/smol-toml@1.4.1
+      - pkg:npm/smol-toml@1.4.2
+      - pkg:npm/smol-toml@1.5.0
+      - pkg:npm/smol-toml@1.5.1
+      - pkg:npm/smol-toml@1.5.2
+      - pkg:npm/smol-toml@1.6.0
+      - pkg:npm/smol-toml@1.6.1
+      - pkg:npm/smol-toml@1.7.0
+      - pkg:npm/smol-toml@1.7.1
+      - pkg:npm/smol-toml@1.7.2
+      - pkg:npm/smol-toml@1.8.0
+    fixed_packages:
+      - pkg:npm/smol-toml@1.9.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/squirrelchat/smol-toml
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/squirrelchat/smol-toml
+        commit: 99102aa57fc932f760ea9c15b4cf1c181f952d24
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/smol-toml/GHSA-r4xh-jqrq-34v2.yml
+weaknesses:
+  - CWE-1035
+  - CWE-937
+  - CWE-407
+references:
+  - url: https://github.com/squirrelchat/smol-toml/commit/99102aa57fc932f760ea9c15b4cf1c181f952d24
+    reference_type:
+    reference_id:
+  - url: https://github.com/squirrelchat/smol-toml/releases/tag/v1.9.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/squirrelchat/smol-toml/security/advisories/GHSA-r4xh-jqrq-34v2
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-r4xh-jqrq-34v2
+    reference_type:
+    reference_id: GHSA-r4xh-jqrq-34v2
+exploits: []
+status: Published
+date_published: '2026-10-05 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
