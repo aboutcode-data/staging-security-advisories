@@ -1,0 +1,83 @@
+advisory_id: gems/rack-protection/GHSA-r29j-38x9-qr26
+datasource_id: ruby_advisory_db/gems/rack-protection/GHSA-r29j-38x9-qr26
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/rack-protection/GHSA-r29j-38x9-qr26.yml
+aliases:
+  - GHSA-r29j-38x9-qr26
+summary: |
+  rack-protection - HostAuthorization permits unrelated hosts that end with a leading-dot permitted host
+  ## Summary
+
+  Rack::Protection::HostAuthorization lets an entry in permitted_hosts
+  start with a dot to permit a domain and all its subdomains. The
+  pattern built for such an entry did not require a dot before the
+  domain, so .example.org also permitted any host that merely ends
+  in example.org, such as evilexample.org. An attacker can register
+  such a domain and get requests with that host past the protection.
+
+  Sinatra's default permitted_hosts in the development environment
+  contain .localhost and .test, so a Sinatra application in
+  development accepted hosts like evil.contest without any configuration.
+
+  ## Impact
+
+  HostAuthorization is the protection against DNS rebinding and other
+  attacks that rely on an unexpected Host header. For an affected
+  application it could be bypassed with a domain the attacker controls:
+
+  * DNS rebinding: a page on the attacker's domain can, after the
+    domain is rebound to the address of the application, send requests
+    to it and read the responses from the victim's browser. This is
+    the relevant attack for applications that are not reachable from
+    the internet, such as one running on a developer's machine. A
+    Sinatra application in the development environment is affected
+    by default, through .test and .localhost.
+
+  * Host header attacks: an application that uses the request host to
+    build URLs, for example in redirects or in links sent by email,
+    will use the attacker's host.
+
+  Applications are affected when permitted_hosts contains an entry
+  with a leading dot. In environments other than development Sinatra's
+  permitted_hosts is empty by default, which permits any host, so those
+  applications are affected only when they have configured such an entry.
+impacted_packages:
+  - purl: pkg:gem/rack-protection
+    affected_versions: vers:gem/>=4.1.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/rack-protection@4.1.0
+      - pkg:gem/rack-protection@4.1.1
+      - pkg:gem/rack-protection@4.2.0
+      - pkg:gem/rack-protection@4.2.1
+      - pkg:gem/rack-protection@4.2.2
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/rack-protection
+    affected_versions:
+    fixed_versions: vers:gem/>=4.2.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/rack-protection@4.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '4.2'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sinatra/sinatra/security/advisories/GHSA-r29j-38x9-qr26
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-17 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

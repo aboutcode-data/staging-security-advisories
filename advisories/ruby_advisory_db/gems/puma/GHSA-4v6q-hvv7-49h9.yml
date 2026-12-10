@@ -1,0 +1,76 @@
+advisory_id: gems/puma/GHSA-4v6q-hvv7-49h9
+datasource_id: ruby_advisory_db/gems/puma/GHSA-4v6q-hvv7-49h9
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/puma/GHSA-4v6q-hvv7-49h9.yml
+aliases:
+  - GHSA-4v6q-hvv7-49h9
+summary: |
+  Memory exhaustion with SSL connections
+  ## Impact
+
+  An unauthenticated client can cause excessive memory use in a Puma
+  process with an SSL binding, with no limit, until first_data_timeout
+  closes the connection.
+
+  When OpenSSL hits a fatal error while reading a TLS record, Puma's
+  MiniSSL C extension checks SSL_want_read() before SSL_get_error(),
+  so it treats the fatal error as "need more data". Puma then keeps
+  passing everything the client sends to OpenSSL's input buffer,
+  which is never read again.
+
+  This is not present on unencrypted (UNIX, TCP) Puma binds. A plaintext
+  listener closes a connection that sends more than 112 KB without
+  a complete request.
+
+  ## What configurations are affected
+
+  Deployments on MRI where Puma uses ssl:// or ssl_bind:
+
+  * ssl_bind "0.0.0.0", "9292", cert: "/path/to/cert.pem", key: "/path/to/key.pem"
+
+  The default configuration, which binds plain TCP, is not affected.
+  JRuby uses a separate TLS implementation.
+impacted_packages:
+  - purl: pkg:gem/puma
+    affected_versions:
+    fixed_versions: vers:gem/>=7.2.3|<7.3
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/puma@7.2.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/puma
+    affected_versions:
+    fixed_versions: vers:gem/>=8.0.4|<8.1
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/puma@8.0.4
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/puma
+    affected_versions:
+    fixed_versions: vers:gem/>=8.1.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/puma@8.1.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/puma/puma/security/advisories/GHSA-4v6q-hvv7-49h9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-16 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

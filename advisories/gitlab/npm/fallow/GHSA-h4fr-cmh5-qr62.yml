@@ -1,0 +1,303 @@
+advisory_id: npm/fallow/GHSA-h4fr-cmh5-qr62
+datasource_id: gitlab/npm/fallow/GHSA-h4fr-cmh5-qr62
+datasource_url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/fallow/GHSA-h4fr-cmh5-qr62.yml
+aliases:
+  - GHSA-h4fr-cmh5-qr62
+summary: |
+  Fallow: A `.*` glob segment let an analyzed repository make Fallow test paths in the parent of the project root
+  Fallow expands some globs from the analyzed repository on disk. Before 3.34.0, a segment such as `.*`, `.?` or `..*` in such a glob also matched the special `..` entry. The `glob` crate tests `..` against a segment that starts with a literal `.`. Fallow validates plugin glob patterns and refuses absolute paths and `..` segments, but these segments passed that validation.
+
+  The attacker controls the repository content. The attacker must also be able to read the Fallow output, for example a CI log or a pull request comment. Then the attacker can learn if a file or directory exists in the parent of the project root:
+
+  - A plugin `fileExists` detection pattern such as `.*/marker.json` made the plugin active when `marker.json` existed in the parent directory.
+  - An external plugin `configPatterns` or `alwaysUsed` pattern could match a config file in the parent directory. When the plugin was active and declared `toolingDependencies`, the tooling detection credited the related dev dependency. An unused dependency finding could then disappear, and `--trace-dependency` printed the outside path.
+  - `fallow plugin-check` reported `path_exists: true` for a seeded entry that matched only in the parent directory.
+
+  Fallow tested only that these paths exist. It did not read or print the content of a file outside the project root through these globs.
+
+  The Jest, Vitest and Rstest project globs had the same `.*` problem, and the Jest and Vitest ones also read file content. GHSA-jfwm-3p3c-6hx5 describes that case.
+impacted_packages:
+  - purl: pkg:npm/fallow
+    affected_versions: vers:npm/<3.34.0
+    fixed_versions: vers:npm/3.34.0
+    affected_packages:
+      - pkg:npm/fallow@0.1.0
+      - pkg:npm/fallow@0.1.1
+      - pkg:npm/fallow@0.1.4
+      - pkg:npm/fallow@0.1.5
+      - pkg:npm/fallow@0.1.6
+      - pkg:npm/fallow@0.2.0
+      - pkg:npm/fallow@1.0.3
+      - pkg:npm/fallow@1.0.4
+      - pkg:npm/fallow@1.1.0
+      - pkg:npm/fallow@1.2.0
+      - pkg:npm/fallow@1.3.0
+      - pkg:npm/fallow@1.3.1
+      - pkg:npm/fallow@1.4.0
+      - pkg:npm/fallow@1.5.0
+      - pkg:npm/fallow@1.6.0
+      - pkg:npm/fallow@1.6.1
+      - pkg:npm/fallow@1.7.0
+      - pkg:npm/fallow@1.8.0
+      - pkg:npm/fallow@1.8.1
+      - pkg:npm/fallow@1.9.0
+      - pkg:npm/fallow@2.0.0
+      - pkg:npm/fallow@2.0.1
+      - pkg:npm/fallow@2.1.0
+      - pkg:npm/fallow@2.2.0
+      - pkg:npm/fallow@2.2.1
+      - pkg:npm/fallow@2.2.2
+      - pkg:npm/fallow@2.2.3
+      - pkg:npm/fallow@2.3.0
+      - pkg:npm/fallow@2.3.1
+      - pkg:npm/fallow@2.4.0
+      - pkg:npm/fallow@2.5.0
+      - pkg:npm/fallow@2.5.1
+      - pkg:npm/fallow@2.5.2
+      - pkg:npm/fallow@2.5.3
+      - pkg:npm/fallow@2.5.4
+      - pkg:npm/fallow@2.5.5
+      - pkg:npm/fallow@2.6.0
+      - pkg:npm/fallow@2.7.0
+      - pkg:npm/fallow@2.7.1
+      - pkg:npm/fallow@2.7.2
+      - pkg:npm/fallow@2.7.3
+      - pkg:npm/fallow@2.8.0
+      - pkg:npm/fallow@2.8.1
+      - pkg:npm/fallow@2.9.0
+      - pkg:npm/fallow@2.9.1
+      - pkg:npm/fallow@2.9.2
+      - pkg:npm/fallow@2.9.3
+      - pkg:npm/fallow@2.10.0
+      - pkg:npm/fallow@2.10.1
+      - pkg:npm/fallow@2.11.0
+      - pkg:npm/fallow@2.12.0
+      - pkg:npm/fallow@2.12.1
+      - pkg:npm/fallow@2.13.0
+      - pkg:npm/fallow@2.13.1
+      - pkg:npm/fallow@2.13.2
+      - pkg:npm/fallow@2.13.3
+      - pkg:npm/fallow@2.13.4
+      - pkg:npm/fallow@2.14.0
+      - pkg:npm/fallow@2.14.1
+      - pkg:npm/fallow@2.14.2
+      - pkg:npm/fallow@2.15.0
+      - pkg:npm/fallow@2.16.0
+      - pkg:npm/fallow@2.17.0
+      - pkg:npm/fallow@2.17.1
+      - pkg:npm/fallow@2.18.0
+      - pkg:npm/fallow@2.18.3
+      - pkg:npm/fallow@2.19.0
+      - pkg:npm/fallow@2.19.1
+      - pkg:npm/fallow@2.19.2
+      - pkg:npm/fallow@2.19.3
+      - pkg:npm/fallow@2.20.0
+      - pkg:npm/fallow@2.21.0
+      - pkg:npm/fallow@2.22.0
+      - pkg:npm/fallow@2.22.1
+      - pkg:npm/fallow@2.22.3
+      - pkg:npm/fallow@2.22.4
+      - pkg:npm/fallow@2.23.0
+      - pkg:npm/fallow@2.23.1
+      - pkg:npm/fallow@2.24.0
+      - pkg:npm/fallow@2.25.0
+      - pkg:npm/fallow@2.25.1
+      - pkg:npm/fallow@2.26.0
+      - pkg:npm/fallow@2.26.1
+      - pkg:npm/fallow@2.27.0
+      - pkg:npm/fallow@2.27.1
+      - pkg:npm/fallow@2.27.2
+      - pkg:npm/fallow@2.27.3
+      - pkg:npm/fallow@2.27.4
+      - pkg:npm/fallow@2.27.5
+      - pkg:npm/fallow@2.27.6
+      - pkg:npm/fallow@2.28.0
+      - pkg:npm/fallow@2.28.1
+      - pkg:npm/fallow@2.28.2
+      - pkg:npm/fallow@2.29.0
+      - pkg:npm/fallow@2.29.1
+      - pkg:npm/fallow@2.30.0
+      - pkg:npm/fallow@2.31.0
+      - pkg:npm/fallow@2.32.0
+      - pkg:npm/fallow@2.32.1
+      - pkg:npm/fallow@2.33.0
+      - pkg:npm/fallow@2.34.0
+      - pkg:npm/fallow@2.35.0
+      - pkg:npm/fallow@2.36.0
+      - pkg:npm/fallow@2.37.0
+      - pkg:npm/fallow@2.38.0
+      - pkg:npm/fallow@2.39.0
+      - pkg:npm/fallow@2.40.0
+      - pkg:npm/fallow@2.40.1
+      - pkg:npm/fallow@2.40.2
+      - pkg:npm/fallow@2.40.3
+      - pkg:npm/fallow@2.41.0
+      - pkg:npm/fallow@2.42.0
+      - pkg:npm/fallow@2.43.0
+      - pkg:npm/fallow@2.44.0
+      - pkg:npm/fallow@2.44.1
+      - pkg:npm/fallow@2.44.2
+      - pkg:npm/fallow@2.45.0
+      - pkg:npm/fallow@2.45.1
+      - pkg:npm/fallow@2.46.0
+      - pkg:npm/fallow@2.47.0
+      - pkg:npm/fallow@2.47.1
+      - pkg:npm/fallow@2.48.0
+      - pkg:npm/fallow@2.48.1
+      - pkg:npm/fallow@2.48.4
+      - pkg:npm/fallow@2.48.5
+      - pkg:npm/fallow@2.49.0
+      - pkg:npm/fallow@2.50.0
+      - pkg:npm/fallow@2.51.0
+      - pkg:npm/fallow@2.52.0
+      - pkg:npm/fallow@2.52.1
+      - pkg:npm/fallow@2.52.2
+      - pkg:npm/fallow@2.53.0
+      - pkg:npm/fallow@2.54.0
+      - pkg:npm/fallow@2.54.1
+      - pkg:npm/fallow@2.54.2
+      - pkg:npm/fallow@2.54.3
+      - pkg:npm/fallow@2.55.0
+      - pkg:npm/fallow@2.56.0
+      - pkg:npm/fallow@2.57.0
+      - pkg:npm/fallow@2.58.0
+      - pkg:npm/fallow@2.59.0
+      - pkg:npm/fallow@2.60.0
+      - pkg:npm/fallow@2.61.0
+      - pkg:npm/fallow@2.62.0
+      - pkg:npm/fallow@2.63.0
+      - pkg:npm/fallow@2.64.0
+      - pkg:npm/fallow@2.65.0
+      - pkg:npm/fallow@2.66.0
+      - pkg:npm/fallow@2.66.1
+      - pkg:npm/fallow@2.66.2
+      - pkg:npm/fallow@2.67.0
+      - pkg:npm/fallow@2.68.0
+      - pkg:npm/fallow@2.69.0
+      - pkg:npm/fallow@2.70.0
+      - pkg:npm/fallow@2.71.1
+      - pkg:npm/fallow@2.72.0
+      - pkg:npm/fallow@2.73.0
+      - pkg:npm/fallow@2.74.0
+      - pkg:npm/fallow@2.75.0
+      - pkg:npm/fallow@2.76.0
+      - pkg:npm/fallow@2.77.0
+      - pkg:npm/fallow@2.78.0
+      - pkg:npm/fallow@2.78.1
+      - pkg:npm/fallow@2.79.0
+      - pkg:npm/fallow@2.80.0
+      - pkg:npm/fallow@2.81.0
+      - pkg:npm/fallow@2.82.0
+      - pkg:npm/fallow@2.83.0
+      - pkg:npm/fallow@2.84.0
+      - pkg:npm/fallow@2.85.0
+      - pkg:npm/fallow@2.86.0
+      - pkg:npm/fallow@2.87.0
+      - pkg:npm/fallow@2.88.0
+      - pkg:npm/fallow@2.88.1
+      - pkg:npm/fallow@2.88.2
+      - pkg:npm/fallow@2.88.3
+      - pkg:npm/fallow@2.89.0
+      - pkg:npm/fallow@2.90.0
+      - pkg:npm/fallow@2.91.0
+      - pkg:npm/fallow@2.92.1
+      - pkg:npm/fallow@2.93.0
+      - pkg:npm/fallow@2.94.0
+      - pkg:npm/fallow@2.95.0
+      - pkg:npm/fallow@2.96.0
+      - pkg:npm/fallow@2.97.0
+      - pkg:npm/fallow@2.98.0
+      - pkg:npm/fallow@2.99.0
+      - pkg:npm/fallow@2.100.0
+      - pkg:npm/fallow@2.101.0
+      - pkg:npm/fallow@2.102.0
+      - pkg:npm/fallow@2.103.0
+      - pkg:npm/fallow@2.104.0
+      - pkg:npm/fallow@3.0.0
+      - pkg:npm/fallow@3.1.0
+      - pkg:npm/fallow@3.2.0
+      - pkg:npm/fallow@3.3.0
+      - pkg:npm/fallow@3.4.2
+      - pkg:npm/fallow@3.5.0
+      - pkg:npm/fallow@3.5.1
+      - pkg:npm/fallow@3.6.0
+      - pkg:npm/fallow@3.7.0
+      - pkg:npm/fallow@3.7.1
+      - pkg:npm/fallow@3.8.0
+      - pkg:npm/fallow@3.8.1
+      - pkg:npm/fallow@3.9.1
+      - pkg:npm/fallow@3.10.0
+      - pkg:npm/fallow@3.11.0
+      - pkg:npm/fallow@3.12.0
+      - pkg:npm/fallow@3.13.0
+      - pkg:npm/fallow@3.14.0
+      - pkg:npm/fallow@3.15.0
+      - pkg:npm/fallow@3.16.0
+      - pkg:npm/fallow@3.17.0
+      - pkg:npm/fallow@3.18.0
+      - pkg:npm/fallow@3.19.0
+      - pkg:npm/fallow@3.20.0
+      - pkg:npm/fallow@3.21.0
+      - pkg:npm/fallow@3.22.0
+      - pkg:npm/fallow@3.23.0
+      - pkg:npm/fallow@3.24.0
+      - pkg:npm/fallow@3.24.1
+      - pkg:npm/fallow@3.25.0
+      - pkg:npm/fallow@3.26.0
+      - pkg:npm/fallow@3.27.0
+      - pkg:npm/fallow@3.28.0
+      - pkg:npm/fallow@3.29.0
+      - pkg:npm/fallow@3.30.0
+      - pkg:npm/fallow@3.31.0
+      - pkg:npm/fallow@3.32.0
+      - pkg:npm/fallow@3.33.0
+      - pkg:npm/fallow@3.33.1
+    fixed_packages:
+      - pkg:npm/fallow@3.34.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/fallow-rs/fallow
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/fallow-rs/fallow
+        commit: 133d4c862c74f4b1f0a7417c65b7157c1144294d
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score:
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://gitlab.com/gitlab-org/advisories-community/-/blob/main/npm/fallow/GHSA-h4fr-cmh5-qr62.yml
+weaknesses:
+  - CWE-22
+  - CWE-937
+  - CWE-1035
+references:
+  - url: https://github.com/fallow-rs/fallow/commit/133d4c862c74f4b1f0a7417c65b7157c1144294d
+    reference_type:
+    reference_id:
+  - url: https://github.com/fallow-rs/fallow/pull/3548
+    reference_type:
+    reference_id:
+  - url: https://github.com/fallow-rs/fallow/releases/tag/v3.34.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/fallow-rs/fallow/security/advisories/GHSA-h4fr-cmh5-qr62
+    reference_type:
+    reference_id:
+  - url: https://github.com/advisories/GHSA-h4fr-cmh5-qr62
+    reference_type:
+    reference_id: GHSA-h4fr-cmh5-qr62
+exploits: []
+status: Published
+date_published: '2026-10-23 00:00:00+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

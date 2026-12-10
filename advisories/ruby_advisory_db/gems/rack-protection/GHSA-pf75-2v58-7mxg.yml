@@ -1,0 +1,108 @@
+advisory_id: gems/rack-protection/GHSA-pf75-2v58-7mxg
+datasource_id: ruby_advisory_db/gems/rack-protection/GHSA-pf75-2v58-7mxg
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/rack-protection/GHSA-pf75-2v58-7mxg.yml
+aliases:
+  - GHSA-pf75-2v58-7mxg
+summary: |
+  rack-protection - one request makes CookieTossing reject, or drop the session of, every later request
+  ## Summary
+
+  Rack::Protection::CookieTossing kept the list of bad cookies it
+  found on the middleware instance, which serves every request of
+  the application, and never cleared it. After a single request with
+  a duplicated session cookie, the middleware treated every later
+  request, from every client, as a cookie tossing attack, until
+  the process was restarted.
+
+  Only applications that have enabled the middleware are affected.
+  It is not part of the default Rack::Protection stack and
+  Sinatra does not enable it.
+
+  ## Impact
+
+  Denial of service, by anyone who can send a request to the application,
+  with a single request. What happens to the later requests depends
+  on the reaction the middleware is configured with:
+
+  * With reaction: :deny, the default of the middleware when used on
+    its own, every request is answered with 403 Forbidden.
+
+  * With reaction: :drop_session, the default when enabled through
+    Sinatra's set :protection, use: :cookie_tossing, the session of
+    every request is cleared, so nobody can stay logged in.
+
+  In addition, every later response carries Set-Cookie headers that
+  expire the collected cookie names, one per name and path segment,
+  so repeated requests make all responses grow.
+
+  The application recovers only when its processes are restarted.
+  No data is exposed.
+impacted_packages:
+  - purl: pkg:gem/rack-protection
+    affected_versions: vers:gem/>=2.0.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/rack-protection@2.0.0
+      - pkg:gem/rack-protection@2.0.1.rc1
+      - pkg:gem/rack-protection@2.0.1
+      - pkg:gem/rack-protection@2.0.2
+      - pkg:gem/rack-protection@2.0.3
+      - pkg:gem/rack-protection@2.0.4
+      - pkg:gem/rack-protection@2.0.5
+      - pkg:gem/rack-protection@2.0.6
+      - pkg:gem/rack-protection@2.0.7
+      - pkg:gem/rack-protection@2.0.8
+      - pkg:gem/rack-protection@2.0.8.1
+      - pkg:gem/rack-protection@2.1.0
+      - pkg:gem/rack-protection@2.2.0
+      - pkg:gem/rack-protection@2.2.1
+      - pkg:gem/rack-protection@2.2.2
+      - pkg:gem/rack-protection@2.2.3
+      - pkg:gem/rack-protection@2.2.4
+      - pkg:gem/rack-protection@3.0.0
+      - pkg:gem/rack-protection@3.0.1
+      - pkg:gem/rack-protection@3.0.2
+      - pkg:gem/rack-protection@3.0.3
+      - pkg:gem/rack-protection@3.0.4
+      - pkg:gem/rack-protection@3.0.5
+      - pkg:gem/rack-protection@3.0.6
+      - pkg:gem/rack-protection@3.1.0
+      - pkg:gem/rack-protection@3.2.0
+      - pkg:gem/rack-protection@4.0.0
+      - pkg:gem/rack-protection@4.0.1
+      - pkg:gem/rack-protection@4.1.0
+      - pkg:gem/rack-protection@4.1.1
+      - pkg:gem/rack-protection@4.2.0
+      - pkg:gem/rack-protection@4.2.1
+      - pkg:gem/rack-protection@4.2.2
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/rack-protection
+    affected_versions:
+    fixed_versions: vers:gem/>=4.2.2
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/rack-protection@4.2.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/sinatra/sinatra/security/advisories/GHSA-pf75-2v58-7mxg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-17 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
