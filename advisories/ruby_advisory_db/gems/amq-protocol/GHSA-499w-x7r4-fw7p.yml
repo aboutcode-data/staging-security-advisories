@@ -1,0 +1,97 @@
+advisory_id: gems/amq-protocol/GHSA-499w-x7r4-fw7p
+datasource_id: ruby_advisory_db/gems/amq-protocol/GHSA-499w-x7r4-fw7p
+datasource_url: https://github.com/rubysec/ruby-advisory-db/blob/master/gems/amq-protocol/GHSA-499w-x7r4-fw7p.yml
+aliases:
+  - GHSA-499w-x7r4-fw7p
+summary: |
+  TLS certificate verification disabled by default for amqps:// URIs
+  ## Summary
+
+  AMQ::URI.parse returns verify false for amqps:// URIs that do not
+  set the verify query parameter. This overrides the verify_peer true
+  default in Bunny, so Bunny.new("amqps://...") connects without
+  certificate and hostname verification.
+
+  ## Details
+
+  AMQ::URI::DEFAULTS and AMQ::Settings set verify and
+  fail_if_no_peer_cert to false. When the URI has a query string,
+  absent TLS parameters are also assigned false, so a URI with only
+  a cacertfile parameter still disables verification.
+
+  Bunny applies its verify_peer true default only when verify,
+  verify_peer and verify_ssl are all nil. The false value from
+  amq-protocol prevents that.
+
+  The behavior was introduced in amq-protocol 2.3.0.
+
+  ## Impact
+
+  An attacker on the network path between an application and its
+  RabbitMQ broker can impersonate the broker and obtain the connection
+  credentials and messages.
+
+  Applications are affected when they connect with an amqps:// URI
+  that does not include verify=true, for example one taken from
+  RABBITMQ_URL or a URI handed out by a hosted broker.
+
+  ## Workarounds
+
+  Add verify=true to the URI (and cacertfile for a private CA), or
+  pass verify_peer true to Bunny.new.
+
+  ## Patches
+
+  Fixed in amq-protocol 2.10.0. This changes behavior: amqps://
+  connections to brokers with self-signed or private-CA certificates
+  now fail verification unless the URI includes cacertfile, or
+  verify=false to keep the old behavior.
+impacted_packages:
+  - purl: pkg:gem/amq-protocol
+    affected_versions: vers:gem/>=2.3.0
+    fixed_versions:
+    affected_packages:
+      - pkg:gem/amq-protocol@2.3.0
+      - pkg:gem/amq-protocol@2.3.1
+      - pkg:gem/amq-protocol@2.3.2
+      - pkg:gem/amq-protocol@2.3.3
+      - pkg:gem/amq-protocol@2.3.4
+      - pkg:gem/amq-protocol@2.4.0
+      - pkg:gem/amq-protocol@2.5.0
+      - pkg:gem/amq-protocol@2.5.1
+      - pkg:gem/amq-protocol@2.6.0
+      - pkg:gem/amq-protocol@2.7.0
+      - pkg:gem/amq-protocol@2.8.0
+      - pkg:gem/amq-protocol@2.9.0
+      - pkg:gem/amq-protocol@2.10.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:gem/amq-protocol
+    affected_versions:
+    fixed_versions: vers:gem/>=2.10.0
+    affected_packages: []
+    fixed_packages:
+      - pkg:gem/amq-protocol@2.10.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities:
+  - score: '7.4'
+    scoring_system: cvssv3
+    scoring_elements:
+    published_at:
+    url:
+weaknesses: []
+references:
+  - url: https://github.com/ruby-amqp/amq-protocol/security/advisories/GHSA-499w-x7r4-fw7p
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-11-02 00:00:00+00:00'
+computed_metrics:
+  precedence: 500
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

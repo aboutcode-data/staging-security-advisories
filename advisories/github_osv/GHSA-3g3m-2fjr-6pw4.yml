@@ -1,0 +1,233 @@
+advisory_id: GHSA-3g3m-2fjr-6pw4
+datasource_id: github_osv/GHSA-3g3m-2fjr-6pw4
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3g3m-2fjr-6pw4/GHSA-3g3m-2fjr-6pw4.json
+aliases:
+  - CVE-2026-118773
+summary: |
+  Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal
+  ### Summary
+
+  In glob 13.0.6, an aborted async walk rejects or emits an error but continues recursively reading directories in the background.
+
+  The root cause is that abort branches in src/walker.ts call cb() without returning. As a result, callers that rely on signal or AbortSignal.timeout() to bound glob traversal cost can still incur filesystem I/O and CPU work after the request has already been rejected.
+
+  ### Details
+
+  This was reproduced on glob v13.0.6 (commit e80cb38ae60d6cbff9e75f39032a994858994d35).
+
+  The README documents that the signal option cancels the glob walk. However, in src/walker.ts, the following methods call cb() when this.signal?.aborted is true but do not return:
+
+  - GlobUtil.walkCB()
+  - GlobUtil.walkCB2()
+  - GlobUtil.walkCBSync()
+  - GlobUtil.walkCB2Sync()
+
+  Example vulnerable pattern:
+
+  if (this.signal?.aborted) cb()
+
+  Because execution continues after cb(), the walker still reaches processor.processPatterns(), readdirCB(), and recursive walkCB2() calls.
+
+  The issue was directly demonstrated against v13.0.6. A source-history review shows the same missing-return pattern is present in tagged releases from v9.0.0 through v13.0.6.
+
+  The issue affects both glob() and globStream().
+
+  Recommended fix:
+  Change each abort branch to return immediately:
+
+  if (this.signal?.aborted) return cb()
+
+  ### Proof of concept
+
+  Environment:
+  - Linux x86_64
+  - Node.js v22.23.3
+  - npm 10.9.9
+  - glob 13.0.6
+
+  Reproduction steps:
+
+  1. Install the affected package:
+     npm init -y
+     npm install glob@13.0.6
+
+  2. Run the attached PoC:
+     node poc/abort-continues-work.mjs
+
+  The PoC aborts after the first readdir() call, waits briefly, and counts how many more directory reads happen after the promise has already rejected.
+
+  Observed output on the vulnerable version:
+
+  {
+    "rejection": "Error: probe-abort",
+    "readdirCalls": 1365,
+    "readdirCallsAtReject": 5,
+    "readdirCallsAfterReject": 1360
+  }
+
+  Expected behavior:
+  readdirCallsAfterReject should be 0.
+
+  A second PoC using AbortSignal.timeout() also reproduces the issue:
+
+  {
+    "rejection": "TimeoutError: The operation was aborted due to timeout",
+    "readdirCalls": 133,
+    "readdirCallsAtReject": 1,
+    "readdirCallsAfterReject": 132
+  }
+
+  The same test against a patched build with return cb() in the four abort branches stops immediately:
+
+  {
+    "readdirCalls": 1,
+    "readdirCallsAtReject": 1,
+    "readdirCallsAfterReject": 0
+  }
+
+  ### Impact
+
+  This is an availability issue.
+
+  Applications that expose globbing over attacker-influenced patterns or attacker-controlled directory trees and use AbortSignal / AbortSignal.timeout() as a traversal budget can still perform significant filesystem I/O and CPU work after a request has already timed out or been canceled.
+
+  Repeated timed-out requests can stack background glob walks and degrade worker throughput or service availability.
+
+  No confidentiality or integrity impact was observed.
+impacted_packages:
+  - purl: pkg:npm/glob
+    affected_versions: vers:npm/>=14.0.0|<=14.0.1
+    fixed_versions: vers:npm/14.0.2
+    affected_packages:
+      - pkg:npm/glob@14.0.0
+      - pkg:npm/glob@14.0.1
+    fixed_packages:
+      - pkg:npm/glob@14.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/glob
+    affected_versions: vers:npm/>=9.0.0|<13.0.7
+    fixed_versions: vers:npm/13.0.7
+    affected_packages:
+      - pkg:npm/glob@9.0.0
+      - pkg:npm/glob@9.0.1
+      - pkg:npm/glob@9.0.2
+      - pkg:npm/glob@9.1.0
+      - pkg:npm/glob@9.1.1
+      - pkg:npm/glob@9.1.2
+      - pkg:npm/glob@9.2.0
+      - pkg:npm/glob@9.2.1
+      - pkg:npm/glob@9.3.0
+      - pkg:npm/glob@9.3.1
+      - pkg:npm/glob@9.3.2
+      - pkg:npm/glob@9.3.3
+      - pkg:npm/glob@9.3.4
+      - pkg:npm/glob@9.3.5
+      - pkg:npm/glob@10.0.0
+      - pkg:npm/glob@10.1.0
+      - pkg:npm/glob@10.2.0
+      - pkg:npm/glob@10.2.1
+      - pkg:npm/glob@10.2.2
+      - pkg:npm/glob@10.2.3
+      - pkg:npm/glob@10.2.4
+      - pkg:npm/glob@10.2.5
+      - pkg:npm/glob@10.2.6
+      - pkg:npm/glob@10.2.7
+      - pkg:npm/glob@10.3.0
+      - pkg:npm/glob@10.3.1
+      - pkg:npm/glob@10.3.2
+      - pkg:npm/glob@10.3.3
+      - pkg:npm/glob@10.3.4
+      - pkg:npm/glob@10.3.5
+      - pkg:npm/glob@10.3.6
+      - pkg:npm/glob@10.3.7
+      - pkg:npm/glob@10.3.8
+      - pkg:npm/glob@10.3.9
+      - pkg:npm/glob@10.3.10
+      - pkg:npm/glob@10.3.11
+      - pkg:npm/glob@10.3.12
+      - pkg:npm/glob@10.3.13
+      - pkg:npm/glob@10.3.14
+      - pkg:npm/glob@10.3.15
+      - pkg:npm/glob@10.3.16
+      - pkg:npm/glob@10.4.0
+      - pkg:npm/glob@10.4.1
+      - pkg:npm/glob@10.4.2
+      - pkg:npm/glob@10.4.3
+      - pkg:npm/glob@10.4.4
+      - pkg:npm/glob@10.4.5
+      - pkg:npm/glob@10.5.0
+      - pkg:npm/glob@11.0.0
+      - pkg:npm/glob@11.0.1
+      - pkg:npm/glob@11.0.2
+      - pkg:npm/glob@11.0.3
+      - pkg:npm/glob@11.1.0
+      - pkg:npm/glob@12.0.0
+      - pkg:npm/glob@13.0.0
+      - pkg:npm/glob@13.0.1
+      - pkg:npm/glob@13.0.2
+      - pkg:npm/glob@13.0.3
+      - pkg:npm/glob@13.0.4
+      - pkg:npm/glob@13.0.5
+      - pkg:npm/glob@13.0.6
+    fixed_packages:
+      - pkg:npm/glob@13.0.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/isaacs/node-glob
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/isaacs/node-glob
+        commit: 4682e8c9babee1b385202ede36389634e12076d7
+        patch_text:
+      - vcs_url: https://github.com/isaacs/node-glob
+        commit: d94a8c8d0a89b89436d9612ebea6f9995104e05e
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-3g3m-2fjr-6pw4/GHSA-3g3m-2fjr-6pw4.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+references:
+  - url: https://github.com/isaacs/node-glob
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/commit/4682e8c9babee1b385202ede36389634e12076d7
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/commit/d94a8c8d0a89b89436d9612ebea6f9995104e05e
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/issues/664
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/releases/tag/v14.0.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/isaacs/node-glob/security/advisories/GHSA-3g3m-2fjr-6pw4
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-118773
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-10-30 23:09:11+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'
