@@ -1,0 +1,64 @@
+advisory_id: PYSEC-2026-4404
+datasource_id: pysec/PYSEC-2026-4404
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip
+aliases:
+  - CVE-2026-111186
+  - GHSA-gxwc-9pfr-x84p
+summary: |
+  Heap buffer overflow in orjson.dumps() when serializing strings followed by numbers
+  When `orjson.dumps()` serializes a list or tuple in its default compact
+  format, strings can consume the space reserved for subsequent numbers.
+  In release builds, the serializer writes those numbers without checking
+  how much space remains in the output buffer.
+
+  An attacker who controls the contents of the list or tuple can trigger
+  a heap buffer overflow that crashes the process or exposes data from an
+  earlier request in the returned JSON. Depending on the heap layout,
+  subsequent use of a corrupted object can allow arbitrary code execution.
+impacted_packages:
+  - purl: pkg:github/ijl/orjson
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/ijl/orjson
+        commit: bd00937c5c46ab20eb5d7fe1cfc034b906c4578f
+        patch_text:
+      - vcs_url: https://github.com/ijl/orjson
+        commit: 6737895a1a4e3e26df0569a40147893a786f9a58
+        patch_text:
+    introduced_in_commits: []
+  - purl: pkg:pypi/orjson
+    affected_versions: vers:pypi/3.12.0|3.13.0
+    fixed_versions:
+    affected_packages:
+      - pkg:pypi/orjson@3.12.0
+      - pkg:pypi/orjson@3.13.0
+    fixed_packages: []
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/
+    reference_type:
+    reference_id:
+  - url: https://github.com/ijl/orjson/blob/6737895a1a4e3e26df0569a40147893a786f9a58/src/serialize/writer/container.rs#L150-L170
+    reference_type:
+    reference_id:
+  - url: https://github.com/ijl/orjson/blob/bd00937c5c46ab20eb5d7fe1cfc034b906c4578f/src/serialize/writer/num.rs#L76-L86
+    reference_type:
+    reference_id:
+  - url: https://osv.dev/vulnerability/CVE-2026-111186
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-10 12:00:01.918000+00:00'
+computed_metrics:
+  precedence: 300
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
