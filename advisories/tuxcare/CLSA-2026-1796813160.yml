@@ -1,0 +1,187 @@
+advisory_id: CLSA-2026-1796813160
+datasource_id: tuxcare/CLSA-2026-1796813160
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-101679
+  - CVE-2026-101770
+  - CVE-2026-101785
+  - CVE-2026-101796
+  - CVE-2026-101797
+  - CVE-2026-114949
+  - CVE-2026-114951
+  - CVE-2026-127428
+summary: |
+  Fix of 6 CVEs
+  * SECURITY UPDATE: Stack buffer overflow in slow query log: large insert IDs
+       overflow the 80-byte SET preamble buffer in File_query_log::write_slow
+       - debian/patches/CVE-2026-114951.patch: Size the slow log SET buffer from
+         the fixed field text plus three max-width 64-bit decimal values
+       - CVE-2026-114951
+     * SECURITY UPDATE: Replica recovery read the worker bitmap length from the
+       repository and copied that many bytes into group_executed without bounds
+       check (heap overflow).
+       - debian/patches/CVE-2026-114949.patch: Reject a worker bitmap length larger
+         than the recovery bitmap capacity before reading the bitmap data; drop the
+         debug-only assert
+       - CVE-2026-114949
+     * SECURITY UPDATE: Polygon() ring length check used 32-bit arithmetic that
+       could wrap for large point counts, allowing out-of-bounds reads of the ring
+       data.
+       - debian/patches/CVE-2026-127428.patch: Read the ring point count into a
+         64-bit integer so the expected length and last-point offset are computed
+         without wrapping
+       - CVE-2026-127428
+     * SECURITY UPDATE: binary JSON values with malformed headers could make
+       the server read and write outside the JSON buffer.
+       - debian/patches/CVE-2026-101785.patch: use wider arithmetic for
+         container headers and decoded lengths and validate key, value and
+         element ranges in sql/json_binary.cc
+       - CVE-2026-101785
+     * SECURITY UPDATE: malformed user variable events could overflow the name
+       buffer in mysqlbinlog.
+       - debian/patches/CVE-2026-101796.patch: reject empty or too-long user
+         variable names when reading and creating events, and quote the name
+         by its serialized length in mysqlbinlog
+       - CVE-2026-101796
+     * SECURITY UPDATE: a malicious server could make libmysqlclient read
+       temporal values out of bounds, and incomplete row images could be read
+       past their end by mysqlbinlog and replicas.
+       - debian/patches/CVE-2026-101679.patch: check the exact temporal
+         payload lengths in libmysql/libmysql.c, and check field sizes and row
+         bitmaps against the remaining row image in sql/log_event.cc and
+         sql/rpl_record.cc
+       - CVE-2026-101679
+     * debian/patches/CVE-2026-101770-101771-101772.patch (since els3) also
+       fixes CVE-2026-101797 (Bug#39905165, quote_for_like() in mysqldump);
+       no code change.
+       - CVE-2026-101797
+impacted_packages:
+  - purl: pkg:deb/tuxcare/libmysqlclient-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmysqlclient-dev@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmysqlclient20?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmysqlclient20@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libmysqld-dev?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libmysqld-dev@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-client?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-client@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-client-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-client-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-client-core-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-client-core-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-server?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-server@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-server-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-server-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-server-core-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-server-core-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-source-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-source-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-testsuite?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-testsuite@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/mysql-testsuite-5.7?distro=ubuntu-18.04
+    affected_versions: vers:deb/<5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    fixed_versions: vers:deb/5.7.44-0ubuntu0.18.04.1+tuxcare.els4
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/mysql-testsuite-5.7@5.7.44-0ubuntu0.18.04.1%2Btuxcare.els4?distro=ubuntu-18.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu18.04els/CLSA-2026-1796813160.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-101679
+    reference_type:
+    reference_id: CVE-2026-101679
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-101785
+    reference_type:
+    reference_id: CVE-2026-101785
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-101796
+    reference_type:
+    reference_id: CVE-2026-101796
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-114949
+    reference_type:
+    reference_id: CVE-2026-114949
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-114951
+    reference_type:
+    reference_id: CVE-2026-114951
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-127428
+    reference_type:
+    reference_id: CVE-2026-127428
+exploits: []
+status: Published
+date_published: '2026-12-09 10:46:02+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None

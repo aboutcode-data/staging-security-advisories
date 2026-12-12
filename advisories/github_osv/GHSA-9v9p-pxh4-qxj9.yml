@@ -1,0 +1,201 @@
+advisory_id: GHSA-9v9p-pxh4-qxj9
+datasource_id: github_osv/GHSA-9v9p-pxh4-qxj9
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9v9p-pxh4-qxj9/GHSA-9v9p-pxh4-qxj9.json
+aliases:
+  - CVE-2026-145479
+summary: |
+  d9: Client-controlled `id` on file create becomes the storage-key prefix; prefix-based delete/replace can affect other objects
+  ### Summary
+  On file create, the `id` field is only auto-generated when empty, so a client-supplied `id` flows directly into the storage key. Delete and replace operate on the key **prefix**, not the exact key. By choosing a short or prefixing `id`, a caller with create permission can create a record whose deletion also removes unrelated objects sharing that prefix.
+
+  ### Details
+  - `api/src/services/payload.ts:69-72`: the `uuid` special only generates a value on
+    create when none is supplied, so a client-provided `id` is kept.
+  - `api/src/services/files.ts:79`: the storage key is `primaryKey + extension`.
+  - `api/src/services/files.ts:69-71` (replace) and `:338-339` (delete): both iterate
+    `disk.list(<id>)` and delete every match, i.e. a prefix match.
+  - `packages/storage-driver-local/src/index.ts:102,108-110`: the local driver's prefix
+    comparison is case-insensitive and recursive.
+
+  ### PoC
+  As a user with create permission on `directus_files`:
+  1. Create a file supplying a crafted short `id` that is a prefix of existing storage
+     keys.
+  2. Delete that file. The prefix-based delete (`disk.list(id)`) removes all objects whose
+     key starts with the crafted prefix, including unrelated files.
+
+  ### Impact
+  External control of file path / integrity and availability impact on stored files (CWE-73, CWE-22). A create-capable user can cause deletion of other users' stored objects.
+
+  **Suggested fix:** always generate `id` server-side on create (ignore client `id`) or strictly validate it as a full UUID; make delete/replace target the exact storage key rather than a prefix.
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<=12.6.1
+    fixed_versions: vers:npm/12.7.0
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+      - pkg:npm/%40wbce-d9/api@12.5.10
+      - pkg:npm/%40wbce-d9/api@12.5.11
+      - pkg:npm/%40wbce-d9/api@12.6.0
+      - pkg:npm/%40wbce-d9/api@12.6.1
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.7.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40wbce-d9/directus9
+    affected_versions: vers:npm/<12.0.22
+    fixed_versions: vers:npm/12.0.22
+    affected_packages:
+      - pkg:npm/%40wbce-d9/directus9@9.26.5
+      - pkg:npm/%40wbce-d9/directus9@9.26.6
+      - pkg:npm/%40wbce-d9/directus9@9.26.7
+      - pkg:npm/%40wbce-d9/directus9@9.26.9
+      - pkg:npm/%40wbce-d9/directus9@9.26.10
+      - pkg:npm/%40wbce-d9/directus9@9.26.11
+      - pkg:npm/%40wbce-d9/directus9@9.26.12
+      - pkg:npm/%40wbce-d9/directus9@10.0.0
+      - pkg:npm/%40wbce-d9/directus9@10.0.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.2
+      - pkg:npm/%40wbce-d9/directus9@10.2.0
+      - pkg:npm/%40wbce-d9/directus9@10.2.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.0
+      - pkg:npm/%40wbce-d9/directus9@10.3.1
+      - pkg:npm/%40wbce-d9/directus9@10.3.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.4
+      - pkg:npm/%40wbce-d9/directus9@10.3.5
+      - pkg:npm/%40wbce-d9/directus9@10.3.8
+      - pkg:npm/%40wbce-d9/directus9@10.3.9
+      - pkg:npm/%40wbce-d9/directus9@10.3.10
+      - pkg:npm/%40wbce-d9/directus9@10.3.11
+      - pkg:npm/%40wbce-d9/directus9@10.3.12
+      - pkg:npm/%40wbce-d9/directus9@10.3.13
+      - pkg:npm/%40wbce-d9/directus9@10.3.14
+      - pkg:npm/%40wbce-d9/directus9@10.3.15
+      - pkg:npm/%40wbce-d9/directus9@11.0.0
+      - pkg:npm/%40wbce-d9/directus9@11.0.1
+      - pkg:npm/%40wbce-d9/directus9@11.0.2
+      - pkg:npm/%40wbce-d9/directus9@11.0.3
+      - pkg:npm/%40wbce-d9/directus9@11.0.4
+      - pkg:npm/%40wbce-d9/directus9@11.0.5
+      - pkg:npm/%40wbce-d9/directus9@11.0.6
+      - pkg:npm/%40wbce-d9/directus9@11.0.7
+      - pkg:npm/%40wbce-d9/directus9@11.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.0
+      - pkg:npm/%40wbce-d9/directus9@12.0.1
+      - pkg:npm/%40wbce-d9/directus9@12.0.2
+      - pkg:npm/%40wbce-d9/directus9@12.0.4
+      - pkg:npm/%40wbce-d9/directus9@12.0.5
+      - pkg:npm/%40wbce-d9/directus9@12.0.6
+      - pkg:npm/%40wbce-d9/directus9@12.0.7
+      - pkg:npm/%40wbce-d9/directus9@12.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.9
+      - pkg:npm/%40wbce-d9/directus9@12.0.10
+      - pkg:npm/%40wbce-d9/directus9@12.0.11
+      - pkg:npm/%40wbce-d9/directus9@12.0.12
+      - pkg:npm/%40wbce-d9/directus9@12.0.13
+      - pkg:npm/%40wbce-d9/directus9@12.0.14
+      - pkg:npm/%40wbce-d9/directus9@12.0.15
+      - pkg:npm/%40wbce-d9/directus9@12.0.16
+      - pkg:npm/%40wbce-d9/directus9@12.0.17
+      - pkg:npm/%40wbce-d9/directus9@12.0.18
+      - pkg:npm/%40wbce-d9/directus9@12.0.19
+      - pkg:npm/%40wbce-d9/directus9@12.0.20
+      - pkg:npm/%40wbce-d9/directus9@12.0.21
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/directus9@12.0.22
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/lawebcapsule/d9
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lawebcapsule/d9
+        commit: 7792afba141f9bd9249b132b16a40eba2d00a7b1
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.8'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9v9p-pxh4-qxj9/GHSA-9v9p-pxh4-qxj9.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-73
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/7792afba141f9bd9249b132b16a40eba2d00a7b1
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-9v9p-pxh4-qxj9
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 22:20:00+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.1'
+  risk_score: '3.0'

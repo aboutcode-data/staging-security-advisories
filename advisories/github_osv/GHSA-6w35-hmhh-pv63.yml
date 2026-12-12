@@ -1,0 +1,267 @@
+advisory_id: GHSA-6w35-hmhh-pv63
+datasource_id: github_osv/GHSA-6w35-hmhh-pv63
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-6w35-hmhh-pv63/GHSA-6w35-hmhh-pv63.json
+aliases:
+  - CVE-2026-77419
+summary: |
+  django-email-learning: IDOR in CourseView allows any authenticated org member to view another organization's course
+  ## Summary
+
+  `CourseView` (`django_email_learning/platform/views/courses.py`) exposes course details at `courses/<int:course_id>/` with no `organization_id` segment in the URL. Its authorization decorator and its database query are both scoped to the wrong organization, allowing any authenticated member of *any* organization to view details of a course belonging to a *different* organization simply by changing the `course_id` in the URL.
+
+  ## Root cause
+
+  1. **Decorator checks the wrong org.** `CourseView` is decorated with `is_an_organization_member()` (`django_email_learning/decorators.py`). Since the URL has no `organization_id` kwarg, `_resolve_active_organization_id()` falls back to the requester's session `active_organization_id` (or their first membership) instead of the organization that actually owns the requested course. The check only proves "this user belongs to *some* organization" — never that they belong to the organization that owns `course_id`.
+  2. **Query has no org filter.** `CourseView.get_context_data()` then runs:
+     ```python
+     course = Course.objects.select_related("organization").get(pk=self.kwargs["course_id"])
+     ```
+     with no `organization_id` filter at all.
+
+  Combined, these two gaps mean the object-level access check is entirely missing for this endpoint. The root problem is structural: `_resolve_active_organization_id()` silently substitutes "an org the requester happens to belong to" whenever the URL doesn't carry an explicit `organization_id`, instead of failing closed.
+
+  ## Impact
+
+  Any authenticated user who is a member of at least one organization can enumerate `course_id` values and view another organization's:
+  - Course title, language, enabled/public status, public URL
+  - Whether the course has content
+  - Quiz defaults
+  - Linked newsletters (the newsletters list itself is drawn from the *viewer's* active org, but the leading course metadata belongs to the victim org)
+
+  This is disclosure of cross-tenant data in a multi-tenant platform (CWE-639: Authorization Bypass Through User-Controlled Key / IDOR).
+
+  ## Related pattern (needs separate audit)
+
+  The same root-cause pattern — an `accessible_for()`/`is_an_organization_member()` decorator validating membership against the URL's `organization_id`, followed by a nested resource fetched by bare PK with no re-validation that it belongs to that org — also appears in `django_email_learning/platform/api/views/courses.py` (e.g. `CourseContentView.get`/`.post`, `ReorderCourseContentView.post`: `Course.objects.get(id=kwargs["course_id"])`). Those endpoints accept POST, so the same class of bug there risks cross-tenant writes, not just reads. This advisory covers the `CourseView` template view; the API views should be audited and fixed under a follow-up using the same decorator-level fix once it lands.
+
+  ## Fix (decided)
+
+  Fix at the decorator level in `django_email_learning/decorators.py`, not by patching individual views' queries one-off:
+
+  - Remove the silent session/first-membership fallback from `_resolve_active_organization_id()`. That fallback is the actual root cause — it authorizes against "some org the requester belongs to" rather than "the org the requested object belongs to".
+  - Extend `is_an_organization_member()` to accept an optional `resolve_org_id` callable: `is_an_organization_member(resolve_org_id=lambda view_kwargs: ...)`. When `organization_id` isn't present in the URL kwargs, the decorator calls `resolve_org_id(view_kwargs)` (and/or `request`) to look up the owning organization for the object in the URL (e.g. for `CourseView`, resolving via `Course.objects.filter(pk=view_kwargs["course_id"]).values_list("organization_id", flat=True).first()`).
+  - If no `organization_id` kwarg is present and no resolver is configured, or the resolver returns `None` (object doesn't exist / bad id), the decorator fails closed (403/404) instead of falling through to any implicit org.
+  - `CourseView` is updated to pass the `resolve_org_id` resolver described above so the existing decorator now checks membership against the course's actual organization.
+
+  Note: a plain function decorator applied via `method_decorator(..., name="dispatch")` cannot access the view instance (`self`) — Django's `_multi_decorate` curries `self` out before the decorator chain runs — so the resolver is implemented as a callable parameter passed to the decorator factory at class-decoration time, not as a `self.get_org_id()` hook method on the view.
+
+  ## Affected file
+
+  `django_email_learning/platform/views/courses.py` (`CourseView`, lines ~154-179), fixed via `django_email_learning/decorators.py` (`is_an_organization_member`, `_resolve_active_organization_id`)
+impacted_packages:
+  - purl: pkg:pypi/django-email-learning
+    affected_versions: vers:pypi/<1.17.0
+    fixed_versions: vers:pypi/1.17.0
+    affected_packages:
+      - pkg:pypi/django-email-learning@0.1.1
+      - pkg:pypi/django-email-learning@0.1.2
+      - pkg:pypi/django-email-learning@0.1.3
+      - pkg:pypi/django-email-learning@0.1.4
+      - pkg:pypi/django-email-learning@0.1.5
+      - pkg:pypi/django-email-learning@0.1.6
+      - pkg:pypi/django-email-learning@0.1.7
+      - pkg:pypi/django-email-learning@0.1.8
+      - pkg:pypi/django-email-learning@0.1.9
+      - pkg:pypi/django-email-learning@0.1.10
+      - pkg:pypi/django-email-learning@0.1.11
+      - pkg:pypi/django-email-learning@0.1.12
+      - pkg:pypi/django-email-learning@0.1.13
+      - pkg:pypi/django-email-learning@0.1.14
+      - pkg:pypi/django-email-learning@0.1.15
+      - pkg:pypi/django-email-learning@0.1.16
+      - pkg:pypi/django-email-learning@0.1.17
+      - pkg:pypi/django-email-learning@0.1.18
+      - pkg:pypi/django-email-learning@0.1.19
+      - pkg:pypi/django-email-learning@0.1.20
+      - pkg:pypi/django-email-learning@0.1.21
+      - pkg:pypi/django-email-learning@0.1.22
+      - pkg:pypi/django-email-learning@0.1.23
+      - pkg:pypi/django-email-learning@0.1.24
+      - pkg:pypi/django-email-learning@0.1.25
+      - pkg:pypi/django-email-learning@0.1.26
+      - pkg:pypi/django-email-learning@0.1.27
+      - pkg:pypi/django-email-learning@0.1.28
+      - pkg:pypi/django-email-learning@0.1.29
+      - pkg:pypi/django-email-learning@0.1.30
+      - pkg:pypi/django-email-learning@0.1.31
+      - pkg:pypi/django-email-learning@0.1.32
+      - pkg:pypi/django-email-learning@0.1.33
+      - pkg:pypi/django-email-learning@0.1.34
+      - pkg:pypi/django-email-learning@0.1.35
+      - pkg:pypi/django-email-learning@0.2.0
+      - pkg:pypi/django-email-learning@0.2.1
+      - pkg:pypi/django-email-learning@0.2.2
+      - pkg:pypi/django-email-learning@0.2.3
+      - pkg:pypi/django-email-learning@0.2.4
+      - pkg:pypi/django-email-learning@0.2.5
+      - pkg:pypi/django-email-learning@0.2.6
+      - pkg:pypi/django-email-learning@0.2.7
+      - pkg:pypi/django-email-learning@0.2.8
+      - pkg:pypi/django-email-learning@0.2.9
+      - pkg:pypi/django-email-learning@0.2.10
+      - pkg:pypi/django-email-learning@0.2.11
+      - pkg:pypi/django-email-learning@0.2.12
+      - pkg:pypi/django-email-learning@0.2.13
+      - pkg:pypi/django-email-learning@0.2.14
+      - pkg:pypi/django-email-learning@0.2.15
+      - pkg:pypi/django-email-learning@0.2.16
+      - pkg:pypi/django-email-learning@0.2.17
+      - pkg:pypi/django-email-learning@0.2.18
+      - pkg:pypi/django-email-learning@0.2.19
+      - pkg:pypi/django-email-learning@0.2.20
+      - pkg:pypi/django-email-learning@0.2.21
+      - pkg:pypi/django-email-learning@0.2.22
+      - pkg:pypi/django-email-learning@0.2.24
+      - pkg:pypi/django-email-learning@0.2.25
+      - pkg:pypi/django-email-learning@0.2.26
+      - pkg:pypi/django-email-learning@0.2.27
+      - pkg:pypi/django-email-learning@0.2.28
+      - pkg:pypi/django-email-learning@0.2.29
+      - pkg:pypi/django-email-learning@0.2.30
+      - pkg:pypi/django-email-learning@0.2.31
+      - pkg:pypi/django-email-learning@0.2.32
+      - pkg:pypi/django-email-learning@0.2.33
+      - pkg:pypi/django-email-learning@0.2.34
+      - pkg:pypi/django-email-learning@0.2.35
+      - pkg:pypi/django-email-learning@0.2.36
+      - pkg:pypi/django-email-learning@0.2.37
+      - pkg:pypi/django-email-learning@0.2.38
+      - pkg:pypi/django-email-learning@0.2.39
+      - pkg:pypi/django-email-learning@0.2.40
+      - pkg:pypi/django-email-learning@0.2.41
+      - pkg:pypi/django-email-learning@0.2.42
+      - pkg:pypi/django-email-learning@0.2.43
+      - pkg:pypi/django-email-learning@0.2.44
+      - pkg:pypi/django-email-learning@0.2.45
+      - pkg:pypi/django-email-learning@0.2.46
+      - pkg:pypi/django-email-learning@0.2.47
+      - pkg:pypi/django-email-learning@0.2.48
+      - pkg:pypi/django-email-learning@0.2.49
+      - pkg:pypi/django-email-learning@0.2.50
+      - pkg:pypi/django-email-learning@0.2.51
+      - pkg:pypi/django-email-learning@0.2.52
+      - pkg:pypi/django-email-learning@0.2.53
+      - pkg:pypi/django-email-learning@0.2.54
+      - pkg:pypi/django-email-learning@0.2.55
+      - pkg:pypi/django-email-learning@0.3.0
+      - pkg:pypi/django-email-learning@0.3.1
+      - pkg:pypi/django-email-learning@0.3.2
+      - pkg:pypi/django-email-learning@0.3.3
+      - pkg:pypi/django-email-learning@0.3.4
+      - pkg:pypi/django-email-learning@0.3.5
+      - pkg:pypi/django-email-learning@0.3.6
+      - pkg:pypi/django-email-learning@0.3.7
+      - pkg:pypi/django-email-learning@0.3.8
+      - pkg:pypi/django-email-learning@0.3.9
+      - pkg:pypi/django-email-learning@0.4.0
+      - pkg:pypi/django-email-learning@0.4.1
+      - pkg:pypi/django-email-learning@0.4.2
+      - pkg:pypi/django-email-learning@0.4.3
+      - pkg:pypi/django-email-learning@0.4.4
+      - pkg:pypi/django-email-learning@0.5.0
+      - pkg:pypi/django-email-learning@0.5.1
+      - pkg:pypi/django-email-learning@0.5.2
+      - pkg:pypi/django-email-learning@0.5.3
+      - pkg:pypi/django-email-learning@0.5.4
+      - pkg:pypi/django-email-learning@0.5.5
+      - pkg:pypi/django-email-learning@0.5.6
+      - pkg:pypi/django-email-learning@0.5.7
+      - pkg:pypi/django-email-learning@0.5.8
+      - pkg:pypi/django-email-learning@0.5.9
+      - pkg:pypi/django-email-learning@0.5.10
+      - pkg:pypi/django-email-learning@0.5.11
+      - pkg:pypi/django-email-learning@0.5.12
+      - pkg:pypi/django-email-learning@0.5.13
+      - pkg:pypi/django-email-learning@0.5.14
+      - pkg:pypi/django-email-learning@0.5.15
+      - pkg:pypi/django-email-learning@0.5.16
+      - pkg:pypi/django-email-learning@0.5.17
+      - pkg:pypi/django-email-learning@0.5.18
+      - pkg:pypi/django-email-learning@0.5.19
+      - pkg:pypi/django-email-learning@1.0.0
+      - pkg:pypi/django-email-learning@1.1.0
+      - pkg:pypi/django-email-learning@1.1.1
+      - pkg:pypi/django-email-learning@1.2.0
+      - pkg:pypi/django-email-learning@1.2.1
+      - pkg:pypi/django-email-learning@1.2.2
+      - pkg:pypi/django-email-learning@1.2.3
+      - pkg:pypi/django-email-learning@1.2.4
+      - pkg:pypi/django-email-learning@1.3.0
+      - pkg:pypi/django-email-learning@1.4.0
+      - pkg:pypi/django-email-learning@1.5.0
+      - pkg:pypi/django-email-learning@1.6.0
+      - pkg:pypi/django-email-learning@1.7.0
+      - pkg:pypi/django-email-learning@1.7.1
+      - pkg:pypi/django-email-learning@1.8.0
+      - pkg:pypi/django-email-learning@1.9.0
+      - pkg:pypi/django-email-learning@1.10.0
+      - pkg:pypi/django-email-learning@1.10.1
+      - pkg:pypi/django-email-learning@1.10.2
+      - pkg:pypi/django-email-learning@1.10.3
+      - pkg:pypi/django-email-learning@1.11.0
+      - pkg:pypi/django-email-learning@1.11.1
+      - pkg:pypi/django-email-learning@1.11.2
+      - pkg:pypi/django-email-learning@1.12.0
+      - pkg:pypi/django-email-learning@1.13.0
+      - pkg:pypi/django-email-learning@1.13.1
+      - pkg:pypi/django-email-learning@1.13.2
+      - pkg:pypi/django-email-learning@1.13.3
+      - pkg:pypi/django-email-learning@1.14.0
+      - pkg:pypi/django-email-learning@1.14.1
+      - pkg:pypi/django-email-learning@1.15.0
+      - pkg:pypi/django-email-learning@1.16.0
+    fixed_packages:
+      - pkg:pypi/django-email-learning@1.17.0
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/avacodesolutions/django-email-learning
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/avacodesolutions/django-email-learning
+        commit: 184c6d5529a5f46eb11ef6c1a9ac6cde292fc561
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-6w35-hmhh-pv63/GHSA-6w35-hmhh-pv63.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-639
+references:
+  - url: https://github.com/AvaCodeSolutions/django-email-learning
+    reference_type:
+    reference_id:
+  - url: https://github.com/AvaCodeSolutions/django-email-learning/commit/184c6d5529a5f46eb11ef6c1a9ac6cde292fc561
+    reference_type:
+    reference_id:
+  - url: https://github.com/AvaCodeSolutions/django-email-learning/pull/718
+    reference_type:
+    reference_id:
+  - url: https://github.com/AvaCodeSolutions/django-email-learning/releases/tag/v1.17.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/AvaCodeSolutions/django-email-learning/security/advisories/GHSA-6w35-hmhh-pv63
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77419
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 19:25:19+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

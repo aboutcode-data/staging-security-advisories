@@ -1,0 +1,84 @@
+advisory_id: GHSA-8j6q-96xg-96rr
+datasource_id: github_osv/GHSA-8j6q-96xg-96rr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8j6q-96xg-96rr/GHSA-8j6q-96xg-96rr.json
+aliases:
+  - CVE-2026-102286
+summary: "Apollo Router leaks composed schema SDL in input-object variable validation errors\n\
+  ### Impact\nAn unauthenticated client able to send GraphQL operations can extract internal\
+  \ supergraph details — subgraph names and composition/`@tag` metadata for any input-object\
+  \ type it can name — without introspection access. \n\nWhen an Apollo Router client sends\
+  \ an operation containing an input-object–typed variable, and the supplied object includes\
+  \ a field that is not defined on that input type, the router returns a `VALIDATION_INVALID_TYPE_VARIABLE`\
+  \ error whose message embeds the full composed definition of the input type. That definition\
+  \ includes federation/composition directives (`@join__type`, `@join__field`, `@tag`, etc.)\
+  \ and the internal subgraph names referenced by those directives. This information is returned\
+  \ to the client even when introspection is disabled and even when query-validation error redaction\
+  \ is configured, so it bypasses the controls operators normally rely on to keep internal schema\
+  \ details private.\n\nThere is no impact to data integrity or availability, and no end-user\
+  \ data is exposed.\n\n### Patches\nOrganizations should upgrade to the following release or\
+  \ later:\n\n* 2.16.1 (latest release line and current LTS)\n\n### Workarounds\nNo configuration-only\
+  \ workaround fully prevents the leak in affected versions, because the message bypasses both\
+  \ the introspection and query-validation-error-redaction controls. \n\nMitigations:\n* Restrict\
+  \ who can reach the GraphQL endpoint (network policy / authenticated access) where feasible.\n\
+  * If an error-rewriting or response-processing layer (e.g. a coprocessor or Rhai script) is\
+  \ in place, strip or rewrite `VALIDATION_INVALID_TYPE_VARIABLE` error messages before they\
+  \ reach clients.\n\n### Acknowledgements\n\nApollo GraphQL appreciates @otakuu for the responsible\
+  \ disclosure of this weakness through our security channels."
+impacted_packages:
+  - purl: pkg:cargo/apollo-router
+    affected_versions: vers:cargo/>=2.12.0|<2.16.1
+    fixed_versions: vers:cargo/2.16.1
+    affected_packages:
+      - pkg:cargo/apollo-router@2.12.0
+    fixed_packages:
+      - pkg:cargo/apollo-router@2.16.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/apollographql/router
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/apollographql/router
+        commit: 771813afa6cd69b10bb108e87d8ed0fbcdfc366c
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-8j6q-96xg-96rr/GHSA-8j6q-96xg-96rr.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+references:
+  - url: https://github.com/apollographql/router
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102286
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/commit/771813afa6cd69b10bb108e87d8ed0fbcdfc366c
+    reference_type: other
+    reference_id: 771813afa6cd69b10bb108e87d8ed0fbcdfc366c
+  - url: https://github.com/apollographql/router/security/advisories/GHSA-8j6q-96xg-96rr
+    reference_type: other
+    reference_id: GHSA-8j6q-96xg-96rr
+  - url: https://github.com/apollographql/router/releases/tag/v2.16.1
+    reference_type: other
+    reference_id: v2.16.1
+exploits: []
+status: Published
+date_published: '2026-12-09 19:35:01+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'

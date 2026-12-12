@@ -1,0 +1,202 @@
+advisory_id: GHSA-7w35-v7pm-5hfg
+datasource_id: github_osv/GHSA-7w35-v7pm-5hfg
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-7w35-v7pm-5hfg/GHSA-7w35-v7pm-5hfg.json
+aliases: []
+summary: |
+  d9: Directus Has GraphQL Alias Amplification Denial of Service Due to Missing Query Cost/Complexity Limits
+  > Port of upstream [GHSA-ph52-67fq-75wj](https://github.com/advisories/GHSA-ph52-67fq-75wj) (CVE-2026-35441). d9 inherits the vulnerable code from Directus 9. Fixed in d9 by #476, released in `@wbce-d9/api` 12.7.3, `@wbce-d9/directus9` 12.0.25.
+
+  ### Summary
+
+  Directus' GraphQL endpoints (`/graphql` and `/graphql/system`) did not deduplicate resolver invocations within a single request. An authenticated user could exploit GraphQL aliasing to repeat an expensive relational query many times in a single request, forcing the server to execute a large number of independent complex database queries concurrently, multiplying database load linearly with the number of aliases. The existing token limit on GraphQL queries still permitted enough aliases for significant resource exhaustion, while the relational depth limit applied per alias without reducing the total number executed. Rate limiting is disabled by default, meaning no built-in throttle prevented this from causing CPU, memory, and I/O exhaustion that could degrade or crash the service. Any authenticated user, including those with minimal read-only permissions, could trigger this condition.
+
+  ### Fix
+
+  A request-scoped resolver deduplication mechanism was introduced and applied broadly across all GraphQL read resolvers, both system and items endpoints. When multiple aliases in a single request invoke the same resolver with identical arguments, only the first call executes; all subsequent aliases share its result. This eliminates the amplification factor regardless of how many aliases a query contains.
+
+  ### Impact
+
+  - **Service degradation or outage:** Concurrent complex database queries exhaust the connection pool and server resources, affecting all users
+  - **Low privilege required:** Any authenticated user, including those with read-only access to a single collection, can trigger this condition
+  - **Linear scaling:** Impact scales with the number of aliases and depth of relational queries
+  - **Compounded by concurrency:** Multiple simultaneous requests multiply the effect further
+impacted_packages:
+  - purl: pkg:npm/%40wbce-d9/api
+    affected_versions: vers:npm/<=12.7.2
+    fixed_versions: vers:npm/12.7.3
+    affected_packages:
+      - pkg:npm/%40wbce-d9/api@9.26.3
+      - pkg:npm/%40wbce-d9/api@9.26.4
+      - pkg:npm/%40wbce-d9/api@9.26.5
+      - pkg:npm/%40wbce-d9/api@9.26.7
+      - pkg:npm/%40wbce-d9/api@9.27.0
+      - pkg:npm/%40wbce-d9/api@9.28.0
+      - pkg:npm/%40wbce-d9/api@9.29.0
+      - pkg:npm/%40wbce-d9/api@10.0.0
+      - pkg:npm/%40wbce-d9/api@10.1.0
+      - pkg:npm/%40wbce-d9/api@10.3.0
+      - pkg:npm/%40wbce-d9/api@10.3.1
+      - pkg:npm/%40wbce-d9/api@10.4.0
+      - pkg:npm/%40wbce-d9/api@10.6.0
+      - pkg:npm/%40wbce-d9/api@11.0.0
+      - pkg:npm/%40wbce-d9/api@11.0.1
+      - pkg:npm/%40wbce-d9/api@11.0.2
+      - pkg:npm/%40wbce-d9/api@11.0.4
+      - pkg:npm/%40wbce-d9/api@11.0.5
+      - pkg:npm/%40wbce-d9/api@11.0.8
+      - pkg:npm/%40wbce-d9/api@11.1.0
+      - pkg:npm/%40wbce-d9/api@11.1.1
+      - pkg:npm/%40wbce-d9/api@11.1.2
+      - pkg:npm/%40wbce-d9/api@11.1.3
+      - pkg:npm/%40wbce-d9/api@11.1.4
+      - pkg:npm/%40wbce-d9/api@11.1.5
+      - pkg:npm/%40wbce-d9/api@11.1.6
+      - pkg:npm/%40wbce-d9/api@12.0.0
+      - pkg:npm/%40wbce-d9/api@12.0.1
+      - pkg:npm/%40wbce-d9/api@12.0.2
+      - pkg:npm/%40wbce-d9/api@12.0.3
+      - pkg:npm/%40wbce-d9/api@12.0.4
+      - pkg:npm/%40wbce-d9/api@12.0.5
+      - pkg:npm/%40wbce-d9/api@12.0.6
+      - pkg:npm/%40wbce-d9/api@12.1.0
+      - pkg:npm/%40wbce-d9/api@12.2.0
+      - pkg:npm/%40wbce-d9/api@12.3.0
+      - pkg:npm/%40wbce-d9/api@12.4.0
+      - pkg:npm/%40wbce-d9/api@12.4.2
+      - pkg:npm/%40wbce-d9/api@12.4.3
+      - pkg:npm/%40wbce-d9/api@12.4.4
+      - pkg:npm/%40wbce-d9/api@12.4.5
+      - pkg:npm/%40wbce-d9/api@12.5.0
+      - pkg:npm/%40wbce-d9/api@12.5.1
+      - pkg:npm/%40wbce-d9/api@12.5.2
+      - pkg:npm/%40wbce-d9/api@12.5.3
+      - pkg:npm/%40wbce-d9/api@12.5.4
+      - pkg:npm/%40wbce-d9/api@12.5.5
+      - pkg:npm/%40wbce-d9/api@12.5.6
+      - pkg:npm/%40wbce-d9/api@12.5.7
+      - pkg:npm/%40wbce-d9/api@12.5.8
+      - pkg:npm/%40wbce-d9/api@12.5.9
+      - pkg:npm/%40wbce-d9/api@12.5.10
+      - pkg:npm/%40wbce-d9/api@12.5.11
+      - pkg:npm/%40wbce-d9/api@12.6.0
+      - pkg:npm/%40wbce-d9/api@12.6.1
+      - pkg:npm/%40wbce-d9/api@12.7.0
+      - pkg:npm/%40wbce-d9/api@12.7.1
+      - pkg:npm/%40wbce-d9/api@12.7.2
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/api@12.7.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:npm/%40wbce-d9/directus9
+    affected_versions: vers:npm/<=12.0.24
+    fixed_versions: vers:npm/12.0.25
+    affected_packages:
+      - pkg:npm/%40wbce-d9/directus9@9.26.5
+      - pkg:npm/%40wbce-d9/directus9@9.26.6
+      - pkg:npm/%40wbce-d9/directus9@9.26.7
+      - pkg:npm/%40wbce-d9/directus9@9.26.9
+      - pkg:npm/%40wbce-d9/directus9@9.26.10
+      - pkg:npm/%40wbce-d9/directus9@9.26.11
+      - pkg:npm/%40wbce-d9/directus9@9.26.12
+      - pkg:npm/%40wbce-d9/directus9@10.0.0
+      - pkg:npm/%40wbce-d9/directus9@10.0.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.1
+      - pkg:npm/%40wbce-d9/directus9@10.1.2
+      - pkg:npm/%40wbce-d9/directus9@10.2.0
+      - pkg:npm/%40wbce-d9/directus9@10.2.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.0
+      - pkg:npm/%40wbce-d9/directus9@10.3.1
+      - pkg:npm/%40wbce-d9/directus9@10.3.2
+      - pkg:npm/%40wbce-d9/directus9@10.3.4
+      - pkg:npm/%40wbce-d9/directus9@10.3.5
+      - pkg:npm/%40wbce-d9/directus9@10.3.8
+      - pkg:npm/%40wbce-d9/directus9@10.3.9
+      - pkg:npm/%40wbce-d9/directus9@10.3.10
+      - pkg:npm/%40wbce-d9/directus9@10.3.11
+      - pkg:npm/%40wbce-d9/directus9@10.3.12
+      - pkg:npm/%40wbce-d9/directus9@10.3.13
+      - pkg:npm/%40wbce-d9/directus9@10.3.14
+      - pkg:npm/%40wbce-d9/directus9@10.3.15
+      - pkg:npm/%40wbce-d9/directus9@11.0.0
+      - pkg:npm/%40wbce-d9/directus9@11.0.1
+      - pkg:npm/%40wbce-d9/directus9@11.0.2
+      - pkg:npm/%40wbce-d9/directus9@11.0.3
+      - pkg:npm/%40wbce-d9/directus9@11.0.4
+      - pkg:npm/%40wbce-d9/directus9@11.0.5
+      - pkg:npm/%40wbce-d9/directus9@11.0.6
+      - pkg:npm/%40wbce-d9/directus9@11.0.7
+      - pkg:npm/%40wbce-d9/directus9@11.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.0
+      - pkg:npm/%40wbce-d9/directus9@12.0.1
+      - pkg:npm/%40wbce-d9/directus9@12.0.2
+      - pkg:npm/%40wbce-d9/directus9@12.0.4
+      - pkg:npm/%40wbce-d9/directus9@12.0.5
+      - pkg:npm/%40wbce-d9/directus9@12.0.6
+      - pkg:npm/%40wbce-d9/directus9@12.0.7
+      - pkg:npm/%40wbce-d9/directus9@12.0.8
+      - pkg:npm/%40wbce-d9/directus9@12.0.9
+      - pkg:npm/%40wbce-d9/directus9@12.0.10
+      - pkg:npm/%40wbce-d9/directus9@12.0.11
+      - pkg:npm/%40wbce-d9/directus9@12.0.12
+      - pkg:npm/%40wbce-d9/directus9@12.0.13
+      - pkg:npm/%40wbce-d9/directus9@12.0.14
+      - pkg:npm/%40wbce-d9/directus9@12.0.15
+      - pkg:npm/%40wbce-d9/directus9@12.0.16
+      - pkg:npm/%40wbce-d9/directus9@12.0.17
+      - pkg:npm/%40wbce-d9/directus9@12.0.18
+      - pkg:npm/%40wbce-d9/directus9@12.0.19
+      - pkg:npm/%40wbce-d9/directus9@12.0.20
+      - pkg:npm/%40wbce-d9/directus9@12.0.21
+      - pkg:npm/%40wbce-d9/directus9@12.0.22
+      - pkg:npm/%40wbce-d9/directus9@12.0.23
+      - pkg:npm/%40wbce-d9/directus9@12.0.24
+    fixed_packages:
+      - pkg:npm/%40wbce-d9/directus9@12.0.25
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/lawebcapsule/d9
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/lawebcapsule/d9
+        commit: 86ade753e889713fd59b543b482150a655a64cf2
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-7w35-v7pm-5hfg/GHSA-7w35-v7pm-5hfg.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-400
+  - CWE-770
+references:
+  - url: https://github.com/LaWebcapsule/d9
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/commit/86ade753e889713fd59b543b482150a655a64cf2
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/pull/476
+    reference_type:
+    reference_id:
+  - url: https://github.com/LaWebcapsule/d9/security/advisories/GHSA-7w35-v7pm-5hfg
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 22:46:11+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.9'
+  risk_score: '3.0'

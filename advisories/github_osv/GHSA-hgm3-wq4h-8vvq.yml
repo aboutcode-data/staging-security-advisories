@@ -1,0 +1,183 @@
+advisory_id: GHSA-hgm3-wq4h-8vvq
+datasource_id: github_osv/GHSA-hgm3-wq4h-8vvq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hgm3-wq4h-8vvq/GHSA-hgm3-wq4h-8vvq.json
+aliases:
+  - CVE-2026-129245
+summary: "GeoServer: Unauthenticated remote command execution via WFS stored query chain\nThe\
+  \ remember-me cookie is signed with a key, together with the user name, expiry and stored\
+  \ password digest. This key\nwas read from `security/config.xml` in the data directory, and\
+  \ the release data directory ships with the key\n`geoserver`, which most installations never\
+  \ change. Anyone who knows the key and an administrator password digest,\nfor example from\
+  \ a file disclosure, could create a remember-me cookie that GeoServer accepts as an administrator\n\
+  login, without knowing the password.\n\nThis was reported as step 4 of an unauthenticated\
+  \ remote command execution chain. At the request of the CVE Numbering Authority each step\
+  \ of the chain is fixed separately, released in GeoServer 3.0.2:\n\n1. [CVE-2026-129244](https://github.com/geoserver/geoserver/security/advisories/GHSA-4v26-c537-jvxc):\
+  \ WFS stored query exception discloses data directory path \n2. [CVE-2026-129243](https://github.com/geoserver/geoserver/security/advisories/GHSA-rv5g-g2r9-58rj):\
+  \ Service security rules bypassed with a prefixed service name such as x/WFS\n3. [CVE-2026-120705](https://github.com/geoserver/geoserver/security/advisories/GHSA-39mw-5chv-jh47):\
+  \ Unauthenticated WFS GetFeatureById XML injection\n4. CVE-2026-129245: Predictable remember-me\
+  \ key allows administrator session forgery\n5. [CVE-2026-129242](https://github.com/geoserver/geoserver/security/advisories/GHSA-9wf2-fcgq-vxhq):\
+  \ Deserialization in JDBC user and role services allows administrator code execution\n\n###\
+  \ Impact\n\nAn attacker who obtains an administrator password digest, through any file disclosure\
+  \ or a copy of the data\ndirectory, can log in as that administrator. Changing the key in\
+  \ `security/config.xml` does not help when the same\nfile disclosure also reveals the key.\n\
+  \n### Details\n\n`GeoServerTokenBasedRememberMeServices` validates the cookie signature with\
+  \ the key from the `rememberMeService`\nsection of `security/config.xml`. The signature uses\
+  \ the stored password digest, not the password, so the digest\nand key are enough to forge\
+  \ a cookie.\n\n### Mitigation\n\nRemove `rememberme` from the web filter chain (**Security\
+  \ > Authentication**, filter chain `web`).\n\nOtherwise change the key in `security/config.xml`\
+  \ to a long random value, and protect the data directory from\ndisclosure.\n\n### Resolution\n\
+  \nPatched for:\n* GeoServer 3.0.2\n* GeoServer 2.28.6\n* GeoServer 2.27.7\n\nThe remember-me\
+  \ key is no longer stored in the data directory: each node uses a random key, existing remember-me\n\
+  cookies are invalidated on upgrade, and a cluster sets a shared key with the `GEOSERVER_REMEMBERME_KEY`\
+  \ application\nproperty.\n\nIf you suspect exposure, change administrator passwords."
+impacted_packages:
+  - purl: pkg:maven/org.geoserver/gs-main
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-main@3.0.0
+      - pkg:maven/org.geoserver/gs-main@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-main@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver/gs-main
+    affected_versions: vers:maven/>=2.28.0|<=2.28.5
+    fixed_versions: vers:maven/2.28.6
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-main@2.28.0
+      - pkg:maven/org.geoserver/gs-main@2.28.5
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-main@2.28.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver/gs-main
+    affected_versions: vers:maven/<=2.27.6
+    fixed_versions: vers:maven/2.27.7
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-main@2.27.6
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-main@2.27.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 0debb8d23a21c48e4ea0102ed451ad6705dcd61c
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 6466b5297d5b17557cdde6b5c0924c4bf9f66901
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: c49ef3cac9684de99a7c1814289f50d9aa9bb7a8
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 2b513c6ab7ee36ff82a3767d76c8f957740191d6
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hgm3-wq4h-8vvq/GHSA-hgm3-wq4h-8vvq.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-863
+  - CWE-209
+  - CWE-321
+  - CWE-798
+  - CWE-287
+  - CWE-611
+  - CWE-918
+  - CWE-502
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/0debb8d23a21c48e4ea0102ed451ad6705dcd61c
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/2b513c6ab7ee36ff82a3767d76c8f957740191d6
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/6466b5297d5b17557cdde6b5c0924c4bf9f66901
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/c49ef3cac9684de99a7c1814289f50d9aa9bb7a8
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/pull/10008
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-hgm3-wq4h-8vvq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129245
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits:
+  - description: |
+      This module chains five vulnerabilities in GeoServer to execute an
+                arbitrary command without authentication. An overlong WFS stored-query
+                identifier discloses the GeoServer data-directory path. A prefixed WFS
+                service name then bypasses operation security and creates a stored query
+                whose deferred XInclude directives disclose the active remember-me key
+                and the enabled default administrator's password digest. Those values
+                forge an administrator remember-me cookie. The resulting session uploads
+                a crafted HSQLDB database, registers it as a JDBC user-group service, and
+                triggers Java deserialization from an OTHER column.
+
+                The payload invokes /bin/sh, so the target must be Linux. The default
+                administrator must be enabled in the default file user service, and the
+                encoded command is limited to printable ASCII. GeoServer 2.27.6 and
+                earlier, 2.28.0 through 2.28.5, and 3.0.0 through 3.0.1 are affected.
+                Versions 2.27.7, 2.28.6, and 3.0.2 contain the coordinated fixes. The
+                complete chain is supported on GeoServer 3.0.0 and 3.0.1. In the
+                official 2.27.6 and 2.28.5 images, GeoTools rejects the expanded stored
+                query while encoding the disclosure response, so this module stops
+                before session forgery or command execution on those default images.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability:
+        - repeatable-session
+      SideEffects:
+        - ioc-in-logs
+        - artifacts-on-disk
+        - config-changes
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-11-23'
+    exploit_type:
+    platform: Linux,Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+    record_id: /modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+status: Published
+date_published: '2026-12-09 23:01:05+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '2.0'
+  weighted_severity: '8.3'
+  risk_score: '10.0'

@@ -1,0 +1,185 @@
+advisory_id: GHSA-4v26-c537-jvxc
+datasource_id: github_osv/GHSA-4v26-c537-jvxc
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-4v26-c537-jvxc/GHSA-4v26-c537-jvxc.json
+aliases:
+  - CVE-2026-129244
+summary: |
+  GeoServer: WFS stored query exception discloses data directory path
+  A WFS stored query request with an overlong id returned an exception report containing the absolute data directory
+  path.
+
+  This was reported as step 1 of an unauthenticated remote command execution chain, see
+  [GHSA-hgm3-wq4h-8vvq](https://github.com/geoserver/geoserver/security/advisories/GHSA-hgm3-wq4h-8vvq).
+
+  ### Impact
+
+  An unauthenticated user learns the absolute data directory path. This is not harmful by itself, but other attacks
+  need it, for example to build `file:` references to data directory files.
+
+  ### Details
+
+  The stored query id is mapped to a file name in the data directory. An id longer than the file system name limit
+  failed with a file system error, and the WFS exception report included the error message with the full path.
+
+  ### Mitigation
+
+  None needed beyond upgrading; the path alone gives no access.
+
+  ### Resolution
+
+  Patched for:
+  * GeoServer 3.0.2
+  * GeoServer 2.28.6
+  * GeoServer 2.27.7
+
+  Overlong stored query ids are rejected with a short error, and file system errors are logged instead of returned to
+  the client. No manual steps required.
+
+  ### References
+
+  * [GEOS-12240](https://osgeo-org.atlassian.net/browse/GEOS-12240)
+  * [GHSA-hgm3-wq4h-8vvq](https://github.com/geoserver/geoserver/security/advisories/GHSA-hgm3-wq4h-8vvq)
+impacted_packages:
+  - purl: pkg:maven/org.geoserver/gs-wfs-core
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-wfs-core@3.0.0
+      - pkg:maven/org.geoserver/gs-wfs-core@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-wfs-core@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver/gs-wfs
+    affected_versions: vers:maven/>=2.28.0|<=2.28.5
+    fixed_versions: vers:maven/2.28.6
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-wfs@2.28.0
+      - pkg:maven/org.geoserver/gs-wfs@2.28.5
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-wfs@2.28.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver/gs-wfs
+    affected_versions: vers:maven/<=2.27.6
+    fixed_versions: vers:maven/2.27.7
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-wfs@2.27.6
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-wfs@2.27.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: c1df9cd2d965b10b2374d198e592f102461e826b
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 9170959881e270434a0d2cea026ebc7bf3f35a7f
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: b4a4f6932e66313bec2b38b84f660e0de2cf32b9
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: f9c5ca06ec302f138446822bf9e0b4c80d8c0813
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.9'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-4v26-c537-jvxc/GHSA-4v26-c537-jvxc.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-209
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/9170959881e270434a0d2cea026ebc7bf3f35a7f
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/b4a4f6932e66313bec2b38b84f660e0de2cf32b9
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/c1df9cd2d965b10b2374d198e592f102461e826b
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/f9c5ca06ec302f138446822bf9e0b4c80d8c0813
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-4v26-c537-jvxc
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129244
+    reference_type:
+    reference_id:
+  - url: https://osgeo-org.atlassian.net/jira/browse/GEOS-12240
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits:
+  - description: |
+      This module chains five vulnerabilities in GeoServer to execute an
+                arbitrary command without authentication. An overlong WFS stored-query
+                identifier discloses the GeoServer data-directory path. A prefixed WFS
+                service name then bypasses operation security and creates a stored query
+                whose deferred XInclude directives disclose the active remember-me key
+                and the enabled default administrator's password digest. Those values
+                forge an administrator remember-me cookie. The resulting session uploads
+                a crafted HSQLDB database, registers it as a JDBC user-group service, and
+                triggers Java deserialization from an OTHER column.
+
+                The payload invokes /bin/sh, so the target must be Linux. The default
+                administrator must be enabled in the default file user service, and the
+                encoded command is limited to printable ASCII. GeoServer 2.27.6 and
+                earlier, 2.28.0 through 2.28.5, and 3.0.0 through 3.0.1 are affected.
+                Versions 2.27.7, 2.28.6, and 3.0.2 contain the coordinated fixes. The
+                complete chain is supported on GeoServer 3.0.0 and 3.0.1. In the
+                official 2.27.6 and 2.28.5 images, GeoTools rejects the expanded stored
+                query while encoding the disclosure response, so this module stops
+                before session forgery or command execution on those default images.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability:
+        - repeatable-session
+      SideEffects:
+        - ioc-in-logs
+        - artifacts-on-disk
+        - config-changes
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-11-23'
+    exploit_type:
+    platform: Linux,Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+    record_id: /modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+status: Published
+date_published: '2026-12-09 22:56:17+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '2.0'
+  weighted_severity: '6.2'
+  risk_score: '10.0'

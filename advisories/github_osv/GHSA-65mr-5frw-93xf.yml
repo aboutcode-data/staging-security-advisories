@@ -1,0 +1,157 @@
+advisory_id: GHSA-65mr-5frw-93xf
+datasource_id: github_osv/GHSA-65mr-5frw-93xf
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-65mr-5frw-93xf/GHSA-65mr-5frw-93xf.json
+aliases:
+  - CVE-2026-129294
+summary: |
+  GeoServer: Two Chained Flaws → Unauthenticated Style Planting + Stored XSS Against Admin (GeoServer OGC API Styles + Web Admin)
+  The OGC API Styles community module provides create, update and delete operations for styles. These operations were
+  available without any authorization, so an unauthenticated user could add a new style, overwrite any global style,
+  or remove any global style, including styles used by published layers. The equivalent REST API operations
+  (`/rest/styles`) are restricted to administrators.
+
+  ### Impact
+
+  When the OGC API Styles module is installed, an anonymous attacker can create, replace or delete styles, changing or
+  breaking the rendering of published layers.
+
+  A planted style name could also be used to reach the stored XSS in the style editor, [GHSA-3xvw-cfcr-v3h7](https://github.com/geoserver/geoserver/security/advisories/GHSA-3xvw-cfcr-v3h7), without
+  an account.
+
+  ### Details
+
+  Requests to `/ogc/styles/v1` fall under the default security filter chain, which allows anonymous access, and the
+  default `services.properties` has no `styles` rules. The `addStyle`, `updateStyle`, `deleteStyle`,
+  `updateStyleMetadata` and `patchStyleMetadata` handlers wrote to the catalog without any further access check.
+
+  ### Mitigation
+
+  Restrict OGC API Styles write operations to administrators by adding service security rules, in
+  **Security > Services** or `security/services.properties` in the data directory:
+
+  ```
+  styles.addStyle=ROLE_ADMINISTRATOR
+  styles.updateStyle=ROLE_ADMINISTRATOR
+  styles.deleteStyle=ROLE_ADMINISTRATOR
+  styles.updateStyleMetadata=ROLE_ADMINISTRATOR
+  styles.patchStyleMetadata=ROLE_ADMINISTRATOR
+  ```
+
+  Alternatively remove the OGC API Styles community module.
+
+  ### Resolution
+
+  Patched for:
+  * GeoServer 3.0.2
+  * GeoServer 2.28.6
+  * GeoServer 2.27.7
+
+  OGC API Styles management (create, update, delete) is now disabled by default. To use it, enable the
+  "Manage styles" conformance class (GeoServer 3.0.2: **Services > Styles** page; GeoServer 2.28.6 and 2.27.7:
+  set `OGCAPI_STYLES_MANAGE=true`), and add the service security rules shown under Mitigation so only
+  administrators can manage styles.
+impacted_packages:
+  - purl: pkg:maven/org.geoserver.community/gs-ogcapi-styles
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@3.0.0
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.community/gs-ogcapi-styles
+    affected_versions: vers:maven/>=2.28.0|<=2.28.5
+    fixed_versions: vers:maven/2.28.6
+    affected_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@2.28.0
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@2.28.5
+    fixed_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@2.28.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.community/gs-ogcapi-styles
+    affected_versions: vers:maven/<=2.27.6
+    fixed_versions: vers:maven/2.27.7
+    affected_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@2.27.6
+    fixed_packages:
+      - pkg:maven/org.geoserver.community/gs-ogcapi-styles@2.27.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: a2501e44210b6a8939a1bd101288bb3859a63f77
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 680c0bdfb6b1718f1e095a2b72cfb8fba66fd499
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 02fff3f5ed3a70beac9f5a00bb907c1a6f0e2ae7
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: cdd4289ee07692806fce13362eb01dbdf061c08a
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:H/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-65mr-5frw-93xf/GHSA-65mr-5frw-93xf.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/02fff3f5ed3a70beac9f5a00bb907c1a6f0e2ae7
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/680c0bdfb6b1718f1e095a2b72cfb8fba66fd499
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/a2501e44210b6a8939a1bd101288bb3859a63f77
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/cdd4289ee07692806fce13362eb01dbdf061c08a
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-65mr-5frw-93xf
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129294
+    reference_type:
+    reference_id:
+  - url: https://osgeo-org.atlassian.net/jira/browse/GEOS-12236
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits: []
+status: Published
+date_published: '2026-12-09 23:01:48+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.5'
+  risk_score: '3.8'

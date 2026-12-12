@@ -1,0 +1,137 @@
+advisory_id: GHSA-hw87-7mx2-47cw
+datasource_id: github_osv/GHSA-hw87-7mx2-47cw
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hw87-7mx2-47cw/GHSA-hw87-7mx2-47cw.json
+aliases:
+  - CVE-2024-35233
+summary: |
+  GeoServer: ImageMosaic Remote Code Execution vulnerability via file upload
+  An administrator could use the REST API to create an ImageMosaic coverage store whose location is any directory the
+  GeoServer process can write to, and then upload a file with an arbitrary name and content to that store. Uploading a
+  JSP file into a web application directory of the servlet container, for example the Tomcat `webapps/ROOT` folder,
+  allowed it to run as code.
+
+  ### Impact
+
+  A user with administrator access to the REST API can execute code with the operating system privileges of the
+  servlet container.
+
+  ### Details
+
+  `POST /rest/workspaces/{workspace}/coveragestores/{store}/file.{format}?filename={name}` writes the request body into
+  the coverage store directory using the requested file name. The file content was not checked, so any file type could
+  be written.
+
+  GeoServer 2.24.1 limited this for some deployments by the location of the internal data directory, but Tomcat on
+  Windows remained affected.
+
+  ### Mitigation
+
+  Restrict the directories administrators can use with the [filesystem sandbox](https://docs.geoserver.org/stable/en/user/security/sandbox/)
+  (`GEOSERVER_FILESYSTEM_SANDBOX`), keeping web application folders outside it.
+
+  Use an [external data directory](https://docs.geoserver.org/stable/en/user/datadirectory/setting/), and run the
+  servlet container so it cannot write to its own web application folders.
+
+  ### Resolution
+
+  Patched for:
+  * GeoServer 3.0.0
+  * GeoServer 2.28.5
+  * GeoServer 2.27.6
+
+  Uploaded coverage store files are now checked for type before they are written, rejecting scripts and other files
+  that are not supported data formats. No manual steps required. The check can be turned off with
+  `GS_FILETYPES_UNRESTRICTED=true`, which is not recommended.
+impacted_packages:
+  - purl: pkg:maven/org.geoserver/gs-restconfig
+    affected_versions: vers:maven/<=2.27.5
+    fixed_versions: vers:maven/2.27.6
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-restconfig@2.27.5
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-restconfig@2.27.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver/gs-restconfig
+    affected_versions: vers:maven/>=2.28.0|<=2.28.4
+    fixed_versions: vers:maven/2.28.5
+    affected_packages:
+      - pkg:maven/org.geoserver/gs-restconfig@2.28.0
+      - pkg:maven/org.geoserver/gs-restconfig@2.28.4
+    fixed_packages:
+      - pkg:maven/org.geoserver/gs-restconfig@2.28.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 10dbca069709e0c56b8f50751b25fbccac13a107
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: e88578e2e65fa16789696831181b0f0ef31cd83c
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: d37b5a5742cc61ee4d9f761ba36b7dad3d70aea0
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '9.1'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:H/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-hw87-7mx2-47cw/GHSA-hw87-7mx2-47cw.json
+  - score: CRITICAL
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-22
+  - CWE-434
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/10dbca069709e0c56b8f50751b25fbccac13a107
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/d37b5a5742cc61ee4d9f761ba36b7dad3d70aea0
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/e88578e2e65fa16789696831181b0f0ef31cd83c
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/pull/9401
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.6
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-hw87-7mx2-47cw
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2024-35233
+    reference_type:
+    reference_id:
+  - url: https://osgeo-org.atlassian.net/jira/browse/GEOS-12082
+    reference_type:
+    reference_id:
+exploits: []
+status: Published
+date_published: '2026-12-09 19:22:31+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '8.2'
+  risk_score: '4.1'

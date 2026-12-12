@@ -1,0 +1,183 @@
+advisory_id: GHSA-9wf2-fcgq-vxhq
+datasource_id: github_osv/GHSA-9wf2-fcgq-vxhq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9wf2-fcgq-vxhq/GHSA-9wf2-fcgq-vxhq.json
+aliases:
+  - CVE-2026-129242
+summary: |
+  GeoServer: Deserialization in JDBC user and role services allows administrator code execution
+  The JDBC user group and role services read user and role property values with `ResultSet.getObject()`. An
+  administrator could configure a service backed by an uploaded HSQLDB database whose property values are serialized
+  Java objects. These were deserialized when users or roles were loaded, executing code.
+
+  This was reported as step 5 of an unauthenticated remote command execution chain, see
+  [GHSA-hgm3-wq4h-8vvq](https://github.com/geoserver/geoserver/security/advisories/GHSA-hgm3-wq4h-8vvq).
+
+  ### Impact
+
+  An administrator, or anyone who takes over an administrator session, can execute code with the operating system
+  privileges of the GeoServer process.
+
+  ### Details
+
+  `JDBCUserGroupService` and `JDBCRoleService` read the property value column with `getObject()`. For an HSQLDB
+  `OTHER` column the driver deserializes the value with an unrestricted `ObjectInputStream`. The JDBC security module
+  and HSQLDB driver are part of the standard distribution, and the REST API allows an administrator to upload a
+  database file to the data directory and create a JDBC user group service that uses it.
+
+  ### Mitigation
+
+  Limit administrator access to trusted users, and restrict access to the REST API `/rest/resource` and
+  `/rest/security` endpoints to trusted networks.
+
+  ### Resolution
+
+  Patched for:
+  * GeoServer 3.0.2
+  * GeoServer 2.28.6
+  * GeoServer 2.27.7
+
+  User and role property values are now read as text. No manual steps required.
+impacted_packages:
+  - purl: pkg:maven/org.geoserver.security/gs-sec-jdbc
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@3.0.0
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.security/gs-sec-jdbc
+    affected_versions: vers:maven/>=2.28.0|<=2.28.5
+    fixed_versions: vers:maven/2.28.6
+    affected_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@2.28.0
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@2.28.5
+    fixed_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@2.28.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.security/gs-sec-jdbc
+    affected_versions: vers:maven/<=2.27.6
+    fixed_versions: vers:maven/2.27.7
+    affected_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@2.27.6
+    fixed_packages:
+      - pkg:maven/org.geoserver.security/gs-sec-jdbc@2.27.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 1501072adf8f45809da7a52118c56e51d09ff0af
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 64d16ce80cfb9d0170301dc9ec6b5471c1564d07
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: a2ec17b738dfc2a51dc36f23eb5910ce5423a43c
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 5b701203b16424a756602264c7063f445ecea1b9
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.6'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9wf2-fcgq-vxhq/GHSA-9wf2-fcgq-vxhq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-502
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/1501072adf8f45809da7a52118c56e51d09ff0af
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/5b701203b16424a756602264c7063f445ecea1b9
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/64d16ce80cfb9d0170301dc9ec6b5471c1564d07
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/a2ec17b738dfc2a51dc36f23eb5910ce5423a43c
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-9wf2-fcgq-vxhq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-129242
+    reference_type:
+    reference_id:
+  - url: https://osgeo-org.atlassian.net/jira/browse/GEOS-12239
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits:
+  - description: |
+      This module chains five vulnerabilities in GeoServer to execute an
+                arbitrary command without authentication. An overlong WFS stored-query
+                identifier discloses the GeoServer data-directory path. A prefixed WFS
+                service name then bypasses operation security and creates a stored query
+                whose deferred XInclude directives disclose the active remember-me key
+                and the enabled default administrator's password digest. Those values
+                forge an administrator remember-me cookie. The resulting session uploads
+                a crafted HSQLDB database, registers it as a JDBC user-group service, and
+                triggers Java deserialization from an OTHER column.
+
+                The payload invokes /bin/sh, so the target must be Linux. The default
+                administrator must be enabled in the default file user service, and the
+                encoded command is limited to printable ASCII. GeoServer 2.27.6 and
+                earlier, 2.28.0 through 2.28.5, and 3.0.0 through 3.0.1 are affected.
+                Versions 2.27.7, 2.28.6, and 3.0.2 contain the coordinated fixes. The
+                complete chain is supported on GeoServer 3.0.0 and 3.0.1. In the
+                official 2.27.6 and 2.28.5 images, GeoTools rejects the expanded stored
+                query while encoding the disclosure response, so this module stops
+                before session forgery or command execution on those default images.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability:
+        - repeatable-session
+      SideEffects:
+        - ioc-in-logs
+        - artifacts-on-disk
+        - config-changes
+    known_ransomware_campaign_use: no
+    source_date_published: '2026-11-23'
+    exploit_type:
+    platform: Linux,Unix
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+    record_id: /modules/exploits/multi/http/geoserver_wfs_hsqldb_unauth_rce.rb
+status: Published
+date_published: '2026-12-09 22:55:55+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '2.0'
+  weighted_severity: '7.7'
+  risk_score: '10.0'

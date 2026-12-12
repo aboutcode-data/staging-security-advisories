@@ -1,0 +1,160 @@
+advisory_id: GHSA-5v3x-f56f-2xm8
+datasource_id: github_osv/GHSA-5v3x-f56f-2xm8
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-5v3x-f56f-2xm8/GHSA-5v3x-f56f-2xm8.json
+aliases:
+  - CVE-2026-120706
+summary: |
+  GeoServer: Unauthenticated SSRF and Arbitrary File Read via WPS Inline VRT to Native GDAL
+  ### Description
+
+  The WPS GeoTIFF input decoder wrote inline raster input to a temporary file, and offered it to every registered
+  raster format to find a reader. When the GDAL extension and native GDAL are installed, this includes GDAL formats,
+  which identify files by content.
+
+  A GDAL virtual raster (VRT) document supplied inline, but declared as `image/tiff`, was therefore opened by native GDAL
+  during format detection. GDAL processes VRT source references while opening the document, including `/vsicurl/` URLs
+  and local files.
+
+  Inline input contains no URL, so GeoServer URL checks are not applied.
+
+  ### Impact
+
+  An unauthenticated attacker could send a WPS Execute request that causes GeoServer to make HTTP requests to other
+  servers (SSRF), and read local files accessible to the GeoServer process.
+
+  This applies to installations where:
+  - The WPS extension is installed, and WPS allows anonymous access (the default).
+  - The GDAL extension is installed, with native GDAL available.
+
+  GeoServer installations without native GDAL are not affected.
+
+  ### Mitigation
+
+  Use one of:
+  * Remove the GDAL extension, or the native GDAL library.
+  * Restrict WPS to trusted roles with service security.
+  * Disable the GDAL VRT driver with the environment variable `GDAL_SKIP=VRT`.
+
+  GDAL 3.12 and newer restrict raw raster band sources to files next to the VRT by default
+  (`GDAL_VRT_RAWRASTERBAND_ALLOWED_SOURCE`), which limits the local file read, but not requests to other servers.
+
+  ### Resolution
+
+  Patched for:
+  * GeoServer 3.0.2
+  * GeoServer 2.28.6
+  * GeoServer 2.27.7
+
+  WPS GeoTIFF inputs are now read with the GeoTIFF format only, input that is not a GeoTIFF is rejected.
+
+  ### Related
+
+  * [#10004](https://github.com/geoserver/geoserver/pull/10004)
+  * [GHSA-xqwh-vc83-cp7g](https://github.com/GeoWebCache/geowebcache/security/advisories/GHSA-xqwh-vc83-cp7g)
+  * [GDAL security considerations, VRT driver](https://gdal.org/en/stable/user/security.html#gdal-vrt-driver)
+impacted_packages:
+  - purl: pkg:maven/org.geoserver.extension/gs-wps-core
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@3.0.0
+      - pkg:maven/org.geoserver.extension/gs-wps-core@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.extension/gs-wps-core
+    affected_versions: vers:maven/>=2.28.0|<=2.28.5
+    fixed_versions: vers:maven/2.28.6
+    affected_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@2.28.0
+      - pkg:maven/org.geoserver.extension/gs-wps-core@2.28.5
+    fixed_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@2.28.6
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.extension/gs-wps-core
+    affected_versions: vers:maven/<=2.27.6
+    fixed_versions: vers:maven/2.27.7
+    affected_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@2.27.6
+    fixed_packages:
+      - pkg:maven/org.geoserver.extension/gs-wps-core@2.27.7
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 5db03eca7703897c8de7542b55b6f7246e2dad8c
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 5c22dcde605d3bbe3b241295c116e3ee4407833b
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 4cac11f1ffd9e7784dbba95abc5d5bea4405ad6a
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 5ea69345f4ea094a7450aab69117eb28636ad653
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.2'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:L/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-5v3x-f56f-2xm8/GHSA-5v3x-f56f-2xm8.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-73
+  - CWE-918
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/4cac11f1ffd9e7784dbba95abc5d5bea4405ad6a
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/5c22dcde605d3bbe3b241295c116e3ee4407833b
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/5db03eca7703897c8de7542b55b6f7246e2dad8c
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/5ea69345f4ea094a7450aab69117eb28636ad653
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/pull/10004
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-5v3x-f56f-2xm8
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-120706
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits: []
+status: Published
+date_published: '2026-12-09 22:50:01+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.4'
+  risk_score: '3.7'

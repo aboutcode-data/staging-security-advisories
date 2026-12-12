@@ -1,0 +1,112 @@
+advisory_id: GHSA-m5q4-q9rr-m3vr
+datasource_id: github_osv/GHSA-m5q4-q9rr-m3vr
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-m5q4-q9rr-m3vr/GHSA-m5q4-q9rr-m3vr.json
+aliases:
+  - CVE-2026-102285
+summary: |
+  Apollo Router Demand Control Vulnerable to Cost-Limit Bypass via Negative and Oversized List Sizes
+  ## Summary
+
+  A vulnerability in Apollo Router allowed certain operations to bypass configured demand control cost limits. A client-supplied `@listSize` slicing argument provided as a negative value — and, separately, a configured list size exceeding the signed 32-bit integer range — could drive an operation's estimated cost negative, letting operations that should exceed a configured maximum cost pass enforcement.
+
+  ## Details
+
+  Demand control estimates an operation's cost before execution and, in enforce mode, rejects operations whose estimated cost exceeds a configured maximum. The `@listSize` directive's slicing arguments (for example `first`) are read from the client's operation to size list fields when estimating cost.
+
+  Negative slicing values were used unchanged, producing a negative contribution to the estimate. Because the costs of sibling fields are summed, a negative-sized selection could offset the cost of an otherwise-expensive operation and bring the total estimate below the configured maximum, while the expensive portion of the operation still executed. Separately, a configured `list_size` above the signed 32-bit integer range could wrap to a negative value with the same effect.
+
+  ## Who Is Impacted
+
+  Operators using Apollo Router demand control in enforce mode. Demand control is opt-in; operators who have not enabled it are not affected.
+
+  ## Fix
+
+  List sizes are now bounded to non-negative values before cost is computed: negative slicing arguments are clamped to zero, and configured list sizes use a saturating conversion. An operation's estimated cost can no longer be driven below zero.
+
+  # Patches
+
+  This has been remediated in `apollo-router` versions 2.10.5 and 2.16.1.
+
+  # Workarounds
+
+  Demand control is opt-in, so operators who have not enabled it are not affected. There is no configuration-based workaround for operators relying on demand control; affected operators should upgrade to a patched version.
+
+  ## Acknowledgements
+
+  Apollo GraphQL appreciates the efforts of the security community in identifying and improving the security of Apollo Router's demand control mechanisms.
+impacted_packages:
+  - purl: pkg:cargo/apollo-router
+    affected_versions: vers:cargo/>=2.11.0|<2.16.1
+    fixed_versions: vers:cargo/2.16.1
+    affected_packages:
+      - pkg:cargo/apollo-router@2.11.0
+    fixed_packages:
+      - pkg:cargo/apollo-router@2.16.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:cargo/apollo-router
+    affected_versions: vers:cargo/>=2.0.0|<2.10.5
+    fixed_versions: vers:cargo/2.10.5
+    affected_packages:
+      - pkg:cargo/apollo-router@2.0.0
+    fixed_packages:
+      - pkg:cargo/apollo-router@2.10.5
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/apollographql/router
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/apollographql/router
+        commit: e022b488bb25b41591b11b2f0ea131919022fd2f
+        patch_text:
+      - vcs_url: https://github.com/apollographql/router
+        commit: 16f4198fba1756a601ffba37842eb6ff7932e049
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '7.5'
+    scoring_system: cvssv3.1
+    scoring_elements: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-m5q4-q9rr-m3vr/GHSA-m5q4-q9rr-m3vr.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-1284
+references:
+  - url: https://github.com/apollographql/router
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/commit/16f4198fba1756a601ffba37842eb6ff7932e049
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/commit/e022b488bb25b41591b11b2f0ea131919022fd2f
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/releases/tag/v2.10.5
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/security/advisories/GHSA-m5q4-q9rr-m3vr
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-102285
+    reference_type:
+    reference_id:
+  - url: https://github.com/apollographql/router/releases/tag/v2.16.1
+    reference_type: other
+    reference_id: v2.16.1
+exploits: []
+status: Published
+date_published: '2026-12-09 19:36:25+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '6.8'
+  risk_score: '3.4'

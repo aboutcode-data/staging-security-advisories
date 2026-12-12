@@ -1,0 +1,159 @@
+advisory_id: GHSA-9j5h-q8xc-hppq
+datasource_id: github_osv/GHSA-9j5h-q8xc-hppq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9j5h-q8xc-hppq/GHSA-9j5h-q8xc-hppq.json
+aliases:
+  - CVE-2026-120708
+summary: |
+  GeoServer ACL Module Access Restriction Bypass via Spoofed Source IP
+  ### Description
+
+  The ACL community module provides fine-grained access control for GeoServer, deciding whether a request
+  is allowed based on users, roles, services, layers, source IP addresses, and other conditions.
+
+  The module supports source-IP rules, such as allowing only a specific internal address or subnet to access
+  a given layer. However, when determining the request source IP, the module prioritized the client-supplied
+  `X-Forwarded-For` header instead of the actual connection source address observed by the server.
+
+  ### Details
+
+  When a request contained `X-Forwarded-For`, the ACL module took the first IP address from that header as the
+  `sourceAddress`. Only when the header was absent did it use the remote address provided by the servlet container.
+  A client could therefore choose the source IP value used to match ACL `addressRange` rules.
+
+  ### Impact
+
+  When GeoServer is directly exposed to external users, or a front-end proxy does not clean or overwrite user-supplied
+  `X-Forwarded-For`, an attacker could impersonate an allowed internal source IP, bypass ACL rules, and read
+  protected maps or geospatial data.
+
+  This applied to installations where:
+
+  - GeoServer has the ACL community module installed and enabled.
+  - The administrator uses ACL `addressRange` / source-IP rules to protect layers or services.
+  - GeoServer is directly exposed, or a front-end proxy does not sanitize or overwrite `X-Forwarded-For`.
+
+  The issue did not allow data writes, workspace management, or other administrative operations.
+
+  ### Mitigation
+
+  Configure the proxy in front of GeoServer to overwrite `X-Forwarded-For` with the client address,
+  and do not allow direct access to GeoServer.
+
+  ### Resolution
+
+  Patched for:
+
+  * GeoServer 3.0.2
+  * GeoServer 2.28.6 (GeoServer ACL 2.3.3)
+  * GeoServer 2.27.7 (GeoServer ACL 2.3.3)
+
+  GeoServer now resolves the client address in one place, reading `X-Forwarded-For` only from trusted proxies.
+  If your proxy runs on another host or container, list it in the `GEOSERVER_TRUSTED_PROXIES` application property,
+  otherwise IP rules match the proxy address. A customized `web.xml` needs the new `Remote IP Resolution` filter,
+  see the upgrade notes.
+impacted_packages:
+  - purl: pkg:maven/org.geoserver.community/gs-acl-plugin-accessmanager
+    affected_versions: vers:maven/>=3.0.0|<=3.0.1
+    fixed_versions: vers:maven/3.0.2
+    affected_packages:
+      - pkg:maven/org.geoserver.community/gs-acl-plugin-accessmanager@3.0.0
+      - pkg:maven/org.geoserver.community/gs-acl-plugin-accessmanager@3.0.1
+    fixed_packages:
+      - pkg:maven/org.geoserver.community/gs-acl-plugin-accessmanager@3.0.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager
+    affected_versions: vers:maven/<=2.3.2
+    fixed_versions: vers:maven/2.3.3
+    affected_packages:
+      - pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager@2.3.2
+    fixed_packages:
+      - pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager@2.3.3
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager
+    affected_versions: vers:maven/2.4.0
+    fixed_versions: vers:maven/2.4.1
+    affected_packages:
+      - pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager@2.4.0
+    fixed_packages:
+      - pkg:maven/org.geoserver.acl.plugin/gs-acl-plugin-accessmanager@2.4.1
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/geoserver/geoserver
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 197f4c0c99ef6060cc26f5f17d7abcbdae72b704
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 9cc2e49b85a1c39f70464161ed5c19dae7ee25aa
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: 7627b56d44245925dcdc4843368809bb156215ed
+        patch_text:
+      - vcs_url: https://github.com/geoserver/geoserver
+        commit: d9e6ff08e90800963e3dffdeff275b4ea9d32d13
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '8.7'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-9j5h-q8xc-hppq/GHSA-9j5h-q8xc-hppq.json
+  - score: HIGH
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-200
+  - CWE-863
+  - CWE-346
+references:
+  - url: https://github.com/geoserver/geoserver
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/197f4c0c99ef6060cc26f5f17d7abcbdae72b704
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/7627b56d44245925dcdc4843368809bb156215ed
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/9cc2e49b85a1c39f70464161ed5c19dae7ee25aa
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/commit/d9e6ff08e90800963e3dffdeff275b4ea9d32d13
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/security/advisories/GHSA-9j5h-q8xc-hppq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-120708
+    reference_type:
+    reference_id:
+  - url: https://osgeo-org.atlassian.net/jira/browse/GEOS-12235
+    reference_type:
+    reference_id:
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.27.7
+    reference_type: other
+    reference_id: 2.27.7
+  - url: https://github.com/geoserver/geoserver/releases/tag/2.28.6
+    reference_type: other
+    reference_id: 2.28.6
+  - url: https://github.com/geoserver/geoserver/releases/tag/3.0.2
+    reference_type: other
+    reference_id: 3.0.2
+exploits: []
+status: Published
+date_published: '2026-12-09 22:50:59+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '7.8'
+  risk_score: '3.9'
