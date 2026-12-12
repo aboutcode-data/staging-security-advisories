@@ -7,6 +7,16 @@ summary: |
   Apereo CAS vulnerable to credential leaks for LDAP authentication
   Apereo CAS is an open source multilingual single sign-on solution for the web. Apereo CAS can be configured to use authentication based on client X509 certificates. These certificates can be provided via TLS handshake or a special HTTP header, such as “ssl_client_cert”. When checking the validity of the provided client certificate, X509CredentialsAuthenticationHandler performs check that this certificate is not revoked. To do so, it fetches URLs provided in the “CRL Distribution Points” extension of the certificate, which are taken from the certificate itself and therefore can be controlled by a malicious user. If the CAS server is configured to use an LDAP server for x509 authentication with a password, for example by setting a “cas.authn.x509.ldap.ldap-url” and “cas.authn.x509.ldap.bind-credential” properties, X509CredentialsAuthenticationHandler fetches revocation URLs from the certificate, which can be LDAP urls. When making requests to this LDAP urls, Apereo CAS uses the same password as for initially configured LDAP server, which can lead to a password leak. An unauthenticated user can leak the password used to LDAP connection configured on server. This issue has been addressed in version 6.6.6. Users are advised to upgrade. There are no known workarounds for this vulnerability.
 impacted_packages:
+  - purl: pkg:github/graciantrivino/cas
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/graciantrivino/cas
+        commit: b90003f43a8ac0382d5416ceb01074feb936bf24
+        patch_text:
+    introduced_in_commits: []
   - purl: pkg:maven/org.apereo.cas/cas-server-support-x509-core
     affected_versions: vers:maven/>=6.5.0|<6.6.6
     fixed_versions: vers:maven/6.6.6
@@ -39,16 +49,6 @@ impacted_packages:
     fixed_packages:
       - pkg:maven/org.apereo.cas/cas-server-support-x509-core@6.6.6
     fixed_in_commits: []
-    introduced_in_commits: []
-  - purl: pkg:github/graciantrivino/cas
-    affected_versions:
-    fixed_versions:
-    affected_packages: []
-    fixed_packages: []
-    fixed_in_commits:
-      - vcs_url: https://github.com/graciantrivino/cas
-        commit: b90003f43a8ac0382d5416ceb01074feb936bf24
-        patch_text:
     introduced_in_commits: []
 severities:
   - score: '4.0'
