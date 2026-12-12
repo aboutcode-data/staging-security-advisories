@@ -1,0 +1,371 @@
+advisory_id: GHSA-5m4p-gmwq-gpww
+datasource_id: github_osv/GHSA-5m4p-gmwq-gpww
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-5m4p-gmwq-gpww/GHSA-5m4p-gmwq-gpww.json
+aliases:
+  - CVE-2026-140253
+summary: "Carbon: CarbonInterval::fromString() takes quadratic time in the number of parts (CPU\
+  \ exhaustion from a long duration string)\n### Summary\n\n`CarbonInterval::fromString()` consumes\
+  \ the parts of the duration string with `while (... = array_shift($parts))`. `array_shift()`\
+  \ re-indexes the whole list on every call, so parsing n parts costs O(n²). A user-supplied\
+  \ duration of 240 KB (`\"1s 1s 1s …\"`) takes about 4.3 s and 1 MB takes about 95 s on PHP\
+  \ 8.5, with no error and linear memory. `CarbonInterval::parseFromLocale()` feeds user input\
+  \ straight into the same loop.\n\nTested on 3.15.1. The loop is unchanged since `fromString()`\
+  \ was added in 1.25.0, so all 2.x and 3.x releases are affected. \n\n### Details\n\nTested\
+  \ on 3.15.1 (commit ce0e5636) with PHP 8.5.12. The code has been the same since commit 1b4434e0\
+  \ (\"Create CarbonInterval::fromString(string) method\", 1.25.0, 2018).\n\nAffected component:\
+  \ `Carbon\\CarbonInterval::fromString()` (`src/Carbon/CarbonInterval.php`, around line 1014),\
+  \ and through it `CarbonInterval::parseFromLocale()`. `CarbonInterval::make()` and `CarbonPeriod`\
+  \ are not a practical path: their pre-check regex `^(?:\\h*-?\\d+(?:\\.\\d+)?\\h*[a-z]+)+$`\
+  \ hits the PCRE JIT stack limit at a few thousand parts and the call fails fast with `InvalidFormatException`.\n\
+  \n`fromString()` first tokenises the string with one `preg_match_all()`, which is linear,\
+  \ then runs:\n\n```php\nwhile ([$part, $value, $unit] = array_shift($parts)) {\n```\n\nThe\
+  \ shift is used because fractional units push extra parts onto the end of the list while it\
+  \ is being consumed (`0.5d` adds a `12h` part). `array_shift()` on a packed PHP array moves\
+  \ and re-indexes every remaining element, so the loop body runs n times at O(n) each.\n\n\
+  ### Suggested fix\n\nIterate by index; appended parts are still visited:\n\n```php\nfor ($index\
+  \ = 0; isset($parts[$index]); $index++) {\n    [$part, $value, $unit] = $parts[$index];\n\
+  ```\n\nThe proposed patch does exactly that and adds `tests/CarbonInterval/FromStringComplexityTest.php`:\
+  \ two timing tests (`#[Group('performance')]`, 80 000 parts must finish in under 1 s; 4.65\
+  \ s before, 0.025 s after) and two tests pinning the existing behaviour (fraction parts appended\
+  \ during the loop are still expanded; an invalid unit after many valid parts still throws\
+  \ `InvalidIntervalException` with the same message). The full suite passes unchanged (6349\
+  \ tests, run with `php -d memory_limit=-1`), phpstan and php-cs-fixer are clean.\n\n### Proof\
+  \ of concept\n\nInstall `nesbot/carbon` 3.15.1 and run:\n\n```php\n<?php\nrequire 'vendor/autoload.php';\n\
+  \nuse Carbon\\CarbonInterval;\n\nforeach ([20_000, 40_000, 80_000, 333_333] as $parts) {\n\
+  \    $definition = str_repeat('1s ', $parts);   // 333 333 parts = 1 MB\n    $start = microtime(true);\n\
+  \    $interval = CarbonInterval::fromString($definition);\n    printf(\"%7d parts (%4d KB):\
+  \ %6.2f s  (total %d s)\\n\", $parts, \\strlen($definition) >> 10, microtime(true) - $start,\
+  \ $interval->totalSeconds);\n}\n```\n\nObserved on 3.15.1, PHP 8.5.12 CLI, macOS (Apple silicon):\n\
+  \n| Parts | Size | Time 3.15.1 | Time with the patch |\n|---|---|---|---|\n| 20 000 | 60 KB\
+  \ | 0.42 s | 0.02 s |\n| 40 000 | 120 KB | 1.18 s | 0.01 s |\n| 80 000 | 240 KB | 4.3–4.65\
+  \ s | 0.025 s |\n| 333 333 | 1 MB | 94.8 s | 0.1 s |\n\nDoubling the input multiplies the\
+  \ time by about 3.6–4. `CarbonInterval::parseFromLocale(str_repeat('1s ', 80_000), 'en')`\
+  \ takes 4.15 s. Peak memory stays linear (+26 MB for 80 000 parts) and no exception is thrown,\
+  \ so the request simply runs until `max_execution_time` or the FPM timeout.\n\nPHPUnit tests\
+  \ in the patch (`tests/CarbonInterval/FromStringComplexityTest.php`):\n\n- `testFromStringIsLinearInTheNumberOfParts`,\
+  \ `testParseFromLocaleIsLinearInTheNumberOfParts`: fail on 3.15.1, pass with the patch.\n\
+  - `testFromStringStillExpandsFractionsAppendedWhileLooping`, `testFromStringStillRejectsAnInvalidUnitAfterManyValidParts`:\
+  \ pass before and after.\n\n### Impact\n\nDenial of service through inefficient algorithmic\
+  \ complexity.\n\nWho is affected:\n\n- Applications that pass a user-supplied duration string\
+  \ to `CarbonInterval::fromString()` or `CarbonInterval::parseFromLocale()` without a strict\
+  \ length limit. Both are documented as the way to read human-typed durations such as `1h 30m`,\
+  \ so form fields and API parameters are the normal input.\n- Not affected: `CarbonInterval::make()`,\
+  \ `CarbonPeriod::create()` with a duration string, `CarbonInterval::createFromDateString()`,\
+  \ ISO 8601 durations (`P1DT2H`), and callers that cap the input at a few KB.\n\nEach such\
+  \ request pins a PHP worker for seconds to minutes (1 MB → 95 s) with a request body well\
+  \ under the default `post_max_size`. I did not measure the effect on a real web server, such\
+  \ as worker-pool exhaustion under concurrent requests.\n\n**Workaround:** reject or truncate\
+  \ duration strings longer than a few hundred bytes before calling `fromString()` / `parseFromLocale()`,\
+  \ or validate them against `^(\\d+(\\.\\d+)?\\s*[a-zµ]+\\s*){1,20}$` first.\n\n### Reporter\n\
+  \nJonathan Mitchell (@localhost8080), reporting as an individual."
+impacted_packages:
+  - purl: pkg:composer/nesbot/carbon
+    affected_versions: vers:composer/>=1.25.0|<=3.15.1
+    fixed_versions: vers:composer/3.15.2
+    affected_packages:
+      - pkg:composer/nesbot/carbon@1.25.0
+      - pkg:composer/nesbot/carbon@1.25.1
+      - pkg:composer/nesbot/carbon@1.25.3
+      - pkg:composer/nesbot/carbon@1.26.0
+      - pkg:composer/nesbot/carbon@1.26.1
+      - pkg:composer/nesbot/carbon@1.26.2
+      - pkg:composer/nesbot/carbon@1.26.3
+      - pkg:composer/nesbot/carbon@1.26.4
+      - pkg:composer/nesbot/carbon@1.26.5
+      - pkg:composer/nesbot/carbon@1.26.6
+      - pkg:composer/nesbot/carbon@1.27.0
+      - pkg:composer/nesbot/carbon@1.28.0
+      - pkg:composer/nesbot/carbon@1.29.0
+      - pkg:composer/nesbot/carbon@1.29.1
+      - pkg:composer/nesbot/carbon@1.29.2
+      - pkg:composer/nesbot/carbon@1.30.0
+      - pkg:composer/nesbot/carbon@1.31.0
+      - pkg:composer/nesbot/carbon@1.31.1
+      - pkg:composer/nesbot/carbon@1.32.0
+      - pkg:composer/nesbot/carbon@1.33.0
+      - pkg:composer/nesbot/carbon@1.34.0
+      - pkg:composer/nesbot/carbon@1.34.1
+      - pkg:composer/nesbot/carbon@1.34.2
+      - pkg:composer/nesbot/carbon@1.34.3
+      - pkg:composer/nesbot/carbon@1.34.4
+      - pkg:composer/nesbot/carbon@1.35.0
+      - pkg:composer/nesbot/carbon@1.35.1
+      - pkg:composer/nesbot/carbon@1.36.0
+      - pkg:composer/nesbot/carbon@1.36.1
+      - pkg:composer/nesbot/carbon@1.36.2
+      - pkg:composer/nesbot/carbon@1.37.0
+      - pkg:composer/nesbot/carbon@1.37.1
+      - pkg:composer/nesbot/carbon@1.38.0
+      - pkg:composer/nesbot/carbon@1.38.1
+      - pkg:composer/nesbot/carbon@1.38.2
+      - pkg:composer/nesbot/carbon@1.38.3
+      - pkg:composer/nesbot/carbon@1.38.4
+      - pkg:composer/nesbot/carbon@1.39.0
+      - pkg:composer/nesbot/carbon@1.39.1
+      - pkg:composer/nesbot/carbon@2.0.0-beta.1
+      - pkg:composer/nesbot/carbon@2.0.0-beta.2
+      - pkg:composer/nesbot/carbon@2.0.0-beta.3
+      - pkg:composer/nesbot/carbon@2.0.0-beta.4
+      - pkg:composer/nesbot/carbon@2.0.0-beta.5
+      - pkg:composer/nesbot/carbon@2.0.0-beta.6
+      - pkg:composer/nesbot/carbon@2.0.0
+      - pkg:composer/nesbot/carbon@2.0.1
+      - pkg:composer/nesbot/carbon@2.1.0
+      - pkg:composer/nesbot/carbon@2.1.1
+      - pkg:composer/nesbot/carbon@2.2.0
+      - pkg:composer/nesbot/carbon@2.2.1
+      - pkg:composer/nesbot/carbon@2.3.0
+      - pkg:composer/nesbot/carbon@2.3.1
+      - pkg:composer/nesbot/carbon@2.4.0
+      - pkg:composer/nesbot/carbon@2.4.1
+      - pkg:composer/nesbot/carbon@2.5.0
+      - pkg:composer/nesbot/carbon@2.5.1
+      - pkg:composer/nesbot/carbon@2.5.2
+      - pkg:composer/nesbot/carbon@2.5.3
+      - pkg:composer/nesbot/carbon@2.5.4
+      - pkg:composer/nesbot/carbon@2.6.0
+      - pkg:composer/nesbot/carbon@2.6.1
+      - pkg:composer/nesbot/carbon@2.7.0
+      - pkg:composer/nesbot/carbon@2.8.0
+      - pkg:composer/nesbot/carbon@2.9.0
+      - pkg:composer/nesbot/carbon@2.9.1
+      - pkg:composer/nesbot/carbon@2.10.0
+      - pkg:composer/nesbot/carbon@2.10.1
+      - pkg:composer/nesbot/carbon@2.11.0
+      - pkg:composer/nesbot/carbon@2.12.0
+      - pkg:composer/nesbot/carbon@2.13.0
+      - pkg:composer/nesbot/carbon@2.14.0
+      - pkg:composer/nesbot/carbon@2.14.1
+      - pkg:composer/nesbot/carbon@2.14.2
+      - pkg:composer/nesbot/carbon@2.15.0
+      - pkg:composer/nesbot/carbon@2.16.0
+      - pkg:composer/nesbot/carbon@2.16.1
+      - pkg:composer/nesbot/carbon@2.16.2
+      - pkg:composer/nesbot/carbon@2.16.3
+      - pkg:composer/nesbot/carbon@2.17.0
+      - pkg:composer/nesbot/carbon@2.17.1
+      - pkg:composer/nesbot/carbon@2.18.0
+      - pkg:composer/nesbot/carbon@2.19.0
+      - pkg:composer/nesbot/carbon@2.19.1
+      - pkg:composer/nesbot/carbon@2.19.2
+      - pkg:composer/nesbot/carbon@2.20.0
+      - pkg:composer/nesbot/carbon@2.21.0
+      - pkg:composer/nesbot/carbon@2.21.1
+      - pkg:composer/nesbot/carbon@2.21.2
+      - pkg:composer/nesbot/carbon@2.21.3
+      - pkg:composer/nesbot/carbon@2.22.0-beta.1
+      - pkg:composer/nesbot/carbon@2.22.0-beta.2
+      - pkg:composer/nesbot/carbon@2.22.0-beta.3
+      - pkg:composer/nesbot/carbon@2.22.0
+      - pkg:composer/nesbot/carbon@2.22.1
+      - pkg:composer/nesbot/carbon@2.22.2
+      - pkg:composer/nesbot/carbon@2.22.3
+      - pkg:composer/nesbot/carbon@2.23.0-beta.1
+      - pkg:composer/nesbot/carbon@2.23.0-beta.2
+      - pkg:composer/nesbot/carbon@2.23.0-beta.3
+      - pkg:composer/nesbot/carbon@2.23.0-beta.4
+      - pkg:composer/nesbot/carbon@2.23.0
+      - pkg:composer/nesbot/carbon@2.23.1
+      - pkg:composer/nesbot/carbon@2.24.0-beta.1
+      - pkg:composer/nesbot/carbon@2.24.0-beta.2
+      - pkg:composer/nesbot/carbon@2.24.0-beta.3
+      - pkg:composer/nesbot/carbon@2.24.0-beta.4
+      - pkg:composer/nesbot/carbon@2.24.0
+      - pkg:composer/nesbot/carbon@2.25.0-beta.1
+      - pkg:composer/nesbot/carbon@2.25.0-beta.2
+      - pkg:composer/nesbot/carbon@2.25.0-beta.3
+      - pkg:composer/nesbot/carbon@2.25.0
+      - pkg:composer/nesbot/carbon@2.25.1
+      - pkg:composer/nesbot/carbon@2.25.2
+      - pkg:composer/nesbot/carbon@2.25.3
+      - pkg:composer/nesbot/carbon@2.26.0
+      - pkg:composer/nesbot/carbon@2.27.0
+      - pkg:composer/nesbot/carbon@2.28.0-beta.1
+      - pkg:composer/nesbot/carbon@2.28.0
+      - pkg:composer/nesbot/carbon@2.29.0
+      - pkg:composer/nesbot/carbon@2.29.1
+      - pkg:composer/nesbot/carbon@2.30.0
+      - pkg:composer/nesbot/carbon@2.31.0
+      - pkg:composer/nesbot/carbon@2.32.0
+      - pkg:composer/nesbot/carbon@2.32.1
+      - pkg:composer/nesbot/carbon@2.32.2
+      - pkg:composer/nesbot/carbon@2.33.0
+      - pkg:composer/nesbot/carbon@2.34.0
+      - pkg:composer/nesbot/carbon@2.34.1
+      - pkg:composer/nesbot/carbon@2.34.2
+      - pkg:composer/nesbot/carbon@2.35.0
+      - pkg:composer/nesbot/carbon@2.36.0
+      - pkg:composer/nesbot/carbon@2.36.1
+      - pkg:composer/nesbot/carbon@2.37.0
+      - pkg:composer/nesbot/carbon@2.38.0
+      - pkg:composer/nesbot/carbon@2.39.0
+      - pkg:composer/nesbot/carbon@2.39.1
+      - pkg:composer/nesbot/carbon@2.39.2
+      - pkg:composer/nesbot/carbon@2.40.0
+      - pkg:composer/nesbot/carbon@2.40.1
+      - pkg:composer/nesbot/carbon@2.41.0
+      - pkg:composer/nesbot/carbon@2.41.1
+      - pkg:composer/nesbot/carbon@2.41.2
+      - pkg:composer/nesbot/carbon@2.41.3
+      - pkg:composer/nesbot/carbon@2.41.4
+      - pkg:composer/nesbot/carbon@2.41.5
+      - pkg:composer/nesbot/carbon@2.42.0
+      - pkg:composer/nesbot/carbon@2.43.0
+      - pkg:composer/nesbot/carbon@2.44.0
+      - pkg:composer/nesbot/carbon@2.45.0
+      - pkg:composer/nesbot/carbon@2.45.1
+      - pkg:composer/nesbot/carbon@2.46.0
+      - pkg:composer/nesbot/carbon@2.47.0
+      - pkg:composer/nesbot/carbon@2.47.1
+      - pkg:composer/nesbot/carbon@2.48.0
+      - pkg:composer/nesbot/carbon@2.48.1
+      - pkg:composer/nesbot/carbon@2.49.0
+      - pkg:composer/nesbot/carbon@2.50.0
+      - pkg:composer/nesbot/carbon@2.51.0
+      - pkg:composer/nesbot/carbon@2.51.1
+      - pkg:composer/nesbot/carbon@2.52.0
+      - pkg:composer/nesbot/carbon@2.53.0
+      - pkg:composer/nesbot/carbon@2.53.1
+      - pkg:composer/nesbot/carbon@2.54.0
+      - pkg:composer/nesbot/carbon@2.55.0
+      - pkg:composer/nesbot/carbon@2.55.1
+      - pkg:composer/nesbot/carbon@2.55.2
+      - pkg:composer/nesbot/carbon@2.56.0
+      - pkg:composer/nesbot/carbon@2.57.0
+      - pkg:composer/nesbot/carbon@2.58.0
+      - pkg:composer/nesbot/carbon@2.59.0
+      - pkg:composer/nesbot/carbon@2.59.1
+      - pkg:composer/nesbot/carbon@2.60.0
+      - pkg:composer/nesbot/carbon@2.61.0
+      - pkg:composer/nesbot/carbon@2.62.0
+      - pkg:composer/nesbot/carbon@2.62.1
+      - pkg:composer/nesbot/carbon@2.63.0
+      - pkg:composer/nesbot/carbon@2.64.0
+      - pkg:composer/nesbot/carbon@2.64.1
+      - pkg:composer/nesbot/carbon@2.65.0
+      - pkg:composer/nesbot/carbon@2.66.0
+      - pkg:composer/nesbot/carbon@2.67.0
+      - pkg:composer/nesbot/carbon@2.68.0
+      - pkg:composer/nesbot/carbon@2.68.1
+      - pkg:composer/nesbot/carbon@2.69.0
+      - pkg:composer/nesbot/carbon@2.70.0
+      - pkg:composer/nesbot/carbon@2.71.0
+      - pkg:composer/nesbot/carbon@2.72.0
+      - pkg:composer/nesbot/carbon@2.72.1
+      - pkg:composer/nesbot/carbon@2.72.2
+      - pkg:composer/nesbot/carbon@2.72.3
+      - pkg:composer/nesbot/carbon@2.72.4
+      - pkg:composer/nesbot/carbon@2.72.5
+      - pkg:composer/nesbot/carbon@2.72.6
+      - pkg:composer/nesbot/carbon@2.73.0
+      - pkg:composer/nesbot/carbon@3.0.0-beta.1
+      - pkg:composer/nesbot/carbon@3.0.0-beta.2
+      - pkg:composer/nesbot/carbon@3.0.0-beta.3
+      - pkg:composer/nesbot/carbon@3.0.0-rc.1
+      - pkg:composer/nesbot/carbon@3.0.0-rc.3
+      - pkg:composer/nesbot/carbon@3.0.0
+      - pkg:composer/nesbot/carbon@3.0.1
+      - pkg:composer/nesbot/carbon@3.0.2
+      - pkg:composer/nesbot/carbon@3.1.0
+      - pkg:composer/nesbot/carbon@3.1.1
+      - pkg:composer/nesbot/carbon@3.2.0
+      - pkg:composer/nesbot/carbon@3.2.1
+      - pkg:composer/nesbot/carbon@3.2.2
+      - pkg:composer/nesbot/carbon@3.2.3
+      - pkg:composer/nesbot/carbon@3.2.4
+      - pkg:composer/nesbot/carbon@3.3.0
+      - pkg:composer/nesbot/carbon@3.3.1
+      - pkg:composer/nesbot/carbon@3.4.0
+      - pkg:composer/nesbot/carbon@3.5.0
+      - pkg:composer/nesbot/carbon@3.6.0
+      - pkg:composer/nesbot/carbon@3.7.0
+      - pkg:composer/nesbot/carbon@3.8.0
+      - pkg:composer/nesbot/carbon@3.8.1
+      - pkg:composer/nesbot/carbon@3.8.2
+      - pkg:composer/nesbot/carbon@3.8.3
+      - pkg:composer/nesbot/carbon@3.8.4
+      - pkg:composer/nesbot/carbon@3.8.5
+      - pkg:composer/nesbot/carbon@3.8.6
+      - pkg:composer/nesbot/carbon@3.9.0
+      - pkg:composer/nesbot/carbon@3.9.1
+      - pkg:composer/nesbot/carbon@3.10.0
+      - pkg:composer/nesbot/carbon@3.10.1
+      - pkg:composer/nesbot/carbon@3.10.2
+      - pkg:composer/nesbot/carbon@3.10.3
+      - pkg:composer/nesbot/carbon@3.11.0
+      - pkg:composer/nesbot/carbon@3.11.1
+      - pkg:composer/nesbot/carbon@3.11.2
+      - pkg:composer/nesbot/carbon@3.11.3
+      - pkg:composer/nesbot/carbon@3.11.4
+      - pkg:composer/nesbot/carbon@3.12.0
+      - pkg:composer/nesbot/carbon@3.12.1
+      - pkg:composer/nesbot/carbon@3.12.2
+      - pkg:composer/nesbot/carbon@3.12.3
+      - pkg:composer/nesbot/carbon@3.13.0
+      - pkg:composer/nesbot/carbon@3.13.1
+      - pkg:composer/nesbot/carbon@3.13.2
+      - pkg:composer/nesbot/carbon@3.13.3
+      - pkg:composer/nesbot/carbon@3.14.0
+      - pkg:composer/nesbot/carbon@3.14.1
+      - pkg:composer/nesbot/carbon@3.14.2
+      - pkg:composer/nesbot/carbon@3.15.0
+      - pkg:composer/nesbot/carbon@3.15.1
+    fixed_packages:
+      - pkg:composer/nesbot/carbon@3.15.2
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/carbonphp/carbon
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/carbonphp/carbon
+        commit: 2405a576007b595acd210b43b3754613a990254b
+        patch_text:
+      - vcs_url: https://github.com/carbonphp/carbon
+        commit: cfe4575f2dd37e5e646409bfc98ddceb15f81a72
+        patch_text:
+    introduced_in_commits: []
+severities:
+  - score: '6.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-5m4p-gmwq-gpww/GHSA-5m4p-gmwq-gpww.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-407
+  - CWE-400
+references:
+  - url: https://github.com/CarbonPHP/carbon
+    reference_type:
+    reference_id:
+  - url: https://github.com/CarbonPHP/carbon/commit/2405a576007b595acd210b43b3754613a990254b
+    reference_type:
+    reference_id:
+  - url: https://github.com/CarbonPHP/carbon/commit/cfe4575f2dd37e5e646409bfc98ddceb15f81a72
+    reference_type:
+    reference_id:
+  - url: https://github.com/CarbonPHP/carbon/releases/tag/3.15.2
+    reference_type:
+    reference_id:
+  - url: https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5m4p-gmwq-gpww
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-140253
+    reference_type:
+    reference_id: CVE-2026-140253
+exploits: []
+status: Published
+date_published: '2026-12-10 00:02:32+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '5.7'
+  risk_score: '2.9'
