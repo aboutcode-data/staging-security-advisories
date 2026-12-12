@@ -130,7 +130,20 @@ summary: |
 
   ### Impact
   Applications that accept a serialized `phonenumbers.PhoneNumber` (protobuf wire, protojson, or an equivalent struct populated from untrusted JSON) and then call any of `Format`, `FormatByPattern`, `FormatNationalNumberWithCarrierCode`, `IsValidNumber`, `IsValidNumberForRegion`, `GetNumberType`, `GetRegionCodeForNumber`, `IsPossibleNumber`, `GetLengthOfGeographicalAreaCode`, `GetTimezonesForNumber`, or the short-number APIs are affected. A remote, unauthenticated attacker who can supply such a message can force ~2 GiB of allocation per call from a ~15-byte payload; a small burst of concurrent requests exhausts memory and terminates the process (OOM). Applications that only ever obtain `*PhoneNumber` values via `phonenumbers.Parse()` on a raw string are **not** affected. In versions `<= v1.7.1` a negative `number_of_leading_zeros` additionally caused an immediate `makeslice: len out of range` panic; the `> 0` guard in v1.8.0 removed that panic but left the allocation unbounded.
-impacted_packages: []
+impacted_packages:
+  - purl: pkg:github/nyaruka/phonenumbers
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/nyaruka/phonenumbers
+        commit: f8908146a0f52100a499a3e940a6243a1d5b1a6a
+        patch_text:
+      - vcs_url: https://github.com/nyaruka/phonenumbers
+        commit: be30c4cfc1ff5ff9b9213fadaee54e12a5e55a1c
+        patch_text:
+    introduced_in_commits: []
 severities:
   - score: '5.9'
     scoring_system: cvssv3.1

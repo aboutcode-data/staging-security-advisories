@@ -131,6 +131,16 @@ summary: |
 
   Follow-up hardening (2026-09): four IPv6-transition bypasses of this fix were independently reported and fixed in https://github.com/mlflow/mlflow/pull/25568, released in MLflow 3.16.0. Thanks to DhiyaneshGeek and neo-ai-engineer (GHSA-7646-8p3r-42ch), kta1kri (GHSA-m56c-jhmp-2mx2), tonghuaroot (GHSA-j9pw-7jr2-x46w), and eeegoloauq (GHSA-3vv4-6hm9-pf24) for reporting.  The original is_global classifier did not decode IPv6 addresses embedding an IPv4 address, so 64:ff9b::<ip> (NAT64) and ::ffff:100.64.0.0/10 (IPv4-mapped CGNAT) could pass the guard. The SSRF guard now normalizes IPv4-mapped, 6to4, and NAT64 addresses before classification. Deployments on IPv6/NAT64 networks should upgrade to MLflow 3.16.0 or later.
 impacted_packages:
+  - purl: pkg:github/mlflow/mlflow
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/mlflow/mlflow
+        commit: ba949522477cbd5915aa55d29b0cfad7d5ddf939
+        patch_text:
+    introduced_in_commits: []
   - purl: pkg:pypi/mlflow
     affected_versions: vers:pypi/>=3.10.0|<3.15.0
     fixed_versions: vers:pypi/3.15.0
@@ -191,12 +201,34 @@ references:
   - url: https://nvd.nist.gov/vuln/detail/CVE-2026-64849
     reference_type:
     reference_id: CVE-2026-64849
-exploits: []
+exploits:
+  - description: MLflow contains a server-side request forgery vulnerability that can allow
+      attackers to reach internal or cloud metadata services and receive response_status and
+      response_body.
+    required_action: Apply mitigations in accordance with vendor instructions, ensuring compliance
+      with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance
+      and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04
+      guidance for cloud services or discontinue use of the product if mitigations are unavailable.
+      Stakeholders are responsible for evaluating each asset's internet exposure and ensuring
+      adherence to BOD 26-04 patching guidelines.
+    due_date: !!timestamp '2026-09-02'
+    notes: 'https://github.com/mlflow/mlflow/pull/24258 ; https://github.com/mlflow/mlflow/issues/24179
+      ; BOD 26-04: https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk
+      ; Forensics Triage Requirements: https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk
+      ; https://nvd.nist.gov/vuln/detail/CVE-2026-64849'
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2026-64849
 status: Published
 date_published: '2026-08-17 21:58:51+00:00'
 computed_metrics:
   precedence: 200
   is_curation: no
-  exploitability: '0.5'
+  exploitability: '2.0'
   weighted_severity: '7.7'
-  risk_score: '3.9'
+  risk_score: '10.0'
