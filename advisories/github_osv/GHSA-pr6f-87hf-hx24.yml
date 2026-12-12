@@ -7,19 +7,6 @@ summary: |
   LimeSurvey has a SQL Injection issue
   The RemoteControl API methods invite_participants and remind_participants pass a caller-supplied token-ID array into TokenDynamic::findUninvited(), which concatenates the values directly into a tid IN ('...') SQL clause without parameterization or input validation. A remote, authenticated attacker holding the tokens/update permission on a survey can inject a crafted array element to perform SQL injection. Because LimeSurvey configures its PDO connection with emulated prepared statements (emulatePrepare = true) and does not disable MySQL multi-statements, the injection supports stacked queries: the attacker can append arbitrary additional statements (INSERT/UPDATE/DELETE/DROP/CREATE) after the original SELECT. This permits both arbitrary read of any data in the database, such as administrator bcrypt password hashes (lime_users), survey response PII, session records, and global settings, all recoverable via a SLEEP() time-based blind oracle, and arbitrary write/destruction of that data, including directly overwriting the administrator password hash for immediate account takeover or dropping/truncating tables. Reads and writes extend to any schema the application's database user can access. The RemoteControl interface (RPCInterface = json/xml) must be enabled, which is not the default.
 impacted_packages:
-  - purl: pkg:github/limesurvey/limesurvey
-    affected_versions:
-    fixed_versions:
-    affected_packages: []
-    fixed_packages: []
-    fixed_in_commits:
-      - vcs_url: https://github.com/limesurvey/limesurvey
-        commit: 98cfee55df97f9c82a72cf352bb204d51e588f7e
-        patch_text:
-      - vcs_url: https://github.com/limesurvey/limesurvey
-        commit: 4f383aa0bbe711f0064b319edb19fba759c50a33
-        patch_text:
-    introduced_in_commits: []
   - purl: pkg:composer/limesurvey/limesurvey
     affected_versions: vers:composer/<=7.0.0-beta1
     fixed_versions:
@@ -768,6 +755,19 @@ impacted_packages:
       - pkg:composer/limesurvey/limesurvey@7.0.0-beta1
     fixed_packages: []
     fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:github/limesurvey/limesurvey
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/limesurvey/limesurvey
+        commit: 98cfee55df97f9c82a72cf352bb204d51e588f7e
+        patch_text:
+      - vcs_url: https://github.com/limesurvey/limesurvey
+        commit: 4f383aa0bbe711f0064b319edb19fba759c50a33
+        patch_text:
     introduced_in_commits: []
 severities:
   - score: '8.8'
