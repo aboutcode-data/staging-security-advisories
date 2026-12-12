@@ -1,0 +1,244 @@
+advisory_id: CLSA-2026-1796900226
+datasource_id: tuxcare/CLSA-2026-1796900226
+datasource_url: https://osv-vulnerabilities.storage.googleapis.com/TuxCare/all.zip
+aliases:
+  - CVE-2026-106165
+  - CVE-2026-121991
+  - CVE-2026-128881
+  - CVE-2026-130807
+  - CVE-2026-130902
+  - CVE-2026-135118
+  - CVE-2026-136280
+  - CVE-2026-137827
+  - CVE-2026-137884
+  - CVE-2026-138782
+  - CVE-2026-138785
+  - CVE-2026-140065
+  - CVE-2026-141404
+  - CVE-2026-58577
+summary: |
+  Fix of 14 CVEs
+  * SECURITY UPDATE: race on HTTP/2 connection addresses
+       - debian/patches/CVE-2026-137827.patch: give HTTP/2 secondary
+         connections and mod_remoteip on them private copies of the client
+         and local address objects in modules/http2/h2_c2.c and
+         modules/metadata/mod_remoteip.c. Backported from httpd commit
+         2bdd1d8a4b.
+       - CVE-2026-137827
+     * SECURITY UPDATE: use-after-free in mod_ssl client verification
+       - debian/patches/CVE-2026-121991.patch: link the request to the SSL
+         only while its access checks run, close a connection whose
+         per-directory client verification failed and refuse client
+         certificates sent at any other time in modules/ssl. Backported from
+         httpd commit 3223ae017b.
+       - CVE-2026-121991
+     * SECURITY UPDATE: use-after-free on HTTP/2 connection shutdown
+       - debian/patches/CVE-2026-130807.patch: defer freeing the SSL * of an
+         incoming connection to the connection pool cleanup in
+         modules/ssl/ssl_engine_io.c. Backported from httpd commit
+         8c197121a5.
+       - CVE-2026-130807
+     * SECURITY UPDATE: NULL pointer dereference in mod_http2
+       - debian/patches/CVE-2026-138782.patch: don't process a stream whose
+         request has no method in modules/http2/h2_mplx.c. Backported from
+         httpd commit a79750d221.
+       - CVE-2026-138782
+     * SECURITY UPDATE: assertion failure in mod_http2
+       - debian/patches/CVE-2026-141404.patch: discard DATA received for a
+         stream with closed input and always reset closed streams in
+         modules/http2. Backported from httpd commit 745c92ee39.
+       - CVE-2026-141404
+     * SECURITY UPDATE: race in mod_ssl on HTTP/2 worker threads
+       - debian/patches/CVE-2026-106165.patch: don't modify the master
+         connection's SSL * from an HTTP/2 worker thread in modules/ssl.
+         Backported from httpd commit ffbc463786.
+       - CVE-2026-106165
+     * SECURITY UPDATE: race condition in mod_authn_socache
+       - debian/patches/CVE-2026-128881.patch: take the cache mutex when
+         retrieving entries from non thread-safe providers in
+         modules/aaa/mod_authn_socache.c. Backported from httpd commit
+         5d7a81cdfd.
+       - CVE-2026-128881
+     * SECURITY UPDATE: use-after-free in event MPM
+       - debian/patches/CVE-2026-136280.patch: serialize popping of the
+         deferred linger chain in server/mpm/event/event.c. Backported from
+         httpd commit a36e4de2ec.
+       - CVE-2026-136280
+     * SECURITY UPDATE: use-after-free in mod_http2 MMAP beams
+       - debian/patches/CVE-2026-137884.patch: copy the data of MMAP buckets
+         instead of beaming them in modules/http2/h2_bucket_beam.c.
+         Backported from httpd commit 5e79ccf5e0.
+       - CVE-2026-137884
+     * SECURITY UPDATE: use-after-free in mod_http2 stream callbacks
+       - debian/patches/CVE-2026-58577.patch: clear the nghttp2 stream user
+         data before stream cleanup in modules/http2. Backported from httpd
+         commit daf5e7bc86.
+       - CVE-2026-58577
+     * SECURITY UPDATE: symlink race in htcacheclean
+       - debian/patches/CVE-2026-130902.patch: refuse to process the cache
+         as root and add -u to switch user in support/htcacheclean.c.
+         Backported from httpd commit 5e6376343c.
+       - debian/apache2.cron.daily: pass -u with the Apache run user, as
+         htcacheclean now refuses to process the cache as root.
+       - CVE-2026-130902
+     * SECURITY UPDATE: authorization bypass in mod_ldap
+       - debian/patches/CVE-2026-135118.patch: only use a cached DN
+         comparison entry if its DN matches in modules/ldap/util_ldap.c.
+         Backported from httpd commit bef97571ff.
+       - CVE-2026-135118
+     * SECURITY UPDATE: memory corruption in mod_http2 workers
+       - debian/patches/CVE-2026-138785.patch: set a mutex on the workers
+         pool allocator in modules/http2/h2_workers.c. Backported from httpd
+         commit 45c2a58122.
+       - CVE-2026-138785
+     * SECURITY UPDATE: SSLVerifyDepth bypass in mod_ssl
+       - debian/patches/CVE-2026-140065.patch: apply a per-directory
+         SSLVerifyDepth to every request in modules/ssl. Backported from
+         httpd commit 132a033be8.
+       - CVE-2026-140065
+impacted_packages:
+  - purl: pkg:deb/tuxcare/apache2?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-bin?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-bin@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-data?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-data@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-dev?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-dev@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-doc?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-doc@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-ssl-dev?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-ssl-dev@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-suexec-custom?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-suexec-custom@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-suexec-pristine?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-suexec-pristine@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/apache2-utils?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/apache2-utils@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libapache2-mod-md?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libapache2-mod-md@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+  - purl: pkg:deb/tuxcare/libapache2-mod-proxy-uwsgi?distro=ubuntu-20.04
+    affected_versions: vers:deb/<2.4.41-4ubuntu3.23+tuxcare.els18
+    fixed_versions: vers:deb/2.4.41-4ubuntu3.23+tuxcare.els18
+    affected_packages: []
+    fixed_packages:
+      - pkg:deb/tuxcare/libapache2-mod-proxy-uwsgi@2.4.41-4ubuntu3.23%2Btuxcare.els18?distro=ubuntu-20.04
+    fixed_in_commits: []
+    introduced_in_commits: []
+severities: []
+weaknesses: []
+references:
+  - url: https://errata.tuxcare.com/els_os/ubuntu20.04els/CLSA-2026-1796900226.html
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-106165
+    reference_type:
+    reference_id: CVE-2026-106165
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-121991
+    reference_type:
+    reference_id: CVE-2026-121991
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-128881
+    reference_type:
+    reference_id: CVE-2026-128881
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-130807
+    reference_type:
+    reference_id: CVE-2026-130807
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-130902
+    reference_type:
+    reference_id: CVE-2026-130902
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-135118
+    reference_type:
+    reference_id: CVE-2026-135118
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-136280
+    reference_type:
+    reference_id: CVE-2026-136280
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-137827
+    reference_type:
+    reference_id: CVE-2026-137827
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-137884
+    reference_type:
+    reference_id: CVE-2026-137884
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-138782
+    reference_type:
+    reference_id: CVE-2026-138782
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-138785
+    reference_type:
+    reference_id: CVE-2026-138785
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-140065
+    reference_type:
+    reference_id: CVE-2026-140065
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-141404
+    reference_type:
+    reference_id: CVE-2026-141404
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-58577
+    reference_type:
+    reference_id: CVE-2026-58577
+exploits: []
+status: Published
+date_published: '2026-12-10 10:57:09+00:00'
+computed_metrics:
+  precedence: 100
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '0.0'
+  risk_score: None
