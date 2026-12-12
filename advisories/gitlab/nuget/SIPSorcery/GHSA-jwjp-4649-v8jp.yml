@@ -8,6 +8,16 @@ summary: |
   SIPSorcery vulnerable to Denial of Service via out-of-bounds read in SCTP SACK chunk parsing
   `SctpSackChunk.ParseChunk` reads the `numGapAckBlocks` and `numDuplicateTSNs` fields (each up to 65535) directly from an attacker-controlled SCTP SACK chunk and loops that many times reading 4 bytes per iteration, with no validation of the counts against the chunk length or the receive buffer. A single crafted SACK chunk from a negotiated WebRTC peer forces reads past the end of the 262144-byte receive buffer, raising `IndexOutOfRangeException`, which is not caught by the recoverable handler and terminates the dedicated SCTP receive thread — permanently killing the SCTP association and all data channels.
 impacted_packages:
+  - purl: pkg:github/sipsorcery-org/sipsorcery
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/sipsorcery-org/sipsorcery
+        commit: a2466550bb2a28821c73fb1961bc33dcc467f8cf
+        patch_text:
+    introduced_in_commits: []
   - purl: pkg:nuget/SIPSorcery
     affected_versions: vers:nuget/<10.0.14
     fixed_versions: vers:nuget/10.0.14

@@ -7,6 +7,16 @@ summary: |
   GitPython: separate_git_dir leaks env vars via crafted .gitmodules submodule name
   `Repo._clone()`'s handling of `separate_git_dir` never disables `Git.polish_url()`'s environment-variable expansion, unlike every other caller of that helper that handles attacker-influenced data. Since `separate_git_dir` can be derived from an attacker-controlled `.gitmodules` submodule name, a completely ordinary `clone` + `submodule_update(init=True, recursive=True)` on a malicious repository expands an environment variable of the attacker's choosing and exposes its value both as a persistent on-disk directory name and, whenever DEBUG-level logging is enabled (a common CI/verbose-logging configuration), in a `Popen(...)` log line that is not redacted the way credential-bearing arguments are.
 impacted_packages:
+  - purl: pkg:github/gitpython-developers/gitpython
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/gitpython-developers/gitpython
+        commit: 9349ff58ee00c9fb14d515c8e693f33b2144b238
+        patch_text:
+    introduced_in_commits: []
   - purl: pkg:pypi/gitpython
     affected_versions: vers:pypi/<3.2.0
     fixed_versions: vers:pypi/3.2.0

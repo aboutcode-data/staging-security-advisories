@@ -182,6 +182,16 @@ summary: |
   2. That alone is not enough — run the finalisation logic for zero-length entries too, either by dropping the early return and finalising once per reader, or by finalising at construction when `data_length == 0`.
   3. Defence in depth: validate that the declared compressed-data span is bounded by the archive's structural boundaries (in particular, the central-directory start when known) in `ZipFileData::find_content()` / `find_content_seek()` (`src/types.rs`). Also make the `compressed_size - overhead` subtraction in `AesReader::new()` (`src/aes.rs:144`) checked — today a declared size below the AES overhead underflows it, which panics under `overflow-checks` and, for sizes that still permit header validation, otherwise yields up to 9 bytes of unauthenticated plaintext through the same missing check.
 impacted_packages:
+  - purl: pkg:github/zip-rs/zip2
+    affected_versions:
+    fixed_versions:
+    affected_packages: []
+    fixed_packages: []
+    fixed_in_commits:
+      - vcs_url: https://github.com/zip-rs/zip2
+        commit: ec265db0b0602f8ffb9479327397bddefb7e2216
+        patch_text:
+    introduced_in_commits: []
   - purl: pkg:cargo/zip
     affected_versions: vers:cargo/>=0.6.0|<9.0.0
     fixed_versions: vers:cargo/9.0.0
