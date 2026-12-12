@@ -1,0 +1,137 @@
+advisory_id: GHSA-f72x-6fm6-94rq
+datasource_id: github_osv/GHSA-f72x-6fm6-94rq
+datasource_url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f72x-6fm6-94rq/GHSA-f72x-6fm6-94rq.json
+aliases:
+  - CVE-2026-77623
+summary: |
+  Kargo: Missing Authorization Vulnerability in Generic Resource Creation API Endpoints
+  ## Summary
+
+  Kargo's authorization model includes a `promote` verb -- a non-standard Kubernetes ["dolphin verb"](https://www.aquasec.com/blog/kubernetes-verbs/) -- that controls which `Stage`s a user may promote `Freight` to. It exists to grant promotion access on a per-`Stage` basis: standard `create` permission on `Promotion` resources is namespace- (Project-) wide, so the `promote` verb is what distinguishes, for example, a user who may promote to `test` from one who may also promote to `prod`.
+
+  GHSA-5vvm-67pj-72g4 corrected three REST API endpoints that omitted this check. The generic resource creation endpoints -- which accept arbitrary resource manifests and back `kargo create -f` and `kargo apply -f` -- were not in scope of that advisory and remain affected:
+
+  1. `POST /v1beta1/resources`
+  2. `PUT /v1beta1/resources` (upsert)
+
+  Both endpoints, and their legacy gRPC counterparts, enforce only standard `create` permission on the submitted resource, via the authorizing client. When the submitted resource is a `Promotion`, `promote` permission on the target `Stage` is never checked. A user who may create `Promotion` resources in a Project but who was granted `promote` on only some of its `Stage`s (or none) can therefore submit a `Promotion` manifest targeting any `Stage` in that Project, triggering a promotion that would have been denied by the dedicated promotion endpoints.
+
+  ## Base Metrics
+
+  The following sections provide the rationale for the values selected for each of CVSS v4's base metrics.
+
+  ### Attack Vector (AV): Network
+
+  The affected endpoints are served by the Kargo API server over HTTP/HTTPS. No local or physical access is required.
+
+  ### Attack Complexity (AC): Low
+
+  The attack requires only a well-formed resource manifest submitted to an affected endpoint.
+
+  ### Attack Requirements (AT): None
+
+  No specific environmental conditions are required beyond those that are typical for any Kargo instance.
+
+  ### Privileges Required (PR): Low
+
+  The attacker must be able to create `Promotion` resources in the target Project -- a standard operational permission commonly granted to Kargo users and not what CVSS formally considers administrative or elevated access.
+
+  ### User Interaction (UI): None
+
+  The attack is fully automated via API calls. No other user needs to take any action.
+
+  ### Confidentiality Impact to Vulnerable System (VC): None
+
+  The vulnerability does not expose any data from the Kargo control plane.
+
+  ### Integrity Impact to Vulnerable System (VI): Low
+
+  The attacker can coerce a `Stage` into a state it might not otherwise transition to. This constitutes bounded state corruption within a single Project. Kargo itself continues to function correctly.
+
+  ### Availability Impact to Vulnerable System (VA): None
+
+  `Promotion` resources created by exploitation consume the same controller resources as a legitimate `Promotion` would. A user with proper `promote` permission could generate identical load. The vulnerability does not introduce any new avenue for resource exhaustion.
+
+  ### Confidentiality Impact to Subsequent Systems (SC): None
+
+  The vulnerability does not provide any mechanism for the attacker to read data from downstream systems.
+
+  ### Integrity Impact to Subsequent Systems (SI): Low
+
+  The attacker does not control the _content_ of `Freight` without artifact repositories also having been compromised. In isolation, which is how vulnerabilities are scored, the worst consequence is downstream systems (e.g. Argo CD) deploying incorrect revisions of artifacts, which in some cases should have been rejected by bypassed segments of the promotion pipeline. Though the operational consequences land on subsequent systems, they are bounded by the attacker's inability to inject arbitrary content.
+
+  ### Availability Impact to Subsequent Systems (SA): None
+
+  The attack does not provide any mechanism to degrade the availability of downstream systems beyond what could be achieved with legitimately promoted `Freight`.
+
+  ## Mitigating Factors
+
+  - The analogous dedicated endpoints were corrected in GHSA-5vvm-67pj-72g4. This is the same authorization gap on the generic resource creation endpoints, which were not in that advisory's scope.
+
+  - Exploitation requires authentication to the Kargo API server and permission to create `Promotion` resources in the target Project. Anonymous or minimally privileged users cannot exploit this vulnerability.
+
+  - Impact is bounded to a single Project. The bypass lets an attacker reach `Stage`s within that Project that the `promote` verb was meant to place off-limits; it does not enable cross-Project access or any escalation beyond the Project in which the attacker can already create `Promotion`s.
+
+  - The attacker cannot inject arbitrary `Freight` content, so consequences to subsequent systems are limited to the promotion of otherwise-legitimate `Freight` that policy should have gated.
+
+  - There is no evidence of exploitation in the wild.
+impacted_packages: []
+severities:
+  - score: '5.3'
+    scoring_system: cvssv4
+    scoring_elements: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:N/VI:L/VA:N/SC:N/SI:L/SA:N
+    published_at:
+    url: https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/12/GHSA-f72x-6fm6-94rq/GHSA-f72x-6fm6-94rq.json
+  - score: MODERATE
+    scoring_system: generic_textual
+    scoring_elements:
+    published_at:
+    url:
+weaknesses:
+  - CWE-862
+references:
+  - url: https://github.com/akuity/kargo
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/commit/07183012e350cf8c3921574c26aeda8e6dd944ec
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/commit/30fe13615e2a826b4d1d3dd3452737644ceb14a9
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/commit/61a0cb831366ffc96594863bc9b1d8acf899d3da
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/commit/fdacc01420b24878eabf54ba7a9ee8d6b8b2e900
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/pull/8207
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/releases/tag/v1.10.9
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/releases/tag/v1.11.12
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/releases/tag/v1.12.0
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/releases/tag/v1.9.10
+    reference_type:
+    reference_id:
+  - url: https://github.com/akuity/kargo/security/advisories/GHSA-f72x-6fm6-94rq
+    reference_type:
+    reference_id:
+  - url: https://nvd.nist.gov/vuln/detail/CVE-2026-77623
+    reference_type:
+    reference_id: CVE-2026-77623
+exploits: []
+status: Published
+date_published: '2026-12-11 00:24:54+00:00'
+computed_metrics:
+  precedence: 200
+  is_curation: no
+  exploitability: '0.5'
+  weighted_severity: '4.8'
+  risk_score: '2.4'
