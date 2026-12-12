@@ -9,8 +9,8 @@ aliases:
   - CVE-2020-1938
   - CVE-2021-24122
 summary: |
-  TuxCare security update for 2 packages (6 CVEs)
-  TuxCare rebuilt 2 packages to address 6 CVEs. Fixed in 7.0.70-tuxcare.5.
+  TuxCare security update for org.apache.tomcat.embed:tomcat-embed-core (6 CVEs)
+  TuxCare rebuilt org.apache.tomcat.embed:tomcat-embed-core to address 6 CVEs. Fixed in 7.0.70-tuxcare.5.
 impacted_packages:
   - purl: pkg:maven/org.apache.tomcat.embed/tomcat-embed-core
     affected_versions: vers:maven/7.0.70|7.0.70-tuxcare.1|7.0.70-tuxcare.2|7.0.70-tuxcare.3|7.0.70-tuxcare.4
@@ -25,28 +25,122 @@ impacted_packages:
       - pkg:maven/org.apache.tomcat.embed/tomcat-embed-core@7.0.70-tuxcare.5
     fixed_in_commits: []
     introduced_in_commits: []
-  - purl: pkg:maven/org.apache.tomcat/tomcat-catalina
-    affected_versions: vers:maven/7.0.70|7.0.70-tuxcare.1|7.0.70-tuxcare.2|7.0.70-tuxcare.3|7.0.70-tuxcare.4
-    fixed_versions: vers:maven/7.0.70-tuxcare.5
-    affected_packages:
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70-tuxcare.1
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70-tuxcare.2
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70-tuxcare.3
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70-tuxcare.4
-    fixed_packages:
-      - pkg:maven/org.apache.tomcat/tomcat-catalina@7.0.70-tuxcare.5
-    fixed_in_commits: []
-    introduced_in_commits: []
 severities: []
 weaknesses: []
 references: []
-exploits: []
+exploits:
+  - description: |
+      When using the Apache JServ Protocol (AJP), care must be taken when trusting incoming connections to Apache
+                Tomcat. Tomcat treats AJP connections as having higher trust than, for example, a similar HTTP connection.
+                If such connections are available to an attacker, they can be exploited in ways that may be surprising.
+
+                In Apache Tomcat 9.0.0.M1 to 9.0.0.30, 8.5.0 to 8.5.50 and 7.0.0 to 7.0.99, Tomcat shipped with an AJP
+                Connector enabled by default that listened on all configured IP addresses. It was expected (and recommended
+                in the security guide) that this Connector would be disabled if not required. This vulnerability report
+                identified a mechanism that allowed: - returning arbitrary files from anywhere in the web application -
+                processing any file in the web application as a JSP. Further, if the web application allowed file upload
+                and stored those files within the web application (or the attacker was able to control the content of the
+                web application by some other means) then this, along with the ability to process a file as a JSP, made
+                remote code execution possible.
+
+                It is important to note that mitigation is only required if an AJP port is accessible to untrusted users.
+                Users wishing to take a defence-in-depth approach and block the vector that permits returning arbitrary files
+                and execution as JSP may upgrade to Apache Tomcat 9.0.31, 8.5.51 or 7.0.100 or later. A number of changes were
+                made to the default AJP Connector configuration in 9.0.31 to harden the default configuration.
+                It is likely that users upgrading to 9.0.31, 8.5.51 or 7.0.100 or later will need to make small changes
+                to their configurations.
+    required_action:
+    due_date:
+    notes: |
+      AKA:
+        - Ghostcat
+      Stability:
+        - crash-safe
+      Reliability: []
+      SideEffects: []
+    known_ransomware_campaign_use: no
+    source_date_published: '2020-02-20'
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/auxiliary/admin/http/tomcat_ghostcat.rb
+    record_id: /modules/auxiliary/admin/http/tomcat_ghostcat.rb
+  - description: This module uses a PUT request bypass to upload a jsp shell to a vulnerable
+      Apache Tomcat configuration.
+    required_action:
+    due_date:
+    notes: |
+      Stability:
+        - crash-safe
+      Reliability:
+        - repeatable-session
+      SideEffects:
+        - artifacts-on-disk
+        - ioc-in-logs
+    known_ransomware_campaign_use: no
+    source_date_published: '2017-10-03'
+    exploit_type:
+    platform: Linux,Windows
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/multi/http/tomcat_jsp_upload_bypass.rb
+    record_id: /modules/exploits/multi/http/tomcat_jsp_upload_bypass.rb
+  - description: |
+      This module exploits a vulnerability in Apache Tomcat's CGIServlet component. When the
+                enableCmdLineArguments setting is set to true, a remote user can abuse this to execute
+                system commands, and gain remote code execution.
+    required_action:
+    due_date:
+    notes: |
+      SideEffects:
+        - ioc-in-logs
+        - artifacts-on-disk
+      Reliability:
+        - repeatable-session
+      Stability:
+        - crash-safe
+    known_ransomware_campaign_use: no
+    source_date_published: '2019-04-10'
+    exploit_type:
+    platform: Windows
+    source_date_updated:
+    data_source: Metasploit
+    source_url: https://github.com/rapid7/metasploit-framework/tree/master/modules/exploits/windows/http/tomcat_cgi_cmdlineargs.rb
+    record_id: /modules/exploits/windows/http/tomcat_cgi_cmdlineargs.rb
+  - description: When running Apache Tomcat, it is possible to upload a JSP file to the server
+      via a specially crafted request. This JSP could then be requested and any code it contained
+      would be executed by the server.
+    required_action: Apply updates per vendor instructions.
+    due_date: !!timestamp '2022-04-15'
+    notes: https://nvd.nist.gov/vuln/detail/CVE-2017-12617
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2017-12617
+  - description: Apache Tomcat treats Apache JServ Protocol (AJP) connections as having higher
+      trust than, for example, a similar HTTP connection. If such connections are available
+      to an attacker, they can be exploited.
+    required_action: Apply updates per vendor instructions.
+    due_date: !!timestamp '2022-03-17'
+    notes: https://nvd.nist.gov/vuln/detail/CVE-2020-1938
+    known_ransomware_campaign_use: no
+    source_date_published:
+    exploit_type:
+    platform:
+    source_date_updated:
+    data_source: KEV
+    source_url:
+    record_id: CVE-2020-1938
 status: Published
 date_published: '2026-09-24 10:57:48+00:00'
 computed_metrics:
   precedence: 100
   is_curation: no
-  exploitability: '0.5'
+  exploitability: '2.0'
   weighted_severity: '0.0'
   risk_score: None
